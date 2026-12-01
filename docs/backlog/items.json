@@ -6442,6 +6442,38 @@
     "notes": "Not in CI; run before the freeze against the demo stack."
   },
   {
+    "id": "UIX-04",
+    "title": "Start here: five-minute first run, solver result visible, plain labels",
+    "epic": "UIX",
+    "milestone": "M4",
+    "priority": "must",
+    "status": "review",
+    "stream": "D",
+    "model": "opus",
+    "effort": "high",
+    "depends_on": [
+      "UIX-02"
+    ],
+    "tier": "1",
+    "package": "web (global/tour, modules/cockpit, modules/path, modules/wizard, modules/sourcing)",
+    "contract": "",
+    "inputs": [
+      "docs/ux/06_walkthrough_narrative.md",
+      "docs/ux/05_demo_storyline.md"
+    ],
+    "acceptance": [
+      "Start here opens an eight-step quick track ending on the Build tape; first and last cards offer the full tour",
+      "Show me a path lands on Path with tier 2's current min-risk run",
+      "Build step 4 shows the solver result and moves inside the panel at 1280x720",
+      "Plain Cockpit labels; no cut-off path moves or Sourcing parameter labels"
+    ],
+    "gates": [
+      "G9"
+    ],
+    "size": "M",
+    "notes": ""
+  },
+  {
     "id": "SRC-01",
     "title": "AA sourcing seed: contracts, benchmarks, sourcing parameters",
     "epic": "SRC",
