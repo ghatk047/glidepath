@@ -72,6 +72,7 @@ export function OddsPanel() {
                 {typeof odds.clear === 'number' ? chance(odds.clear) : fmt.pct(null)}
               </span>
               <span className="gp-cockpit-of">{COPY.chanceOfClearing}</span>
+              <span className="gp-cockpit-why">{COPY.oddsWhy}</span>
             </div>
             <span className="gp-chip" data-iterations={odds.iterations}>
               {COPY.runs(fmt.fte(odds.iterations))}

@@ -1,8 +1,8 @@
 import { Bridge, bridgeDomain } from '@glidepath/ui/charts/bridge';
 import { fmt } from '@glidepath/ui/format';
 import { GlassPanel, Skeleton } from '@glidepath/ui/glass';
-import { useBindContext, useView } from '../../bind';
-import { COPY } from './copy';
+import { Value, useBindContext, useView } from '../../bind';
+import { COPY, NET_NODES } from './copy';
 
 export interface OutlayBridgePanelProps {
   /** `CY26`, `CY27` from the tenant row. */
@@ -45,7 +45,7 @@ export function OutlayBridgePanel({ fromYear, toYear }: OutlayBridgePanelProps) 
       skeleton={<Skeleton size="block" ratio="3 / 1" />}
     >
       {view && domain && (
-        <div data-stale={bridge.stale || undefined}>
+        <div className="gp-cockpit-bridge-body" data-stale={bridge.stale || undefined}>
           <Bridge
             {...view}
             domain={domain}
@@ -53,6 +53,13 @@ export function OutlayBridgePanel({ fromYear, toYear }: OutlayBridgePanelProps) 
               ? { onStep: (s: { cell: string | null }) => s.cell && onTrace(s.cell) }
               : {})}
           />
+          <p className="gp-cockpit-sum">
+            <Value node="res.tot_iy" className="gp-cockpit-strong" /> {COPY.bridgeSaved}
+            {' − '}
+            <Value node={NET_NODES.oneTimeIt} className="gp-cockpit-strong" /> {COPY.bridgeOneTime}
+            {' = '}
+            <Value node={NET_NODES.net} className="gp-cockpit-strong" /> {COPY.bridgeNet}
+          </p>
         </div>
       )}
     </GlassPanel>

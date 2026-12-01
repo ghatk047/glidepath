@@ -28,6 +28,9 @@ export const cockpitCss = [
   // the roll reserves its width in ch; the number hugs its unit (render: "$119.3M")
   `.gp-cockpit-hero .gp-value { display: inline-block; text-align: right; }`,
   `.gp-cockpit-of { font-size: var(--type-s-size); color: var(--ink-3); }`,
+  `.gp-cockpit-why { font-size: var(--type-xs-size); line-height: 1.3; color: var(--ink-3); opacity: .85; }`,
+  `.gp-cockpit-sum { margin: ${rem(6)} 0 0; text-align: center; font-size: var(--type-s-size); color: var(--ink-3); font-variant-numeric: var(--type-numerals); }`,
+  `.gp-cockpit-sum .gp-cockpit-strong { color: var(--ink); }`,
   `.gp-cockpit-bar { font: inherit; font-family: ${num}; font-variant-numeric: var(--type-numerals); color: var(--ink-2); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted var(--ink-3); text-underline-offset: ${rem(3)}; }`,
   `.gp-cockpit-bar[data-changed] { text-decoration-style: solid; }`,
   `.gp-cockpit-bar:hover { color: var(--ink); }`,
@@ -126,6 +129,7 @@ export const cockpitCss = [
   `  .gp-cockpit-net { container-type: size; }`,
   `  .gp-cockpit-net .gp-gauge { width: min(100%, calc((100cqh - ${rem(160)}) * 1.13)); }`,
   `  .gp-cockpit-net .gp-gauge-hero { font-size: clamp(${rem(28)}, calc((100cqh - ${rem(160)}) * 0.16), ${rem(56)}); }`,
+  `  .gp-cockpit-bridge-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }`,
   `  .gp-cockpit .gp-bridge { flex: 1 1 0; min-height: 0; width: 100%; height: 100%; }`,
   `  .gp-cockpit-odds-body { flex: 1 1 auto; min-height: 0; }`,
   `  .gp-cockpit-hist { flex: 1 1 0; min-height: 0; height: 100%; }`,
@@ -140,6 +144,8 @@ export const cockpitCss = [
   // short desktop (1280x720): the first row takes more of the height, the Net savings stats stand
   // beside the gauge instead of under it, and the gauge's labels keep a readable size
   `@media ${SHORT_DESKTOP_QUERY} {`,
+  `  .gp-cockpit-move:nth-child(n + 4) { display: none; }`,
+  `  .gp-cockpit-odds .gp-cockpit-spread > .gp-chip { display: none; }`,
   `  .gp-cockpit .gp-grid { grid-template-rows: minmax(0, 1.5fr) auto minmax(0, 1fr); }`,
   `  .gp-cockpit .gp-grid .gp-cockpit-net > .gp-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: ${rem(12)}; }`,
   `  .gp-cockpit-net .gp-gauge { width: min(100%, calc((100cqh - ${rem(76)}) * 1.13)); }`,

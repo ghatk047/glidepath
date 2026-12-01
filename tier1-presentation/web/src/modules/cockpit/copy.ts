@@ -94,8 +94,11 @@ export const PATH_METRICS = {
   risk: 'risk_exposure',
   people: 'people_moves',
 } as const;
-/** Moves listed on the tile (render: the first three of tier 2's ranked list). */
-export const PATH_TOP_MOVES = 3;
+/**
+ * Moves listed on the tile: the first six of tier 2's ranked list. A short desktop (1280x720)
+ * shows the first three (CSS), a tall one all six (UIX-04).
+ */
+export const PATH_TOP_MOVES = 6;
 
 /**
  * Short names of solver moves as the renders show them (prototype `SHORT`). A variable not
@@ -185,6 +188,12 @@ export const COPY = {
   oddsLabel: 'Odds',
   p50: (text: string) => `Median ${text}`,
   chanceOfClearing: 'chance of clearing the bar',
+  /** Why the odds are low: the Monte Carlo draws each lever at its confidence (UIX-04). */
+  oddsWhy: 'with each saving at its confidence',
+  /** The bridge's sum in words: savings less one-time cost in IT is net (UIX-04). */
+  bridgeSaved: 'saved',
+  bridgeOneTime: 'one-time in IT',
+  bridgeNet: 'net',
   runs: (text: string) => `${text} runs`,
   notSimulated: 'This scenario has not been simulated.',
   /**
