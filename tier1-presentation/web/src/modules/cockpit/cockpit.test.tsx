@@ -437,7 +437,7 @@ describe('MOD-01 Cockpit hero', () => {
     expect(bridge.textContent).toMatch(/axis starts at \$\d[\d,]*M/);
   });
 
-  it("AC3 your inputs: the registry's ui.hero inputs as sliders and steppers; 'All 194' opens ⌘K", async () => {
+  it("AC3 your inputs: the registry's ui.hero inputs as sliders and steppers; 'All 194 inputs' opens ⌘K", async () => {
     const t = await mount();
     await loaded(t);
     const inputs = panel('cockpit-inputs');
@@ -472,7 +472,7 @@ describe('MOD-01 Cockpit hero', () => {
     const all = within(inputs).getByRole('button', {
       name: `All ${String(bundle.variables.length)} inputs: find any`,
     });
-    expect(all.textContent).toBe(`All ${String(bundle.variables.length)}`);
+    expect(all.textContent).toBe(`All ${String(bundle.variables.length)} inputs`);
     fireEvent.click(all);
     expect(viewStore.getState().openPanels).toContain('commandPalette');
   });
@@ -899,7 +899,7 @@ describe('MOD-02 Cockpit tiles', () => {
     );
     expect(odds.textContent).toContain('chance of clearing the bar');
     expect(odds.textContent).toContain(`${fmt.fte(mc.iterations)} runs`);
-    expect(odds.textContent).toContain(`P50 ${fmt.money(mc.net_p10_p50_p90[1])}`);
+    expect(odds.textContent).toContain(`Median ${fmt.money(mc.net_p10_p50_p90[1])}`);
     const labels = [...odds.querySelectorAll('[data-part="p-label"]')].map((e) => e.textContent);
     expect(labels).toEqual(
       (['P10', 'P50', 'P90'] as const).map(

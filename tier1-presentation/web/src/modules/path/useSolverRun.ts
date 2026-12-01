@@ -29,6 +29,12 @@ export interface SolverRunHandle {
   error: string | null;
   /** `POST /solver-runs` (worker job) or `POST /solver-runs/quick`, then follow the job. */
   start(ask: Ask, options?: { save?: boolean }): Promise<void>;
+  /**
+   * Shows a finished run tier 2 already holds for this scenario (the look-up the Cockpit's
+   * Fastest path tile reads), when nothing has been asked here yet. Its own spec is the question,
+   * so Save as scenario asks the same thing again.
+   */
+  adopt(run: SolverRun): void;
 }
 
 const lineOf = (e: unknown): string =>
@@ -87,8 +93,21 @@ export function useSolverRun(tenant: TenantSlug, scenarioId: ScenarioId): Solver
     [api, tenant, scenarioId],
   );
 
+  const adopt = useCallback(
+    (found: SolverRun) => {
+      if (found.scenarioId !== scenarioId || found.status !== 'done') return;
+      setHeld((h) =>
+        h && h.scenarioId === scenarioId
+          ? h
+          : { scenarioId, run: found, ask: { quick: false, spec: found.spec } },
+      );
+    },
+    [scenarioId],
+  );
+
   const active = run !== null && !terminal(run.status);
   return {
+    adopt,
     run,
     ask: mine?.ask ?? null,
     jobId: active ? run.id : null,

@@ -92,3 +92,27 @@ gates: [G9]
 size: S
 notes: "Not in CI; run before the freeze against the demo stack."
 ```
+
+## UIX-04 · First-run path for a newcomer
+
+```yaml
+id: UIX-04
+title: "Start here: five-minute first run, solver result visible, plain labels"
+milestone: M4
+priority: must
+status: review
+stream: D
+model: opus
+effort: high
+depends_on: [UIX-02]
+tier: 1
+package: "web (global/tour, modules/cockpit, modules/path, modules/wizard, modules/sourcing)"
+acceptance:
+  - "The top-bar button reads Start here and opens an eight-step quick track: question, bar, where the plan stands, VPs, solver, odds, shareholder value, then Your turn on the Build tape"
+  - "The quick track's first and last cards offer the full 24-step tour; the tour still never auto-starts or writes"
+  - "Show me a path on the Cockpit lands on Path with the min-risk run tier 2 already holds (read-only look-up), not an empty state"
+  - "Build step 4: once the solver answers, the optimizer panel shows the result, every move with its name, and Use this path / Discard, all inside the panel at 1280x720"
+  - "Cockpit copy: Median for P50, net in N moves, All N inputs; path move names wrap to two lines instead of cutting off"
+gates: [G9]
+size: M
+```

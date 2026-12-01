@@ -91,7 +91,7 @@ export const cockpitCss = [
   `.gp-cockpit-moves { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }`,
   `.gp-cockpit-move { display: grid; grid-template-columns: ${rem(22)} minmax(0, 1fr) auto; align-items: baseline; gap: ${rem(10)}; padding: ${rem(7)} ${rem(4)}; font-size: var(--type-s-size); color: var(--ink); }`,
   `.gp-cockpit-rank { font: var(--type-xs-weight) var(--type-xs-size)/1 ${mono}; color: var(--ink-3); }`,
-  `.gp-cockpit-move-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
+  `.gp-cockpit-move-label { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }`,
   `.gp-cockpit-move-value { font-family: ${num}; font-variant-numeric: var(--type-numerals); color: var(--ink-2); }`,
   `.gp-cockpit-primary { display: inline-flex; align-items: center; gap: ${rem(8)}; height: ${rem(40)}; padding: 0 ${rem(18)}; border: 0; border-radius: var(--radius-control); background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 0 ${rem(18)} var(--accent-glow); }`,
   `.gp-cockpit-primary svg { width: ${rem(16)}; height: ${rem(16)}; }`,

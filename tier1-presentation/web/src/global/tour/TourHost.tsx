@@ -6,12 +6,14 @@ import { useTenants } from '../../data';
 import { useShellNavigation } from '../shell/navigation';
 import { TourBody } from './body';
 import { tourStore, useTour } from './store';
-import { TOUR_STEPS } from './steps';
+import { stepsOf } from './steps';
 import { useAnchor } from './useAnchor';
 
 /** The first-time viewer's line (UIX-02): what the screen is for, above the step's numbers. */
-const ABOUT_CSS =
-  '.gp-tour-about { display: block; margin-bottom: 0.375rem; color: var(--ink); font-size: var(--type-s-size); line-height: 1.45; }';
+const ABOUT_CSS = [
+  '.gp-tour-about { display: block; margin-bottom: 0.375rem; color: var(--ink); font-size: var(--type-s-size); line-height: 1.45; }',
+  '.gp-tour-full { display: block; margin-top: 0.5rem; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--type-xs-size); cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }',
+].join('\n');
 
 /** Tenant on screen: the URL's slug (`/:tenant/...`) when a router is mounted. */
 function useTenantSlug(): string | undefined {
@@ -31,11 +33,13 @@ function useTenantSlug(): string | undefined {
 export function TourHost({ module }: { module: ModuleId }) {
   const open = useTour((s) => s.open);
   const index = useTour((s) => s.index);
+  const track = useTour((s) => s.track);
+  const steps = stepsOf(track);
   const nav = useShellNavigation();
   const tenants = useTenants();
   const slug = useTenantSlug();
 
-  const step = TOUR_STEPS[index]!;
+  const step = steps[index] ?? steps[0]!;
   const onScreen = step.module === null || step.module === module;
 
   // navigate once per step: the effect re-runs only when the target screen or step changes
@@ -80,7 +84,7 @@ export function TourHost({ module }: { module: ModuleId }) {
       <TourOverlay
         rect={missing ? null : rect}
         index={index}
-        count={TOUR_STEPS.length}
+        count={steps.length}
         title={step.title}
         body={
           <>
@@ -89,6 +93,16 @@ export function TourHost({ module }: { module: ModuleId }) {
             </style>
             <span className="gp-tour-about">{step.about}</span>
             <TourBody text={step.body} tenantName={tenantName} />
+            {step.offersFullTour && track === 'quick' ? (
+              <button
+                type="button"
+                className="gp-tour-full"
+                data-tour-full=""
+                onClick={() => tourStore.getState().start()}
+              >
+                {index === 0 ? 'Prefer every screen? Take the full tour' : 'Want the whole story? Take the full tour'}
+              </button>
+            ) : null}
           </>
         }
         preferred={step.placement}

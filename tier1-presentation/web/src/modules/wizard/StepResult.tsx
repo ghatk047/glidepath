@@ -150,11 +150,13 @@ function Optimizer() {
       data-wizard-optimizer=""
       data-testid="wizard-optimizer"
       header={{
-        label: COPY.optimizer,
+        label: opt.result ? COPY.foundPath : COPY.optimizer,
         status: <RunIndicator busy={opt.busy} jobId={opt.jobId} />,
       }}
     >
-      <div className="gp-wzr-stack">
+      <div className="gp-wzr-stack" data-found={opt.result ? '' : undefined}>
+        {!opt.result && (
+          <>
         <RadioCard
           label={COPY.objective}
           options={OBJECTIVES.map((o) => ({ id: o.id, label: o.label }))}
@@ -175,6 +177,8 @@ function Optimizer() {
         >
           {COPY.findPath}
         </button>
+          </>
+        )}
         {opt.busy && (
           <div className="gp-wzr-flow" data-testid="wizard-flow">
             <ComputeFlow active variant="field" />
@@ -187,6 +191,11 @@ function Optimizer() {
         )}
         {opt.result && m && (
           <div className="gp-wzr-found" data-testid="wizard-found" data-status={opt.result.status}>
+            {cleared(opt.result.status) ? (
+              <StatusChip status="clear" label={COPY.barCleared} />
+            ) : (
+              <StatusChip status="short" label={COPY.barShort} />
+            )}
             <dl className="gp-wzr-stats">
               <div className="gp-wzr-stat" data-metric={COPY.net}>
                 <dt>{COPY.net}</dt>
@@ -203,11 +212,6 @@ function Optimizer() {
                 </div>
               )}
             </dl>
-            {cleared(opt.result.status) ? (
-              <StatusChip status="clear" label={COPY.barCleared} />
-            ) : (
-              <StatusChip status="short" label={COPY.barShort} />
-            )}
             <Moves
               moves={opt.moves}
               runId={opt.run?.id ?? null}

@@ -27,6 +27,7 @@ export const COPY = {
   risk: 'Risk',
   odds: 'Odds',
   optimizer: 'Optimizer',
+  foundPath: "The solver's path",
   barParts: 'Bar = target + growth',
   notAbsorbed: 'not absorbed',
   riskAdjusted: 'Risk-adjusted net',

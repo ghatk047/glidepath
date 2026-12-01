@@ -163,9 +163,9 @@ export const COPY = {
   /** The run-rate is the exit rate of the target year, read in the year after it. */
   runRate: (year: number | null) => (year === null ? 'Run-rate' : `${String(year)} run-rate`),
   oneTimeIt: 'One-time in IT',
-  allInputs: (count: number | null) => (count === null ? 'All inputs' : `All ${String(count)}`),
+  allInputs: (count: number | null) => (count === null ? 'All inputs' : `All ${String(count)} inputs`),
   allInputsName: (count: number | null) =>
-    // starts with the visible text ("All 194"): WCAG 2.5.3, label in name
+    // starts with the visible text ("All 194 inputs"): WCAG 2.5.3, label in name
     count === null ? 'All inputs: find any' : `All ${String(count)} inputs: find any`,
   edited: 'edited',
   editTarget: 'Edit the net target',
@@ -183,7 +183,7 @@ export const COPY = {
   fuelAfter: 'off every gallon of jet fuel',
   // Odds
   oddsLabel: 'Odds',
-  p50: (text: string) => `P50 ${text}`,
+  p50: (text: string) => `Median ${text}`,
   chanceOfClearing: 'chance of clearing the bar',
   runs: (text: string) => `${text} runs`,
   notSimulated: 'This scenario has not been simulated.',
@@ -195,7 +195,7 @@ export const COPY = {
   distribution: 'Distribution of net savings',
   // Fastest path
   pathLabel: 'Fastest path to the bar',
-  moves: (n: number) => `${String(n)} ${n === 1 ? 'move' : 'moves'}`,
+  moves: (n: number) => `net in ${String(n)} ${n === 1 ? 'move' : 'moves'}`,
   riskExposure: (text: string) => `risk exposure ${text}`,
   people: (n: number) =>
     n === 0 ? 'no people levers' : `${String(n)} people ${n === 1 ? 'lever' : 'levers'}`,

@@ -23,6 +23,8 @@ export interface TourStepDef {
    * `{vp.net[vp_x]}` (member), `{tenant}` (tenant name from tier 2). See `body.tsx`.
    */
   body: string;
+  /** Last step of the quick track: the card also offers the full tour. */
+  offersFullTour?: true;
 }
 
 /** The 24 steps (07 §4.2 plus SRC-20). Steps follow storyline beats; Sourcing and Plan sit after Path. */
@@ -270,6 +272,103 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
 ];
 
 /**
+ * "Start here" (UIX-04): the five-minute first run for someone with no context. Eight steps, all
+ * on the Cockpit but the last: the question, the real bar, where the plan stands, who owns it,
+ * the solver, the odds, what it means for shareholders, then the controls are handed over in
+ * Build. The 24 steps above stay as the full tour.
+ */
+export const QUICK_STEPS: readonly TourStepDef[] = [
+  {
+    id: 'q-question',
+    module: 'cockpit',
+    anchor: null,
+    placement: 'bottom',
+    title: 'One question',
+    about:
+      'IT must cost less next year than this year, by a set amount. Here you can try every route there, live.',
+    body: '{tenant} spends {base.total} a year on IT. The target is {res.target} less.',
+    offersFullTour: true,
+  },
+  {
+    id: 'q-bar',
+    module: 'cockpit',
+    anchor: '[data-testid="cockpit-bridge"]',
+    placement: 'bottom',
+    title: 'Why the bar is higher',
+    about:
+      'Costs rise on their own: pay, licences, cloud. Savings must cover that growth before they count toward the target.',
+    body: 'Growth adds {base.headwinds}, so savings must reach {res.bar}. We call that the bar.',
+  },
+  {
+    id: 'q-stand',
+    module: 'cockpit',
+    anchor: '[data-testid="cockpit-net"]',
+    placement: 'right',
+    title: 'Where the plan stands',
+    about:
+      'This is the Balanced plan: a sensible mix of savings ideas. The gauge shows what it nets against the bar.',
+    body: 'It nets {res.net} against {res.bar}. Close, and still short.',
+  },
+  {
+    id: 'q-vps',
+    module: 'cockpit',
+    anchor: '[data-testid="cockpit-vp"]',
+    placement: 'top',
+    title: 'Every VP owns a share',
+    about:
+      'The bar splits across the technology VPs who own the spend. Each ring shows how close one VP gets.',
+    body: 'Today every VP is short. Ownership is editable on the VPs screen.',
+  },
+  {
+    id: 'q-path',
+    module: 'cockpit',
+    anchor: '[data-testid="cockpit-path"]',
+    placement: 'left',
+    title: 'Ask the solver',
+    about:
+      'The solver searches every lever setting for the least risky mix that reaches the bar. It takes seconds.',
+    body: 'These are its top moves. Show me a path lists all of them.',
+  },
+  {
+    id: 'q-odds',
+    module: 'cockpit',
+    anchor: '[data-testid="cockpit-odds"]',
+    placement: 'left',
+    title: 'The honest part',
+    about:
+      'Odds replays the year thousands of times, each saving delivering only as reliably as its confidence says.',
+    body: 'Even a plan that adds up can miss. That is why the path must be owned.',
+  },
+  {
+    id: 'q-money',
+    module: 'cockpit',
+    anchor: '[data-testid="cockpit-shareholder"]',
+    placement: 'top',
+    title: 'What it is worth',
+    about:
+      'Every IT dollar saved flows to earnings per share and the share price, in terms an airline knows.',
+    body: '{br.eps27|eps} of EPS. The same as {br.fuel_equiv_cents|cents} off every gallon of jet fuel.',
+  },
+  {
+    id: 'q-yours',
+    module: 'wizard',
+    anchor: '[data-wizard-tape]',
+    placement: 'bottom',
+    title: 'Your turn',
+    about:
+      'Switch savings ideas on and off below, tune them, and watch this running total. Presets stay untouched; any change can be undone.',
+    body: 'Get net from {res.net} to {res.bar}. Stuck? Press Find a path.',
+    offersFullTour: true,
+  },
+];
+
+export type TourTrack = 'full' | 'quick';
+
+/** The steps of a track. */
+export const stepsOf = (track: TourTrack): readonly TourStepDef[] =>
+  track === 'quick' ? QUICK_STEPS : TOUR_STEPS;
+
+/**
  * Chapters: named entry points for a presenter who needs to jump (`tourStore.startAt`). Each
  * value is a step id. The main run is steps 1 to 11, the wizard segment replaces 4 to 6.
  */
@@ -283,4 +382,5 @@ export const TOUR_CHAPTERS = {
 } as const satisfies Record<string, string>;
 export type TourChapter = keyof typeof TOUR_CHAPTERS;
 
-export const stepIndex = (id: string): number => TOUR_STEPS.findIndex((s) => s.id === id);
+export const stepIndex = (id: string, track: TourTrack = 'full'): number =>
+  stepsOf(track).findIndex((s) => s.id === id);
