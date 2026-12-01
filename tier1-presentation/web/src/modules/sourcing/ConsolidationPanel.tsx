@@ -55,7 +55,7 @@ export function ConsolidationPanel({
             <Kpis
               label="Consolidation totals"
               items={[
-                { id: 'saving', label: 'Saving / yr', value: fmt.money(d.totals.annualSaving) },
+                { id: 'saving', label: 'Saving/yr', value: fmt.money(d.totals.annualSaving) },
                 { id: 'onetime', label: 'One-time', value: fmt.money(d.totals.oneTimeCost) },
                 { id: 'payback', label: 'Payback', value: paybackText(d.totals.paybackMonths) },
                 {

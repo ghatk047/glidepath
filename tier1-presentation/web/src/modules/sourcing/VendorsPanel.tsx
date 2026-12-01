@@ -78,7 +78,7 @@ export function VendorsPanel({ read }: { read: Read<VendorSpend> }) {
             <Kpis
               label="Vendor spend totals"
               items={[
-                { id: 'spend', label: '3rd-party spend', value: fmt.money(d.totals.thirdPartySpend) },
+                { id: 'spend', label: 'Spend', value: fmt.money(d.totals.thirdPartySpend) },
                 { id: 'hhi', label: 'HHI', value: fmt.fte(d.totals.hhi) },
                 { id: 'top5', label: 'Top-5 share', value: fmt.pct(d.totals.top5Share) },
                 { id: 'preferred', label: 'Preferred', value: fmt.pct(d.totals.preferredShare) },
