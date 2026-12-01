@@ -113,7 +113,7 @@ describe('steps table', () => {
       '[data-wizard-optimize]',
       '[data-tour-button]',
     ]);
-    expect(TOUR_VERSION).toBe('3');
+    expect(TOUR_VERSION).toBe('4');
     for (const s of TOUR_STEPS) if (s.module) expect(MODULE_IDS).toContain(s.module);
   });
 

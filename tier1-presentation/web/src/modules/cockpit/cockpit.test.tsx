@@ -347,8 +347,8 @@ describe('MOD-01 Cockpit hero', () => {
     });
 
     // gauge: bar notch solid, target notch dotted, scale end
-    expect(notchText('bar')).toBe(`Bar ${fmt.fte(cell(NET_NODES.bar))}`);
-    expect(notchText('target')).toBe(`Target ${fmt.fte(cell(NET_NODES.target))}`);
+    expect(notchText('bar')).toBe(`Bar $${fmt.fte(cell(NET_NODES.bar))}M`);
+    expect(notchText('target')).toBe(`Target $${fmt.fte(cell(NET_NODES.target))}M`);
     expect(net.querySelector('[data-label="max"]')?.textContent).toBe(
       fmt.fte(gaugeMax(cell(NET_NODES.bar), cell(NET_NODES.net))),
     );
@@ -515,8 +515,8 @@ describe('MOD-01 Cockpit hero', () => {
     });
     const payload = bridgePayload(cells);
     await t.until(() => {
-      expect(notchText('bar')).toBe(`Bar ${fmt.fte(bar)}`);
-      expect(notchText('target')).toBe(`Target ${fmt.fte(target)}`);
+      expect(notchText('bar')).toBe(`Bar $${fmt.fte(bar)}M`);
+      expect(notchText('target')).toBe(`Target $${fmt.fte(target)}M`);
       expect(valueOf(panel('cockpit-net'), NET_NODES.gap)).toBe(
         cells[toCellKey(NET_NODES.gap, '')],
       );

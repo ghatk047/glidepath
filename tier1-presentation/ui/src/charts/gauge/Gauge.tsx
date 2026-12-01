@@ -128,7 +128,7 @@ export function Gauge({
             kind="target"
             value={target}
             max={max}
-            text={`${L.target} ${whole(target)}`}
+            text={`${L.target} $${whole(target)}M`}
             tip={`${L.target} ${fmt.money(target)}`}
           />
         )}
@@ -137,7 +137,7 @@ export function Gauge({
             kind="bar"
             value={bar}
             max={max}
-            text={`${L.bar} ${whole(bar)}`}
+            text={`${L.bar} $${whole(bar)}M`}
             tip={`${L.bar} ${fmt.money(bar)}`}
           />
         )}

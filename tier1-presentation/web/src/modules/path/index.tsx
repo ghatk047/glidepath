@@ -75,7 +75,9 @@ function PathScreen() {
       .solverRunLookup({ params: { tenant }, query: { scenarioId, problem: 'min_risk_mix' } })
       .then(
         (found) => {
-          if (live && found.run && found.run.spec.problem === 'min_risk_mix') adopt(found.run);
+          // only a run of the scenario as it is now: an older version's path would mislead
+          if (live && found.current && found.run && found.run.spec.problem === 'min_risk_mix')
+            adopt(found.run);
         },
         () => undefined,
       );

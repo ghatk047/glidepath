@@ -2,7 +2,7 @@ import type { TourPlacement } from '@glidepath/ui/overlays/tour';
 import type { ModuleId } from '../../app/modules';
 
 /** Bump to show the Tour button's dot again after the copy changes. */
-export const TOUR_VERSION = '3';
+export const TOUR_VERSION = '4';
 
 export interface TourStepDef {
   /** Narrative id (`06_walkthrough_narrative.md` is keyed by it). */
@@ -306,8 +306,8 @@ export const QUICK_STEPS: readonly TourStepDef[] = [
     placement: 'right',
     title: 'Where the plan stands',
     about:
-      'This is the Balanced plan: a sensible mix of savings ideas. The gauge shows what it nets against the bar.',
-    body: 'It nets {res.net} against {res.bar}. Close, and still short.',
+      'The gauge shows what the plan on screen nets against the bar. The buttons at the top switch between ready-made plans.',
+    body: 'This plan nets {res.net} against a bar of {res.bar}.',
   },
   {
     id: 'q-vps',
@@ -317,7 +317,7 @@ export const QUICK_STEPS: readonly TourStepDef[] = [
     title: 'Every VP owns a share',
     about:
       'The bar splits across the technology VPs who own the spend. Each ring shows how close one VP gets.',
-    body: 'Today every VP is short. Ownership is editable on the VPs screen.',
+    body: 'Who owns which spend is editable on the VPs screen.',
   },
   {
     id: 'q-path',
@@ -327,7 +327,7 @@ export const QUICK_STEPS: readonly TourStepDef[] = [
     title: 'Ask the solver',
     about:
       'The solver searches every lever setting for the least risky mix that reaches the bar. It takes seconds.',
-    body: 'These are its top moves. Show me a path lists all of them.',
+    body: 'Show me a path lists every move it would make, most valuable first.',
   },
   {
     id: 'q-odds',
