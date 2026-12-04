@@ -240,6 +240,23 @@ describe('UI-05 Tenant button (#6)', () => {
     expect(rule('.gp-tenant-btn')).toContain('var(--font-mono)');
   });
 
+  it('tenant button: a brewing or failed badge for another tenant (ONB-07)', () => {
+    const { rerender } = render(
+      <TenantButton code="ZZ" name="Fixture" badge="brewing" badgeLabel="1 brewing" />,
+    );
+    const btn = screen.getByRole('button', { name: 'Fixture, 1 brewing, switch airline' });
+    expect(btn.getAttribute('data-badge')).toBe('brewing');
+    expect(btn.querySelector('.gp-tenant-badge[data-badge="brewing"]')).toBeTruthy();
+    rerender(<TenantButton code="ZZ" name="Fixture" badge="failed" />);
+    expect(screen.getByRole('button', { name: 'Fixture, failed, switch airline' })).toBeTruthy();
+    rerender(<TenantButton code="ZZ" name="Fixture" />);
+    expect(
+      screen
+        .getByRole('button', { name: 'Fixture, switch airline' })
+        .querySelector('.gp-tenant-badge'),
+    ).toBeNull();
+  });
+
   it('tenant button: status is in the accessible name and data-status', () => {
     render(<TenantButton code="UA" name="United" status="switching" />);
     const btn = screen.getByRole('button', { name: 'United, switching, switch airline' });

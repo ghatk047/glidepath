@@ -39,3 +39,25 @@ body {
   text-align: center;
   color: var(--ink-2);
 }
+
+/* `/` with no tenant (ONB-05): the offer to set one up, under the note. */
+.gp-home-cta {
+  margin: var(--space-gap) 0 0;
+  text-align: center;
+}
+
+.gp-home-start {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--accent-ink);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.gp-home-start:focus-visible {
+  outline: 0.125rem solid var(--accent);
+  outline-offset: 0.125rem;
+}

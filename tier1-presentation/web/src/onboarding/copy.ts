@@ -1,0 +1,149 @@
+import type { ClientType } from '@glidepath/api-contract';
+
+/**
+ * Onboarding wording (ONB-06, ONB-07, invite page). UX copy only: the client types are the contract's
+ * `ClientType` enum, every number shown comes from tier 2 or the user. No brand names (rule 9).
+ */
+
+export const CLIENT_TYPE_LABEL: Readonly<Record<ClientType, string>> = {
+  airline: 'Airline',
+  bank: 'Bank',
+  insurer: 'Insurer',
+  retail: 'Retail',
+  manufacturing: 'Manufacturing',
+  healthcare: 'Healthcare',
+  telecom: 'Telecom',
+  public_sector: 'Public sector',
+  other: 'Other',
+};
+
+/** Region chips offered on the footprint step (labels, sent as typed). */
+export const REGION_OPTIONS = [
+  'North America',
+  'Latin America',
+  'Europe',
+  'Middle East & Africa',
+  'Asia Pacific',
+] as const;
+
+/** Sourcing model labels (contract: free one-line label). */
+export const SOURCING_OPTIONS = ['in-house', 'hybrid', 'mostly outsourced'] as const;
+
+export const STEP_IDS = ['client', 'company', 'industry', 'size', 'team', 'review'] as const;
+export type StepId = (typeof STEP_IDS)[number];
+
+export const STEP_LABEL: Readonly<Record<StepId, string>> = {
+  client: 'Client',
+  company: 'Company',
+  industry: 'Industry',
+  size: 'Footprint',
+  team: 'Team',
+  review: 'Review',
+};
+
+export const STEP_QUESTION: Readonly<Record<StepId, string>> = {
+  client: 'What kind of enterprise is this?',
+  company: 'What is the company called?',
+  industry: 'Which industry is it in?',
+  size: 'How big is its IT footprint?',
+  team: 'Who should join you?',
+  review: 'Ready to brew',
+};
+
+export const STEP_HINT: Readonly<Record<StepId, string>> = {
+  client: 'Steers the drafted model and benchmarks.',
+  company: 'We look it up to prefill the rest.',
+  industry: 'Edit it if the guess is off.',
+  size: 'All optional. Blanks get drafted for you.',
+  team: 'Paste a list or add one at a time. Optional.',
+  review: 'Click any answer to change it.',
+};
+
+export const COPY = {
+  wizardLabel: 'Set up a company',
+  railLabel: 'Setup steps',
+  tapeLabel: 'Answers so far',
+  tapeEmpty: 'Your answers gather here.',
+  back: 'Back',
+  next: 'Next',
+  skip: 'Skip',
+  create: 'Create',
+  creating: 'Creating…',
+  enterHint: 'Enter ↵',
+  companyName: 'Company name',
+  industry: 'Industry',
+  detecting: 'Looking it up…',
+  detected: 'Detected',
+  detectedKeywords: 'matched',
+  confidence: 'confidence',
+  edited: 'edited',
+  employees: 'Employees',
+  itSpend: 'Annual IT spend ($M)',
+  regions: 'Regions',
+  cloudShare: 'Cloud share',
+  cloudUnset: 'Not set',
+  clear: 'Clear',
+  sourcing: 'Sourcing model',
+  invites: 'Invite by e-mail',
+  invitePlaceholder: 'name@company.com, …',
+  add: 'Add',
+  remove: (email: string) => `Remove ${email}`,
+  invalidEmail: (value: string) => `${value} is not an e-mail address`,
+  inviteCount: (n: number) => (n === 1 ? '1 invite' : `${n} invites`),
+  noInvites: 'Just me',
+  edit: (what: string) => `Change ${what}`,
+  required: 'Needed to continue',
+  home: 'Glidepath home',
+} as const;
+
+export const SIGN_IN = {
+  title: 'Sign in to continue',
+  hint: 'We e-mail you a one-time link. Your answers are kept.',
+  email: 'Work e-mail',
+  send: 'Send link',
+  sending: 'Sending…',
+  sent: 'Check your mail',
+  sentHint: (email: string) => `Open the link sent to ${email}, then come back here.`,
+  again: 'Use another address',
+  invalid: 'Enter a valid e-mail address',
+  failed: 'The link could not be sent.',
+} as const;
+
+export const BREWING = {
+  label: 'Brewing',
+  title: (name: string) => `Brewing ${name}`,
+  titleFallback: 'Brewing your model',
+  sub: 'Drafting the baseline, org, vendors, drivers and levers.',
+  mail: 'We e-mail you when it is ready. You can close this tab.',
+  elapsed: 'Elapsed',
+  ready: 'Ready',
+  opening: 'Opening the Cockpit…',
+  open: 'Open the Cockpit',
+  failedTitle: 'The setup stopped',
+  failed: 'Failed',
+  failedAt: (step: string) => `At ${step}`,
+  retry: 'Retry',
+  retrying: 'Retrying…',
+  ownerOnly: 'An owner can retry this setup.',
+  steps: 'Steps',
+  stateLabel: { pending: 'waiting', running: 'running', done: 'done', failed: 'failed' },
+  notFound: 'This tenant does not exist, or you are not a member of it.',
+  unreachable: 'Glidepath cannot reach its server. Retrying…',
+} as const;
+
+export const INVITE = {
+  label: 'Invite',
+  title: 'Joining…',
+  joined: (name: string) => `You joined ${name}`,
+  opening: 'Opening it now…',
+  missing: 'This invite link is incomplete. Open the link from the e-mail again.',
+  signIn: 'Sign in with the address the invite was sent to.',
+  errors: {
+    403: 'This invite is for another e-mail address. Sign in with the address it was sent to.',
+    404: 'This invite does not exist. Check the link in the e-mail.',
+    409: 'This invite was already used.',
+    410: 'This invite has expired. Ask an owner to send a new one.',
+  } as Readonly<Record<number, string>>,
+  generic: 'The invite could not be accepted.',
+  home: 'Go to Glidepath',
+} as const;

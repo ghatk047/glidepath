@@ -9,6 +9,8 @@ export const COPY = {
   notStarted: 'Not started',
   newTag: 'New',
   continueSetup: 'Continue setup',
+  lifecycle: { brewing: 'Brewing', failed: 'Setup failed' },
+  lifecycleAction: { brewing: 'Follow progress', failed: 'See why' },
   setUpWithAi: 'Set up with AI',
   addAirline: 'Add an airline',
   addBlurb: 'Describe it. The AI drafts every input with a source, then waits for your review.',

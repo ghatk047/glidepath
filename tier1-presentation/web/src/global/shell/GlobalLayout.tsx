@@ -252,6 +252,17 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
 
   const tenantStatus: TenantStatus =
     tenantRow?.status === 'archived' ? 'unavailable' : tenants.isLoading ? 'switching' : 'ready';
+  // ONB-07: another of the viewer's tenants is brewing (or its setup failed): a badge on the switcher.
+  const others = tenants.data?.tenants.filter((t) => t.slug !== tenant) ?? [];
+  const brewingCount = others.filter((t) => t.lifecycle === 'brewing').length;
+  const failedCount = others.filter((t) => t.lifecycle === 'failed').length;
+  const tenantBadge = brewingCount > 0 ? 'brewing' : failedCount > 0 ? 'failed' : undefined;
+  const tenantBadgeLabel =
+    brewingCount > 0
+      ? `${brewingCount} brewing`
+      : failedCount > 0
+        ? `${failedCount} setup failed`
+        : undefined;
   const onRail = (id: string, e: MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     nav.toModule(id as ModuleId);
@@ -272,6 +283,8 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
           tenantCode={tenant}
           tenantName={tenantRow?.name}
           tenantStatus={tenantStatus}
+          tenantBadge={tenantBadge}
+          tenantBadgeLabel={tenantBadgeLabel}
           onTenant={() => nav.toModule('airlines')}
           onSelect={onRail}
         />

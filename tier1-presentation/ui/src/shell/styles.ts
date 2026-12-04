@@ -52,6 +52,10 @@ export const shellCss = [
   `.gp-tenant-btn { position: relative; box-sizing: border-box; flex: none; width: ${rem(48)}; height: ${rem(48)}; margin-bottom: ${rem(14)}; border-radius: ${v('radius.card')}; border: ${hairline} ${c('glassLine')}; background: ${c('glass2')}; color: ${c('ink')}; box-shadow: ${highlight}; display: grid; place-items: center; font: 600 ${rem(14)}/1 ${mono}; letter-spacing: .04em; cursor: pointer; }`,
   `.gp-tenant-btn:hover { background: ${c('glass3')}; }`,
   `.gp-tenant-btn[data-status="switching"] { opacity: .6; }`,
+  `.gp-tenant-badge { position: absolute; top: ${rem(-3)}; right: ${rem(-3)}; width: ${rem(10)}; height: ${rem(10)}; border-radius: ${v('radius.pill')}; border: ${rem(2)} solid ${c('glass2')}; background: ${c('accent')}; }`,
+  `.gp-tenant-badge[data-badge="brewing"] { animation: gp-tenant-brew ${v('motion.flash')} ${v('motion.ease')} infinite alternate; }`,
+  `.gp-tenant-badge[data-badge="failed"] { background: ${c('warn')}; }`,
+  `@keyframes gp-tenant-brew { from { transform: scale(.8); opacity: .6; } to { transform: scale(1.1); opacity: 1; } }`,
   `.gp-tenant-btn[data-status="unavailable"]::after { content: ""; position: absolute; top: ${rem(5)}; right: ${rem(5)}; width: ${rem(7)}; height: ${rem(7)}; border-radius: ${v('radius.pill')}; background: ${c('warn')}; }`,
   // ---- scenario bar (#2)
   `.gp-seg-wrap { position: relative; display: inline-flex; max-width: 100%; font-family: ${ui}; }`,
@@ -88,5 +92,5 @@ export const shellCss = [
   `  .gp-seg-t, .gp-seg-more-name { ${clip} }`,
   `  .gp-menu button { min-height: ${TOUCH_TARGET}; }`,
   `}`,
-  `@media (prefers-reduced-motion: reduce) {\n  .gp-rail-item, .gp-seg button { transition: none; }\n}`,
+  `@media (prefers-reduced-motion: reduce) {\n  .gp-rail-item, .gp-seg button { transition: none; }\n  .gp-tenant-badge { animation: none; }\n}`,
 ].join('\n');

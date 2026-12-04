@@ -5,6 +5,6 @@ export {
   type ScenarioOption,
   type ScenarioMenuItem,
 } from './ScenarioBar';
-export { TenantButton, type TenantButtonProps, type TenantStatus } from './TenantButton';
+export { TenantButton, type TenantBadge, type TenantButtonProps, type TenantStatus } from './TenantButton';
 export { ShellStyles } from './ShellStyles';
 export { shellCss, rem, TOUCH_TARGET } from './styles';

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
+  Link,
   Outlet,
   createRootRouteWithContext,
   createRoute,
@@ -8,11 +9,16 @@ import {
   redirect,
   type RouterHistory,
 } from '@tanstack/react-router';
-import { ScenarioId, TenantSlug, type ApiClient } from '@glidepath/api-contract';
+import { ScenarioId, TenantSlug, type ApiClient, type MeResponse } from '@glidepath/api-contract';
 import { Tooltip } from '@glidepath/ui/overlays/drawer';
 import { DataProvider, createDataClient, createServerState, type ServerState } from '../data';
 import { GlobalOverlays, overlayController } from '../global/overlays';
 import { GlobalLayout } from '../global/shell';
+import { createSignInService, isSignedOut, type SignInService } from '../onboarding/auth';
+import { isTenantBrewing, openingScenario } from '../onboarding/resolve';
+import { pendingInviteToken } from '../onboarding/storage';
+import { hasPendingDraft } from '../onboarding/store';
+import { BrewingWatch } from '../onboarding/watch';
 import { createSessionClient, type SessionClient } from '../session';
 import { MODULE_IDS, isModuleId, loadModule, type ModuleId } from './modules';
 import { parseViewSearch } from './search';
@@ -22,6 +28,12 @@ import { viewStore } from './view-store';
  * Routes (07 §1, IA §1): `/:tenant/:scenario/:module` with `?lever ?group ?key ?node`.
  * Tenant, scenario and module live only in the URL, so a link is a shareable view.
  */
+
+/** The screens outside a tenant (ONB-05/06/07), each its own chunk like the modules. */
+const LazyLanding = lazy(() => import('../landing'));
+const LazyWizard = lazy(() => import('../onboarding/Wizard'));
+const LazyBrewing = lazy(() => import('../onboarding/Brewing'));
+const LazyInvite = lazy(() => import('../onboarding/Invite'));
 
 const lazyModules = Object.fromEntries(
   MODULE_IDS.map((id) => [id, lazy(() => loadModule(id))]),
@@ -35,13 +47,21 @@ export interface AppServices {
   client: ApiClient;
   serverState: ServerState;
   createSession(tenant: string, scenario: string): SessionClient;
+  /** Sign-in by e-mail link (not in the contract yet; see onboarding/auth.ts). Default: same-origin fetch. */
+  signIn?: SignInService;
+  /** UI timings of the onboarding screens (tests shorten them); defaults are the screens' own. */
+  timing?: { brewPollMs?: number; detectDelayMs?: number };
 }
 
 export const defaultAppServices = (): AppServices => ({
   client: createDataClient(),
   serverState: createServerState(),
   createSession: (tenant, scenario) => createSessionClient({ tenant, scenario }),
+  signIn: createSignInService(),
 });
+
+const fallbackSignIn = createSignInService();
+const signInOf = (services: AppServices): SignInService => services.signIn ?? fallbackSignIn;
 
 interface RouterContext {
   services: AppServices;
@@ -89,23 +109,74 @@ function ModuleScreen() {
   const session = useTenantSession(services.createSession, tenant, scenario);
   const Screen = lazyModules[module];
   const loading = <div className="gp-module-loading" aria-busy="true" />;
-  if (!session) return loading;
+  // ONB-07: a tenant that is still brewing (or failed) shows its brewing screen instead.
+  const watch = <BrewingWatch tenant={tenant} />;
+  if (!session)
+    return (
+      <>
+        {watch}
+        {loading}
+      </>
+    );
   const tenantSlug = TenantSlug.parse(tenant);
   const scenarioId = ScenarioId.parse(scenario);
   return (
-    <GlobalLayout
-      tenant={tenantSlug}
-      scenarioId={scenarioId}
-      module={module}
-      session={session}
-      onTrace={overlayController.openTrace}
-    >
-      <Suspense fallback={loading}>
-        <Screen />
-      </Suspense>
-      {/* ⌘K palette, edit popover and trace drawer: inside the layout for its providers. */}
-      <GlobalOverlays tenant={tenantSlug} scenarioId={scenarioId} />
-    </GlobalLayout>
+    <>
+      {watch}
+      <GlobalLayout
+        tenant={tenantSlug}
+        scenarioId={scenarioId}
+        module={module}
+        session={session}
+        onTrace={overlayController.openTrace}
+      >
+        <Suspense fallback={loading}>
+          <Screen />
+        </Suspense>
+        {/* ⌘K palette, edit popover and trace drawer: inside the layout for its providers. */}
+        <GlobalOverlays tenant={tenantSlug} scenarioId={scenarioId} />
+      </GlobalLayout>
+    </>
+  );
+}
+
+const publicLoading = <div className="gp-module-loading" aria-busy="true" />;
+
+function WelcomeScreen() {
+  const { services } = rootRoute.useRouteContext();
+  return (
+    <Suspense fallback={publicLoading}>
+      <LazyLanding signIn={signInOf(services)} />
+    </Suspense>
+  );
+}
+
+function StartScreen() {
+  const { services } = rootRoute.useRouteContext();
+  return (
+    <Suspense fallback={publicLoading}>
+      <LazyWizard signIn={signInOf(services)} detectDelayMs={services.timing?.detectDelayMs} />
+    </Suspense>
+  );
+}
+
+function BrewingScreen() {
+  const { services } = rootRoute.useRouteContext();
+  const { tenant } = brewingRoute.useParams();
+  return (
+    <Suspense fallback={publicLoading}>
+      <LazyBrewing key={tenant} tenant={tenant} pollMs={services.timing?.brewPollMs} />
+    </Suspense>
+  );
+}
+
+function InviteScreen() {
+  const { services } = rootRoute.useRouteContext();
+  const { token } = inviteRoute.useSearch();
+  return (
+    <Suspense fallback={publicLoading}>
+      <LazyInvite token={token} signIn={signInOf(services)} />
+    </Suspense>
   );
 }
 
@@ -127,7 +198,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 type HomeState = 'no-tenant' | 'no-scenario' | 'unreachable';
 
 const HOME_TEXT: Record<HomeState, string> = {
-  'no-tenant': 'Your account has no airline yet. Ask an owner to add you.',
+  'no-tenant': 'No company is set up on your account yet.',
   'no-scenario': 'This airline has no scenario yet.',
   unreachable: 'Glidepath cannot reach its server. Reload to try again.',
 };
@@ -135,10 +206,28 @@ const HOME_TEXT: Record<HomeState, string> = {
 function Home() {
   const state = indexRoute.useLoaderData();
   return (
-    <p role="alert" className="gp-home-note">
-      {HOME_TEXT[state]}
-    </p>
+    <>
+      <p role="alert" className="gp-home-note">
+        {HOME_TEXT[state]}
+      </p>
+      {/* ONB-05: a signed-in viewer with no tenant is offered the setup wizard. */}
+      {state === 'no-tenant' ? (
+        <p className="gp-home-cta">
+          <Link to="/start" className="gp-home-start" data-home-start="">
+            Set up a company
+          </Link>
+        </p>
+      ) : null}
+    </>
   );
+}
+
+/** A sign-in link lands on `/`: resume the invite or the wizard draft that was waiting for it. */
+function resumeTarget() {
+  const token = pendingInviteToken();
+  if (token) return redirect({ to: '/invite', search: { token }, replace: true });
+  if (hasPendingDraft()) return redirect({ to: '/start', replace: true });
+  return null;
 }
 
 const indexRoute = createRoute({
@@ -146,17 +235,36 @@ const indexRoute = createRoute({
   path: '/',
   loader: async ({ context }): Promise<HomeState> => {
     const { client } = context.services;
-    let target: { tenant: string; scenario: string } | HomeState;
+    let me: MeResponse;
     try {
-      const me = await client.me();
-      const tenant = me.memberships[0]?.tenantSlug;
-      if (!tenant) return 'no-tenant';
-      const list = await client.scenarios({ params: { tenant } });
-      const scenario = list.defaultScenarioId ?? list.scenarios.find((s) => !s.archived)?.id;
-      target = scenario ? { tenant, scenario } : 'no-scenario';
-    } catch {
-      target = 'unreachable';
+      me = await client.me();
+    } catch (e) {
+      // ONB-05: signed out, `/` is the landing (or the invite / draft a sign-in link resumes).
+      if (isSignedOut(e)) throw resumeTarget() ?? redirect({ to: '/welcome', replace: true });
+      return 'unreachable';
     }
+    const resume = resumeTarget();
+    if (resume) throw resume;
+    if (me.memberships.length === 0) return 'no-tenant';
+    // The first tenant that opens; a brewing one is skipped (ONB-07) and shown only when none opens.
+    let brewing: string | null = null;
+    let target: { tenant: string; scenario: string } | HomeState | null = null;
+    for (const { tenantSlug: tenant } of me.memberships) {
+      try {
+        const scenario = await openingScenario(client, tenant);
+        target = scenario ? { tenant, scenario } : 'no-scenario';
+      } catch (e) {
+        if (isTenantBrewing(e)) {
+          brewing ??= tenant;
+          continue;
+        }
+        target = 'unreachable';
+      }
+      break;
+    }
+    if (target === null && brewing !== null)
+      throw redirect({ to: '/$tenant/brewing', params: { tenant: brewing }, replace: true });
+    target ??= 'unreachable';
     if (typeof target === 'string') return target;
     throw redirect({
       to: '/$tenant/$scenario/$module',
@@ -198,8 +306,44 @@ const moduleRoute = createRoute({
   component: ModuleScreen,
 });
 
+/** ONB-05: the public landing. */
+const welcomeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'welcome',
+  component: WelcomeScreen,
+});
+
+/** ONB-06: the setup wizard (signed out until Create). */
+const startRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'start',
+  component: StartScreen,
+});
+
+/** The invite mail's link: `/invite?token=…` (its own search: the root keeps only the view params). */
+const inviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'invite',
+  validateSearch: (search: Record<string, unknown>): { token?: string } => {
+    const token = search['token'];
+    return typeof token === 'string' && token !== '' ? { token } : {};
+  },
+  component: InviteScreen,
+});
+
+/** ONB-07: a tenant whose model data is being brewed. A static segment, so it outranks `$tenant/$scenario`. */
+const brewingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '$tenant/brewing',
+  component: BrewingScreen,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  welcomeRoute,
+  startRoute,
+  inviteRoute,
+  brewingRoute,
   scenarioRoute.addChildren([scenarioIndexRoute, moduleRoute]),
 ]);
 

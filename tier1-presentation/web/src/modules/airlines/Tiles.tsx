@@ -1,5 +1,7 @@
 import { DimKey, type ReconfigJob, type Tenant, type TenantParity } from '@glidepath/api-contract';
+import { Link } from '@tanstack/react-router';
 import { GlassPanel, GridCell } from '@glidepath/ui/glass';
+import { notReady } from '../../onboarding/resolve';
 import { useMembers, useScenarios } from '../../data';
 import { draftTile, tileOf, type TileModel } from './model';
 import { COPY, cyLabel } from './copy';
@@ -51,9 +53,12 @@ function Tile({
   parity: TenantParity | undefined;
   onSetUp: TilesProps['onSetUp'];
 }) {
+  // ONB-07: a tenant whose model data is still brewing (or failed) links to its brewing screen.
+  const brew = notReady(tenant);
   const onboarding = tile.kind === 'draft' ? (job?.onboarding ?? null) : null;
-  const tag =
-    tile.kind === 'live'
+  const tag = brew
+    ? COPY.lifecycle[brew]
+    : tile.kind === 'live'
       ? COPY.live
       : onboarding
         ? `${onboarding.done} of ${onboarding.total}`
@@ -77,7 +82,11 @@ function Tile({
           <span className="gp-airlines-mono" data-monogram="">
             {tile.monogram}
           </span>
-          <span className="gp-chip gp-airlines-tag" data-kind={tile.kind}>
+          <span
+            className="gp-chip gp-airlines-tag"
+            data-kind={tile.kind}
+            data-lifecycle={brew ?? undefined}
+          >
             {tag}
           </span>
         </div>
@@ -95,7 +104,16 @@ function Tile({
             value={onboarding.done}
           />
         ) : null}
-        {tile.kind !== 'live' ? (
+        {brew && tile.slug ? (
+          <Link
+            to="/$tenant/brewing"
+            params={{ tenant: tile.slug }}
+            className="gp-airlines-action"
+            data-brewing-link={tile.slug}
+          >
+            {COPY.lifecycleAction[brew]}
+          </Link>
+        ) : tile.kind !== 'live' ? (
           <button
             type="button"
             className="gp-airlines-action"
