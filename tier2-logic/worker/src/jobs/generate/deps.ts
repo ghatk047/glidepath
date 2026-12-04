@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { createTransport } from 'nodemailer';
+
+/** A dead mail server must not hold the job open for nodemailer's default minutes. */
+const SMTP_TIMEOUT_MS = 10_000;
 import {
   AiNotConfiguredError,
   type AuditSink,
@@ -94,7 +98,31 @@ const logLine = (msg: string, fields: Record<string, unknown> = {}): void => {
  * has no SMTP client, so for `smtp` (the default) no mailer is configured here and the job sends nothing.
  */
 export function mailerFromEnv(env: Readonly<Record<string, string | undefined>>, log = logLine): TenantReadyMailer | null {
-  const provider = (env.MAIL_PROVIDER ?? '').trim();
+  const provider = (env.MAIL_PROVIDER ?? '').trim() || 'smtp';
+  if (provider === 'smtp') {
+    const smtpUrl = (env.SMTP_URL ?? '').trim();
+    if (!smtpUrl) return null;
+    const base = (env.PUBLIC_BASE_URL ?? '').trim();
+    const host = base ? new URL(base).hostname : 'localhost';
+    const transport = createTransport({
+      url: smtpUrl,
+      connectionTimeout: SMTP_TIMEOUT_MS,
+      greetingTimeout: SMTP_TIMEOUT_MS,
+      socketTimeout: SMTP_TIMEOUT_MS,
+      disableFileAccess: true,
+      disableUrlAccess: true,
+    });
+    return {
+      sendTenantReady: async (mail) => {
+        await transport.sendMail({
+          from: `Glidepath <no-reply@${host}>`,
+          to: mail.to,
+          subject: `${mail.tenantName} is ready on Glidepath`,
+          text: [`${mail.tenantName} is ready.`, '', 'Open it here:', mail.link, ''].join('\n'),
+        });
+      },
+    };
+  }
   if (provider !== 'log') return null;
   return {
     sendTenantReady: (mail) => {

@@ -24,6 +24,7 @@
     "@glidepath/excel": "workspace:*",
     "@glidepath/solvers": "workspace:*",
     "@glidepath/spec": "workspace:*",
+    "nodemailer": "10.3.1",
     "pg-boss": "12.39.0"
   },
   "devDependencies": {

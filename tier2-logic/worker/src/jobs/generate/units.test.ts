@@ -62,14 +62,15 @@ describe('ONB-02 tenant.generate wiring', () => {
     expect(() => stepDelayMs({ GENERATE_STEP_DELAY_MS: '1.5s' })).toThrow(/whole number/);
   });
 
-  it('the log mail provider logs template, recipient and subject, never the link; smtp has no mailer in the worker', async () => {
+  it('the log mail provider logs template, recipient and subject, never the link; smtp sends when SMTP_URL is set', async () => {
     const lines: Record<string, unknown>[] = [];
     const mailer = mailerFromEnv({ MAIL_PROVIDER: 'log' }, (msg, fields) => void lines.push({ msg, ...fields }));
     await mailer!.sendTenantReady({ to: 'owner@example.com', tenantName: 'Example Energy', link: 'https://x.example/t/ee?secret' });
     expect(lines).toEqual([{ msg: 'mail (log provider)', template: 'tenant-ready', to: 'owner@example.com', subject: 'Example Energy is ready on Glidepath' }]);
     expect(JSON.stringify(lines)).not.toContain('secret');
     expect(mailerFromEnv({})).toBeNull();
-    expect(mailerFromEnv({ MAIL_PROVIDER: 'smtp', SMTP_URL: 'smtp://mail:1025' })).toBeNull();
+    expect(mailerFromEnv({ MAIL_PROVIDER: 'smtp', SMTP_URL: 'smtp://mail:1025' })).not.toBeNull();
+    expect(mailerFromEnv({ MAIL_PROVIDER: 'memory' })).toBeNull();
   });
 
   it('failure reasons are one line, bounded and scrubbed of every provider key', () => {
