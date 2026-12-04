@@ -144,6 +144,8 @@ export interface LeakStack {
   base: string;
   /** Sign-in links the server sent, oldest first. */
   links: string[];
+  /** Invite links the server sent (ONB-03), oldest first. */
+  inviteLinks: string[];
   solverJobs: { queue: string; payload: QueuePayload }[];
   /** Resolves when every started import preview has ended. */
   settled(): Promise<void>;
@@ -173,7 +175,8 @@ export async function openLeakStack(): Promise<LeakStack> {
     const jobs = inProcessQueue(app);
     handles.push({ close: () => jobs.settled() });
     const links: string[] = [];
-    const mailer: Mailer = { sendMagicLink: async (m) => void links.push(m.link), sendInvite: async () => undefined, sendTenantReady: async () => undefined, close: () => undefined };
+    const inviteLinks: string[] = [];
+    const mailer: Mailer = { sendMagicLink: async (m) => void links.push(m.link), sendInvite: async (m) => void inviteLinks.push(m.link), sendTenantReady: async () => undefined, close: () => undefined };
     const server = await startServer(
       // The server is silent; `LEAK_LOG_LEVEL=error` (or `debug`) prints its own log while a failure is looked into.
       { DATABASE_URL: appUrl, AUTH_SECRET, PUBLIC_BASE_URL, PORT: '0', LOG_LEVEL: process.env.LEAK_LOG_LEVEL ?? 'silent', JOB_RELAY_POLL_MS: '50' },
@@ -187,6 +190,7 @@ export async function openLeakStack(): Promise<LeakStack> {
       server,
       base: `http://127.0.0.1:${server.port}`,
       links,
+      inviteLinks,
       solverJobs: jobs.solverJobs,
       settled: jobs.settled,
       close,

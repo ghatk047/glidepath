@@ -28,6 +28,11 @@ export const DEFAULT_PORT = 8080;
 export const DEFAULT_SESSION_IDLE_MIN = 30;
 export const DEFAULT_AI_MAX_TOKENS_PER_JOB = 200_000;
 export const DEFAULT_AUTH_LINK_TTL_MIN = 15;
+/** Days a tenant invite stays valid (ONB-03). */
+export const DEFAULT_INVITE_TTL_DAYS = 7;
+export const MAX_INVITE_TTL_DAYS = 90;
+/** Minutes a brewing tenant may go without a lifecycle write before its owner may retry the brew (a killed worker). */
+export const DEFAULT_GENERATE_STALE_MIN = 45;
 /** A sign-in link is a bearer credential in a mailbox: never valid for more than a day. */
 export const MAX_AUTH_LINK_TTL_MIN = 24 * 60;
 
@@ -110,6 +115,12 @@ export const ConfigSchema = z.object({
   AUTH_LINK_TTL_MIN: intFromEnv('AUTH_LINK_TTL_MIN', DEFAULT_AUTH_LINK_TTL_MIN).pipe(
     z.number().max(MAX_AUTH_LINK_TTL_MIN, `AUTH_LINK_TTL_MIN must be at most ${MAX_AUTH_LINK_TTL_MIN}`),
   ),
+  /** Days an invite to a tenant stays valid (ONB-03). */
+  INVITE_TTL_DAYS: intFromEnv('INVITE_TTL_DAYS', DEFAULT_INVITE_TTL_DAYS).pipe(
+    z.number().max(MAX_INVITE_TTL_DAYS, `INVITE_TTL_DAYS must be at most ${MAX_INVITE_TTL_DAYS}`),
+  ),
+  /** Minutes without progress after which a `brewing` tenant counts as stalled and its owner may retry the brew. */
+  GENERATE_STALE_MIN: intFromEnv('GENERATE_STALE_MIN', DEFAULT_GENERATE_STALE_MIN),
   /**
    * Cloudflare Access team domain (`<team>.cloudflareaccess.com`): the JWT issuer, and where its signing keys are
    * (`https://<team>/cdn-cgi/access/certs`). Normalised to `https://<host>`. Unset: no Access sign-in.

@@ -1,0 +1,60 @@
+{
+  "$comment": "ONB-03: the keyword table POST /api/onboarding/detect falls back to when no LLM is configured. A company name matches an entry when it contains one of its keywords as a whole word or phrase (case-insensitive); the entry with the most matches wins, ties go to the higher confidence, then to the entry listed first. `confidence` is tier 2's confidence in the industry when the name matches. `default` answers when nothing matches. Every `clientType` is a contract ClientType.",
+  "default": {"clientType": "other", "industry": "Other", "confidence": 0},
+  "industries": [
+    {
+      "clientType": "airline",
+      "industry": "Passenger airline",
+      "confidence": 0.9,
+      "keywords": ["airline", "airlines", "airways", "air lines", "air", "aviation", "jet", "flight", "flights", "aero", "aerolineas", "fluggesellschaft"]
+    },
+    {
+      "clientType": "bank",
+      "industry": "Retail banking",
+      "confidence": 0.9,
+      "keywords": ["bank", "banco", "banque", "bancorp", "banking", "savings", "credit union", "financial group"]
+    },
+    {
+      "clientType": "insurer",
+      "industry": "Insurance",
+      "confidence": 0.9,
+      "keywords": ["insurance", "insurer", "assurance", "assurances", "reinsurance", "mutual", "underwriters", "versicherung"]
+    },
+    {
+      "clientType": "retail",
+      "industry": "Retail",
+      "confidence": 0.8,
+      "keywords": ["retail", "stores", "store", "supermarket", "supermarkets", "mart", "outlet", "outlets", "shop", "shops", "grocery", "fashion"]
+    },
+    {
+      "clientType": "manufacturing",
+      "industry": "Manufacturing",
+      "confidence": 0.75,
+      "keywords": ["manufacturing", "industries", "industrial", "motors", "steel", "chemicals", "machinery", "automotive", "foods", "materials"]
+    },
+    {
+      "clientType": "healthcare",
+      "industry": "Healthcare",
+      "confidence": 0.85,
+      "keywords": ["health", "healthcare", "hospital", "hospitals", "pharma", "pharmaceutical", "pharmaceuticals", "medical", "clinic", "clinics", "biotech", "therapeutics"]
+    },
+    {
+      "clientType": "telecom",
+      "industry": "Telecommunications",
+      "confidence": 0.85,
+      "keywords": ["telecom", "telecommunications", "wireless", "broadband", "cable", "communications", "telekom", "telefonica"]
+    },
+    {
+      "clientType": "public_sector",
+      "industry": "Public sector",
+      "confidence": 0.8,
+      "keywords": ["ministry", "department of", "city of", "county", "state of", "government", "municipal", "council", "university", "federal"]
+    },
+    {
+      "clientType": "other",
+      "industry": "Other",
+      "confidence": 0,
+      "keywords": []
+    }
+  ]
+}

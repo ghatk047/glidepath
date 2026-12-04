@@ -355,6 +355,30 @@ export async function createTenant(tx: UserTx, input: NewTenant): Promise<Tenant
   };
 }
 
+/** A tenant's lifecycle, client type and industry as `/api/tenants` and the tenant guard need them (not on `TenantRow`). */
+export interface TenantLifecycleInfo {
+  readonly lifecycle: TenantLifecycle;
+  readonly clientType: string | null;
+  readonly industry: string | null;
+}
+
+/**
+ * Lifecycle, client type and industry of the tenants the user of `withUser` belongs to, by tenant id (or just the one
+ * with `slug`). Runs before a tenant is chosen, like `listMyMemberships` (RLS own_memberships, own_tenants).
+ */
+export async function listMyTenantLifecycles(tx: UserTx, slug?: string): Promise<Map<string, TenantLifecycleInfo>> {
+  const { userId } = userScope(tx, 'listMyTenantLifecycles');
+  const out = new Map<string, TenantLifecycleInfo>();
+  if (!isUuid(userId)) return out;
+  const rows = await tx
+    .select({ id: tenant.id, lifecycle: tenant.lifecycle, clientType: tenant.client_type, industry: tenant.industry })
+    .from(tenant_membership)
+    .innerJoin(tenant, eq(tenant.id, tenant_membership.tenant_id))
+    .where(and(eq(tenant_membership.user_id, userId), slug === undefined ? undefined : eq(tenant.slug, slug)));
+  for (const r of rows) out.set(r.id, { lifecycle: r.lifecycle as TenantLifecycle, clientType: r.clientType, industry: r.industry });
+  return out;
+}
+
 /** The current tenant's lifecycle and step progress, or null (no such tenant visible). */
 export async function getTenantLifecycle(tx: TenantTx): Promise<TenantLifecycleRecord | null> {
   const { tenantId } = tenantScope(tx, 'getTenantLifecycle');

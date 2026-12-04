@@ -50,6 +50,7 @@ export {
   createTenant,
   getTenantLifecycle,
   listInvites,
+  listMyTenantLifecycles,
   setTenantLifecycle,
 } from './tenancy';
 export type {
@@ -62,6 +63,7 @@ export type {
   TenancyErrorReason,
   TenantLifecycle,
   TenantLifecycleError,
+  TenantLifecycleInfo,
   TenantLifecycleRecord,
   TenantLifecycleUpdate,
   TenantStepPlan,

@@ -4,6 +4,7 @@ import { fictitiousUsers, insertFictitiousUsers, withTestDatabase } from '@glide
 import type { TestDatabase } from '@glidepath/testkit';
 import type { Hono } from 'hono';
 import { createApp } from '../../app/app';
+import type { AppDeps } from '../../app/app';
 import { loadConfig } from '../../app/config';
 import type { AppEnv } from '../../app/tenant';
 import { AUTH_SECRET, captureLogger } from '../../app/testing/fixtures';
@@ -125,6 +126,8 @@ export interface HarnessOptions {
   accessCertsUrl?: string;
   /** Extra rows, written as the owner role after the fixture (FORCE RLS: set app.tenant_id yourself). */
   seed?: (db: TestDatabase) => Promise<void>;
+  /** More `createApp` dependencies (e.g. `onboarding`, ONB-03). */
+  app?: Partial<AppDeps>;
   /** Extra routes, mounted before the first request (Hono builds its router then). */
   routes?: (app: Hono<AppEnv>) => void;
 }
@@ -195,7 +198,7 @@ export async function startAuthHarness(opts: HarnessOptions = {}): Promise<AuthH
     ...(opts.accessCertsUrl ? { accessCertsUrl: opts.accessCertsUrl } : {}),
   });
   const { logger, lines } = captureLogger([AUTH_SECRET, appRoleUrl(test)]);
-  const app = createApp({ logger, db, auth });
+  const app = createApp({ logger, db, auth, ...opts.app });
   opts.routes?.(app);
   const origin = publicBaseUrl ? new URL(publicBaseUrl).origin : 'http://localhost';
   const sessionName = sessionCookieName(auth.settings);

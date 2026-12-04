@@ -286,6 +286,9 @@ importers:
 
   tier2-logic/server:
     dependencies:
+      '@glidepath/ai':
+        specifier: workspace:*
+        version: link:../ai
       '@glidepath/api-contract':
         specifier: workspace:*
         version: link:../../contract/api-contract

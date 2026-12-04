@@ -81,6 +81,10 @@ const A = {
   passkey: null as { authenticator: VirtualAuthenticator; options: PublicKeyCredentialCreationOptionsJSON } | null,
   passkeyBrowser: null as Browser | null,
   loginOptions: null as PublicKeyCredentialRequestOptionsJSON | null,
+  /** The tenant tenant A's owner created through `POST /api/onboarding` (brewing). */
+  onboarded: '',
+  /** The token of the invite tenant A's owner sent to an address of nobody who is signed in here. */
+  inviteToken: '',
 };
 
 const at = (slug: string, path: string): string => `/api/t/${slug}${path}`;
@@ -626,6 +630,63 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
       await p.refused(`apply of tenant ${t}'s job`, 'ana', 'POST', `/api/ai/reconfig/${other[t].aiJob}/apply`, body, [other[t].aiJob]);
       if (t === 'B') await p.refused("apply of tenant B's job, by a member of A and the copy", 'max', 'POST', `/api/ai/reconfig/${other.B.aiJob}/apply`, body, [other.B.aiJob]);
     }
+  },
+
+  // ----- onboarding, status and invites (ONB-03). Last, so `GET /api/me` and `/api/tenants` above still see only tenant A.
+  'POST /api/onboarding/detect': async (p) => {
+    const r = await p.own('detect', 'ana', 'POST', '/api/onboarding/detect', json({ companyName: 'Leak Probe Air Lines' }));
+    expect(r.json).toMatchObject({ clientType: 'airline', source: 'keywords' });
+  },
+  'POST /api/onboarding': async (p) => {
+    const wizard = (over: Record<string, unknown>) =>
+      json({ clientType: 'airline', companyName: 'Leak Probe Airways', industry: 'Passenger airline', answers: { employees: 1000 }, invites: [], ...over });
+    const r = await p.own('create a tenant', 'ana', 'POST', '/api/onboarding', wizard({ invites: ['leak-probe-invitee@example.test'] }), [201]);
+    const made = r.json as { tenant: { slug: string; lifecycle: string }; status: { status: string } };
+    expect(made.tenant.lifecycle).toBe('brewing');
+    A.onboarded = made.tenant.slug;
+    expect(stack.solverJobs.some((j) => j.queue === 'tenant.generate')).toBe(true);
+    expect(stack.inviteLinks.at(-1)).toContain('/invite?token=');
+    // the new tenant is its creator's alone: brewing, so every route but status, retry and invites is 409
+    await p.call('a tenant route of the brewing tenant', 'ana', 'GET', at(A.onboarded, '/members'), undefined, { expect: [409] });
+    await p.call('its status', 'ana', 'GET', at(A.onboarded, '/status'), undefined, { expect: [200] });
+    await p.call('its status, by a member of the copy', 'max', 'GET', at(A.onboarded, '/status'), undefined, { expect: [404] });
+    // a wanted address that another tenant holds is a plain 409 that names nothing of that tenant
+    for (const t of OTHERS) await p.call(`create with the address of tenant ${t}`, 'ana', 'POST', '/api/onboarding', wizard({ slug: SLUG[t] }), { expect: [409], echoes: new Set([SLUG[t]]) });
+  },
+  'GET /api/t/:tenant/status': async (p) => {
+    const r = await p.own('status', 'ana', 'GET', own('/status'));
+    expect((r.json as { tenant: string; status: string }).tenant).toBe(SLUG.A);
+    await p.foreign('status', 'GET', (s) => at(s, '/status'));
+  },
+  'POST /api/t/:tenant/status/retry': async (p) => {
+    // Tenant A is ready: the 409 is the answer that proves its own lifecycle was read, and nothing is started.
+    const before = stack.solverJobs.length;
+    await p.own('retry of a ready tenant', 'ana', 'POST', own('/status/retry'), json({}), [409]);
+    expect(stack.solverJobs.length).toBe(before);
+    await p.foreign('retry', 'POST', (s) => at(s, '/status/retry'), json({}));
+  },
+  'GET /api/t/:tenant/invites': async (p) => {
+    const r = await p.own('invites', 'ana', 'GET', own('/invites'));
+    const emails = (r.json as { invites: { email: string }[] }).invites.map((i) => i.email);
+    expect(emails).toContain(`${SLUG.A}-only-invitee@example.test`);
+    expect(emails.filter((e) => !e.startsWith(`${SLUG.A}-only`) && !e.startsWith('leak-'))).toEqual([]);
+    await p.foreign('invites', 'GET', (s) => at(s, '/invites'));
+  },
+  'POST /api/t/:tenant/invites': async (p) => {
+    const body = json({ emails: ['leak-newcomer@example.test'], role: 'viewer' });
+    const before = stack.inviteLinks.length;
+    const r = await p.own('invite', 'ana', 'POST', own('/invites'), body, [201]);
+    expect((r.json as { invites: { email: string }[] }).invites.map((i) => i.email)).toContain('leak-newcomer@example.test');
+    expect(stack.inviteLinks.length).toBe(before + 1);
+    A.inviteToken = new URL(stack.inviteLinks.at(-1)!).searchParams.get('token') ?? '';
+    await p.call('invite by a member who is no owner', 'max', 'POST', own('/invites'), json({ emails: ['leak-other@example.test'] }), { expect: [403] });
+    await p.foreign('invite', 'POST', (s) => at(s, '/invites'), body);
+  },
+  'POST /api/invites/accept': async (p) => {
+    // The token of an invite for another address: refused, and the invite stays unused (the oracle's digests of B and C stay put).
+    await p.own('accept an invite for another address', 'ana', 'POST', '/api/invites/accept', json({ token: A.inviteToken }), [403]);
+    await p.own('accept an unknown token', 'ana', 'POST', '/api/invites/accept', json({ token: 'x'.repeat(43) }), [404]);
+    await p.call('accept without a session', new Browser(null), 'POST', '/api/invites/accept', json({ token: A.inviteToken }), { expect: [401] });
   },
 };
 

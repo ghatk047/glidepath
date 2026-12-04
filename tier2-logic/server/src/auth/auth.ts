@@ -17,6 +17,8 @@ import type { AuthSettings } from './settings';
 /** Everything the app mounts for sign-in, sessions, CSRF and memberships (API-02). */
 export interface Auth {
   readonly settings: AuthSettings;
+  /** The outgoing mailer (MAIL_PROVIDER, SMTP_URL, or the injected one); null when none is configured. The invites use it too. */
+  readonly mailer: Mailer | null;
   /**
    * `POST /api/auth/magic-link`, `GET /api/auth/callback`, `POST /api/auth/logout`, `GET /api/me`,
    * `GET /api/tenants`, and `POST /api/auth/passkey/{register,login}/{options,verify}` (API-03).
@@ -56,6 +58,7 @@ export function createAuth(deps: CreateAuthDeps): Auth {
     : null;
   return {
     settings: deps.settings,
+    mailer: deps.mailer,
     routes: authRoutes(core, deps.db),
     guard: core.guard,
     access,
