@@ -12,8 +12,18 @@ export {
   tenantWriteGuard,
 } from './guard';
 export { dbMemberships, loadMe, loadTenants } from './memberships';
-export { smtpMailer, senderFor, magicLinkMessage } from './mailer';
-export type { Mailer, MagicLinkMail } from './mailer';
+export {
+  smtpMailer,
+  logMailer,
+  memoryMailer,
+  createMailer,
+  senderFor,
+  magicLinkMessage,
+  inviteMessage,
+  tenantReadyMessage,
+  MAIL_PROVIDERS,
+} from './mailer';
+export type { Mailer, MagicLinkMail, InviteMail, TenantReadyMail, MailProvider, MailMessage, OutboxMessage } from './mailer';
 export {
   MagicLinkRequest,
   MagicLinkAccepted,

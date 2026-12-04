@@ -1,5 +1,6 @@
 import { MembershipRole } from '@glidepath/api-contract';
 import { z } from 'zod';
+import { MAIL_PROVIDERS } from '../auth/mailer';
 import { DEFAULT_IMPORT_MAX_BYTES } from '../routes/excel/limits';
 
 /**
@@ -76,6 +77,11 @@ export const ConfigSchema = z.object({
   PUBLIC_BASE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url('PUBLIC_BASE_URL must be a URL').optional()),
   SESSION_IDLE_MIN: intFromEnv('SESSION_IDLE_MIN', DEFAULT_SESSION_IDLE_MIN),
   AI_MAX_TOKENS_PER_JOB: intFromEnv('AI_MAX_TOKENS_PER_JOB', DEFAULT_AI_MAX_TOKENS_PER_JOB),
+  /** Mail provider: `smtp` (SMTP_URL, default), `log` (subject and recipient to the log) or `memory` (tests). */
+  MAIL_PROVIDER: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.enum(MAIL_PROVIDERS, { error: `MAIL_PROVIDER must be one of ${MAIL_PROVIDERS.join(', ')}` }).default('smtp'),
+  ),
   /** Outgoing mail for magic links (`smtp://mail:1025` is mailpit). Unset: sign-in links cannot be sent (503). */
   SMTP_URL: z.preprocess(
     (v) => (v === '' ? undefined : v),

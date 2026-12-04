@@ -173,7 +173,7 @@ export async function openLeakStack(): Promise<LeakStack> {
     const jobs = inProcessQueue(app);
     handles.push({ close: () => jobs.settled() });
     const links: string[] = [];
-    const mailer: Mailer = { sendMagicLink: async (m) => void links.push(m.link), close: () => undefined };
+    const mailer: Mailer = { sendMagicLink: async (m) => void links.push(m.link), sendInvite: async () => undefined, sendTenantReady: async () => undefined, close: () => undefined };
     const server = await startServer(
       // The server is silent; `LEAK_LOG_LEVEL=error` (or `debug`) prints its own log while a failure is looked into.
       { DATABASE_URL: appUrl, AUTH_SECRET, PUBLIC_BASE_URL, PORT: '0', LOG_LEVEL: process.env.LEAK_LOG_LEVEL ?? 'silent', JOB_RELAY_POLL_MS: '50' },

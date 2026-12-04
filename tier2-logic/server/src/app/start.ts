@@ -63,7 +63,7 @@ export async function startServer(
   const db = createDb(config.DATABASE_URL, dbOptionsFromEnv(env));
   const { write: _write, mailer, queue: queueOverride, ...deps } = overrides;
   void _write;
-  const auth = authFromConfig(config, { db: db.db, ...(mailer !== undefined ? { mailer } : {}) });
+  const auth = authFromConfig(config, { db: db.db, log: (msg, fields) => logger.info(msg, fields), ...(mailer !== undefined ? { mailer } : {}) });
   // One spec source for the bundle route and the sessions' compiled models.
   const specBundle = specBundleFromDir();
   const withTenant = deps.withTenant ?? bindWithTenant(db.db);

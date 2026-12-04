@@ -5,8 +5,8 @@ import type { Config } from '../app/config';
 import type { AppEnv, Authenticator, MembershipResolver } from '../app/tenant';
 import { accessSettingsFrom, accessSignIn, createAccessVerifier } from './access';
 import type { AccessConfig, AccessSettings } from './access';
-import { senderFor, smtpMailer } from './mailer';
-import type { Mailer } from './mailer';
+import { createMailer, senderFor } from './mailer';
+import type { MailProvider, Mailer } from './mailer';
 import { dbMemberships } from './memberships';
 import { authRoutes } from './routes';
 import { createAuthCore } from './service';
@@ -76,16 +76,20 @@ export function createAuth(deps: CreateAuthDeps): Auth {
  * link requests answer 503. `accessCertsUrl` replaces `https://<team>/cdn-cgi/access/certs` (tests only).
  */
 export function authFromConfig(
-  config: Pick<Config, 'AUTH_SECRET' | 'PUBLIC_BASE_URL' | 'AUTH_LINK_TTL_MIN' | 'SMTP_URL'> & Partial<AccessConfig>,
-  deps: { db: Db; mailer?: Mailer | null; now?: () => Date; accessCertsUrl?: string },
+  config: Pick<Config, 'AUTH_SECRET' | 'PUBLIC_BASE_URL' | 'AUTH_LINK_TTL_MIN' | 'SMTP_URL'> &
+    Partial<AccessConfig> & { MAIL_PROVIDER?: MailProvider },
+  deps: { db: Db; mailer?: Mailer | null; log?: (msg: string, fields: Record<string, unknown>) => void; now?: () => Date; accessCertsUrl?: string },
 ): Auth {
   const settings = authSettingsFrom(config);
   const mailer =
     deps.mailer !== undefined
       ? deps.mailer
-      : settings.smtpUrl
-        ? smtpMailer(settings.smtpUrl, senderFor(settings.publicOrigin))
-        : null;
+      : createMailer({
+          provider: config.MAIL_PROVIDER ?? 'smtp',
+          smtpUrl: settings.smtpUrl,
+          from: senderFor(settings.publicOrigin),
+          log: deps.log ?? (() => undefined),
+        });
   const access = accessSettingsFrom(
     {
       CF_ACCESS_TEAM_DOMAIN: config.CF_ACCESS_TEAM_DOMAIN,

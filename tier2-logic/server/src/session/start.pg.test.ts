@@ -25,7 +25,7 @@ beforeAll(async () => {
   const u = new URL(aa.database.adminUrl);
   u.pathname = `/${aa.database.database}`;
   u.searchParams.set('options', '-c role=glidepath_app');
-  const mailer: Mailer = { sendMagicLink: async (m) => void links.push(m.link), close: () => undefined };
+  const mailer: Mailer = { sendMagicLink: async (m) => void links.push(m.link), sendInvite: async () => undefined, sendTenantReady: async () => undefined, close: () => undefined };
   server = await startServer(
     { DATABASE_URL: u.toString(), AUTH_SECRET, PUBLIC_BASE_URL, PORT: '0', LOG_LEVEL: 'silent' },
     { mailer },
