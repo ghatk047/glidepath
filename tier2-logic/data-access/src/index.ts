@@ -42,6 +42,33 @@ export type {
   VariableDefRow,
 } from './repos/model';
 export type { ScenarioRecord } from './repos/scenarios';
+// TEN-02: tenant creation and lifecycle, invites (manual migration 0008); inside withUser / withTenant.
+export {
+  TenancyError,
+  acceptInvite,
+  createInvite,
+  createTenant,
+  getTenantLifecycle,
+  listInvites,
+  setTenantLifecycle,
+} from './tenancy';
+export type {
+  CreatedInvite,
+  InviteAcceptRecord,
+  InviteRecord,
+  InviteState,
+  NewInvite,
+  NewTenant,
+  TenancyErrorReason,
+  TenantLifecycle,
+  TenantLifecycleError,
+  TenantLifecycleRecord,
+  TenantLifecycleUpdate,
+  TenantStepPlan,
+  TenantStepRecord,
+  TenantStepState,
+  TenantSummaryRecord,
+} from './tenancy';
 // Write repositories (DATA-06): the domain's ChangesetStore over Postgres, and the job repositories.
 export * from './write';
 export * from './jobs';

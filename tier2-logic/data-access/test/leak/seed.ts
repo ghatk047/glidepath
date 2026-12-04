@@ -4,6 +4,7 @@
  * minimal seed leaves empty, so each table, and each repository that reads it, has a tenant-B row
  * that must never reach tenant A. Values are synthetic; B's strings say "tenant-b" so a leak is legible.
  */
+import { createHash } from 'node:crypto';
 import { clientConfig, getTestDatabaseUrl } from '@glidepath/pg-local';
 import pg from 'pg';
 import { createDb } from '../../src/db';
@@ -11,7 +12,7 @@ import type { Db, DbHandle } from '../../src/db';
 import { createAiReconfigJob, createExportJob, createImportJob, createSolverRun } from '../../src/jobs';
 import { migrate } from '../../src/migrate';
 import { sha256Hex } from '../../src/objects/port';
-import { app_user, audit_log, changeset, line_item_lever, market_snapshot, source, stored_object, tenant_membership } from '../../src/schema';
+import { app_user, audit_log, changeset, line_item_lever, market_snapshot, source, stored_object, tenant_invite, tenant_membership } from '../../src/schema';
 import { withTenant } from '../../src/tenant';
 import { createAppRoleDb } from '../../src/testing/app-db';
 import { ANA, BOB, SCN, TENANT_A, TENANT_B, seedMinimal, twinB } from '../../src/testing/minimal-seed';
@@ -32,13 +33,20 @@ export const GC_B = twinB(GC_A);
 export const IDS = {
   A: {
     source: lid(0x01), market: lid(0x02), exportJob: lid(0x03), importJob: lid(0x04), solverRun: lid(0x05),
-    aiJob: lid(0x06), changeset: lid(0x07),
+    aiJob: lid(0x06), changeset: lid(0x07), invite: lid(0x08),
   },
   B: {
     source: lid(0x81), market: lid(0x82), exportJob: lid(0x83), importJob: lid(0x84), solverRun: lid(0x85),
-    aiJob: lid(0x86), changeset: lid(0x87),
+    aiJob: lid(0x86), changeset: lid(0x87), invite: lid(0x88),
   },
 } as const;
+
+/**
+ * Raw tokens of the seeded invites (TEN-02); only their sha256 is stored. A's invites DORA (already its
+ * editor), B's invites an address of B's that is nobody in the leak database.
+ */
+export const INVITE_TOKENS = { A: 'leak-invite-token-of-tenant-a-0001', B: 'leak-invite-token-of-tenant-b-0001' } as const;
+export const INVITE_EMAILS = { A: 'dora@example.test', B: 'tenant-b-invitee@example.test' } as const;
 
 /** stored_object rows per tenant: one live, one expired (purgeExpired). */
 export const OBJECTS = {
@@ -74,6 +82,11 @@ async function seedTenant(owner: Db, t: 'A' | 'B'): Promise<void> {
     await tx.insert(audit_log).values({
       tenant_id: tenantId, actor: user, action: tag('action'), entity: 'scenario', entity_key: gc, before: { label: tag('before') }, after: { label: tag('after') },
       at: new Date('2026-11-06T09:00:00Z'),
+    });
+    await tx.insert(tenant_invite).values({
+      tenant_id: tenantId, id: ids.invite, email: INVITE_EMAILS[t], role: b ? 'editor' : 'viewer',
+      token_hash: createHash('sha256').update(INVITE_TOKENS[t], 'utf8').digest('hex'), invited_by: user,
+      created_at: new Date(b ? '2026-11-07T08:00:00Z' : '2026-11-06T08:00:00Z'), expires_at: new Date('2099-01-01T00:00:00Z'),
     });
     const objects = OBJECTS[t];
     for (const [o, expires] of [[objects.live, null], [objects.expired, new Date('2026-01-01T00:00:00Z')]] as const) {

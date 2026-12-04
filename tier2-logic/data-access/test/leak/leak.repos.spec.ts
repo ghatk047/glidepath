@@ -8,7 +8,7 @@ import type { TenantTx, UserTx } from '../../src/tenant';
 import { ANA, BOB, CS, MV1, RUN, SCN, SLUG_A, SLUG_B, TENANT_A, TENANT_B, twinB } from '../../src/testing/minimal-seed';
 import { globalRows, leaves, tenantSnapshot, tenantTables } from './catalog';
 import type { TenantTable } from './catalog';
-import { CLIENT_REQUEST, DORA, GC_A, GC_B, IDS, OBJECTS, openLeakDb } from './seed';
+import { CLIENT_REQUEST, DORA, GC_A, GC_B, IDS, INVITE_TOKENS, OBJECTS, openLeakDb } from './seed';
 import type { LeakDb } from './seed';
 
 /**
@@ -25,8 +25,8 @@ import type { LeakDb } from './seed';
  */
 
 const {
-  PostgresObjectStore, ScenarioVersionError, TenantScopeError, changesetTx, createChangesetStore, createTenantChangesetStore,
-  withTenant, withUser,
+  PostgresObjectStore, ScenarioVersionError, TenancyError, TenantScopeError, changesetTx, createChangesetStore,
+  createTenantChangesetStore, withTenant, withUser,
 } = dataAccess;
 
 type Fn = (...args: unknown[]) => Promise<unknown>;
@@ -150,6 +150,25 @@ const STORE_INTERNAL: Record<string, string> = {
   tx: 'private: withTenant(db, tenantId, userId) of the store\'s own tenant, which every port method goes through',
 };
 
+// ---------------------------------------------------------------------------------- tenancy (TEN-02)
+
+/**
+ * A user-scope write in a savepoint that is rolled back: the outcome without the effect (user cases commit).
+ * The savepoint is opened from the withUser transaction, so it carries the same scope.
+ */
+const undone = (f: (tx: UserTx) => Promise<unknown>) => async (tx: UserTx): Promise<unknown> => {
+  const o = await rolledBack<UserTx>((body) => tx.transaction((sp) => body(sp as UserTx)), f);
+  if (!o.ok) throw o.error;
+  return o.value;
+};
+/** DORA presenting the token of tenant B's invite (to another address): accept_invite refuses it as not hers. */
+const notHers = (token: string) => (tx: UserTx): Promise<unknown> =>
+  dataAccess.acceptInvite(tx, token).catch((e: unknown) => {
+    if (e instanceof TenancyError && e.reason === 'invite_wrong_user') return null;
+    throw e;
+  });
+const FUTURE = new Date('2099-06-01T00:00:00Z');
+
 // ---------------------------------------------------------------------------------- the exports
 
 /** Every repository data-access exports, with its leak case. */
@@ -196,6 +215,19 @@ const CASES: Record<string, Entry> = {
   listAiReconfigJobs: tenant(read([])),
   updateAiReconfigJob: tenant(write([IDS.A.aiJob, { status: 'reviewed' }], [[IDS.B.aiJob, { status: 'x' }]])),
   deleteAiReconfigJob: tenant(write([IDS.A.aiJob], [[IDS.B.aiJob]])),
+  // TEN-02: tenant creation and lifecycle, invites (manual migration 0008)
+  createTenant: {
+    via: 'user',
+    // B's slug: create_tenant refuses it (unique slug, 23505) although DORA cannot see tenant B
+    case: write(undone((tx) => dataAccess.createTenant(tx, { slug: 'leak-new', name: 'Leak new', clientType: 'bank', industry: 'Leak' })), [
+      [{ slug: SLUG_B, name: 'hijack' }],
+    ]),
+  },
+  getTenantLifecycle: tenant(read([])),
+  setTenantLifecycle: tenant(write([{ status: 'brewing', steps: [{ key: 'profile', label: 'Profile' }], step: { key: 'profile', state: 'running' } }])),
+  createInvite: tenant(write([{ email: 'leak-invitee@example.test', role: 'viewer', expiresAt: FUTURE }])),
+  listInvites: tenant(read([])),
+  acceptInvite: { via: 'user', case: write(undone((tx) => dataAccess.acceptInvite(tx, INVITE_TOKENS.A)), [notHers(INVITE_TOKENS.B)]) },
   // write repositories (DATA-06): the ChangesetStore port
   changesetTx: { via: 'port' },
   createChangesetStore: { via: 'port' },
@@ -253,8 +285,12 @@ beforeAll(async () => {
   const rowsOf = (snap: Map<string, string[]>): unknown[] => [...snap.values()].flat().map((j) => JSON.parse(j) as unknown);
   const a = leaves(rowsOf(await tenantSnapshot(db.adminQuery, tables, TENANT_A)));
   const g = leaves(await globalRows(db.adminQuery, tables));
+  // the spec's tenant_status labels are vocabulary, not tenant data: a tenant createTenant makes is `setup`, as B is (TEN-02)
+  const vocabulary = new Set((await db.adminQuery(
+    `select e.enumlabel::text as l from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = 'tenant_status'`,
+  )).rows.map((r) => String(r.l)));
   for (const v of leaves(rowsOf(baselineB))) {
-    if (a.has(v) || g.has(v)) continue;
+    if (a.has(v) || g.has(v) || (typeof v === 'string' && vocabulary.has(v))) continue;
     if (typeof v === 'number') {
       if (Math.abs(v) >= 100) markers.numbers.push(v);
     } else if (UUID.test(v)) markers.uuids.push(v.toLowerCase());

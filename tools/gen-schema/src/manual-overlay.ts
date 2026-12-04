@@ -29,15 +29,21 @@ export const OVERLAY_TYPES = [
   'citext',
   'timestamptz',
   'text[]',
+  'jsonb',
 ] as const;
 export type OverlayType = (typeof OVERLAY_TYPES)[number];
 
 /** Column defaults an overlay may use: the SQL text as Postgres reports it in the catalog. */
-export type OverlayDefault = 'true' | 'false' | '0' | 'now()' | 'gen_random_uuid()';
+export type OverlayDefault = 'true' | 'false' | '0' | 'now()' | 'gen_random_uuid()' | "'ready'::text" | "'{}'::jsonb";
+
+/** A column of an enum type of schema.json (e.g. `tenant_membership_role`), by the enum's name. */
+export interface OverlayEnumType {
+  enum: string;
+}
 
 export interface OverlayColumn {
   name: string;
-  type: OverlayType;
+  type: OverlayType | OverlayEnumType;
   notNull: boolean;
   default?: OverlayDefault;
 }
@@ -99,6 +105,7 @@ const M4 = 'manual/0004_same_tenant_references.sql';
 const M5 = 'manual/0005_scenario_sort_order.sql';
 const M6 = 'manual/0006_access_provision_user.sql';
 const M7 = 'manual/0007_scenario_is_default.sql';
+const M8 = 'manual/0008_tenant_lifecycle.sql';
 
 /** Composite (tenant_id, column) -> target (tenant_id, id): a tenant row can only reference its own tenant's rows. */
 const sameTenant = (table: string, column: string, refTable: string): OverlayFk => ({
@@ -134,6 +141,17 @@ export const MANUAL_OVERLAY: ManualOverlay = {
       table: 'scenario',
       source: M7,
       columns: [{ name: 'is_default', type: 'boolean', notNull: true, default: 'false' }],
+    },
+    {
+      table: 'tenant',
+      source: M8,
+      columns: [
+        { name: 'lifecycle', type: 'text', notNull: true, default: "'ready'::text" },
+        { name: 'lifecycle_detail', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
+        { name: 'client_type', type: 'text', notNull: false },
+        { name: 'industry', type: 'text', notNull: false },
+        { name: 'created_by', type: 'uuid', notNull: false },
+      ],
     },
   ],
   tables: [
@@ -235,6 +253,31 @@ export const MANUAL_OVERLAY: ManualOverlay = {
         { name: 'stored_object_expires_idx', columns: ['expires_at'], unique: false, where: 'expires_at IS NOT NULL' },
       ],
     },
+    {
+      name: 'tenant_invite',
+      source: M8,
+      scope: 'tenant',
+      columns: [
+        { name: 'id', type: 'uuid', notNull: true, default: 'gen_random_uuid()' },
+        { name: 'tenant_id', type: 'uuid', notNull: true },
+        { name: 'email', type: 'citext', notNull: true },
+        { name: 'role', type: { enum: 'tenant_membership_role' }, notNull: true },
+        { name: 'token_hash', type: 'text', notNull: true },
+        { name: 'invited_by', type: 'uuid', notNull: false },
+        { name: 'created_at', type: 'timestamptz', notNull: true, default: 'now()' },
+        { name: 'expires_at', type: 'timestamptz', notNull: true },
+        { name: 'accepted_at', type: 'timestamptz', notNull: false },
+        { name: 'accepted_by', type: 'uuid', notNull: false },
+      ],
+      primaryKey: ['id'],
+      uniques: [{ name: 'tenant_invite_token_hash_key', columns: ['token_hash'] }],
+      fks: [
+        { name: 'tenant_invite_tenant_id_fkey', columns: ['tenant_id'], refTable: 'tenant', refColumns: ['id'] },
+        { name: 'tenant_invite_invited_by_fkey', columns: ['invited_by'], refTable: 'app_user', refColumns: ['id'] },
+        { name: 'tenant_invite_accepted_by_fkey', columns: ['accepted_by'], refTable: 'app_user', refColumns: ['id'] },
+      ],
+      indexes: [{ name: 'tenant_invite_tenant_id_created_at_idx', columns: ['tenant_id', 'created_at'], unique: false }],
+    },
   ],
   addedKeys: [
     {
@@ -265,11 +308,16 @@ export const MANUAL_OVERLAY: ManualOverlay = {
       fks: [sameTenant('solver_run', 'scenario_id', 'scenario'), sameTenant('solver_run', 'result_scenario_id', 'scenario')],
     },
     { table: 'ai_reconfig_job', source: M4, fks: [sameTenant('ai_reconfig_job', 'changeset_id', 'changeset')] },
+    {
+      table: 'tenant',
+      source: M8,
+      fks: [{ name: 'tenant_created_by_fkey', columns: ['created_by'], refTable: 'app_user', refColumns: ['id'] }],
+    },
   ],
   routinesOnly: [{ source: M6, routines: ['access_provision_user(citext, text)'] }],
 };
 
-const OVERLAY_DEFAULTS: readonly string[] = ['true', 'false', '0', 'now()', 'gen_random_uuid()'];
+const OVERLAY_DEFAULTS: readonly string[] = ['true', 'false', '0', 'now()', 'gen_random_uuid()', "'ready'::text", "'{}'::jsonb"];
 
 /** What `format_type()` reports for a column type of the model or the overlay. */
 export function pgTypeName(sqlType: string): string {
@@ -280,10 +328,18 @@ export function pgTypeName(sqlType: string): string {
   return sqlType;
 }
 
-function overlayColumn(c: OverlayColumn, where: string, source?: string): ModelColumn {
-  if (!(OVERLAY_TYPES as readonly string[]).includes(c.type)) throw new Error(`${where}: unsupported overlay type "${c.type}"`);
+function overlayColumn(c: OverlayColumn, where: string, enums: Model['enums'], source?: string): ModelColumn {
+  let col: ModelColumn;
+  if (typeof c.type === 'object') {
+    const name = c.type.enum;
+    const e = enums.find((x) => x.name === name);
+    if (!e) throw new Error(`${where}: unknown enum "${name}" (an overlay column may use the enums of schema.json only)`);
+    col = { name: c.name, sqlType: e.name, enumType: e, notNull: c.notNull, description: '' };
+  } else {
+    if (!(OVERLAY_TYPES as readonly string[]).includes(c.type)) throw new Error(`${where}: unsupported overlay type "${c.type}"`);
+    col = { name: c.name, sqlType: c.type, notNull: c.notNull, description: '' };
+  }
   if (c.default !== undefined && !OVERLAY_DEFAULTS.includes(c.default)) throw new Error(`${where}: unsupported overlay default "${c.default}"`);
-  const col: ModelColumn = { name: c.name, sqlType: c.type, notNull: c.notNull, description: '' };
   if (source) col.manualSource = source;
   if (c.default !== undefined) col.defaultSql = c.default;
   return col;
@@ -308,13 +364,13 @@ export function buildFullModel(schema: SpecSchema, overlay: ManualOverlay = MANU
     if (!t) throw new Error(`overlay: columns added to unknown table "${add.table}"`);
     for (const c of add.columns) {
       if (t.columns.some((x) => x.name === c.name)) throw new Error(`overlay: ${add.table}.${c.name} already exists`);
-      t.columns.push(overlayColumn(c, `${add.table}.${c.name}`, add.source));
+      t.columns.push(overlayColumn(c, `${add.table}.${c.name}`, base.enums, add.source));
     }
   }
 
   for (const o of overlay.tables) {
     if (byName.has(o.name)) throw new Error(`overlay: table "${o.name}" already exists`);
-    const columns = o.columns.map((c) => overlayColumn(c, `${o.name}.${c.name}`));
+    const columns = o.columns.map((c) => overlayColumn(c, `${o.name}.${c.name}`, base.enums));
     const names = columns.map((c) => c.name);
     if (new Set(names).size !== names.length) throw new Error(`overlay: ${o.name} has duplicate columns`);
     assertColumns(`overlay: ${o.name} pk`, columns, o.primaryKey);

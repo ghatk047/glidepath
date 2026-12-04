@@ -78,3 +78,15 @@ Tests use `TEST_DATABASE_URL` or a throwaway `tools/pg-local` cluster (ADR-016);
 ## DATA-09: Neon readiness (`test/neon/neon-readiness.spec.ts`, `docs/ops/neon.md`)
 
 On a `pg-local --ssl` cluster with plain roles (no SUPERUSER, CREATEROLE, BYPASSRLS): migrations and the AA seed as `glidepath_owner` over `sslmode=require` (twice; the rerun writes nothing); the repositories (reads, scenario write through the changeset store, job row, object store) as a real `glidepath_app` login; every statement the app sent is checked for session `SET`, session advisory locks, LISTEN/NOTIFY and `set_config(..., false)`, runtime source is scanned for the same, and `pg_prepared_statements` stays empty. A pgbouncer transaction-mode test (24 concurrent tenant and tenant-less transactions over one server connection) runs when a `pgbouncer` binary is on PATH and is skipped otherwise. The seed is run through the worker's `runMigrate` in a child process (not imported: worker depends on this package).
+
+## TEN-02: tenant creation, lifecycle and invites (`src/tenancy.ts`, manual migration 0008)
+
+Records mirror the contract field for field (`Tenant`, `TenantStatusResponse`, `Invite`, `InviteAcceptResult`); ids are plain strings, the server brands them. The custodian, inviter and accepting user always come from the scope.
+
+- `createTenant(userTx, { slug, name, clientType?, industry? })` (withUser): `create_tenant` (SECURITY DEFINER) inserts the tenant (lifecycle `brewing`, spec status `setup`, currency, years, fiscal calendar and model version copied from the earliest-created `ready` tenant, no ticker) and the owner membership in one statement.
+- `getTenantLifecycle(tx)` / `setTenantLifecycle(tx, update)` (withTenant): lifecycle and step progress in `tenant.lifecycle_detail` (`steps`, `error`, `jobId`, `startedAt`, `updatedAt`). A new brew resets the steps and the error; `ready` moves spec status `setup` to `active`. Returns null when RLS shows no tenant.
+- `createInvite(tx, { email, role, expiresAt })` (withTenant): 32 random bytes as base64url, returned once; only the sha256 hex is stored (a CHECK refuses anything else). `listInvites(tx)` derives `pending | accepted | expired` from the database clock.
+- `acceptInvite(userTx, token)` (withUser): `accept_invite` (SECURITY DEFINER) looks the hash up across tenants, then accepts it once (conditional UPDATE), before it expires, and only for the invited address (`app_user.email`, case-insensitive). It adds the membership with the invite's role, or keeps the role already held (`alreadyMember`).
+- Refusals throw `TenancyError` with a `reason` (`slug_taken`, `invalid`, `unknown_user`, `no_template`, `invite_not_found`, `invite_wrong_user`, `invite_used`, `invite_expired`) and the Postgres error as `cause`.
+
+Both definer functions run as the owner, which is NOBYPASSRLS on FORCE-RLS tables. Each sets `app.tenant_id` to the one tenant it writes and puts the caller's value back. Its single cross-tenant lookup goes through an owner-only SELECT policy (`*_definer_read`) that is on only while `glidepath.definer` names the function.

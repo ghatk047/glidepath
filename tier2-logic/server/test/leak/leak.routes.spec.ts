@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BaselineGroupBy, WS_PROTOCOL_VERSION, viewNames } from '@glidepath/api-contract';
-import { createAiReconfigJob, schema, sql, withTenant } from '@glidepath/data-access';
+import { createAiReconfigJob, createInvite, schema, sql, withTenant } from '@glidepath/data-access';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { VirtualAuthenticator } from '../../src/auth/testing/virtual-authenticator';
@@ -196,7 +196,7 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
   if (preview.status !== 'awaiting_review') throw new Error(`setup: the ${slug} import preview ended ${JSON.stringify(preview)}`);
   const applied = okJson<{ changesetId: string }>(await req('POST', `/imports/${upload.id}/apply`, json({ accept: 'all', decisions: [] })), 200);
 
-  // Tables no route writes yet (AI reconfiguration, market snapshots): rows of the tenant, as its own user.
+  // Tables no route writes yet (AI reconfiguration, market snapshots, invites): rows of the tenant, as its own user.
   const user = { A: USERS.ana, B: USERS.bob, C: USERS.cleo }[t];
   let aiJob = '';
   await withTenant(stack.app.db, TENANT_ID[t], user.id, async (tx) => {
@@ -208,6 +208,8 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
     await tx.insert(schema.market_snapshot).values({
       tenant_id: TENANT_ID[t], id: randomUUID(), as_of: '2026-11-20', payload: { feed: `${slug}-only feed`, px: EDIT[t].again }, source_id: source, applied_changeset_id: null,
     });
+    // TEN-02: an invite (manual migration 0008); the onboarding routes (ONB-03) will write these
+    await createInvite(tx, { email: `${slug}-only-invitee@example.test`, role: 'viewer', expiresAt: new Date('2099-01-01T00:00:00Z') });
   });
 
   return {

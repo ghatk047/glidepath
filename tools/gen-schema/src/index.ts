@@ -3,7 +3,7 @@ export const packageName = '@glidepath/gen-schema';
 export { buildModel } from './model';
 export type { Model, ModelTable, ModelColumn, ModelIndex } from './model';
 export { buildFullModel, MANUAL_OVERLAY, OVERLAY_TYPES, pgTypeName } from './manual-overlay';
-export type { ManualOverlay, OverlayTable, OverlayColumn, OverlayAddedColumns, OverlayFk, OverlayType, OverlayDefault } from './manual-overlay';
+export type { ManualOverlay, OverlayTable, OverlayColumn, OverlayAddedColumns, OverlayFk, OverlayType, OverlayEnumType, OverlayDefault } from './manual-overlay';
 export { readCatalog, diffAgainstCatalog } from './catalog-diff';
 export type { Catalog, CatalogTable, Query } from './catalog-diff';
 export { renderSchemaSql, INDEXES } from './ddl';

@@ -157,6 +157,19 @@ export const lever_template = pgTable(
   ],
 );
 
+export const app_user = pgTable(
+  'app_user',
+  {
+    id: uuid('id').notNull(),
+    email: citext('email').notNull(),
+    name: text('name').notNull(),
+  },
+  (t) => [
+    primaryKey({ name: 'app_user_pkey', columns: [t.id] }),
+    unique('app_user_email_key').on(t.email),
+  ],
+);
+
 export const tenant = pgTable(
   'tenant',
   {
@@ -171,24 +184,17 @@ export const tenant = pgTable(
     model_version_id: uuid('model_version_id').notNull(),
     status: tenant_status('status').notNull(),
     created_at: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull(),
+    lifecycle: text('lifecycle').notNull().default('ready'), // manual/0008_tenant_lifecycle.sql
+    lifecycle_detail: jsonb('lifecycle_detail').notNull().default({}), // manual/0008_tenant_lifecycle.sql
+    client_type: text('client_type'), // manual/0008_tenant_lifecycle.sql
+    industry: text('industry'), // manual/0008_tenant_lifecycle.sql
+    created_by: uuid('created_by'), // manual/0008_tenant_lifecycle.sql
   },
   (t) => [
     primaryKey({ name: 'tenant_pkey', columns: [t.id] }),
     unique('tenant_slug_key').on(t.slug),
     foreignKey({ name: 'tenant_model_version_id_fkey', columns: [t.model_version_id], foreignColumns: [model_version.id] }),
-  ],
-);
-
-export const app_user = pgTable(
-  'app_user',
-  {
-    id: uuid('id').notNull(),
-    email: citext('email').notNull(),
-    name: text('name').notNull(),
-  },
-  (t) => [
-    primaryKey({ name: 'app_user_pkey', columns: [t.id] }),
-    unique('app_user_email_key').on(t.email),
+    foreignKey({ name: 'tenant_created_by_fkey', columns: [t.created_by], foreignColumns: [app_user.id] }),
   ],
 );
 
@@ -636,6 +642,31 @@ export const stored_object = pgTable(
   ],
 );
 
+// Manual migration manual/0008_tenant_lifecycle.sql (ADR-023); declared in tools/gen-schema manual-overlay.ts.
+export const tenant_invite = pgTable(
+  'tenant_invite',
+  {
+    id: uuid('id').notNull().defaultRandom(),
+    tenant_id: uuid('tenant_id').notNull(),
+    email: citext('email').notNull(),
+    role: tenant_membership_role('role').notNull(),
+    token_hash: text('token_hash').notNull(),
+    invited_by: uuid('invited_by'),
+    created_at: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    expires_at: timestamp('expires_at', { withTimezone: true, mode: 'date' }).notNull(),
+    accepted_at: timestamp('accepted_at', { withTimezone: true, mode: 'date' }),
+    accepted_by: uuid('accepted_by'),
+  },
+  (t) => [
+    primaryKey({ name: 'tenant_invite_pkey', columns: [t.id] }),
+    unique('tenant_invite_token_hash_key').on(t.token_hash),
+    foreignKey({ name: 'tenant_invite_tenant_id_fkey', columns: [t.tenant_id], foreignColumns: [tenant.id] }),
+    foreignKey({ name: 'tenant_invite_invited_by_fkey', columns: [t.invited_by], foreignColumns: [app_user.id] }),
+    foreignKey({ name: 'tenant_invite_accepted_by_fkey', columns: [t.accepted_by], foreignColumns: [app_user.id] }),
+    index('tenant_invite_tenant_id_created_at_idx').on(t.tenant_id, t.created_at),
+  ],
+);
+
 /** Every table by name, in dependency order: schema.json tables, then tables of manual migrations. */
 export const tables = {
   model_version,
@@ -645,8 +676,8 @@ export const tables = {
   canonical_pool,
   addr_tag,
   lever_template,
-  tenant,
   app_user,
+  tenant,
   tenant_membership,
   dimension_member,
   scenario,
@@ -669,4 +700,5 @@ export const tables = {
   auth_session,
   passkey,
   stored_object,
+  tenant_invite,
 } as const;
