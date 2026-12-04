@@ -1,0 +1,145 @@
+import { randomUUID } from 'node:crypto';
+import {
+  AiNotConfiguredError,
+  type AuditSink,
+  createFixtureModelClient,
+  createModelClient,
+  type GenerateFixtureInput,
+  type ModelClient,
+  type ReferenceSourcing,
+  resolveAiSetup,
+} from '@glidepath/ai';
+import exampleEnergy from '@glidepath/ai/fixtures/generate/example-energy.json';
+import { PostgresObjectStore, createDb } from '@glidepath/data-access';
+import type { Db, DbHandle, ObjectStore } from '@glidepath/data-access';
+import type { ModelBundle, TenantSeed } from '@glidepath/spec';
+import { findTier3Data, readSeedInputs } from '../../seed/files';
+import { REFERENCE_TENANT } from '../ai/deps';
+
+/** What the generate job reads of the spec: the registry bundle, the reference seed (shape, presets) and its sourcing seed. */
+export interface GenerateSpec {
+  readonly bundle: ModelBundle;
+  readonly reference: TenantSeed;
+  readonly referenceSourcing: ReferenceSourcing | null;
+}
+
+/** The ready mail (the server's `Mailer.sendTenantReady`, ONB-04): the worker takes any implementation of it. */
+export interface TenantReadyMailer {
+  sendTenantReady(mail: { readonly to: string; readonly tenantName: string; readonly link: string }): Promise<void>;
+}
+
+/** Where the model answers come from: the configured provider, the recorded fixture, or nothing (not configured). */
+export type GenerateModelSource = 'provider' | 'fixture';
+
+export interface GenerateDeps {
+  /** The process environment: AI_PROVIDER, OPENROUTER_*, ANTHROPIC_API_KEY, GENERATE_FIXTURE, GENERATE_STEP_DELAY_MS, PUBLIC_BASE_URL. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  spec(): Promise<GenerateSpec>;
+  /**
+   * The ModelClient of one job. GENERATE_FIXTURE=1 replays the recorded fixture (no key, no network, even when a key is
+   * set); otherwise the configured provider (`resolveAiSetup`). Throws `AiNotConfiguredError` when neither is there.
+   */
+  model(job: { readonly jobId: string; readonly audit: AuditSink }): { readonly client: ModelClient; readonly source: GenerateModelSource };
+  /** The tenant's object store (ADR-025): `ai/<job-id>/` audit objects, the kept request, the review. */
+  objects(who: { readonly tenantId: string; readonly userId: string }): ObjectStore;
+  /** The app-role database. */
+  db(): Db;
+  /** The ready mail; null when no mailer is configured (the job then sends none). */
+  mailer(): TenantReadyMailer | null;
+  /** Delay before each step's model call (GENERATE_STEP_DELAY_MS) so the brewing screen can be watched. */
+  sleep(ms: number): Promise<void>;
+  now(): Date;
+  newId(): string;
+  /** Diagnostic lines (mail failures); never secrets. */
+  log(message: string, fields?: Record<string, unknown>): void;
+}
+
+/** GENERATE_FIXTURE=1 (or `true`): replay the recorded fixture instead of calling a model. */
+export const fixtureEnabled = (env: Readonly<Record<string, string | undefined>>): boolean =>
+  ['1', 'true', 'yes'].includes((env.GENERATE_FIXTURE ?? '').trim().toLowerCase());
+
+/** The longest GENERATE_STEP_DELAY_MS taken (a typo must not stall a brew for days). */
+export const MAX_STEP_DELAY_MS = 10 * 60 * 1000;
+
+/** GENERATE_STEP_DELAY_MS: whole milliseconds, default 0. */
+export function stepDelayMs(env: Readonly<Record<string, string | undefined>>): number {
+  const raw = (env.GENERATE_STEP_DELAY_MS ?? '').trim();
+  if (raw === '') return 0;
+  if (!/^\d+$/.test(raw)) throw new Error('GENERATE_STEP_DELAY_MS must be a whole number of milliseconds');
+  return Math.min(Number(raw), MAX_STEP_DELAY_MS);
+}
+
+/** The recorded fixture GENERATE_FIXTURE=1 replays: a fictional energy company (`ai/fixtures/generate`). */
+export const GENERATE_FIXTURE: GenerateFixtureInput = exampleEnergy as unknown as GenerateFixtureInput;
+
+/** The model of a generate job from the environment (see `GenerateDeps.model`). */
+export function generateModelFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+  job: { readonly jobId: string; readonly audit: AuditSink },
+  fixture: GenerateFixtureInput = GENERATE_FIXTURE,
+): { client: ModelClient; source: GenerateModelSource } {
+  if (fixtureEnabled(env)) return { client: createFixtureModelClient(fixture), source: 'fixture' };
+  const setup = resolveAiSetup(env);
+  if (!setup.aiConfigured) throw new AiNotConfiguredError(setup.provider, setup.missing);
+  return { client: createModelClient({ jobId: job.jobId, config: setup.config, audit: job.audit }), source: 'provider' };
+}
+
+const logLine = (msg: string, fields: Record<string, unknown> = {}): void => {
+  process.stderr.write(`${JSON.stringify({ level: 'info', svc: 'worker', job: 'tenant.generate', msg, ...fields })}\n`);
+};
+
+/**
+ * The ready mail from the environment. `MAIL_PROVIDER=log` writes template, recipient and subject to the log (never
+ * the link), as the server's log provider does. SMTP sending lives in the server package (nodemailer); the worker
+ * has no SMTP client, so for `smtp` (the default) no mailer is configured here and the job sends nothing.
+ */
+export function mailerFromEnv(env: Readonly<Record<string, string | undefined>>, log = logLine): TenantReadyMailer | null {
+  const provider = (env.MAIL_PROVIDER ?? '').trim();
+  if (provider !== 'log') return null;
+  return {
+    sendTenantReady: (mail) => {
+      log('mail (log provider)', { template: 'tenant-ready', to: mail.to, subject: `${mail.tenantName} is ready on Glidepath` });
+      return Promise.resolve();
+    },
+  };
+}
+
+export interface DefaultGenerateDepsOptions {
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly tier3Data?: string;
+  /** App-role URL; default `DATABASE_URL`. */
+  readonly databaseUrl?: string;
+}
+
+/** Production wiring. Nothing is read or opened until the first job needs it. */
+export function defaultGenerateDeps(options: DefaultGenerateDepsOptions = {}): GenerateDeps {
+  const env = options.env ?? process.env;
+  let spec: Promise<GenerateSpec> | undefined;
+  let handle: DbHandle | undefined;
+  const database = (): Db => {
+    const url = options.databaseUrl ?? env.DATABASE_URL;
+    if (!url) throw new Error('tenant.generate: DATABASE_URL is not set');
+    handle ??= createDb(url);
+    return handle.db;
+  };
+  return {
+    env,
+    spec: () => {
+      spec ??= readSeedInputs(options.tier3Data ?? findTier3Data(env), REFERENCE_TENANT).then((s) => ({
+        bundle: s.global.bundle,
+        reference: s.tenant,
+        referenceSourcing: s.sourcing,
+      }));
+      spec.catch(() => (spec = undefined));
+      return spec;
+    },
+    model: (job) => generateModelFromEnv(env, job),
+    objects: ({ tenantId, userId }) => new PostgresObjectStore(database(), tenantId, userId),
+    db: database,
+    mailer: () => mailerFromEnv(env),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    now: () => new Date(),
+    newId: () => randomUUID(),
+    log: logLine,
+  };
+}

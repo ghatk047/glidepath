@@ -1,0 +1,8457 @@
+{
+ "format": "glidepath.generate-fixture/1",
+ "note": "FICTIONAL test and demo data. \"Example Energy\" is not a real company and every name and number in this file is invented (vendor names are placeholder names). Replayed by tenant.generate when GENERATE_FIXTURE=1 (ONB-02).",
+ "request": {
+  "tenant": {
+   "slug": "ee",
+   "name": "Example Energy"
+  },
+  "clientType": "other",
+  "industry": "Integrated energy and utilities",
+  "answers": {
+   "sizeBand": "10k-50k employees",
+   "employees": 16000,
+   "annualItSpend": 780,
+   "regions": [
+    "North America"
+   ],
+   "cloudShare": 0.1,
+   "sourcingModel": "hybrid"
+  }
+ },
+ "steps": {
+  "profile": {
+   "facts": {
+    "facts": [
+     {
+      "id": "f-employees",
+      "step": "workforce",
+      "label": "Total employees",
+      "value": 16000,
+      "unit": "FTE",
+      "period": "FY2025",
+      "sourceUrl": null,
+      "sourceTitle": null,
+      "date": "2026-12-01",
+      "confidence": "M",
+      "note": "onboarding answer"
+     },
+     {
+      "id": "f-itspend",
+      "step": "baseline_lines",
+      "label": "Annual IT spend",
+      "value": 780,
+      "unit": "USD m",
+      "period": "FY2026",
+      "sourceUrl": null,
+      "sourceTitle": null,
+      "date": "2026-12-01",
+      "confidence": "M",
+      "note": "onboarding answer"
+     },
+     {
+      "id": "f-cloud",
+      "step": "baseline_lines",
+      "label": "Public cloud share of IT spend",
+      "value": 0.1,
+      "unit": "fraction",
+      "period": "FY2026",
+      "sourceUrl": null,
+      "sourceTitle": null,
+      "date": "2026-12-01",
+      "confidence": "M",
+      "note": "onboarding answer"
+     },
+     {
+      "id": "f-sourcing",
+      "step": "vendors",
+      "label": "Sourcing model",
+      "value": "hybrid",
+      "unit": "text",
+      "period": null,
+      "sourceUrl": null,
+      "sourceTitle": null,
+      "date": "2026-12-01",
+      "confidence": "M",
+      "note": "onboarding answer"
+     },
+     {
+      "id": "f-revenue",
+      "step": "corporate_drivers",
+      "label": "Total operating revenue",
+      "value": 18400,
+      "unit": "USD m",
+      "period": "FY2025",
+      "sourceUrl": null,
+      "sourceTitle": null,
+      "date": "2026-12-01",
+      "confidence": "L",
+      "note": "fictional estimate"
+     }
+    ],
+    "gaps": [
+     {
+      "step": "corporate_drivers",
+      "question": "Example Energy is fictional: no annual report exists; corporate figures are estimates."
+     }
+    ]
+   },
+   "tenant": {
+    "step": "tenant_record",
+    "tenant": {
+     "id": "ee",
+     "name": "Example Energy",
+     "currency": "USD",
+     "base_year": 2026,
+     "target_year": 2027,
+     "fiscal_calendar": "calendar",
+     "ticker": null,
+     "extra": [],
+     "source": "Onboarding answer",
+     "confidence": "M",
+     "factIds": []
+    },
+    "dimensions": [],
+    "values": []
+   },
+   "target": {
+    "step": "target",
+    "tenant": null,
+    "dimensions": [],
+    "values": [
+     {
+      "variable": "g.target_mode",
+      "scalar": 1,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "g.target_net",
+      "scalar": 60,
+      "perMember": null,
+      "source": "About 8% of the IT spend in the onboarding answers",
+      "confidence": "L",
+      "factIds": [
+       "f-itspend"
+      ]
+     },
+     {
+      "variable": "g.target_pct",
+      "scalar": 0.08,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "g.absorb_growth",
+      "scalar": 1,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "g.head_start",
+      "scalar": 1,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "g.ot_in_year",
+      "scalar": 1,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "g.ot_out_share",
+      "scalar": 0.4,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     }
+    ]
+   },
+   "openQuestions": [
+    "Example Energy is a fictional client: every figure is an illustrative estimate."
+   ]
+  },
+  "baseline": {
+   "baseline": {
+    "step": "baseline_lines",
+    "tenant": null,
+    "dimensions": [
+     {
+      "dim": "line",
+      "members": [
+       {
+        "id": "ee_001",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-001"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "internal_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "1. Labor - Internal"
+         },
+         {
+          "name": "l2",
+          "value": "Base salaries"
+         },
+         {
+          "name": "name",
+          "value": "Base salaries - application development & engineering"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy employees"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex / capitalizable"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x avg base salary"
+         },
+         {
+          "name": "qty",
+          "value": 620
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 112000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Workforce mix / spans & layers"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L05"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "application_delivery_shared"
+         },
+         {
+          "name": "drv",
+          "value": "us"
+         }
+        ]
+       },
+       {
+        "id": "ee_002",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-002"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "internal_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "1. Labor - Internal"
+         },
+         {
+          "name": "l2",
+          "value": "Benefits & payroll taxes"
+         },
+         {
+          "name": "name",
+          "value": "Benefits & payroll tax - application development & engineering"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy employees"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x base x burden %"
+         },
+         {
+          "name": "qty",
+          "value": 620
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 27000
+         },
+         {
+          "name": "addr",
+          "value": "locked"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Follows headcount only"
+         },
+         {
+          "name": "lever_ids",
+          "value": []
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "application_delivery_shared"
+         },
+         {
+          "name": "drv",
+          "value": "us"
+         }
+        ]
+       },
+       {
+        "id": "ee_003",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-003"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "internal_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "1. Labor - Internal"
+         },
+         {
+          "name": "l2",
+          "value": "Base salaries"
+         },
+         {
+          "name": "name",
+          "value": "Base salaries - grid & OT technology"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy employees"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex / capitalizable"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x avg base salary"
+         },
+         {
+          "name": "qty",
+          "value": 380
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 118000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Workforce mix / spans & layers"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L05"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "grid_operations_applications"
+         },
+         {
+          "name": "drv",
+          "value": "us"
+         }
+        ]
+       },
+       {
+        "id": "ee_004",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-004"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "internal_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "1. Labor - Internal"
+         },
+         {
+          "name": "l2",
+          "value": "Benefits & payroll taxes"
+         },
+         {
+          "name": "name",
+          "value": "Benefits & payroll tax - grid & OT technology"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy employees"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x base x burden %"
+         },
+         {
+          "name": "qty",
+          "value": 380
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 28500
+         },
+         {
+          "name": "addr",
+          "value": "locked"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Follows headcount only"
+         },
+         {
+          "name": "lever_ids",
+          "value": []
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "grid_operations_applications"
+         },
+         {
+          "name": "drv",
+          "value": "us"
+         }
+        ]
+       },
+       {
+        "id": "ee_005",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-005"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "internal_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "1. Labor - Internal"
+         },
+         {
+          "name": "l2",
+          "value": "Base salaries"
+         },
+         {
+          "name": "name",
+          "value": "Base salaries - infrastructure & operations"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy employees"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x avg base salary"
+         },
+         {
+          "name": "qty",
+          "value": 560
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 98000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Workforce mix / automation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L05",
+           "L06"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "infrastructure_cloud"
+         },
+         {
+          "name": "drv",
+          "value": "us"
+         }
+        ]
+       },
+       {
+        "id": "ee_006",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-006"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "internal_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "1. Labor - Internal"
+         },
+         {
+          "name": "l2",
+          "value": "Benefits & payroll taxes"
+         },
+         {
+          "name": "name",
+          "value": "Benefits & payroll tax - infrastructure & operations"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy employees"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x base x burden %"
+         },
+         {
+          "name": "qty",
+          "value": 560
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 23500
+         },
+         {
+          "name": "addr",
+          "value": "locked"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Follows headcount only"
+         },
+         {
+          "name": "lever_ids",
+          "value": []
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "infrastructure_cloud"
+         },
+         {
+          "name": "drv",
+          "value": "us"
+         }
+        ]
+       },
+       {
+        "id": "ee_007",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-007"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "internal_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "1. Labor - Internal"
+         },
+         {
+          "name": "l2",
+          "value": "Base salaries"
+         },
+         {
+          "name": "name",
+          "value": "Base salaries - data, security & architecture"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy employees"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x avg base salary"
+         },
+         {
+          "name": "qty",
+          "value": 340
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 124000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Workforce mix / spans & layers"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L05"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "cybersecurity"
+         },
+         {
+          "name": "drv",
+          "value": "us"
+         }
+        ]
+       },
+       {
+        "id": "ee_008",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-008"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "internal_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "1. Labor - Internal"
+         },
+         {
+          "name": "l2",
+          "value": "Benefits & payroll taxes"
+         },
+         {
+          "name": "name",
+          "value": "Benefits & payroll tax - data, security & architecture"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy employees"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x base x burden %"
+         },
+         {
+          "name": "qty",
+          "value": 340
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 30000
+         },
+         {
+          "name": "addr",
+          "value": "locked"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Follows headcount only"
+         },
+         {
+          "name": "lever_ids",
+          "value": []
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "cybersecurity"
+         },
+         {
+          "name": "drv",
+          "value": "us"
+         }
+        ]
+       },
+       {
+        "id": "ee_009",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-009"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "internal_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "1. Labor - Internal"
+         },
+         {
+          "name": "l2",
+          "value": "Base salaries"
+         },
+         {
+          "name": "name",
+          "value": "Base salaries - service desk & end-user support"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy employees"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x avg base salary"
+         },
+         {
+          "name": "qty",
+          "value": 230
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 72000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Automation / shift-left"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L05",
+           "L06"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "end_user_services"
+         },
+         {
+          "name": "drv",
+          "value": "us"
+         }
+        ]
+       },
+       {
+        "id": "ee_010",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-010"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "internal_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "1. Labor - Internal"
+         },
+         {
+          "name": "l2",
+          "value": "Benefits & payroll taxes"
+         },
+         {
+          "name": "name",
+          "value": "Benefits & payroll tax - service desk & end-user support"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy employees"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x base x burden %"
+         },
+         {
+          "name": "qty",
+          "value": 230
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 17500
+         },
+         {
+          "name": "addr",
+          "value": "locked"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Follows headcount only"
+         },
+         {
+          "name": "lever_ids",
+          "value": []
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "end_user_services"
+         },
+         {
+          "name": "drv",
+          "value": "us"
+         }
+        ]
+       },
+       {
+        "id": "ee_011",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-011"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "internal_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "1. Labor - Internal"
+         },
+         {
+          "name": "l2",
+          "value": "Base salaries"
+         },
+         {
+          "name": "name",
+          "value": "Base salaries - CIO office, PMO & governance"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy employees"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x avg base salary"
+         },
+         {
+          "name": "qty",
+          "value": 170
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 132000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Spans & layers"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L05"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "cio_office_governance"
+         },
+         {
+          "name": "drv",
+          "value": "us"
+         }
+        ]
+       },
+       {
+        "id": "ee_012",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-012"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "internal_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "1. Labor - Internal"
+         },
+         {
+          "name": "l2",
+          "value": "Benefits & payroll taxes"
+         },
+         {
+          "name": "name",
+          "value": "Benefits & payroll tax - CIO office, PMO & governance"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy employees"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x base x burden %"
+         },
+         {
+          "name": "qty",
+          "value": 170
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 32000
+         },
+         {
+          "name": "addr",
+          "value": "locked"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Follows headcount only"
+         },
+         {
+          "name": "lever_ids",
+          "value": []
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "cio_office_governance"
+         },
+         {
+          "name": "drv",
+          "value": "us"
+         }
+        ]
+       },
+       {
+        "id": "ee_013",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-013"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "internal_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "1. Labor - Internal"
+         },
+         {
+          "name": "l2",
+          "value": "Other people costs"
+         },
+         {
+          "name": "name",
+          "value": "Training, travel & recruiting"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy employees"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x $/FTE"
+         },
+         {
+          "name": "qty",
+          "value": 2300
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 4200
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Demand management"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L01",
+           "L16"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "cio_office_governance"
+         },
+         {
+          "name": "drv",
+          "value": "us"
+         }
+        ]
+       },
+       {
+        "id": "ee_014",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-014"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "captive_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "2. Labor - Captive centre"
+         },
+         {
+          "name": "l2",
+          "value": "Captive centre"
+         },
+         {
+          "name": "name",
+          "value": "Captive centre engineers - application maintenance"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy captive centre"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x loaded cost"
+         },
+         {
+          "name": "qty",
+          "value": 260
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 36000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Scale the captive centre"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L03",
+           "L04"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "application_delivery_shared"
+         },
+         {
+          "name": "drv",
+          "value": "gcc"
+         }
+        ]
+       },
+       {
+        "id": "ee_015",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-015"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "captive_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "2. Labor - Captive centre"
+         },
+         {
+          "name": "l2",
+          "value": "Captive centre"
+         },
+         {
+          "name": "name",
+          "value": "Captive centre engineers - infrastructure & data"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy captive centre"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x loaded cost"
+         },
+         {
+          "name": "qty",
+          "value": 140
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 34000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Scale the captive centre"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L03",
+           "L04"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "infrastructure_cloud"
+         },
+         {
+          "name": "drv",
+          "value": "gcc"
+         }
+        ]
+       },
+       {
+        "id": "ee_016",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-016"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "captive_labour"
+         },
+         {
+          "name": "l1_label",
+          "value": "2. Labor - Captive centre"
+         },
+         {
+          "name": "l2",
+          "value": "Captive centre"
+         },
+         {
+          "name": "name",
+          "value": "Captive centre facilities & overhead"
+         },
+         {
+          "name": "vendor",
+          "value": "Example Energy captive centre"
+         },
+         {
+          "name": "nature",
+          "value": "Other"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Headcount x $/seat"
+         },
+         {
+          "name": "qty",
+          "value": 400
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 6000
+         },
+         {
+          "name": "addr",
+          "value": "locked"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Follows headcount only"
+         },
+         {
+          "name": "lever_ids",
+          "value": []
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "application_delivery_shared"
+         },
+         {
+          "name": "drv",
+          "value": "gcc"
+         }
+        ]
+       },
+       {
+        "id": "ee_017",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-017"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "si_contingent"
+         },
+         {
+          "name": "l1_label",
+          "value": "3. External labor - SIs & contingent"
+         },
+         {
+          "name": "l2",
+          "value": "Application services"
+         },
+         {
+          "name": "name",
+          "value": "Application maintenance & support - customer and billing"
+         },
+         {
+          "name": "vendor",
+          "value": "Northwind Integration"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Managed service fee"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "contract"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 26000000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Rate card / consolidation / relocation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L03",
+           "L04",
+           "L07",
+           "L08"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "customer_billing_applications"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_018",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-018"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "si_contingent"
+         },
+         {
+          "name": "l1_label",
+          "value": "3. External labor - SIs & contingent"
+         },
+         {
+          "name": "l2",
+          "value": "Application services"
+         },
+         {
+          "name": "name",
+          "value": "Application development - grid modernisation program"
+         },
+         {
+          "name": "vendor",
+          "value": "Contoso Managed Services"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex / capitalizable"
+         },
+         {
+          "name": "driver_text",
+          "value": "Project T&M"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "contract"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 19000000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Rate card / relocation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L03",
+           "L04",
+           "L07",
+           "L08"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "grid_operations_applications"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_019",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-019"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "si_contingent"
+         },
+         {
+          "name": "l1_label",
+          "value": "3. External labor - SIs & contingent"
+         },
+         {
+          "name": "l2",
+          "value": "Infrastructure services"
+         },
+         {
+          "name": "name",
+          "value": "Infrastructure managed services"
+         },
+         {
+          "name": "vendor",
+          "value": "Fabrikam Digital"
+         },
+         {
+          "name": "nature",
+          "value": "Services"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Managed service fee"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "contract"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 15000000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Rate card / consolidation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L07",
+           "L08"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "infrastructure_cloud"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_020",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-020"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "si_contingent"
+         },
+         {
+          "name": "l1_label",
+          "value": "3. External labor - SIs & contingent"
+         },
+         {
+          "name": "l2",
+          "value": "Contingent labour"
+         },
+         {
+          "name": "name",
+          "value": "Onshore contractors (badged)"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Contractors x rate x hours"
+         },
+         {
+          "name": "qty",
+          "value": 210
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 178000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Contractor release / relocation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L01",
+           "L03",
+           "L08"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "application_delivery_shared"
+         },
+         {
+          "name": "drv",
+          "value": "ctr"
+         }
+        ]
+       },
+       {
+        "id": "ee_021",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-021"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "si_contingent"
+         },
+         {
+          "name": "l1_label",
+          "value": "3. External labor - SIs & contingent"
+         },
+         {
+          "name": "l2",
+          "value": "Contingent labour"
+         },
+         {
+          "name": "name",
+          "value": "Offshore contractors"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Contractors x rate x hours"
+         },
+         {
+          "name": "qty",
+          "value": 390
+         },
+         {
+          "name": "unit",
+          "value": "FTE"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 56000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Insource into the captive centre"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L01",
+           "L04",
+           "L08"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "application_delivery_shared"
+         },
+         {
+          "name": "drv",
+          "value": "ctr"
+         }
+        ]
+       },
+       {
+        "id": "ee_022",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-022"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "si_contingent"
+         },
+         {
+          "name": "l1_label",
+          "value": "3. External labor - SIs & contingent"
+         },
+         {
+          "name": "l2",
+          "value": "Application services"
+         },
+         {
+          "name": "name",
+          "value": "Testing & quality engineering services"
+         },
+         {
+          "name": "vendor",
+          "value": "Tailwind Cloud Partners"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Managed service fee"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "contract"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 9500000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "AI-enabled delivery / rate card"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L06",
+           "L07",
+           "L08"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "application_delivery_shared"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_023",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-023"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "si_contingent"
+         },
+         {
+          "name": "l1_label",
+          "value": "3. External labor - SIs & contingent"
+         },
+         {
+          "name": "l2",
+          "value": "Application services"
+         },
+         {
+          "name": "name",
+          "value": "Long-tail integrators (many small firms)"
+         },
+         {
+          "name": "vendor",
+          "value": "Long-tail SI"
+         },
+         {
+          "name": "nature",
+          "value": "Labor"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Estimate"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "estimate"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 7000000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Consolidate long-tail SIs"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L07"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "application_delivery_shared"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_024",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-024"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "consulting"
+         },
+         {
+          "name": "l1_label",
+          "value": "4. Consulting & professional services"
+         },
+         {
+          "name": "l2",
+          "value": "Advisory"
+         },
+         {
+          "name": "name",
+          "value": "Strategy & regulatory technology advisory"
+         },
+         {
+          "name": "vendor",
+          "value": "Various firms"
+         },
+         {
+          "name": "nature",
+          "value": "Services"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Engagements"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "estimate"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 9000000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Consulting spend control"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L02"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "cio_office_governance"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_025",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-025"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "consulting"
+         },
+         {
+          "name": "l1_label",
+          "value": "4. Consulting & professional services"
+         },
+         {
+          "name": "l2",
+          "value": "Advisory"
+         },
+         {
+          "name": "name",
+          "value": "Architecture & program assurance"
+         },
+         {
+          "name": "vendor",
+          "value": "Various firms"
+         },
+         {
+          "name": "nature",
+          "value": "Services"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Engagements"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "estimate"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 6000000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Consulting spend control"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L02"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "enterprise_platforms_tools"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_026",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-026"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "consulting"
+         },
+         {
+          "name": "l1_label",
+          "value": "4. Consulting & professional services"
+         },
+         {
+          "name": "l2",
+          "value": "Audit & compliance"
+         },
+         {
+          "name": "name",
+          "value": "Cyber and critical-infrastructure compliance audits"
+         },
+         {
+          "name": "vendor",
+          "value": "Various firms"
+         },
+         {
+          "name": "nature",
+          "value": "Services"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Engagements"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "estimate"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 3200000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Consulting spend control"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L02"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "cybersecurity"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_027",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-027"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "software"
+         },
+         {
+          "name": "l1_label",
+          "value": "5. Software licences & SaaS"
+         },
+         {
+          "name": "l2",
+          "value": "ERP & corporate"
+         },
+         {
+          "name": "name",
+          "value": "ERP licences & support"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Users x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 6000
+         },
+         {
+          "name": "unit",
+          "value": "users"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 2600
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Licence optimisation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L10"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "corporate_applications"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_028",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-028"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "software"
+         },
+         {
+          "name": "l1_label",
+          "value": "5. Software licences & SaaS"
+         },
+         {
+          "name": "l2",
+          "value": "Productivity"
+         },
+         {
+          "name": "name",
+          "value": "Office productivity & collaboration suite"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Users x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 17000
+         },
+         {
+          "name": "unit",
+          "value": "users"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 420
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Licence optimisation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L10",
+           "L14"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "end_user_services"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_029",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-029"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "software"
+         },
+         {
+          "name": "l1_label",
+          "value": "5. Software licences & SaaS"
+         },
+         {
+          "name": "l2",
+          "value": "Infrastructure software"
+         },
+         {
+          "name": "name",
+          "value": "Database & middleware licences"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Cores x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "contract"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 14000000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Licence optimisation / app rationalisation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L10",
+           "L09"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "enterprise_platforms_tools"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_030",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-030"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "software"
+         },
+         {
+          "name": "l1_label",
+          "value": "5. Software licences & SaaS"
+         },
+         {
+          "name": "l2",
+          "value": "Security"
+         },
+         {
+          "name": "name",
+          "value": "Security tooling (identity, endpoint, SIEM)"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Identities x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 20000
+         },
+         {
+          "name": "unit",
+          "value": "identities"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 650
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Tool consolidation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L10"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "cybersecurity"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_031",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-031"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "software"
+         },
+         {
+          "name": "l1_label",
+          "value": "5. Software licences & SaaS"
+         },
+         {
+          "name": "l2",
+          "value": "Data & analytics"
+         },
+         {
+          "name": "name",
+          "value": "Analytics & data platform licences"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Contract"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "contract"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 9000000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Licence optimisation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L10",
+           "L11"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "data_analytics"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_032",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-032"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "software"
+         },
+         {
+          "name": "l1_label",
+          "value": "5. Software licences & SaaS"
+         },
+         {
+          "name": "l2",
+          "value": "Engineering tools"
+         },
+         {
+          "name": "name",
+          "value": "Asset & engineering design software (GIS, CAD)"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Seats x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 1400
+         },
+         {
+          "name": "unit",
+          "value": "seats"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 6500
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Licence optimisation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L10"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "grid_operations_applications"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_033",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-033"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "software"
+         },
+         {
+          "name": "l1_label",
+          "value": "5. Software licences & SaaS"
+         },
+         {
+          "name": "l2",
+          "value": "Service management"
+         },
+         {
+          "name": "name",
+          "value": "IT service management & DevOps tooling"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Contract"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "contract"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 6200000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Tool consolidation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L10",
+           "L06"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "enterprise_platforms_tools"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_034",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-034"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "software"
+         },
+         {
+          "name": "l1_label",
+          "value": "5. Software licences & SaaS"
+         },
+         {
+          "name": "l2",
+          "value": "Application portfolio"
+         },
+         {
+          "name": "name",
+          "value": "Long tail of departmental applications"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Apps x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 420
+         },
+         {
+          "name": "unit",
+          "value": "portfolio"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 26000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Application rationalisation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L09",
+           "L10"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "corporate_applications"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_035",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-035"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "airline_platforms"
+         },
+         {
+          "name": "l1_label",
+          "value": "6. Industry platforms (grid, trading, billing)"
+         },
+         {
+          "name": "l2",
+          "value": "Customer platforms"
+         },
+         {
+          "name": "name",
+          "value": "Customer information & billing system (CIS)"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Customers x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 4200000
+         },
+         {
+          "name": "unit",
+          "value": "customers"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 4.2
+         },
+         {
+          "name": "addr",
+          "value": "locked"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Mostly locked: renegotiate at renewal"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L15",
+           "L10"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "customer_billing_applications"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_036",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-036"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "airline_platforms"
+         },
+         {
+          "name": "l1_label",
+          "value": "6. Industry platforms (grid, trading, billing)"
+         },
+         {
+          "name": "l2",
+          "value": "Grid platforms"
+         },
+         {
+          "name": "name",
+          "value": "Advanced distribution & outage management (ADMS/OMS)"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Contract"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "contract"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 12000000
+         },
+         {
+          "name": "addr",
+          "value": "locked"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Mostly locked"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L15"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "grid_operations_applications"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_037",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-037"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "airline_platforms"
+         },
+         {
+          "name": "l1_label",
+          "value": "6. Industry platforms (grid, trading, billing)"
+         },
+         {
+          "name": "l2",
+          "value": "Grid platforms"
+         },
+         {
+          "name": "name",
+          "value": "SCADA & energy management system support"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Contract"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "contract"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 8500000
+         },
+         {
+          "name": "addr",
+          "value": "locked"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Mostly locked"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L15"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "grid_operations_applications"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_038",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-038"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "airline_platforms"
+         },
+         {
+          "name": "l1_label",
+          "value": "6. Industry platforms (grid, trading, billing)"
+         },
+         {
+          "name": "l2",
+          "value": "Trading platforms"
+         },
+         {
+          "name": "name",
+          "value": "Energy trading & risk management platform"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Contract"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "contract"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 7500000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Renegotiate / consolidate"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L15",
+           "L10"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "generation_trading_applications"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_039",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-039"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "airline_platforms"
+         },
+         {
+          "name": "l1_label",
+          "value": "6. Industry platforms (grid, trading, billing)"
+         },
+         {
+          "name": "l2",
+          "value": "Field platforms"
+         },
+         {
+          "name": "name",
+          "value": "Smart meter head-end & meter data management"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Meters x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 4500000
+         },
+         {
+          "name": "unit",
+          "value": "meters"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 2.1
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Renegotiate at renewal"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L15",
+           "L10"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "customer_billing_applications"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_040",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-040"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "airline_platforms"
+         },
+         {
+          "name": "l1_label",
+          "value": "6. Industry platforms (grid, trading, billing)"
+         },
+         {
+          "name": "l2",
+          "value": "Field platforms"
+         },
+         {
+          "name": "name",
+          "value": "Mobile workforce & work management"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Software"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Users x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 6000
+         },
+         {
+          "name": "unit",
+          "value": "users"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 1100
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Licence optimisation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L10",
+           "L15"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "grid_operations_applications"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_041",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-041"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "cloud"
+         },
+         {
+          "name": "l1_label",
+          "value": "7. Public cloud"
+         },
+         {
+          "name": "l2",
+          "value": "Public cloud"
+         },
+         {
+          "name": "name",
+          "value": "Public cloud infrastructure (IaaS/PaaS)"
+         },
+         {
+          "name": "vendor",
+          "value": "Tailwind Cloud Partners"
+         },
+         {
+          "name": "nature",
+          "value": "Compute"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Consumption"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "annual"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 48000000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "M"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Cloud FinOps"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L11"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "infrastructure_cloud"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_042",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-042"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "cloud"
+         },
+         {
+          "name": "l1_label",
+          "value": "7. Public cloud"
+         },
+         {
+          "name": "l2",
+          "value": "Public cloud"
+         },
+         {
+          "name": "name",
+          "value": "Cloud data & analytics services"
+         },
+         {
+          "name": "vendor",
+          "value": "Tailwind Cloud Partners"
+         },
+         {
+          "name": "nature",
+          "value": "Compute"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Consumption"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "annual"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 12500000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Cloud FinOps"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L11"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "data_analytics"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_043",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-043"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "dc_hardware"
+         },
+         {
+          "name": "l1_label",
+          "value": "8. Data center & hardware"
+         },
+         {
+          "name": "l2",
+          "value": "Data centres"
+         },
+         {
+          "name": "name",
+          "value": "Co-location & data centre facilities"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Hardware"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "kW x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 2600
+         },
+         {
+          "name": "unit",
+          "value": "kW"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 3600
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Data centre consolidation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L12"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "infrastructure_cloud"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_044",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-044"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "dc_hardware"
+         },
+         {
+          "name": "l1_label",
+          "value": "8. Data center & hardware"
+         },
+         {
+          "name": "l2",
+          "value": "Hardware"
+         },
+         {
+          "name": "name",
+          "value": "Server & storage refresh"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Hardware"
+         },
+         {
+          "name": "accounting",
+          "value": "Hardware capex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Assets x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "annual"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 12000000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Extend life / third-party maintenance"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L12"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "infrastructure_cloud"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_045",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-045"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "dc_hardware"
+         },
+         {
+          "name": "l1_label",
+          "value": "8. Data center & hardware"
+         },
+         {
+          "name": "l2",
+          "value": "Hardware"
+         },
+         {
+          "name": "name",
+          "value": "Hardware maintenance & support"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Hardware"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Contract"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "contract"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 8500000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Third-party maintenance"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L12"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "infrastructure_cloud"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_046",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-046"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "network"
+         },
+         {
+          "name": "l1_label",
+          "value": "9. Network & telecom"
+         },
+         {
+          "name": "l2",
+          "value": "WAN"
+         },
+         {
+          "name": "name",
+          "value": "Corporate WAN & SD-WAN services"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Network"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Sites x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 420
+         },
+         {
+          "name": "unit",
+          "value": "sites"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 31000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Network renegotiation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L13"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "network_telecom"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_047",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-047"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "network"
+         },
+         {
+          "name": "l1_label",
+          "value": "9. Network & telecom"
+         },
+         {
+          "name": "l2",
+          "value": "Operational telecom"
+         },
+         {
+          "name": "name",
+          "value": "Field & substation communications"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Network"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Contract"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "contract"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 9000000
+         },
+         {
+          "name": "addr",
+          "value": "locked"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Mostly locked (grid reliability)"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L13"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "network_telecom"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_048",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-048"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "network"
+         },
+         {
+          "name": "l1_label",
+          "value": "9. Network & telecom"
+         },
+         {
+          "name": "l2",
+          "value": "Mobile"
+         },
+         {
+          "name": "name",
+          "value": "Mobile voice & data"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Network"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Lines x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 9500
+         },
+         {
+          "name": "unit",
+          "value": "lines"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 650
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Plan optimisation"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L13"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "network_telecom"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_049",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-049"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "end_user"
+         },
+         {
+          "name": "l1_label",
+          "value": "10. End-user computing & devices"
+         },
+         {
+          "name": "l2",
+          "value": "Devices"
+         },
+         {
+          "name": "name",
+          "value": "Laptops & desktops (refresh)"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Hardware"
+         },
+         {
+          "name": "accounting",
+          "value": "Hardware capex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Devices x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 16500
+         },
+         {
+          "name": "unit",
+          "value": "devices"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 520
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Extend refresh cycle"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L14"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "end_user_services"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_050",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-050"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "end_user"
+         },
+         {
+          "name": "l1_label",
+          "value": "10. End-user computing & devices"
+         },
+         {
+          "name": "l2",
+          "value": "Devices"
+         },
+         {
+          "name": "name",
+          "value": "Rugged field devices"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Hardware"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Devices x $/yr"
+         },
+         {
+          "name": "qty",
+          "value": 5200
+         },
+         {
+          "name": "unit",
+          "value": "devices"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 900
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Device as a service"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L14"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "end_user_services"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_051",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-051"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "end_user"
+         },
+         {
+          "name": "l1_label",
+          "value": "10. End-user computing & devices"
+         },
+         {
+          "name": "l2",
+          "value": "Print"
+         },
+         {
+          "name": "name",
+          "value": "Print & document services"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Hardware"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Contract"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "contract"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 2600000
+         },
+         {
+          "name": "addr",
+          "value": "addressable"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Print reduction"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L14"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "end_user_services"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_052",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-052"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "other"
+         },
+         {
+          "name": "l1_label",
+          "value": "11. Other IT overhead"
+         },
+         {
+          "name": "l2",
+          "value": "Overhead"
+         },
+         {
+          "name": "name",
+          "value": "IT facilities, subscriptions & memberships"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Other"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Estimate"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "estimate"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 5200000
+         },
+         {
+          "name": "addr",
+          "value": "partly"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Commercial hygiene"
+         },
+         {
+          "name": "lever_ids",
+          "value": [
+           "L16"
+          ]
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "cio_office_governance"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_053",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-053"
+         },
+         {
+          "name": "in_scope",
+          "value": 1
+         },
+         {
+          "name": "memo",
+          "value": 0
+         },
+         {
+          "name": "pool",
+          "value": "other"
+         },
+         {
+          "name": "l1_label",
+          "value": "11. Other IT overhead"
+         },
+         {
+          "name": "l2",
+          "value": "Overhead"
+         },
+         {
+          "name": "name",
+          "value": "IT risk insurance & contingency"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Other"
+         },
+         {
+          "name": "accounting",
+          "value": "Opex"
+         },
+         {
+          "name": "driver_text",
+          "value": "Estimate"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "estimate"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 3800000
+         },
+         {
+          "name": "addr",
+          "value": "locked"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "None"
+         },
+         {
+          "name": "lever_ids",
+          "value": []
+         },
+         {
+          "name": "notes",
+          "value": null
+         },
+         {
+          "name": "domain",
+          "value": "cio_office_governance"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       },
+       {
+        "id": "ee_054",
+        "attrs": [
+         {
+          "name": "legacy_id",
+          "value": "EE-054"
+         },
+         {
+          "name": "in_scope",
+          "value": 0
+         },
+         {
+          "name": "memo",
+          "value": 1
+         },
+         {
+          "name": "pool",
+          "value": "software"
+         },
+         {
+          "name": "l1_label",
+          "value": "5. Software licences & SaaS"
+         },
+         {
+          "name": "l2",
+          "value": "Memo"
+         },
+         {
+          "name": "name",
+          "value": "Operational technology licences funded by generation (memo)"
+         },
+         {
+          "name": "vendor",
+          "value": "Various"
+         },
+         {
+          "name": "nature",
+          "value": "Memo"
+         },
+         {
+          "name": "accounting",
+          "value": "Memo"
+         },
+         {
+          "name": "driver_text",
+          "value": "Estimate"
+         },
+         {
+          "name": "qty",
+          "value": 1
+         },
+         {
+          "name": "unit",
+          "value": "estimate"
+         },
+         {
+          "name": "unit_cost_usd",
+          "value": 0
+         },
+         {
+          "name": "addr",
+          "value": "locked"
+         },
+         {
+          "name": "confidence",
+          "value": "L"
+         },
+         {
+          "name": "source",
+          "value": "Fictional fixture estimate"
+         },
+         {
+          "name": "lever_hook",
+          "value": "Memo only"
+         },
+         {
+          "name": "lever_ids",
+          "value": []
+         },
+         {
+          "name": "notes",
+          "value": "Memo: shown for completeness, funded outside the IT budget."
+         },
+         {
+          "name": "domain",
+          "value": "out_of_scope_memo"
+         },
+         {
+          "name": "drv",
+          "value": "none"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "dim": "domain",
+      "members": [
+       {
+        "id": "customer_billing_applications",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Customer & billing applications"
+         },
+         {
+          "name": "description",
+          "value": ""
+         }
+        ]
+       },
+       {
+        "id": "grid_operations_applications",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Grid operations applications"
+         },
+         {
+          "name": "description",
+          "value": ""
+         }
+        ]
+       },
+       {
+        "id": "generation_trading_applications",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Generation & trading applications"
+         },
+         {
+          "name": "description",
+          "value": ""
+         }
+        ]
+       },
+       {
+        "id": "corporate_applications",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Corporate applications"
+         },
+         {
+          "name": "description",
+          "value": ""
+         }
+        ]
+       },
+       {
+        "id": "application_delivery_shared",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Application delivery (shared)"
+         },
+         {
+          "name": "description",
+          "value": ""
+         }
+        ]
+       },
+       {
+        "id": "data_analytics",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Data & analytics"
+         },
+         {
+          "name": "description",
+          "value": ""
+         }
+        ]
+       },
+       {
+        "id": "enterprise_platforms_tools",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Enterprise platforms & tools"
+         },
+         {
+          "name": "description",
+          "value": ""
+         }
+        ]
+       },
+       {
+        "id": "infrastructure_cloud",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Infrastructure & cloud"
+         },
+         {
+          "name": "description",
+          "value": ""
+         }
+        ]
+       },
+       {
+        "id": "network_telecom",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Network & telecom"
+         },
+         {
+          "name": "description",
+          "value": ""
+         }
+        ]
+       },
+       {
+        "id": "end_user_services",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "End-user services"
+         },
+         {
+          "name": "description",
+          "value": ""
+         }
+        ]
+       },
+       {
+        "id": "cybersecurity",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Cybersecurity"
+         },
+         {
+          "name": "description",
+          "value": ""
+         }
+        ]
+       },
+       {
+        "id": "cio_office_governance",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "CIO office & governance"
+         },
+         {
+          "name": "description",
+          "value": ""
+         }
+        ]
+       },
+       {
+        "id": "out_of_scope_memo",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Out of scope (memo)"
+         },
+         {
+          "name": "description",
+          "value": ""
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "values": [
+     {
+      "variable": "line.amount",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "ee_001",
+        "value": 69.44
+       },
+       {
+        "key": "ee_002",
+        "value": 16.74
+       },
+       {
+        "key": "ee_003",
+        "value": 44.84
+       },
+       {
+        "key": "ee_004",
+        "value": 10.83
+       },
+       {
+        "key": "ee_005",
+        "value": 54.88
+       },
+       {
+        "key": "ee_006",
+        "value": 13.16
+       },
+       {
+        "key": "ee_007",
+        "value": 42.16
+       },
+       {
+        "key": "ee_008",
+        "value": 10.2
+       },
+       {
+        "key": "ee_009",
+        "value": 16.56
+       },
+       {
+        "key": "ee_010",
+        "value": 4.025
+       },
+       {
+        "key": "ee_011",
+        "value": 22.44
+       },
+       {
+        "key": "ee_012",
+        "value": 5.44
+       },
+       {
+        "key": "ee_013",
+        "value": 9.66
+       },
+       {
+        "key": "ee_014",
+        "value": 9.36
+       },
+       {
+        "key": "ee_015",
+        "value": 4.76
+       },
+       {
+        "key": "ee_016",
+        "value": 2.4
+       },
+       {
+        "key": "ee_017",
+        "value": 26
+       },
+       {
+        "key": "ee_018",
+        "value": 19
+       },
+       {
+        "key": "ee_019",
+        "value": 15
+       },
+       {
+        "key": "ee_020",
+        "value": 37.38
+       },
+       {
+        "key": "ee_021",
+        "value": 21.84
+       },
+       {
+        "key": "ee_022",
+        "value": 9.5
+       },
+       {
+        "key": "ee_023",
+        "value": 7
+       },
+       {
+        "key": "ee_024",
+        "value": 9
+       },
+       {
+        "key": "ee_025",
+        "value": 6
+       },
+       {
+        "key": "ee_026",
+        "value": 3.2
+       },
+       {
+        "key": "ee_027",
+        "value": 15.6
+       },
+       {
+        "key": "ee_028",
+        "value": 7.14
+       },
+       {
+        "key": "ee_029",
+        "value": 14
+       },
+       {
+        "key": "ee_030",
+        "value": 13
+       },
+       {
+        "key": "ee_031",
+        "value": 9
+       },
+       {
+        "key": "ee_032",
+        "value": 9.1
+       },
+       {
+        "key": "ee_033",
+        "value": 6.2
+       },
+       {
+        "key": "ee_034",
+        "value": 10.92
+       },
+       {
+        "key": "ee_035",
+        "value": 17.64
+       },
+       {
+        "key": "ee_036",
+        "value": 12
+       },
+       {
+        "key": "ee_037",
+        "value": 8.5
+       },
+       {
+        "key": "ee_038",
+        "value": 7.5
+       },
+       {
+        "key": "ee_039",
+        "value": 9.45
+       },
+       {
+        "key": "ee_040",
+        "value": 6.6
+       },
+       {
+        "key": "ee_041",
+        "value": 48
+       },
+       {
+        "key": "ee_042",
+        "value": 12.5
+       },
+       {
+        "key": "ee_043",
+        "value": 9.36
+       },
+       {
+        "key": "ee_044",
+        "value": 12
+       },
+       {
+        "key": "ee_045",
+        "value": 8.5
+       },
+       {
+        "key": "ee_046",
+        "value": 13.02
+       },
+       {
+        "key": "ee_047",
+        "value": 9
+       },
+       {
+        "key": "ee_048",
+        "value": 6.175
+       },
+       {
+        "key": "ee_049",
+        "value": 8.58
+       },
+       {
+        "key": "ee_050",
+        "value": 4.68
+       },
+       {
+        "key": "ee_051",
+        "value": 2.6
+       },
+       {
+        "key": "ee_052",
+        "value": 5.2
+       },
+       {
+        "key": "ee_053",
+        "value": 3.8
+       },
+       {
+        "key": "ee_054",
+        "value": 0
+       }
+      ],
+      "source": "Outside-in estimate: benchmarks x headcount x footprint",
+      "confidence": "L",
+      "factIds": [
+       "f-itspend"
+      ]
+     },
+     {
+      "variable": "line.capex_share",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "ee_001",
+        "value": 0.3
+       },
+       {
+        "key": "ee_002",
+        "value": 0
+       },
+       {
+        "key": "ee_003",
+        "value": 0.25
+       },
+       {
+        "key": "ee_004",
+        "value": 0
+       },
+       {
+        "key": "ee_005",
+        "value": 0.05
+       },
+       {
+        "key": "ee_006",
+        "value": 0
+       },
+       {
+        "key": "ee_007",
+        "value": 0.1
+       },
+       {
+        "key": "ee_008",
+        "value": 0
+       },
+       {
+        "key": "ee_009",
+        "value": 0
+       },
+       {
+        "key": "ee_010",
+        "value": 0
+       },
+       {
+        "key": "ee_011",
+        "value": 0
+       },
+       {
+        "key": "ee_012",
+        "value": 0
+       },
+       {
+        "key": "ee_013",
+        "value": 0
+       },
+       {
+        "key": "ee_014",
+        "value": 0.1
+       },
+       {
+        "key": "ee_015",
+        "value": 0
+       },
+       {
+        "key": "ee_016",
+        "value": 0
+       },
+       {
+        "key": "ee_017",
+        "value": 0
+       },
+       {
+        "key": "ee_018",
+        "value": 0.4
+       },
+       {
+        "key": "ee_019",
+        "value": 0
+       },
+       {
+        "key": "ee_020",
+        "value": 0
+       },
+       {
+        "key": "ee_021",
+        "value": 0
+       },
+       {
+        "key": "ee_022",
+        "value": 0
+       },
+       {
+        "key": "ee_023",
+        "value": 0
+       },
+       {
+        "key": "ee_024",
+        "value": 0
+       },
+       {
+        "key": "ee_025",
+        "value": 0
+       },
+       {
+        "key": "ee_026",
+        "value": 0
+       },
+       {
+        "key": "ee_027",
+        "value": 0
+       },
+       {
+        "key": "ee_028",
+        "value": 0
+       },
+       {
+        "key": "ee_029",
+        "value": 0
+       },
+       {
+        "key": "ee_030",
+        "value": 0
+       },
+       {
+        "key": "ee_031",
+        "value": 0
+       },
+       {
+        "key": "ee_032",
+        "value": 0
+       },
+       {
+        "key": "ee_033",
+        "value": 0
+       },
+       {
+        "key": "ee_034",
+        "value": 0
+       },
+       {
+        "key": "ee_035",
+        "value": 0
+       },
+       {
+        "key": "ee_036",
+        "value": 0.2
+       },
+       {
+        "key": "ee_037",
+        "value": 0
+       },
+       {
+        "key": "ee_038",
+        "value": 0
+       },
+       {
+        "key": "ee_039",
+        "value": 0
+       },
+       {
+        "key": "ee_040",
+        "value": 0
+       },
+       {
+        "key": "ee_041",
+        "value": 0
+       },
+       {
+        "key": "ee_042",
+        "value": 0
+       },
+       {
+        "key": "ee_043",
+        "value": 0
+       },
+       {
+        "key": "ee_044",
+        "value": 1
+       },
+       {
+        "key": "ee_045",
+        "value": 0
+       },
+       {
+        "key": "ee_046",
+        "value": 0
+       },
+       {
+        "key": "ee_047",
+        "value": 0.2
+       },
+       {
+        "key": "ee_048",
+        "value": 0
+       },
+       {
+        "key": "ee_049",
+        "value": 1
+       },
+       {
+        "key": "ee_050",
+        "value": 0
+       },
+       {
+        "key": "ee_051",
+        "value": 0
+       },
+       {
+        "key": "ee_052",
+        "value": 0
+       },
+       {
+        "key": "ee_053",
+        "value": 0
+       },
+       {
+        "key": "ee_054",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "addr.share",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "locked",
+        "value": 0
+       },
+       {
+        "key": "partly",
+        "value": 0.3
+       },
+       {
+        "key": "addressable",
+        "value": 0.7
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "pool.growth",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "internal_labour",
+        "value": 0.035
+       },
+       {
+        "key": "captive_labour",
+        "value": 0.08
+       },
+       {
+        "key": "si_contingent",
+        "value": 0.03
+       },
+       {
+        "key": "consulting",
+        "value": 0.02
+       },
+       {
+        "key": "software",
+        "value": 0.06
+       },
+       {
+        "key": "airline_platforms",
+        "value": 0.04
+       },
+       {
+        "key": "cloud",
+        "value": 0.12
+       },
+       {
+        "key": "dc_hardware",
+        "value": 0.01
+       },
+       {
+        "key": "network",
+        "value": 0.02
+       },
+       {
+        "key": "end_user",
+        "value": 0.02
+       },
+       {
+        "key": "other",
+        "value": 0.025
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "sub.sw_ms_share",
+      "scalar": 0.18,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "sub.dc_maint_share",
+      "scalar": 0.45,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "portfolio.apps",
+      "scalar": 900,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "portfolio.app_cost",
+      "scalar": 0.08,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "portfolio.app_lab",
+      "scalar": 0.3,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     }
+    ]
+   },
+   "openQuestions": []
+  },
+  "org": {
+   "org": {
+    "step": "org",
+    "tenant": null,
+    "dimensions": [
+     {
+      "dim": "vp",
+      "members": [
+       {
+        "id": "vp_customer",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Customer & Commercial Technology"
+         }
+        ]
+       },
+       {
+        "id": "vp_grid",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Grid & Generation Technology"
+         }
+        ]
+       },
+       {
+        "id": "vp_corporate",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Corporate Technology"
+         }
+        ]
+       },
+       {
+        "id": "vp_infra",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Infrastructure & Shared Services"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "values": [
+     {
+      "variable": "g.vp_target_method",
+      "scalar": 1,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "g.chargeback_on",
+      "scalar": 1,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "g.vp_alloc_method",
+      "scalar": 1,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "pool.shared",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "internal_labour",
+        "value": 0
+       },
+       {
+        "key": "captive_labour",
+        "value": 0
+       },
+       {
+        "key": "si_contingent",
+        "value": 0
+       },
+       {
+        "key": "consulting",
+        "value": 0
+       },
+       {
+        "key": "software",
+        "value": 0
+       },
+       {
+        "key": "airline_platforms",
+        "value": 0
+       },
+       {
+        "key": "cloud",
+        "value": 1
+       },
+       {
+        "key": "dc_hardware",
+        "value": 1
+       },
+       {
+        "key": "network",
+        "value": 1
+       },
+       {
+        "key": "end_user",
+        "value": 1
+       },
+       {
+        "key": "other",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "org.dom_share",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "customer_billing_applications,vp_customer",
+        "value": 1
+       },
+       {
+        "key": "customer_billing_applications,vp_grid",
+        "value": 0
+       },
+       {
+        "key": "customer_billing_applications,vp_corporate",
+        "value": 0
+       },
+       {
+        "key": "customer_billing_applications,vp_infra",
+        "value": 0
+       },
+       {
+        "key": "grid_operations_applications,vp_customer",
+        "value": 0
+       },
+       {
+        "key": "grid_operations_applications,vp_grid",
+        "value": 1
+       },
+       {
+        "key": "grid_operations_applications,vp_corporate",
+        "value": 0
+       },
+       {
+        "key": "grid_operations_applications,vp_infra",
+        "value": 0
+       },
+       {
+        "key": "generation_trading_applications,vp_customer",
+        "value": 0.3
+       },
+       {
+        "key": "generation_trading_applications,vp_grid",
+        "value": 0.7
+       },
+       {
+        "key": "generation_trading_applications,vp_corporate",
+        "value": 0
+       },
+       {
+        "key": "generation_trading_applications,vp_infra",
+        "value": 0
+       },
+       {
+        "key": "corporate_applications,vp_customer",
+        "value": 0
+       },
+       {
+        "key": "corporate_applications,vp_grid",
+        "value": 0
+       },
+       {
+        "key": "corporate_applications,vp_corporate",
+        "value": 1
+       },
+       {
+        "key": "corporate_applications,vp_infra",
+        "value": 0
+       },
+       {
+        "key": "application_delivery_shared,vp_customer",
+        "value": 0.35
+       },
+       {
+        "key": "application_delivery_shared,vp_grid",
+        "value": 0.4
+       },
+       {
+        "key": "application_delivery_shared,vp_corporate",
+        "value": 0.25
+       },
+       {
+        "key": "application_delivery_shared,vp_infra",
+        "value": 0
+       },
+       {
+        "key": "data_analytics,vp_customer",
+        "value": 0.4
+       },
+       {
+        "key": "data_analytics,vp_grid",
+        "value": 0.3
+       },
+       {
+        "key": "data_analytics,vp_corporate",
+        "value": 0.3
+       },
+       {
+        "key": "data_analytics,vp_infra",
+        "value": 0
+       },
+       {
+        "key": "enterprise_platforms_tools,vp_customer",
+        "value": 0
+       },
+       {
+        "key": "enterprise_platforms_tools,vp_grid",
+        "value": 0
+       },
+       {
+        "key": "enterprise_platforms_tools,vp_corporate",
+        "value": 0
+       },
+       {
+        "key": "enterprise_platforms_tools,vp_infra",
+        "value": 1
+       },
+       {
+        "key": "infrastructure_cloud,vp_customer",
+        "value": 0
+       },
+       {
+        "key": "infrastructure_cloud,vp_grid",
+        "value": 0
+       },
+       {
+        "key": "infrastructure_cloud,vp_corporate",
+        "value": 0
+       },
+       {
+        "key": "infrastructure_cloud,vp_infra",
+        "value": 1
+       },
+       {
+        "key": "network_telecom,vp_customer",
+        "value": 0
+       },
+       {
+        "key": "network_telecom,vp_grid",
+        "value": 0
+       },
+       {
+        "key": "network_telecom,vp_corporate",
+        "value": 0
+       },
+       {
+        "key": "network_telecom,vp_infra",
+        "value": 1
+       },
+       {
+        "key": "end_user_services,vp_customer",
+        "value": 0
+       },
+       {
+        "key": "end_user_services,vp_grid",
+        "value": 0
+       },
+       {
+        "key": "end_user_services,vp_corporate",
+        "value": 0
+       },
+       {
+        "key": "end_user_services,vp_infra",
+        "value": 1
+       },
+       {
+        "key": "cybersecurity,vp_customer",
+        "value": 0
+       },
+       {
+        "key": "cybersecurity,vp_grid",
+        "value": 0
+       },
+       {
+        "key": "cybersecurity,vp_corporate",
+        "value": 0
+       },
+       {
+        "key": "cybersecurity,vp_infra",
+        "value": 1
+       },
+       {
+        "key": "cio_office_governance,vp_customer",
+        "value": 0
+       },
+       {
+        "key": "cio_office_governance,vp_grid",
+        "value": 0
+       },
+       {
+        "key": "cio_office_governance,vp_corporate",
+        "value": 1
+       },
+       {
+        "key": "cio_office_governance,vp_infra",
+        "value": 0
+       },
+       {
+        "key": "out_of_scope_memo,vp_customer",
+        "value": 0
+       },
+       {
+        "key": "out_of_scope_memo,vp_grid",
+        "value": 0
+       },
+       {
+        "key": "out_of_scope_memo,vp_corporate",
+        "value": 0
+       },
+       {
+        "key": "out_of_scope_memo,vp_infra",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "org.ss_flag",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "vp_customer",
+        "value": 0
+       },
+       {
+        "key": "vp_grid",
+        "value": 0
+       },
+       {
+        "key": "vp_corporate",
+        "value": 0
+       },
+       {
+        "key": "vp_infra",
+        "value": 1
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "org.usage_override_on",
+      "scalar": 0,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "org.usage_override",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "vp_customer",
+        "value": 0.3
+       },
+       {
+        "key": "vp_grid",
+        "value": 0.35
+       },
+       {
+        "key": "vp_corporate",
+        "value": 0.2
+       },
+       {
+        "key": "vp_infra",
+        "value": 0.15
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "org.manual_target",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "vp_customer",
+        "value": 18
+       },
+       {
+        "key": "vp_grid",
+        "value": 20
+       },
+       {
+        "key": "vp_corporate",
+        "value": 10
+       },
+       {
+        "key": "vp_infra",
+        "value": 12
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     }
+    ]
+   },
+   "workforce": {
+    "step": "workforce",
+    "tenant": null,
+    "dimensions": [],
+    "values": [
+     {
+      "variable": "hc.us",
+      "scalar": 2300,
+      "perMember": null,
+      "source": "Onboarding answer",
+      "confidence": "M",
+      "factIds": [
+       "f-employees"
+      ]
+     },
+     {
+      "variable": "hc.us_seed",
+      "scalar": 2300,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "hc.gcc",
+      "scalar": 400,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "hc.gcc_seed",
+      "scalar": 400,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "hc.ctr",
+      "scalar": 600,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "hc.ctr_seed",
+      "scalar": 600,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "hc.ctr_on_share",
+      "scalar": 0.35,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "rate.ctr_on_hourly",
+      "scalar": 95,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "rate.ctr_off_hourly",
+      "scalar": 30,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "rate.billable_hours",
+      "scalar": 1860,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "wf.prod_factor",
+      "scalar": 1.25,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "wf.us_attrition",
+      "scalar": 0.07,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "wf.change_share",
+      "scalar": 0.4,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     }
+    ]
+   },
+   "openQuestions": []
+  },
+  "vendors": {
+   "vendors": {
+    "step": "vendors",
+    "tenant": null,
+    "dimensions": [
+     {
+      "dim": "vendor",
+      "members": [
+       {
+        "id": "northwind",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Northwind Integration"
+         },
+         {
+          "name": "preferred",
+          "value": 1
+         },
+         {
+          "name": "role",
+          "value": "Application maintenance & support"
+         }
+        ]
+       },
+       {
+        "id": "contoso",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Contoso Managed Services"
+         },
+         {
+          "name": "preferred",
+          "value": 1
+         },
+         {
+          "name": "role",
+          "value": "Grid modernisation delivery"
+         }
+        ]
+       },
+       {
+        "id": "fabrikam",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Fabrikam Digital"
+         },
+         {
+          "name": "preferred",
+          "value": 1
+         },
+         {
+          "name": "role",
+          "value": "Infrastructure managed services"
+         }
+        ]
+       },
+       {
+        "id": "tailwind",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Tailwind Cloud Partners"
+         },
+         {
+          "name": "preferred",
+          "value": 1
+         },
+         {
+          "name": "role",
+          "value": "Testing & cloud services"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "values": [
+     {
+      "variable": "vendor.book",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "northwind",
+        "value": 26
+       },
+       {
+        "key": "contoso",
+        "value": 19
+       },
+       {
+        "key": "fabrikam",
+        "value": 15
+       },
+       {
+        "key": "tailwind",
+        "value": 9.5
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     }
+    ]
+   },
+   "contracts": [
+    {
+     "id": "c_northwind_ams",
+     "label": "Northwind application maintenance",
+     "vendor_name": "Northwind Integration",
+     "vendor": "northwind",
+     "category": "Application services",
+     "lines": [
+      "ee_017"
+     ],
+     "start_month": "2023-01",
+     "term_months": 60,
+     "renewal_month": "2028-01",
+     "notice_days": 180,
+     "escalator_pct": 0.03,
+     "auto_renew": 0,
+     "target_cut_pct": 0.08,
+     "source": "Fictional fixture estimate",
+     "confidence": "L"
+    },
+    {
+     "id": "c_contoso_grid",
+     "label": "Contoso grid modernisation SOW",
+     "vendor_name": "Contoso Managed Services",
+     "vendor": "contoso",
+     "category": "Application services",
+     "lines": [
+      "ee_018"
+     ],
+     "start_month": "2025-04",
+     "term_months": 36,
+     "renewal_month": "2028-04",
+     "notice_days": 90,
+     "escalator_pct": 0.025,
+     "auto_renew": 0,
+     "target_cut_pct": 0.06,
+     "source": "Fictional fixture estimate",
+     "confidence": "L"
+    },
+    {
+     "id": "c_fabrikam_ims",
+     "label": "Fabrikam infrastructure managed services",
+     "vendor_name": "Fabrikam Digital",
+     "vendor": "fabrikam",
+     "category": "Infrastructure services",
+     "lines": [
+      "ee_019"
+     ],
+     "start_month": "2022-07",
+     "term_months": 72,
+     "renewal_month": "2028-07",
+     "notice_days": 270,
+     "escalator_pct": 0.03,
+     "auto_renew": 1,
+     "target_cut_pct": 0.07,
+     "source": "Fictional fixture estimate",
+     "confidence": "L"
+    },
+    {
+     "id": "c_tailwind_cloud",
+     "label": "Tailwind cloud reseller and testing",
+     "vendor_name": "Tailwind Cloud Partners",
+     "vendor": "tailwind",
+     "category": "Cloud & testing",
+     "lines": [
+      "ee_041",
+      "ee_042",
+      "ee_022"
+     ],
+     "start_month": "2024-10",
+     "term_months": 36,
+     "renewal_month": "2027-10",
+     "notice_days": 120,
+     "escalator_pct": 0.02,
+     "auto_renew": 1,
+     "target_cut_pct": 0.1,
+     "source": "Fictional fixture estimate",
+     "confidence": "L"
+    },
+    {
+     "id": "c_cis_platform",
+     "label": "Customer information system subscription",
+     "vendor_name": "Various",
+     "vendor": null,
+     "category": "Industry platforms",
+     "lines": [
+      "ee_035"
+     ],
+     "start_month": "2021-01",
+     "term_months": 120,
+     "renewal_month": "2031-01",
+     "notice_days": 365,
+     "escalator_pct": 0.03,
+     "auto_renew": 0,
+     "target_cut_pct": 0.03,
+     "source": "Fictional fixture estimate",
+     "confidence": "L"
+    }
+   ],
+   "openQuestions": []
+  },
+  "drivers": {
+   "drivers": {
+    "step": "corporate_drivers",
+    "tenant": null,
+    "dimensions": [
+     {
+      "dim": "lgroup",
+      "members": [
+       {
+        "id": "field_operations",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Field operations (represented)"
+         }
+        ]
+       },
+       {
+        "id": "plant_operations",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Plant operations (represented)"
+         }
+        ]
+       },
+       {
+        "id": "customer_operations",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Customer operations"
+         }
+        ]
+       },
+       {
+        "id": "engineering_projects",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Engineering & projects"
+         }
+        ]
+       },
+       {
+        "id": "management",
+        "attrs": [
+         {
+          "name": "label",
+          "value": "Management, support & corporate (incl. IT staff)"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "values": [
+     {
+      "variable": "g.it_dep_life",
+      "scalar": 6,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "g.da_first_year_factor",
+      "scalar": 0.5,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "pool.swb_flag",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "internal_labour",
+        "value": 1
+       },
+       {
+        "key": "captive_labour",
+        "value": 1
+       },
+       {
+        "key": "si_contingent",
+        "value": 0
+       },
+       {
+        "key": "consulting",
+        "value": 0
+       },
+       {
+        "key": "software",
+        "value": 0
+       },
+       {
+        "key": "airline_platforms",
+        "value": 0
+       },
+       {
+        "key": "cloud",
+        "value": 0
+       },
+       {
+        "key": "dc_hardware",
+        "value": 0
+       },
+       {
+        "key": "network",
+        "value": 0
+       },
+       {
+        "key": "end_user",
+        "value": 0
+       },
+       {
+        "key": "other",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.gdp",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 2.1
+       },
+       {
+        "key": "fy26",
+        "value": 1.8
+       },
+       {
+        "key": "fy27",
+        "value": 1.9
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.gdp_ref",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 2
+       },
+       {
+        "key": "fy26",
+        "value": 2
+       },
+       {
+        "key": "fy27",
+        "value": 2
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.yield_gdp",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 0
+       },
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.lf_gdp",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 0
+       },
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cpi",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 2.9
+       },
+       {
+        "key": "fy26",
+        "value": 2.6
+       },
+       {
+        "key": "fy27",
+        "value": 2.4
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.fx_share",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 0
+       },
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.usd",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 0
+       },
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.brent",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 40
+       },
+       {
+        "key": "fy26",
+        "value": 40
+       },
+       {
+        "key": "fy27",
+        "value": 40
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.crack",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 10
+       },
+       {
+        "key": "fy26",
+        "value": 10
+       },
+       {
+        "key": "fy27",
+        "value": 10
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.fuel_tax",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 0
+       },
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.fuel_mode",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 0
+       },
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.jet_direct",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 1.5
+       },
+       {
+        "key": "fy26",
+        "value": 1.5
+       },
+       {
+        "key": "fy27",
+        "value": 1.5
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.sofr",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 4.3
+       },
+       {
+        "key": "fy26",
+        "value": 3.7
+       },
+       {
+        "key": "fy27",
+        "value": 3.3
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.asm25",
+      "scalar": 1,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.asm_g",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.lf",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 75
+       },
+       {
+        "key": "fy26",
+        "value": 75
+       },
+       {
+        "key": "fy27",
+        "value": 75
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.yield25",
+      "scalar": 0,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.yield_g",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cargo25",
+      "scalar": 0,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cargo_g",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.other25",
+      "scalar": 18400,
+      "perMember": null,
+      "source": "Fictional estimate of operating revenue",
+      "confidence": "L",
+      "factIds": [
+       "f-revenue"
+      ]
+     },
+     {
+      "variable": "corp.other_g",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 3.5
+       },
+       {
+        "key": "fy27",
+        "value": 3
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.gpa25",
+      "scalar": 1,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.fuel_eff",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.ben_load",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 24
+       },
+       {
+        "key": "fy26",
+        "value": 24.5
+       },
+       {
+        "key": "fy27",
+        "value": 25
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.ps_rate",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 2
+       },
+       {
+        "key": "fy26",
+        "value": 2
+       },
+       {
+        "key": "fy27",
+        "value": 2
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.ac25",
+      "scalar": 150,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.ac_add",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.lease_n",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 150
+       },
+       {
+        "key": "fy26",
+        "value": 150
+       },
+       {
+        "key": "fy27",
+        "value": 150
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.lease_rate25",
+      "scalar": 0,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.lease_g",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.dpa25",
+      "scalar": 0,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.dpa_g",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.oda25",
+      "scalar": 2600,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.oda_g",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 5
+       },
+       {
+        "key": "fy27",
+        "value": 5
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.mxr25",
+      "scalar": 0,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.mx_infl",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.dep25",
+      "scalar": 1,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.gauge_g",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.aptr25",
+      "scalar": 0,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.apt_infl",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.sell_pct",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 2
+       },
+       {
+        "key": "fy26",
+        "value": 2
+       },
+       {
+        "key": "fy27",
+        "value": 2
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.reg25",
+      "scalar": 0,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.reg_da25",
+      "scalar": 0,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.reg_cap_g",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.reg_infl",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.oth25",
+      "scalar": 11200,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.oth_vol",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.oth_prem",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0.5
+       },
+       {
+        "key": "fy27",
+        "value": 0.5
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.si",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 120
+       },
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.debt_open",
+      "scalar": 24000,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.debt_chg",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 900
+       },
+       {
+        "key": "fy26",
+        "value": 1200
+       },
+       {
+        "key": "fy27",
+        "value": 1000
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.fix_share",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 90
+       },
+       {
+        "key": "fy26",
+        "value": 90
+       },
+       {
+        "key": "fy27",
+        "value": 90
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.fix_rate",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 4.6
+       },
+       {
+        "key": "fy26",
+        "value": 4.7
+       },
+       {
+        "key": "fy27",
+        "value": 4.8
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.flt_spread",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 1.4
+       },
+       {
+        "key": "fy26",
+        "value": 1.4
+       },
+       {
+        "key": "fy27",
+        "value": 1.4
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cash_open",
+      "scalar": 1100,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cash_spread",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": -0.2
+       },
+       {
+        "key": "fy26",
+        "value": -0.2
+       },
+       {
+        "key": "fy27",
+        "value": -0.2
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.oth_inc",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 140
+       },
+       {
+        "key": "fy26",
+        "value": 120
+       },
+       {
+        "key": "fy27",
+        "value": 120
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.tax",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 21
+       },
+       {
+        "key": "fy26",
+        "value": 21
+       },
+       {
+        "key": "fy27",
+        "value": 21
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cash_tax",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 8
+       },
+       {
+        "key": "fy26",
+        "value": 10
+       },
+       {
+        "key": "fy27",
+        "value": 12
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.shares",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 612
+       },
+       {
+        "key": "fy26",
+        "value": 615
+       },
+       {
+        "key": "fy27",
+        "value": 618
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.buyback",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 0
+       },
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.capex",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 5200
+       },
+       {
+        "key": "fy26",
+        "value": 5600
+       },
+       {
+        "key": "fy27",
+        "value": 5900
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.slb",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 150
+       },
+       {
+        "key": "fy26",
+        "value": 100
+       },
+       {
+        "key": "fy27",
+        "value": 100
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.wc",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": -150
+       },
+       {
+        "key": "fy27",
+        "value": -100
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.oth_inv",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.oth_fin",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy26",
+        "value": 0
+       },
+       {
+        "key": "fy27",
+        "value": 0
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.oplease",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 3100
+       },
+       {
+        "key": "fy26",
+        "value": 3050
+       },
+       {
+        "key": "fy27",
+        "value": 3000
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.pension",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "fy25",
+        "value": 1400
+       },
+       {
+        "key": "fy26",
+        "value": 1350
+       },
+       {
+        "key": "fy27",
+        "value": 1300
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.price_now",
+      "scalar": 34,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.pe",
+      "scalar": 17,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.ev_mult",
+      "scalar": 9.5,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.w_pe",
+      "scalar": 50,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.it_on",
+      "scalar": 1,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.it_risk",
+      "scalar": 0,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.it_ot_si",
+      "scalar": 0,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.it_swb",
+      "scalar": 35,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cust_opex",
+      "scalar": 60,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cust_capex",
+      "scalar": 8,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cust_ot",
+      "scalar": 20,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cust_opex28",
+      "scalar": 85,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cust_capex28",
+      "scalar": 10,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.lab_hc25",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "field_operations",
+        "value": 5200
+       },
+       {
+        "key": "plant_operations",
+        "value": 3100
+       },
+       {
+        "key": "customer_operations",
+        "value": 2600
+       },
+       {
+        "key": "engineering_projects",
+        "value": 2400
+       },
+       {
+        "key": "management",
+        "value": 2700
+       }
+      ],
+      "source": "Onboarding answer",
+      "confidence": "M",
+      "factIds": [
+       "f-employees"
+      ]
+     },
+     {
+      "variable": "corp.lab_rate25",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "field_operations",
+        "value": 98
+       },
+       {
+        "key": "plant_operations",
+        "value": 104
+       },
+       {
+        "key": "customer_operations",
+        "value": 62
+       },
+       {
+        "key": "engineering_projects",
+        "value": 118
+       },
+       {
+        "key": "management",
+        "value": 135
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.lab_hc_g",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "field_operations,fy26",
+        "value": 1
+       },
+       {
+        "key": "field_operations,fy27",
+        "value": 0.5
+       },
+       {
+        "key": "plant_operations,fy26",
+        "value": 1
+       },
+       {
+        "key": "plant_operations,fy27",
+        "value": 0.5
+       },
+       {
+        "key": "customer_operations,fy26",
+        "value": 1
+       },
+       {
+        "key": "customer_operations,fy27",
+        "value": 0.5
+       },
+       {
+        "key": "engineering_projects,fy26",
+        "value": 1
+       },
+       {
+        "key": "engineering_projects,fy27",
+        "value": 0.5
+       },
+       {
+        "key": "management,fy26",
+        "value": 1
+       },
+       {
+        "key": "management,fy27",
+        "value": 0.5
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.lab_wage_g",
+      "scalar": null,
+      "perMember": [
+       {
+        "key": "field_operations,fy26",
+        "value": 3.5
+       },
+       {
+        "key": "field_operations,fy27",
+        "value": 3.2
+       },
+       {
+        "key": "plant_operations,fy26",
+        "value": 3.5
+       },
+       {
+        "key": "plant_operations,fy27",
+        "value": 3.2
+       },
+       {
+        "key": "customer_operations,fy26",
+        "value": 3.5
+       },
+       {
+        "key": "customer_operations,fy27",
+        "value": 3.2
+       },
+       {
+        "key": "engineering_projects,fy26",
+        "value": 3.5
+       },
+       {
+        "key": "engineering_projects,fy27",
+        "value": 3.2
+       },
+       {
+        "key": "management,fy26",
+        "value": 3.5
+       },
+       {
+        "key": "management,fy27",
+        "value": 3.2
+       }
+      ],
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.it_override",
+      "scalar": 0,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.it_swb_mode",
+      "scalar": 1,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cal_ocf25",
+      "scalar": 5100,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cal_fcf25",
+      "scalar": 40,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     },
+     {
+      "variable": "corp.cal_cash25",
+      "scalar": 1900,
+      "perMember": null,
+      "source": "Fictional fixture estimate",
+      "confidence": "L",
+      "factIds": []
+     }
+    ]
+   },
+   "openQuestions": [
+    "Fictional client: the corporate P&L figures are illustrative only."
+   ]
+  },
+  "levers": {
+   "summary": "Small captive centre and a hybrid sourcing model: relocation levers start lower, cloud FinOps higher.",
+   "changes": [
+    {
+     "variable": "lev.L03.pct",
+     "memberKey": null,
+     "scenario": null,
+     "value": 0.2,
+     "reason": "The captive centre is small (about 400 staff), so fewer contractor roles can relocate in the first year.",
+     "factIds": [
+      "f-sourcing"
+     ],
+     "confidence": "L"
+    },
+    {
+     "variable": "lev.start",
+     "memberKey": "L03",
+     "scenario": null,
+     "value": 6,
+     "reason": "Relocation into a small captive centre needs hiring first, so the lever starts later in the year.",
+     "factIds": [
+      "f-sourcing"
+     ],
+     "confidence": "L"
+    },
+    {
+     "variable": "lev.L15.pct",
+     "memberKey": null,
+     "scenario": null,
+     "value": 0.04,
+     "reason": "Industry platforms (grid control, billing) are mostly locked by reliability and regulatory rules.",
+     "factIds": [],
+     "confidence": "L"
+    }
+   ],
+   "openQuestions": []
+  }
+ }
+}

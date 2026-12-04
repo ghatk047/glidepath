@@ -1,11 +1,13 @@
+import { AI_SECRET_ENV } from '@glidepath/ai';
+
 /**
- * Keeps secrets out of anything stored or logged. ANTHROPIC_API_KEY is read from the environment and handed to the
- * SDK only; an error that happens to carry it (a proxy echoing a header, say) is scrubbed before it reaches a job row.
+ * Keeps secrets out of anything stored or logged. The provider keys (OPENROUTER_API_KEY, ANTHROPIC_API_KEY) are read
+ * from the environment and handed to the model client only; an error that happens to carry it (a proxy echoing a header, say) is scrubbed before it reaches a job row.
  */
 export const REDACTED = '[redacted]';
 
-/** Environment variables whose values are secrets for this item. */
-export const SECRET_ENV = ['ANTHROPIC_API_KEY'] as const;
+/** Environment variables whose values are secrets: every AI provider key (`AI_SECRET_ENV` of `@glidepath/ai`). */
+export const SECRET_ENV = AI_SECRET_ENV;
 
 export function secretsOf(env: Readonly<Record<string, string | undefined>>): string[] {
   return SECRET_ENV.map((k) => env[k]?.trim() ?? '').filter((v) => v.length > 0);

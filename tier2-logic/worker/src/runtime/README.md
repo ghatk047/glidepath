@@ -14,7 +14,7 @@ registerHandler('solver.min_risk_mix', async (ctx) => {
 });
 ```
 
-- Queue names are `solver.*`, `excel.*`, `ai.*` (anything else is rejected). One handler per queue. Job data must carry `tenantId`, `userId` (uuids) and, on `solver.*`, `runId` (the `solver_run` id); other fields belong to the handler. `enqueueJob(boss, queue, payload)` checks that.
+- Queue names are `solver.*`, `excel.*`, `ai.*`, `tenant.*` (anything else is rejected). One handler per queue. Job data must carry `tenantId`, `userId` (uuids) and, on `solver.*`, `runId` (the `solver_run` id); other fields belong to the handler. `enqueueJob(boss, queue, payload)` checks that.
 - `ctx.withTenant(fn)` is `withTenant(db, tenantId, userId, fn)` of the job's own tenant; the runtime and the handler touch tenant data only through it (repositories throw `TenantScopeError` otherwise), and RLS applies because the worker connects as the app role. A job whose `runId` is not a run of its tenant fails without running.
 - `solver.*` lifecycle on `solver_run`: `running` at start, progress throttled to 250 ms (`ProgressThrottle`, first report immediate, latest value wins), then `done` (progress 1, `result`), `failed` (`result = {error}`, the error is rethrown so pg-boss records it) or `cancelled`. A run already cancelled before it starts is marked `cancelled` and not run. `excel.*` and `ai.*` jobs have no `solver_run`: `progress` is a no-op and their own tables are the handler's business.
 - Cancel: `cancel_requested = true` is noticed when a progress write returns and by polling every `JOB_CANCEL_POLL_MS` (default 500); the handler's `signal` aborts with `JobCancelledError` and the run ends `cancelled` (a returned partial result is kept). No LISTEN/NOTIFY (ADR-024).

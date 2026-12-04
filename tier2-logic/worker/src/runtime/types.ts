@@ -3,20 +3,20 @@ import type { TenantTx } from '@glidepath/data-access';
 
 /**
  * Queue families the worker consumes (03 section 4): `solver.*` (solver_run, progress and cancel),
- * `excel.*` (export / import) and `ai.*` (reconfiguration). A queue name is `<family>.<name>`, for
- * example `solver.min_risk_mix`.
+ * `excel.*` (export / import), `ai.*` (reconfiguration) and `tenant.*` (ONB-02: brewing a new tenant's
+ * data). A queue name is `<family>.<name>`, for example `solver.min_risk_mix`.
  */
-export const QUEUE_FAMILIES = ['solver', 'excel', 'ai'] as const;
+export const QUEUE_FAMILIES = ['solver', 'excel', 'ai', 'tenant'] as const;
 export type QueueFamily = (typeof QUEUE_FAMILIES)[number];
 
-const QUEUE_NAME = /^(solver|excel|ai)\.[a-z0-9][a-z0-9_.-]*$/;
+const QUEUE_NAME = /^(solver|excel|ai|tenant)\.[a-z0-9][a-z0-9_.-]*$/;
 
 export function isQueueName(name: unknown): name is string {
   return typeof name === 'string' && QUEUE_NAME.test(name);
 }
 
 export function queueFamily(queue: string): QueueFamily {
-  if (!isQueueName(queue)) throw new Error(`worker: '${queue}' is not a queue name (solver.*, excel.* or ai.*)`);
+  if (!isQueueName(queue)) throw new Error(`worker: '${queue}' is not a queue name (solver.*, excel.*, ai.* or tenant.*)`);
   return queue.slice(0, queue.indexOf('.')) as QueueFamily;
 }
 

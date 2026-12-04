@@ -233,3 +233,59 @@ export {
   type ReconfigApplyPort,
   type ReconfigTenant,
 } from './steps/apply';
+
+// ONB-01 follow-up: replies with narration around the JSON object are accepted.
+export { extractJsonObject, parseOutput } from './client';
+
+// ONB-02: tenant.generate (profile → baseline → org & workforce → vendors & contracts → drivers → levers).
+export {
+  GENERATE_CONFIG,
+  GENERATE_STEP_KEYS,
+  generateStep,
+  generateStepPlan,
+  GenerateStepKey,
+  isAirlineClient,
+  MODEL_STEP_KEYS,
+  parseGenerateConfig,
+  type GenerateConfig,
+  type GenerateStepDef,
+  type ModelStepKey,
+} from './generate/catalog';
+export {
+  ContractDraft,
+  GenerateBaselineDraft,
+  GenerateDriversDraft,
+  GenerateFixture,
+  GenerateFlag,
+  GenerateFlagKind,
+  GenerateLeversDraft,
+  GenerateOrgDraft,
+  GenerateProfileDraft,
+  GenerateRequest,
+  GenerateVendorsDraft,
+  OnboardingAnswers,
+  type GenerateFixtureInput,
+  type GenerateRequestInput,
+} from './generate/schemas';
+export {
+  GENERATE_SYSTEM_PROMPT,
+  generateSystemBlocks,
+  quoteOnboarding,
+  renderGeneratePrompt,
+  type GeneratePromptInput,
+  type GenerateSectionPrompt,
+} from './generate/prompts';
+export {
+  draftedVariables,
+  generateModelStep,
+  generateStepId,
+  generateTenant,
+  generateWorkedExample,
+  NEUTRAL_SOURCE,
+  TUNING_SOURCE,
+  type GeneratedTenant,
+  type GenerateHooks,
+  type GenerateInput,
+  type ReferenceSourcing,
+} from './generate/pipeline';
+export { createFixtureModelClient, FIXTURE_MODEL, type FixtureModelClient } from './generate/fixture-client';

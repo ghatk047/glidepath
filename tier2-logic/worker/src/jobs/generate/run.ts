@@ -1,0 +1,222 @@
+import {
+  AiNotConfiguredError,
+  type AuditSink,
+  GENERATE_STEP_KEYS,
+  generateStepPlan,
+  generateTenant,
+  type GeneratedTenant,
+  GenerateRequest,
+  generateWorkedExample,
+  type GenerateStepKey,
+  validateDraft,
+} from '@glidepath/ai';
+import { getTenantLifecycle, schema, setTenantLifecycle, sql, type TenantTx } from '@glidepath/data-access';
+import { redact, secretsOf } from '../ai/redact';
+import { applyGenerated } from './apply';
+import { type GenerateDeps, stepDelayMs } from './deps';
+import { type GenerateJobContext, GenerateJobError, type GenerateJobResult, type GeneratePayload, type GenerateRequestPayload } from './types';
+
+/** Object keys in the tenant's `ai` bucket: the request a retry re-reads, and each job's review (flags, facts, validation). */
+export const REQUEST_KEY = 'tenant-generate/request.json';
+export const generateReviewKey = (jobId: string): string => `${jobId}/generate-review.json`;
+
+/** The longest failure reason kept on the tenant (one line). */
+const MAX_REASON = 300;
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+/** One line, no secrets, bounded: what `setTenantLifecycle` keeps as the failure reason. */
+export function safeReason(text: string, secrets: readonly string[]): string {
+  const line = redact(text, secrets).replace(/\s+/g, ' ').trim();
+  const cut = line.length > MAX_REASON ? `${line.slice(0, MAX_REASON - 1)}…` : line;
+  return cut === '' ? 'failed' : cut;
+}
+
+/** An error as `code` and a one-line safe reason. Never a stack. */
+function describe(err: unknown, secrets: readonly string[]): { code: string; reason: string } {
+  if (err instanceof AiNotConfiguredError)
+    return { code: 'ai_not_configured', reason: safeReason(`ai_not_configured: set ${err.variable} or GENERATE_FIXTURE=1`, secrets) };
+  if (err instanceof GenerateJobError) return { code: err.code, reason: safeReason(err.message, secrets) };
+  const text = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+  return { code: 'failed', reason: safeReason(text, secrets) };
+}
+
+interface TenantRow {
+  slug: string;
+  name: string;
+  clientType: string | null;
+  industry: string | null;
+  createdBy: string | null;
+}
+
+/** The request the brew drafts for: the tenant row (slug, name, client type, industry) with the onboarding answers. */
+function requestOf(row: TenantRow, kept: GenerateRequestPayload | null, payload: GenerateRequestPayload | undefined): GenerateRequest {
+  const given = payload ?? kept ?? {};
+  const parsed = GenerateRequest.safeParse({
+    tenant: { slug: row.slug, name: row.name },
+    clientType: row.clientType ?? given.clientType ?? 'other',
+    industry: row.industry ?? given.industry ?? given.clientType ?? row.clientType ?? 'Unspecified',
+    answers: given.answers ?? {},
+  });
+  if (!parsed.success)
+    throw new GenerateJobError('bad_payload', 'profile', `The onboarding request is not valid: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}.`);
+  return parsed.data;
+}
+
+/**
+ * Handler `tenant.generate` (ONB-02): brews a tenant created `brewing` (or retried after `failed`).
+ *
+ * 1. Declares the step plan on the tenant (`setTenantLifecycle`: brewing, the steps of contract `TenantStep`, the job
+ *    id), each write its own committed transaction so the status route sees progress as it happens.
+ * 2. Runs the model steps (`generateTenant` of `@glidepath/ai`: profile → baseline → org → vendors → drivers → levers),
+ *    marking each running then done. The model is the configured provider, or the recorded fixture with
+ *    GENERATE_FIXTURE=1; with neither the job fails fast (`ai_not_configured`).
+ * 3. `validate`: VR01-VR10, member integrity and an engine evaluation of the defaults and every preset
+ *    (`validateDraft`); any error fails the job.
+ * 4. `apply`: in ONE transaction, the tenant record, the presets, the AI's tenant defaults as one `ai_reconfig`
+ *    changeset (then the copied presets as the seed loader writes them), and lifecycle `ready` (status → active).
+ * 5. After the commit, the custodian gets the ready mail when a mailer is configured (a mail failure is logged, the
+ *    tenant stays ready).
+ *
+ * A failure marks the tenant `failed` with the step and a one-line reason with no secrets, in a fresh transaction, and
+ * is rethrown (scrubbed). Nothing of a failed brew is applied, so a retry starts clean. A tenant already `ready` is
+ * left alone.
+ */
+export async function runGenerate(ctx: GenerateJobContext, payload: GeneratePayload, deps: GenerateDeps): Promise<GenerateJobResult> {
+  const jobId = payload.jobId ?? deps.newId();
+  const secrets = secretsOf(deps.env);
+  const at = (): Date => deps.now();
+  const lifecycle = (tx: TenantTx, update: Parameters<typeof setTenantLifecycle>[1]) => setTenantLifecycle(tx, { at: at(), ...update });
+
+  const current = await ctx.withTenant((tx) => getTenantLifecycle(tx));
+  if (current === null) throw new GenerateJobError('not_found', null, 'The tenant does not exist or is not visible to the job.');
+  if (current.status === 'ready') return { jobId, tenantId: ctx.tenantId, status: 'skipped', changesets: [], flags: 0, mailed: false };
+
+  let step: GenerateStepKey = 'profile';
+  const enter = async (key: GenerateStepKey): Promise<void> => {
+    if (ctx.signal.aborted) throw new GenerateJobError('cancelled', key, 'The job was cancelled.');
+    step = key;
+    await ctx.withTenant((tx) => lifecycle(tx, { step: { key, state: 'running' } }));
+  };
+  const done = (key: GenerateStepKey): Promise<unknown> => ctx.withTenant((tx) => lifecycle(tx, { step: { key, state: 'done' } }));
+
+  try {
+    // A new brew: every step pending, the job id recorded (from `failed` this also clears the old error).
+    await ctx.withTenant((tx) => lifecycle(tx, { status: 'brewing', steps: generateStepPlan(), jobId }));
+    const delay = stepDelayMs(deps.env);
+
+    const objects = deps.objects({ tenantId: ctx.tenantId, userId: ctx.userId });
+    const audit: AuditSink = { put: (bucket, key, body, options) => objects.put(bucket, key, body, options) };
+    const row = await ctx.withTenant(async (tx): Promise<TenantRow | null> => {
+      const [r] = await tx
+        .select({ slug: schema.tenant.slug, name: schema.tenant.name, clientType: schema.tenant.client_type, industry: schema.tenant.industry, createdBy: schema.tenant.created_by })
+        .from(schema.tenant)
+        .where(sql`${schema.tenant.id} = ${ctx.tenantId}`);
+      return r ?? null;
+    });
+    if (row === null) throw new GenerateJobError('not_found', 'profile', 'The tenant does not exist or is not visible to the job.');
+
+    // The request: kept on the first run so a retry (tenantId + userId only) drafts for the same answers.
+    const keptObject = await objects.get('ai', REQUEST_KEY);
+    const kept = keptObject === null ? null : (JSON.parse(decoder.decode(keptObject.bytes)) as GenerateRequestPayload);
+    const request = requestOf(row, kept, payload.request);
+    if (payload.request !== undefined || kept === null)
+      await objects.put('ai', REQUEST_KEY, encoder.encode(JSON.stringify({ ...payload.request, answers: request.answers }, null, 2)), { contentType: 'application/json' });
+
+    // Fail fast when no model can answer (before any step runs).
+    const { client, source } = deps.model({ jobId, audit });
+    const spec = await deps.spec();
+
+    const generated: GeneratedTenant = await generateTenant(
+      client,
+      {
+        request,
+        bundle: spec.bundle,
+        reference: spec.reference,
+        referenceSourcing: spec.referenceSourcing,
+        today: at().toISOString().slice(0, 10),
+        workedExample: generateWorkedExample(spec.reference, spec.bundle, spec.referenceSourcing),
+      },
+      {
+        enter: async (key) => {
+          await enter(key);
+          if (delay > 0) await deps.sleep(delay);
+        },
+        done: async (key) => {
+          await done(key);
+        },
+      },
+    );
+
+    // validate
+    await enter('validate');
+    if (delay > 0) await deps.sleep(delay);
+    const validation = validateDraft(generated.seed, spec.bundle);
+    await objects.put(
+      'ai',
+      generateReviewKey(jobId),
+      encoder.encode(
+        JSON.stringify(
+          { jobId, source, request, flags: generated.flags, openQuestions: generated.openQuestions, facts: generated.facts, tuning: generated.tuning, validation, calls: generated.calls },
+          null,
+          2,
+        ),
+      ),
+      { contentType: 'application/json' },
+    );
+    if (!validation.ok) {
+      const errors = validation.entries.filter((e) => e.severity === 'error');
+      const first = errors[0]!;
+      throw new GenerateJobError('invalid_draft', 'validate', `The draft fails validation (${errors.length} error${errors.length === 1 ? '' : 's'}); first: ${first.check} ${first.message}`);
+    }
+    await done('validate');
+
+    // apply + ready, one transaction
+    await enter('apply');
+    if (delay > 0) await deps.sleep(delay);
+    const applied = await ctx.withTenant(async (tx) => {
+      const result = await applyGenerated(tx, {
+        tenantId: ctx.tenantId,
+        actor: ctx.userId,
+        bundle: spec.bundle,
+        generated,
+        newId: () => deps.newId(),
+        now: at,
+      });
+      await lifecycle(tx, { status: 'ready', step: { key: 'apply', state: 'done' } });
+      return result;
+    });
+
+    // the ready mail, after the commit
+    let mailed = false;
+    const mailer = deps.mailer();
+    if (mailer !== null && row.createdBy !== null) {
+      try {
+        const [user] = await ctx.withTenant((tx) =>
+          tx.select({ email: schema.app_user.email }).from(schema.app_user).where(sql`${schema.app_user.id} = ${row.createdBy}`),
+        );
+        if (user) {
+          const origin = (deps.env.PUBLIC_BASE_URL ?? '').trim().replace(/\/+$/, '') || 'https://localhost';
+          // The web app's tenant route is /$tenant/$scenario: open the default preset (it redirects to the cockpit).
+          const scenario = applied.presets[generated.seed.scenarios.default_scenario];
+          const path = scenario === undefined ? '/' : `/${encodeURIComponent(row.slug)}/${encodeURIComponent(scenario)}`;
+          await mailer.sendTenantReady({ to: user.email, tenantName: row.name, link: `${origin}${path}` });
+          mailed = true;
+        }
+      } catch (err) {
+        deps.log('tenant ready mail failed', { tenantId: ctx.tenantId, error: describe(err, secrets).reason });
+      }
+    }
+    return { jobId, tenantId: ctx.tenantId, status: 'ready', changesets: applied.changesets, flags: generated.flags.length, mailed };
+  } catch (err) {
+    // An overlapping run may have made the tenant ready meanwhile: leave a ready tenant as it is.
+    const now = await ctx.withTenant((tx) => getTenantLifecycle(tx)).catch(() => null);
+    if (now?.status === 'ready') return { jobId, tenantId: ctx.tenantId, status: 'skipped', changesets: [], flags: 0, mailed: false };
+    const failedStep = err instanceof GenerateJobError && err.step !== null && (GENERATE_STEP_KEYS as readonly string[]).includes(err.step) ? (err.step as GenerateStepKey) : step;
+    const { code, reason } = describe(err, secrets);
+    await ctx.withTenant((tx) => lifecycle(tx, { status: 'failed', step: { key: failedStep, state: 'failed' }, error: { step: failedStep, message: reason } }));
+    // pg-boss records what is thrown: the scrubbed reason, never the original (it may carry a secret).
+    throw new GenerateJobError(code, failedStep, reason);
+  }
+}
