@@ -157,6 +157,23 @@ export const cockpitCss = [
   `  .gp-cockpit-input { gap: ${rem(6)}; }`,
   `  .gp-cockpit-vp { gap: ${rem(8)}; }`,
   `}`,
+  // full-screen view (POP-01/02): the overlay carries the panel's class, not the module ancestor, so
+  // the desktop flex-column bodies and chart sizing are repeated here keyed on the panel classes
+  `.gp-expand.gp-cockpit-net > .gp-body, .gp-expand.gp-cockpit-bridge-panel > .gp-body, .gp-expand.gp-cockpit-inputs-panel > .gp-body, .gp-expand.gp-cockpit-share > .gp-body, .gp-expand.gp-cockpit-odds > .gp-body, .gp-expand.gp-cockpit-fastest > .gp-body, .gp-expand.gp-cockpit-vp > .gp-body { display: flex; flex-direction: column; }`,
+  `.gp-expand.gp-cockpit-net { container-type: size; }`,
+  `.gp-expand.gp-cockpit-net > .gp-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: ${rem(24)}; }`,
+  `.gp-expand.gp-cockpit-net .gp-gauge { width: min(100%, calc((100cqh - ${rem(96)}) * 1.13)); }`,
+  `.gp-expand.gp-cockpit-net .gp-gauge-hero { font-size: clamp(${rem(28)}, calc((100cqh - ${rem(96)}) * 0.16), ${rem(72)}); }`,
+  `.gp-expand.gp-cockpit-net .gp-gauge-svg text { font-size: calc(var(--type-xs-size) * 1.45); }`,
+  `.gp-expand.gp-cockpit-net .gp-cockpit-stats { grid-template-columns: minmax(0, 1fr); gap: ${rem(18)}; margin: 0; padding: 0 0 0 ${rem(18)}; border-top: 0; border-left: ${line}; }`,
+  `.gp-expand.gp-cockpit-net .gp-cockpit-stat, .gp-expand.gp-cockpit-net .gp-cockpit-stat:first-child { padding: 0; border-left: 0; }`,
+  `.gp-expand .gp-cockpit-bridge-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }`,
+  `.gp-expand .gp-bridge { flex: 1 1 0; min-height: 0; width: 100%; height: 100%; }`,
+  `.gp-expand .gp-cockpit-odds-body { flex: 1 1 auto; min-height: 0; }`,
+  `.gp-expand .gp-cockpit-hist { flex: 1 1 0; min-height: 0; height: 100%; }`,
+  `.gp-expand .gp-cockpit-move:nth-child(n + 4) { display: grid; }`,
+  `.gp-expand.gp-cockpit-odds .gp-cockpit-spread > .gp-chip { display: inline-flex; }`,
+  `.gp-expand.gp-cockpit-inputs-panel .gp-cockpit-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: ${rem(24)}; }`,
 ].join('\n');
 
 /** Injects the cockpit CSS once (React 19 hoists and de-duplicates `<style href precedence>`). */

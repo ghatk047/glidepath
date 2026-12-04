@@ -30,6 +30,7 @@ export function OutlayBridgePanel({ fromYear, toYear }: OutlayBridgePanelProps) 
   return (
     <GlassPanel
       data-testid="cockpit-bridge"
+      className="gp-cockpit-bridge-panel"
       header={{
         label:
           fromYear && toYear ? (

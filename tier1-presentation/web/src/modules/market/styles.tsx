@@ -15,6 +15,9 @@ const num = 'var(--font-num), var(--font-ui), system-ui, sans-serif';
 const eyebrow = `font: var(--type-xs-weight) var(--type-xs-size)/1.2 ${mono}; letter-spacing: var(--type-xs-tracking); text-transform: uppercase; color: var(--ink-3);`;
 const button = `display: inline-flex; align-items: center; gap: ${rem(8)}; height: ${rem(34)}; padding: 0 ${rem(14)}; border-radius: var(--radius-control); border: ${line}; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--type-s-size); cursor: pointer;`;
 
+/** Panel classes whose full-screen view needs the desktop flex-column body. */
+const MARKET_OVERLAY = ['gp-market-p-trace', 'gp-market-p-drivers', 'gp-market-p-more', 'gp-market-p-eps', 'gp-market-p-price'];
+
 export const marketCss = [
   '/* web modules/market: generated from tokens in src/modules/market/styles.tsx */',
   `.gp-module.gp-market { min-width: 0; padding: 0; }`,
@@ -110,6 +113,11 @@ export const marketCss = [
   `  .gp-market .gp-tnode { padding: ${rem(8)} ${rem(12)}; gap: ${rem(4)}; }`,
   `  .gp-market .gp-dial svg { width: ${rem(56)}; height: ${rem(56)}; }`,
   `}`,
+  // full-screen view (POP-01/02): the overlay carries the panel's class, not the module ancestor
+  `${MARKET_OVERLAY.map((c) => `.gp-expand.${c} > .gp-body`).join(', ')} { display: flex; flex-direction: column; }`,
+  `.gp-expand .gp-market-eps { flex: 1 1 0; min-height: ${rem(160)}; height: auto; }`,
+  `.gp-expand .gp-market-driver { grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); }`,
+  `.gp-expand .gp-market-cell { min-width: ${rem(96)}; }`,
 ].join('\n');
 
 /** Injects the market CSS once (React 19 hoists and de-duplicates `<style href precedence>`). */

@@ -118,4 +118,9 @@ export const vpsCss = [
   `  .gp-vps-pool { padding: ${rem(3)} ${rem(6)}; }`,
   `  .gp-vps-row { padding: ${rem(3)} 0; }`,
   `}`,
+  // full-screen view (POP-01/02): the overlay carries the panel's class, not the grid ancestor
+  `.gp-expand.gp-vps-own > .gp-body, .gp-expand.gp-vps-charge > .gp-body, .gp-expand.gp-vps-feasible > .gp-body { display: flex; flex-direction: column; }`,
+  `.gp-expand .gp-vps-rows, .gp-expand .gp-vps-pools { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }`,
+  `.gp-expand .gp-vps-row { grid-template-columns: minmax(0, 14rem) ${rem(80)} minmax(0, 1fr); }`,
+  `.gp-expand .gp-vps-row-name { white-space: normal; overflow: visible; }`,
 ].join('\n');

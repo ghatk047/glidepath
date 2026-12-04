@@ -106,6 +106,7 @@ export function YourInputsPanel() {
   return (
     <GlassPanel
       data-testid="cockpit-inputs"
+      className="gp-cockpit-inputs-panel"
       header={{
         label: COPY.inputsLabel,
         status: (

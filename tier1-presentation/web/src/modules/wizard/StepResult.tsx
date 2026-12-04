@@ -43,6 +43,7 @@ function NetVsBar() {
       header={{ label: COPY.netVsBar }}
       loading={net.value === undefined}
       data-testid="wizard-net"
+      className="gp-wzr-net"
     >
       <Gauge net={net.value} bar={bar.value} target={target.value} max={gaugeMax(bar.value, net.value)}>
         <span className="gp-gauge-hero gp-wzr-hero">

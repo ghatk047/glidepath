@@ -45,6 +45,7 @@ export function EpsPanel() {
       span={4}
       level={1}
       data-testid="market-eps"
+      className="gp-market-p-eps"
       header={{
         label: COPY.epsLabel,
         status: <span className="gp-market-unit">{COPY.epsUnit}</span>,
@@ -103,6 +104,7 @@ export function SharePricePanel() {
       span={3}
       level={2}
       data-testid="market-price"
+      className="gp-market-p-price"
       header={{ label: COPY.priceLabel }}
       loading={price.value === undefined}
     >

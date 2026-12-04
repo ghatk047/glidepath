@@ -17,6 +17,9 @@ const num = 'var(--font-num), var(--font-ui), system-ui, sans-serif';
 const label = `font: var(--type-xs-weight) var(--type-xs-size)/1.2 ${mono}; letter-spacing: var(--type-xs-tracking); text-transform: uppercase; color: var(--ink-3);`;
 const figure = `font-family: ${num}; font-variant-numeric: var(--type-numerals); color: var(--ink);`;
 
+/** Panel classes whose full-screen view needs the desktop flex-column body. */
+const PATH_OVERLAY = ['gp-path-goal', 'gp-path-result-panel', 'gp-path-scatter-panel', 'gp-path-odds-panel', 'gp-path-tornado'];
+
 export const pathCss = [
   '/* web modules/path: generated from tokens in src/modules/path/styles.ts */',
   `.gp-module.gp-path { min-width: 0; padding: 0; }`,
@@ -125,6 +128,10 @@ export const pathCss = [
   `  .gp-path-head { gap: ${rem(20)}; }`,
   `  .gp-path-moves-head { margin: ${rem(12)} 0 ${rem(4)}; }`,
   `}`,
+  // full-screen view (POP-01/02): the overlay carries the panel's class, not the module ancestor
+  `${PATH_OVERLAY.map((c) => `.gp-expand.${c} > .gp-body`).join(', ')} { display: flex; flex-direction: column; }`,
+  `${PATH_OVERLAY.map((c) => `.gp-expand.${c} .gp-chart`).join(', ')}, .gp-expand .gp-path-scatter, .gp-expand .gp-path-hist, .gp-expand .gp-path-tornado-chart { flex: 1 1 0; min-height: ${rem(60)}; height: 100%; max-height: none; }`,
+  `.gp-expand .gp-path-odds { flex: 1 1 auto; min-height: 0; }`,
 ].join('\n');
 
 /** Injects the Path CSS once (React 19 hoists and de-duplicates `<style href precedence>`). */

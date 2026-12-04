@@ -198,4 +198,12 @@ export const wizardCss = [
   `  .gp-wz-stage > [data-wizard-step] { animation: none; }`,
   `  .gp-wz-step, .gp-wz-dot, .gp-wz-btn, .gp-wz-row, .gp-wz-bar > i, .gp-wz-fam-bar > i, .gp-wz-meter > i, .gp-wz-pick, .gp-wz-main, .gp-wz-iy, .gp-wz-details > summary::before { transition: none; }`,
   `}`,
+  // full-screen view (POP-01/02): the overlay carries the panel's class, not the stage ancestor
+  `.gp-expand.gp-wz-levers > .gp-body { display: block; columns: 3; column-gap: ${rem(32)}; }`,
+  `.gp-expand.gp-wz-levers .gp-wz-group { break-inside: avoid; }`,
+  `.gp-expand.gp-wzr-net { container-type: size; }`,
+  `.gp-expand.gp-wzr-net > .gp-body { display: flex; flex-direction: column; justify-content: center; overflow: hidden; }`,
+  `.gp-expand.gp-wzr-net .gp-gauge { width: ${netGauge}; }`,
+  `.gp-expand.gp-wzr-net .gp-gauge-hero { font-size: clamp(${rem(24)}, calc(${netGauge} * 0.15), ${rem(72)}); }`,
+  `.gp-expand .gp-wzr-timing { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }`,
 ].join('\n');
