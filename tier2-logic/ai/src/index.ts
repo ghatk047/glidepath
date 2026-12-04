@@ -8,6 +8,33 @@ export {
   type AiConfig,
   type RetryPolicy,
 } from './config';
+// ONB-01: provider selection (OpenRouter by default), key optional at start.
+export {
+  AI_PROVIDERS,
+  AI_SECRET_ENV,
+  AiNotConfiguredError,
+  DEFAULT_AI_PROVIDER,
+  DEFAULT_OPENROUTER_BASE_URL,
+  DEFAULT_OPENROUTER_LIGHT_MODEL,
+  DEFAULT_OPENROUTER_MODEL,
+  loadModelConfig,
+  OpenRouterEnvSchema,
+  PROVIDER_KEY_ENV,
+  requireModelConfig,
+  resolveAiSetup,
+  type AiProvider,
+  type AiSetup,
+  type AnthropicConfig,
+  type ModelConfig,
+  type OpenRouterConfig,
+} from './config';
+export {
+  buildOpenRouterRequest,
+  createOpenRouterModelClient,
+  type OpenRouterModelClientOptions,
+  type OpenRouterRequest,
+} from './openrouter';
+export { createModelClient, type ModelClientOptions } from './factory';
 export {
   defineStep,
   type Effort,
@@ -31,6 +58,9 @@ export {
   ModelProtocolError,
   ModelRefusalError,
   ModelStepError,
+  OpenRouterApiError,
+  OpenRouterConnectionError,
+  type OpenRouterFinishReason,
 } from './errors';
 export { isRetryable } from './retry';
 export type { Source } from './sources';

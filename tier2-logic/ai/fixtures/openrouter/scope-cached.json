@@ -1,0 +1,41 @@
+{
+  "description": "Second call of the same prefix: cache read reported in prompt_tokens_details.cached_tokens (included in prompt_tokens).",
+  "exchanges": [
+    {
+      "status": 200,
+      "body": {
+        "id": "gen-scope-02",
+        "provider": "Anthropic",
+        "model": "anthropic/claude-sonnet-5.5",
+        "object": "chat.completion",
+        "created": 1796380000,
+        "choices": [
+          {
+            "logprobs": null,
+            "finish_reason": "stop",
+            "native_finish_reason": "end_turn",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"tenant\":{\"name\":\"Example Air\",\"iata\":\"ZZ\"},\"baseYear\":2025,\"targetYear\":2028,\"produce\":[\"seed\",\"lever_tuning\"]}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 2360,
+          "completion_tokens": 150,
+          "total_tokens": 2510,
+          "cost": 0.0017,
+          "prompt_tokens_details": {
+            "cached_tokens": 2048,
+            "cache_write_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 40
+          }
+        }
+      }
+    }
+  ]
+}

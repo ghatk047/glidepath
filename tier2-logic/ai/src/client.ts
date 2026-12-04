@@ -90,7 +90,8 @@ export function answerText(content: readonly BetaContentBlock[]): string {
     .join('');
 }
 
-function parseOutput<O>(stepId: string, schema: z.ZodType<O>, text: string): O {
+/** JSON.parse then the step's zod schema; any failure is a ModelOutputError. Shared by both providers. */
+export function parseOutput<O>(stepId: string, schema: z.ZodType<O>, text: string): O {
   let json: unknown;
   try {
     json = JSON.parse(text);

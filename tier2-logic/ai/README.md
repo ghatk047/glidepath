@@ -120,6 +120,18 @@ checklist step its flags belong to, the impact nodes (`base.total`, `res.net`, `
 `loadAiConfig(env)`: `ANTHROPIC_API_KEY` (required, secret: never logged or persisted), optional
 `ANTHROPIC_BASE_URL`, and the `AI_*` settings above. Errors name variables, never values.
 
+Provider selection (ONB-01): `resolveAiSetup(env)` reads `AI_PROVIDER=openrouter|anthropic` (default `openrouter`)
+and never throws for a missing key: it returns `{ aiConfigured: false, missing: 'OPENROUTER_API_KEY' }` so callers
+can show "AI not configured". Malformed values still throw `AiConfigError`. `requireModelConfig` / `loadModelConfig`
+throw `AiNotConfiguredError` (variable name only). OpenRouter settings: `OPENROUTER_API_KEY` (secret),
+`OPENROUTER_BASE_URL` (default `https://openrouter.ai/api/v1`), `OPENROUTER_MODEL` / `OPENROUTER_MODEL_LIGHT`
+(default `anthropic/claude-sonnet-5.5` / `anthropic/claude-haiku-5.5`), optional `OPENROUTER_APP_URL` /
+`OPENROUTER_APP_TITLE` (attribution headers), plus the shared `AI_MAX_OUTPUT_TOKENS` and `AI_RETRY_*`.
+`createModelClient({ config, jobId, audit })` returns the provider's client; `createOpenRouterModelClient` sends
+chat completions with `response_format: json_schema` (strict, from the step's zod schema),
+`provider.require_parameters`, `reasoning.effort` from the step, and the `web` plugin for web-search steps
+(`url_citation` annotations become sources). Fixtures for it live in `fixtures/openrouter/`.
+
 ## Tests
 
 No network: `src/testing/fake-transport.ts` replays recorded SSE exchanges from `fixtures/` through the

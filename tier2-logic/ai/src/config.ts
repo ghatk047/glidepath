@@ -102,3 +102,169 @@ export function loadAiConfig(env: Readonly<Record<string, string | undefined>>):
     maxPauseTurns: e.AI_MAX_PAUSE_TURNS,
   };
 }
+
+/* ------------------------------------------------------------------------------------------------------------ *
+ * Provider selection (ONB-01). `AI_PROVIDER=openrouter|anthropic`, default openrouter. The Anthropic loader above
+ * stays as it was; `resolveAiSetup` picks a provider and never throws for a missing key, so the app can start and
+ * show "AI not configured". Malformed values still throw `AiConfigError` (variable names only).
+ * ------------------------------------------------------------------------------------------------------------ */
+
+export const AI_PROVIDERS = ['openrouter', 'anthropic'] as const;
+export type AiProvider = (typeof AI_PROVIDERS)[number];
+export const DEFAULT_AI_PROVIDER: AiProvider = 'openrouter';
+
+export const DEFAULT_OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
+/**
+ * OpenRouter model slugs (checked against openrouter.ai/api/v1/models on 2026-12-04: both list
+ * `structured_outputs`, `response_format` and `reasoning`). Claude through OpenRouter, because the prompts and
+ * the strict-schema transform were written for Claude. Overridable with OPENROUTER_MODEL / OPENROUTER_MODEL_LIGHT.
+ */
+export const DEFAULT_OPENROUTER_MODEL = 'anthropic/claude-sonnet-5.5';
+export const DEFAULT_OPENROUTER_LIGHT_MODEL = 'anthropic/claude-haiku-5.5';
+/** Sent as `X-Title` (app attribution on openrouter.ai); not a secret. */
+export const DEFAULT_OPENROUTER_APP_TITLE = 'Glidepath';
+
+/** `vendor/model` with an optional `:variant` (e.g. `:online`), as OpenRouter lists them. */
+const OPENROUTER_SLUG = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(:[a-z0-9-]+)?$/;
+
+const openRouterModelFromEnv = (name: string, def: string) =>
+  z.preprocess(
+    blankToUndefined,
+    z
+      .string()
+      .trim()
+      .regex(OPENROUTER_SLUG, `${name} must be an OpenRouter model slug such as ${def}`)
+      .default(def),
+  );
+
+const providerFromEnv = z.preprocess(
+  (v) => {
+    const b = blankToUndefined(v);
+    return typeof b === 'string' ? b.trim().toLowerCase() : b;
+  },
+  z.enum(AI_PROVIDERS, { error: 'AI_PROVIDER must be openrouter or anthropic' }).default(DEFAULT_AI_PROVIDER),
+);
+
+/** Settings of the OpenRouter provider. OPENROUTER_API_KEY is optional here: its absence means "not configured". */
+export const OpenRouterEnvSchema = z.object({
+  AI_PROVIDER: providerFromEnv,
+  OPENROUTER_API_KEY: z.preprocess(blankToUndefined, z.string().trim().optional()),
+  OPENROUTER_BASE_URL: z.preprocess(
+    blankToUndefined,
+    z.url('OPENROUTER_BASE_URL must be a URL').default(DEFAULT_OPENROUTER_BASE_URL),
+  ),
+  OPENROUTER_MODEL: openRouterModelFromEnv('OPENROUTER_MODEL', DEFAULT_OPENROUTER_MODEL),
+  OPENROUTER_MODEL_LIGHT: openRouterModelFromEnv('OPENROUTER_MODEL_LIGHT', DEFAULT_OPENROUTER_LIGHT_MODEL),
+  /** Optional `HTTP-Referer` attribution header. */
+  OPENROUTER_APP_URL: z.preprocess(blankToUndefined, z.url('OPENROUTER_APP_URL must be a URL').optional()),
+  OPENROUTER_APP_TITLE: z.preprocess(
+    blankToUndefined,
+    z
+      .string()
+      .trim()
+      .regex(/^[\x20-\x7e]{1,100}$/, 'OPENROUTER_APP_TITLE must be 1..100 printable ASCII characters')
+      .default(DEFAULT_OPENROUTER_APP_TITLE),
+  ),
+  AI_MAX_OUTPUT_TOKENS: AiEnvSchema.shape.AI_MAX_OUTPUT_TOKENS,
+  AI_RETRY_ATTEMPTS: AiEnvSchema.shape.AI_RETRY_ATTEMPTS,
+  AI_RETRY_BASE_MS: AiEnvSchema.shape.AI_RETRY_BASE_MS,
+  AI_RETRY_MAX_MS: AiEnvSchema.shape.AI_RETRY_MAX_MS,
+});
+
+export interface OpenRouterConfig {
+  readonly provider: 'openrouter';
+  /** Secret. Sent as the bearer token only; never logged, persisted or put in an error message. */
+  apiKey: string;
+  baseURL: string;
+  models: { primary: string; light: string };
+  maxOutputTokens: number;
+  retry: RetryPolicy;
+  /** Attribution headers (`HTTP-Referer`, `X-Title`). */
+  app: { url: string | undefined; title: string };
+}
+
+/** `loadAiConfig` output tagged with its provider. */
+export type AnthropicConfig = AiConfig & { readonly provider: 'anthropic' };
+
+/** A configured provider: what `createModelClient` takes. */
+export type ModelConfig = AnthropicConfig | OpenRouterConfig;
+
+/** The env variable that holds each provider's key. */
+export const PROVIDER_KEY_ENV: Readonly<Record<AiProvider, string>> = {
+  openrouter: 'OPENROUTER_API_KEY',
+  anthropic: 'ANTHROPIC_API_KEY',
+};
+
+/** Env variables whose values are secrets (for callers that scrub logs and stored errors). */
+export const AI_SECRET_ENV = ['OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY'] as const;
+
+export type AiSetup =
+  | { readonly aiConfigured: true; readonly provider: AiProvider; readonly config: ModelConfig }
+  | {
+      readonly aiConfigured: false;
+      readonly provider: AiProvider;
+      /** The variable to set, e.g. `OPENROUTER_API_KEY`. */
+      readonly missing: string;
+    };
+
+/** No key for the selected provider. Names the variable, never a value. */
+export class AiNotConfiguredError extends AiConfigError {
+  readonly code = 'ai_not_configured';
+  constructor(
+    readonly provider: AiProvider,
+    readonly variable: string,
+  ) {
+    super([`AI is not configured: ${variable} is not set (AI_PROVIDER=${provider})`]);
+    this.name = 'AiNotConfiguredError';
+  }
+}
+
+function parseOrThrow<S extends z.ZodObject>(
+  schema: S,
+  env: Readonly<Record<string, string | undefined>>,
+): z.output<S> {
+  const picked = Object.fromEntries(Object.keys(schema.shape).map((k) => [k, env[k]]));
+  const r = schema.safeParse(picked);
+  // Issue messages are ours and never echo the input value.
+  if (!r.success) throw new AiConfigError(r.error.issues.map((i) => i.message));
+  return r.data;
+}
+
+/**
+ * Which provider, and whether it has a key. Never throws for a missing key (the app starts with
+ * `aiConfigured: false`); throws `AiConfigError` for malformed values. Reads only the variables it names.
+ */
+export function resolveAiSetup(env: Readonly<Record<string, string | undefined>>): AiSetup {
+  const e = parseOrThrow(OpenRouterEnvSchema, env);
+  const provider = e.AI_PROVIDER;
+  if (provider === 'anthropic') {
+    if (blankToUndefined(env.ANTHROPIC_API_KEY) === undefined)
+      return { aiConfigured: false, provider, missing: PROVIDER_KEY_ENV.anthropic };
+    return { aiConfigured: true, provider, config: { ...loadAiConfig(env), provider } };
+  }
+  if (e.OPENROUTER_API_KEY === undefined)
+    return { aiConfigured: false, provider, missing: PROVIDER_KEY_ENV.openrouter };
+  return {
+    aiConfigured: true,
+    provider,
+    config: {
+      provider,
+      apiKey: e.OPENROUTER_API_KEY,
+      baseURL: e.OPENROUTER_BASE_URL,
+      models: { primary: e.OPENROUTER_MODEL, light: e.OPENROUTER_MODEL_LIGHT },
+      maxOutputTokens: e.AI_MAX_OUTPUT_TOKENS,
+      retry: { attempts: e.AI_RETRY_ATTEMPTS, baseMs: e.AI_RETRY_BASE_MS, maxMs: e.AI_RETRY_MAX_MS },
+      app: { url: e.OPENROUTER_APP_URL, title: e.OPENROUTER_APP_TITLE },
+    },
+  };
+}
+
+/** The configured provider, or `AiNotConfiguredError` naming the missing variable. */
+export function requireModelConfig(setup: AiSetup): ModelConfig {
+  if (!setup.aiConfigured) throw new AiNotConfiguredError(setup.provider, setup.missing);
+  return setup.config;
+}
+
+/** `requireModelConfig(resolveAiSetup(env))`: for a job that cannot run without a model. */
+export const loadModelConfig = (env: Readonly<Record<string, string | undefined>>): ModelConfig =>
+  requireModelConfig(resolveAiSetup(env));

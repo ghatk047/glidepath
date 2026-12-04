@@ -29,7 +29,7 @@ const ioPackages = [
 ];
 
 /** This package's modules that do IO or build the concrete client. */
-const ioModules = '(^|/)(client|audit|config|retry)$|(^|/)testing(/|$)';
+const ioModules = '(^|/)(client|audit|config|retry|openrouter|factory)$|(^|/)testing(/|$)';
 
 // The shared airline-name rule (06 §1) is a no-restricted-syntax rule too: keep it next to the dynamic-import ban.
 const airlineRe = `\\b(${airlineWords.join('|')})\\b`;
