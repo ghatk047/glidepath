@@ -98,6 +98,7 @@ notes: "Not in CI; run before the freeze against the demo stack."
 ```yaml
 id: UIX-04
 title: "Start here: five-minute first run, solver result visible, plain labels"
+epic: UIX
 milestone: M4
 priority: must
 status: review
@@ -107,6 +108,9 @@ effort: high
 depends_on: [UIX-02]
 tier: 1
 package: "web (global/tour, modules/cockpit, modules/path, modules/wizard, modules/sourcing)"
+contract: "none (tier 1 only)"
+inputs:
+  - "docs/backlog/UIX.md#UIX-02"
 acceptance:
   - "The top-bar button reads Start here and opens an eight-step quick track: question, bar, where the plan stands, VPs, solver, odds, shareholder value, then Your turn on the Build tape"
   - "The quick track's first and last cards offer the full 24-step tour; the tour still never auto-starts or writes"
@@ -115,4 +119,5 @@ acceptance:
   - "Cockpit copy: Median for P50, net in N moves, All N inputs; path move names wrap to two lines instead of cutting off"
 gates: [G9]
 size: M
+notes: "Backfilled fields (epic, contract, inputs, notes) so extract.py validates."
 ```

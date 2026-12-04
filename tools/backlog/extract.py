@@ -35,7 +35,7 @@ REQUIRED_NONEMPTY = ["id", "title", "epic", "milestone", "priority", "status", "
                      "package", "contract", "inputs", "acceptance", "gates", "size"]
 LIST_FIELDS = {"depends_on", "inputs", "acceptance", "gates"}
 ENUMS = {
-    "milestone": ["M0", "M1", "M2", "M3", "M4", "M5", "POST"],
+    "milestone": ["M0", "M1", "M2", "M3", "M4", "M5", "M6", "POST"],
     "priority": ["must", "should", "could"],
     "status": ["todo", "in_progress", "review", "done", "blocked"],
     "model": ["opus", "sonnet", "haiku"],
@@ -46,7 +46,8 @@ ENUMS = {
 TIERS = {1, 2, 3, "contract", "ops"}
 GATES = {f"G{i}" for i in range(1, 15)}
 EPIC_FILES = ["FND", "OPS", "CON", "SPEC", "ENG", "DATA", "DOM", "API", "JOB", "SOL", "XL", "AI",
-              "UI", "WEB", "MOD", "QA", "INT", "WIZ", "UIX", "SRC"]
+              "UI", "WEB", "MOD", "QA", "INT", "WIZ", "UIX", "SRC",
+              "NXT", "ONB", "POP", "SCN", "TEN", "QNT", "BMK"]
 ID_RE = re.compile(r"^([A-Z]+)-(\d{2})$")
 KEY_RE = re.compile(r"^([a-z_]+):(.*)$")
 FENCE_OPEN = re.compile(r"^```yaml\s*$")

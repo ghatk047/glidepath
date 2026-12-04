@@ -6454,24 +6454,24 @@
     "depends_on": [
       "UIX-02"
     ],
-    "tier": "1",
+    "tier": 1,
     "package": "web (global/tour, modules/cockpit, modules/path, modules/wizard, modules/sourcing)",
-    "contract": "",
+    "contract": "none (tier 1 only)",
     "inputs": [
-      "docs/ux/06_walkthrough_narrative.md",
-      "docs/ux/05_demo_storyline.md"
+      "docs/backlog/UIX.md#UIX-02"
     ],
     "acceptance": [
-      "Start here opens an eight-step quick track ending on the Build tape; first and last cards offer the full tour",
-      "Show me a path lands on Path with tier 2's current min-risk run",
-      "Build step 4 shows the solver result and moves inside the panel at 1280x720",
-      "Plain Cockpit labels; no cut-off path moves or Sourcing parameter labels"
+      "The top-bar button reads Start here and opens an eight-step quick track: question, bar, where the plan stands, VPs, solver, odds, shareholder value, then Your turn on the Build tape",
+      "The quick track's first and last cards offer the full 24-step tour; the tour still never auto-starts or writes",
+      "Show me a path on the Cockpit lands on Path with the min-risk run tier 2 already holds (read-only look-up), not an empty state",
+      "Build step 4: once the solver answers, the optimizer panel shows the result, every move with its name, and Use this path / Discard, all inside the panel at 1280x720",
+      "Cockpit copy: Median for P50, net in N moves, All N inputs; path move names wrap to two lines instead of cutting off"
     ],
     "gates": [
       "G9"
     ],
     "size": "M",
-    "notes": ""
+    "notes": "Backfilled fields (epic, contract, inputs, notes) so extract.py validates."
   },
   {
     "id": "SRC-01",
@@ -7236,5 +7236,983 @@
     ],
     "size": "S",
     "notes": "Waits for SOL-10 (Sobol in tier 2)."
+  },
+  {
+    "id": "NXT-01",
+    "title": "Separate local review stack glidepath-next (own ports, volumes, no tunnel)",
+    "epic": "NXT",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "sonnet",
+    "effort": "high",
+    "depends_on": [
+      "OPS-01"
+    ],
+    "tier": "ops",
+    "package": "ops (new docker-compose.next.yml, .env.next.example, ops/next.sh)",
+    "contract": "Compose project glidepath-next",
+    "inputs": [
+      "docs/architecture/11_docker_deployment.md",
+      "docker-compose.yml (read only)",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "`ops/next.sh up` starts db, migrate, logic, worker, web and mailpit as project glidepath-next with its own volumes; web on 127.0.0.1:8443/8081, mailpit on 127.0.0.1:8026",
+      "no tunnel service and no reference to the tunnel token in the new files (grep test)",
+      "docker-compose.yml, .env and ops/docker are byte-identical to before (git diff test)",
+      "ops/next.sh down removes only glidepath-next containers"
+    ],
+    "gates": [
+      "G14"
+    ],
+    "size": "S",
+    "notes": "Images tagged glidepath/*:next so glidepath/*:dev is never rebuilt. Builds one image at a time (memory)."
+  },
+  {
+    "id": "NXT-02",
+    "title": "Contract: onboarding, invites, tenant status, bundle, scenario builder, quant solvers, benchmarks",
+    "epic": "NXT",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "opus",
+    "effort": "high",
+    "depends_on": [
+      "CON-03"
+    ],
+    "tier": "contract",
+    "package": "contract/api-contract",
+    "contract": "routes.ts, core.ts (AppModule), new onboarding.ts, tenancy.ts, builder.ts, quant.ts, benchmarks.ts",
+    "inputs": [
+      "contract/api-contract/src/routes.ts",
+      "contract/api-contract/src/core.ts",
+      "contract/api-contract/src/solvers.ts",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "zod schemas and route entries for every route the ONB, TEN, SCN, QNT and BMK items list, each with a fixture that parses (test)",
+      "AppModule gains 'builder', 'quant', 'benchmarks', 'data' ; every old module still parses (test)",
+      "TenantStatus enum brewing | ready | failed on the tenant summary (test)",
+      "tier 1 and tier 2 typecheck after the contract change (stubs where routes are not built yet)"
+    ],
+    "gates": [
+      "G1",
+      "G2",
+      "G13"
+    ],
+    "size": "M",
+    "notes": "One contract item for the wave so later items never churn the contract."
+  },
+  {
+    "id": "NXT-03",
+    "title": "Integration, regression and review hand-off on glidepath-next",
+    "epic": "NXT",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "D",
+    "model": "opus",
+    "effort": "high",
+    "depends_on": [
+      "ONB-07",
+      "POP-02",
+      "SCN-03",
+      "TEN-05",
+      "QNT-05",
+      "BMK-04",
+      "NXT-01"
+    ],
+    "tier": "ops",
+    "package": "integration (no package of its own)",
+    "contract": "whole wave",
+    "inputs": [
+      "docs/backlog/NXT.md#Build rules",
+      "docs/backlog/*.md (this wave)"
+    ],
+    "acceptance": [
+      "all affected packages typecheck, lint and test green; pnpm parity:golden 760/760 and replay 245/245; pnpm test:leak green with three tenants",
+      "glidepath-next stack up and healthy; smoke: landing → onboarding → brewing → ready tenant (mocked LLM) → pop-out a card → save a scenario → run a frontier → open Benchmarks",
+      "live glidepath project untouched (container ids and image ids unchanged before/after)"
+    ],
+    "gates": [
+      "G1",
+      "G2",
+      "G3",
+      "G7",
+      "G9",
+      "G14"
+    ],
+    "size": "M",
+    "notes": "Owner reviews before anything merges into the branch the live stack runs from."
+  },
+  {
+    "id": "ONB-01",
+    "title": "ai: OpenRouter model client behind ModelClient; key optional",
+    "epic": "ONB",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "opus",
+    "effort": "high",
+    "depends_on": [
+      "AI-01"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/ai",
+    "contract": "OpenRouterModelClient implements ModelClient; AiEnvSchema",
+    "inputs": [
+      "tier2-logic/ai/src/client.ts",
+      "tier2-logic/ai/src/step.ts",
+      "tier2-logic/ai/src/config.ts",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "OPENROUTER_API_KEY, OPENROUTER_MODEL, OPENROUTER_BASE_URL env; ANTHROPIC_API_KEY no longer required when the provider is openrouter (config test)",
+      "structured output via response_format json_schema, parsed with the step's zod schema; retries on 429/5xx (fake transport test)",
+      "audit files written per call; key never in logs or errors (test)",
+      "no test needs a key or network"
+    ],
+    "gates": [
+      "G1",
+      "G2"
+    ],
+    "size": "M",
+    "notes": "Verify OpenRouter request/response shape against its docs before coding."
+  },
+  {
+    "id": "ONB-02",
+    "title": "worker: tenant.generate job (detect industry, draft seed, validate, apply, ready)",
+    "epic": "ONB",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "opus",
+    "effort": "high",
+    "depends_on": [
+      "ONB-01",
+      "TEN-02"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/ai (generate pipeline), tier2-logic/server/src/compose",
+    "contract": "job tenant.generate",
+    "inputs": [
+      "docs/architecture/06_multitenancy_and_ai.md#2",
+      "tier2-logic/ai/src/pipeline",
+      "tier3-data/seed/aa (shape only)",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "steps: profile → baseline lines → org & workforce → vendors & contracts → drivers → levers → validate → apply; each typed (zod) with progress written to tenant.status_detail (test with fake model)",
+      "result applied through one applyChangeset (origin ai_generate) and the engine evaluates the new tenant with no errors (pg test)",
+      "on failure the tenant is marked failed with the step and reason; retry endpoint restarts it (test)",
+      "with no OPENROUTER_API_KEY the job uses a recorded fixture draft when GENERATE_FIXTURE=1, otherwise fails fast with a clear status"
+    ],
+    "gates": [
+      "G2",
+      "G7"
+    ],
+    "size": "M",
+    "notes": "AA seed is a worked example in the prompt; no AA numbers copied into code."
+  },
+  {
+    "id": "ONB-03",
+    "title": "server: onboarding, industry detect, invites and status routes",
+    "epic": "ONB",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "sonnet",
+    "effort": "high",
+    "depends_on": [
+      "TEN-02",
+      "ONB-04",
+      "NXT-02"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/server/src/routes/onboarding",
+    "contract": "POST /api/onboarding, POST /api/onboarding/detect, GET /api/t/:tenant/status, POST/GET /api/t/:tenant/invites, POST /api/invites/accept",
+    "inputs": [
+      "tier2-logic/server/src/auth",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "signed-in user can create a tenant; it starts brewing and enqueues tenant.generate (pg test)",
+      "detect returns industry + confidence from the company name (LLM when configured, keyword table in seed otherwise) (test)",
+      "invites: each email gets one mail via the Mailer; accept joins the tenant once (pg test)",
+      "tenant routes other than status return 409 brewing while the tenant is brewing (test)"
+    ],
+    "gates": [
+      "G2",
+      "G7"
+    ],
+    "size": "M",
+    "notes": ""
+  },
+  {
+    "id": "ONB-04",
+    "title": "Mailer: pluggable provider (smtp, log, memory) and invite + ready templates",
+    "epic": "ONB",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "sonnet",
+    "effort": "medium",
+    "depends_on": [
+      "API-01"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/server/src/auth/mailer.ts",
+    "contract": "Mailer.send(template)",
+    "inputs": [
+      "tier2-logic/server/src/auth/mailer.ts",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "MAIL_PROVIDER=smtp|log|memory; smtp keeps today's behaviour (test)",
+      "invite and tenant-ready templates in plain text with the sign-in link (test)",
+      "memory provider exposes an outbox for tests"
+    ],
+    "gates": [
+      "G1",
+      "G2"
+    ],
+    "size": "S",
+    "notes": "Default smtp to Mailpit in dev."
+  },
+  {
+    "id": "ONB-05",
+    "title": "UI: landing hero page",
+    "epic": "ONB",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "C",
+    "model": "opus",
+    "effort": "high",
+    "depends_on": [
+      "NXT-02"
+    ],
+    "tier": 1,
+    "package": "tier1-presentation/web/src/landing",
+    "contract": "route /welcome (public)",
+    "inputs": [
+      "docs/ux/01_moodboard.md",
+      "tier1-presentation/ui/src/glass",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "public route with hero (product line, one sentence, Start CTA, Sign in), three feature tiles and an animated glass visual; no airline names, logos or colours (test + lint)",
+      "signed-out users land here; signed-in users with no tenant are offered the wizard (router test)",
+      "fits 1280×720 and 1920×1080 (audit)"
+    ],
+    "gates": [
+      "G1",
+      "G2",
+      "G12"
+    ],
+    "size": "M",
+    "notes": ""
+  },
+  {
+    "id": "ONB-06",
+    "title": "UI: TurboTax-style onboarding wizard",
+    "epic": "ONB",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "C",
+    "model": "opus",
+    "effort": "high",
+    "depends_on": [
+      "ONB-05",
+      "ONB-03"
+    ],
+    "tier": 1,
+    "package": "tier1-presentation/web/src/onboarding",
+    "contract": "route /start",
+    "inputs": [
+      "tier1-presentation/web/src/modules/wizard (stepper pattern)",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "one question per screen with progress rail: client type, company name, industry (auto-detected, editable), size and footprint questions prefilled from detect, invite list (add any number of emails, validated), review & create (component tests)",
+      "back/next keeps answers; Enter advances; review shows every answer editable",
+      "submit calls POST /api/onboarding and moves to the brewing screen (test)"
+    ],
+    "gates": [
+      "G1",
+      "G2",
+      "G12"
+    ],
+    "size": "M",
+    "notes": ""
+  },
+  {
+    "id": "ONB-07",
+    "title": "UI: brewing screen and tenant switcher status",
+    "epic": "ONB",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "C",
+    "model": "sonnet",
+    "effort": "high",
+    "depends_on": [
+      "ONB-06"
+    ],
+    "tier": 1,
+    "package": "tier1-presentation/web/src/onboarding (brewing), web/src/global/shell",
+    "contract": "GET /api/t/:tenant/status",
+    "inputs": [
+      "tier1-presentation/ui/src/compute/ComputeFlow.tsx",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "brewing screen shows animated progress by step (from status_detail), elapsed time, and that an email follows; polls status and opens the Cockpit when ready (test)",
+      "failed state shows the step and Retry (test)",
+      "tenant switcher shows a brewing badge (test)"
+    ],
+    "gates": [
+      "G1",
+      "G2",
+      "G12"
+    ],
+    "size": "S",
+    "notes": ""
+  },
+  {
+    "id": "POP-01",
+    "title": "ui: GlassPanel expand to full screen",
+    "epic": "POP",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "opus",
+    "effort": "high",
+    "depends_on": [
+      "UI-02"
+    ],
+    "tier": 1,
+    "package": "tier1-presentation/ui/src/glass",
+    "contract": "GlassPanel prop expandable (default true when header)",
+    "inputs": [
+      "tier1-presentation/ui/src/glass/GlassPanel.tsx",
+      "tier1-presentation/ui/src/overlays",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "header shows a maximize icon button; click opens the panel full screen in a portal overlay with the same children (component test)",
+      "Esc, the close button and backdrop click restore it; focus returns to the button; focus is trapped while open (test)",
+      "ResizeObserver-based charts re-render at the new size (test with a chart)",
+      "reduced motion respected; tokens only"
+    ],
+    "gates": [
+      "G1",
+      "G2",
+      "G12"
+    ],
+    "size": "S",
+    "notes": ""
+  },
+  {
+    "id": "POP-02",
+    "title": "web: pop-out on every module panel and audit",
+    "epic": "POP",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "C",
+    "model": "sonnet",
+    "effort": "high",
+    "depends_on": [
+      "POP-01"
+    ],
+    "tier": 1,
+    "package": "tier1-presentation/web/src/modules",
+    "contract": "all modules",
+    "inputs": [
+      "tier1-presentation/web/src/modules",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "every GlassPanel with a header in every module can be expanded (test that walks the module registry)",
+      "panels with internal scroll show all rows when expanded",
+      "desktop audit passes at both sizes"
+    ],
+    "gates": [
+      "G1",
+      "G2",
+      "G11"
+    ],
+    "size": "S",
+    "notes": ""
+  },
+  {
+    "id": "SCN-01",
+    "title": "domain: scenario recipe → changeset, validation and compare",
+    "epic": "SCN",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "opus",
+    "effort": "xhigh",
+    "depends_on": [
+      "DOM-05",
+      "NXT-02"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/domain/src/builder",
+    "contract": "buildScenarioChangeset(recipe), compareScenarios",
+    "inputs": [
+      "tier2-logic/domain/src/scenario.ts",
+      "tier2-logic/domain/src/changeset.ts",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "a recipe (base scenario, lever intensities, input overrides, phasing shift) becomes one changeset that creates a user scenario (test)",
+      "registry bounds and VR rules reject bad recipes with field errors (test)",
+      "compare returns per-node deltas for 2–4 scenarios (res.net, one-time, risk, per VP) (test)"
+    ],
+    "gates": [
+      "G2"
+    ],
+    "size": "M",
+    "notes": "Pure."
+  },
+  {
+    "id": "SCN-02",
+    "title": "server: builder preview, save, list, compare routes",
+    "epic": "SCN",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "sonnet",
+    "effort": "high",
+    "depends_on": [
+      "SCN-01"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/server/src/routes/builder",
+    "contract": "POST /api/t/:tenant/builder/preview, POST /api/t/:tenant/builder/save, GET /api/t/:tenant/builder/compare",
+    "inputs": [
+      "tier2-logic/server/src/routes/write",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "preview evaluates the recipe without writing (test)",
+      "save applies through applyChangeset and the scenario appears in GET /scenarios (pg test)",
+      "compare returns deltas (pg test)"
+    ],
+    "gates": [
+      "G2",
+      "G7"
+    ],
+    "size": "S",
+    "notes": ""
+  },
+  {
+    "id": "SCN-03",
+    "title": "UI: Scenario builder module",
+    "epic": "SCN",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "C",
+    "model": "opus",
+    "effort": "high",
+    "depends_on": [
+      "SCN-02",
+      "POP-01"
+    ],
+    "tier": 1,
+    "package": "tier1-presentation/web/src/modules/builder",
+    "contract": "module 'builder'",
+    "inputs": [
+      "tier1-presentation/web/src/modules/levers (pattern)",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "left: base picker and recipe controls (levers, assumptions, phasing); centre: live preview of net, one-time, risk; right: saved scenarios list with duplicate/archive (component test)",
+      "Save names the scenario and it appears in the scenario bar Custom group (test)",
+      "Compare view: 2–4 scenarios side by side with deltas from tier 2 (test)",
+      "fits 1280×720 and 1920×1080 (audit)"
+    ],
+    "gates": [
+      "G1",
+      "G2",
+      "G12"
+    ],
+    "size": "M",
+    "notes": ""
+  },
+  {
+    "id": "TEN-01",
+    "title": "Tier 3: tenant status, client type, industry; tenant_invite; create-tenant function",
+    "epic": "TEN",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "opus",
+    "effort": "xhigh",
+    "depends_on": [
+      "DATA-02"
+    ],
+    "tier": 3,
+    "package": "tier3-data/migrations/manual",
+    "contract": "manual migration 0008_tenant_lifecycle.sql",
+    "inputs": [
+      "tier3-data/migrations/0002_rls.sql",
+      "tier3-data/migrations/manual/0006_access_provision_user.sql",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "tenant gains status (brewing|ready|failed, default ready), status_detail jsonb, client_type, industry, created_by; existing rows read ready (pg test)",
+      "tenant_invite(tenant_id, email, role, token_hash, invited_by, expires_at, accepted_at) with ENABLE+FORCE RLS and tenant_isolation policy (catalog test)",
+      "SECURITY DEFINER create_tenant(slug, name, client_type, industry, custodian_user) inserts tenant + owner membership atomically, callable by glidepath_app, rejects duplicate slugs (pg test)",
+      "glidepath_app still cannot read another tenant's invites (leak pg test)"
+    ],
+    "gates": [
+      "G2",
+      "G7"
+    ],
+    "size": "M",
+    "notes": "Function owned by the owner role with a fixed search_path."
+  },
+  {
+    "id": "TEN-02",
+    "title": "data-access: tenant create, status updates, invites repo",
+    "epic": "TEN",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "opus",
+    "effort": "xhigh",
+    "depends_on": [
+      "TEN-01",
+      "NXT-02"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/data-access",
+    "contract": "createTenant, setTenantStatus, invites repo",
+    "inputs": [
+      "tier2-logic/data-access/src/tenant.ts",
+      "tier2-logic/data-access/src/repos",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "createTenant calls create_tenant and returns the summary (pg test)",
+      "setTenantStatus records step progress for brewing (pg test)",
+      "createInvite stores only a token hash; acceptInvite is single-use and expiring and creates the membership (pg test)",
+      "every function runs inside withTenant/withUser (RLS applies) (pg test)"
+    ],
+    "gates": [
+      "G2",
+      "G7"
+    ],
+    "size": "M",
+    "notes": ""
+  },
+  {
+    "id": "TEN-03",
+    "title": "Tenant bundle: export and import (domain + data-access + routes)",
+    "epic": "TEN",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "opus",
+    "effort": "high",
+    "depends_on": [
+      "TEN-02"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/domain (bundle), tier2-logic/server/src/routes/tenancy",
+    "contract": "GET /api/t/:tenant/bundle, POST /api/t/:tenant/bundle",
+    "inputs": [
+      "tier2-logic/domain/src/changeset.ts",
+      "tier2-logic/domain/src/apply.ts",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "export returns a versioned bundle (tenant record, members, values, scenarios, changesets) with a sha256 digest and no other tenant's rows (pg test with two tenants)",
+      "import validates schema + digest, maps ids to the target tenant and applies one changeset (origin import) through applyChangeset (pg test)",
+      "round trip export → import into an empty tenant reproduces identical engine results (test)",
+      "only owner role may export or import (guard test)"
+    ],
+    "gates": [
+      "G2",
+      "G7"
+    ],
+    "size": "M",
+    "notes": "Bundle is JSON; the UI downloads it as a file."
+  },
+  {
+    "id": "TEN-04",
+    "title": "Isolation audit: leak test over new tables and routes, Access auto-join, caches",
+    "epic": "TEN",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "opus",
+    "effort": "xhigh",
+    "depends_on": [
+      "TEN-03",
+      "ONB-03"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/server (tests), tools/leak",
+    "contract": "pnpm test:leak",
+    "inputs": [
+      "tier2-logic/server/src/auth/access.ts",
+      "tier2-logic/server/src/jobs/cache.ts",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "leak test runs with three tenants over every route including onboarding, invites, bundle, builder, quant and benchmarks (test)",
+      "catalog test: every table with tenant_id has RLS enabled and forced (test)",
+      "ACCESS_AUTO_TENANTS never joins a brewing tenant or a tenant created through onboarding (test)",
+      "solver result cache keys include tenant id (test)"
+    ],
+    "gates": [
+      "G7"
+    ],
+    "size": "M",
+    "notes": ""
+  },
+  {
+    "id": "TEN-05",
+    "title": "UI: Data panel with export and import",
+    "epic": "TEN",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "C",
+    "model": "sonnet",
+    "effort": "high",
+    "depends_on": [
+      "TEN-03",
+      "NXT-02"
+    ],
+    "tier": 1,
+    "package": "tier1-presentation/web/src/modules/data",
+    "contract": "module 'data'",
+    "inputs": [
+      "tier1-presentation/web/src/modules/excel (pattern)",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "Data module shows tenant identity, isolation status and member list; Export downloads the bundle; Import uploads, shows a diff summary and applies on confirm (component test)",
+      "owner-only actions hidden for other roles (test)",
+      "fits 1280×720 and 1920×1080 (audit)"
+    ],
+    "gates": [
+      "G1",
+      "G2",
+      "G12"
+    ],
+    "size": "S",
+    "notes": ""
+  },
+  {
+    "id": "QNT-01",
+    "title": "solvers: trace protocol (iteration log) for every solver",
+    "epic": "QNT",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "opus",
+    "effort": "high",
+    "depends_on": [
+      "SOL-01",
+      "NXT-02"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/solvers",
+    "contract": "SolverTrace events via progress callback",
+    "inputs": [
+      "tier2-logic/solvers/src/progress.ts",
+      "tier2-logic/solvers/src/min-risk.ts",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "trace events {iter, objective, bestSoFar, constraints[], note} emitted at bounded rate by min-risk, blend, Monte Carlo (test)",
+      "results unchanged: G5 acceptance numbers identical (test)"
+    ],
+    "gates": [
+      "G2",
+      "G5"
+    ],
+    "size": "S",
+    "notes": "Pure; no IO."
+  },
+  {
+    "id": "QNT-02",
+    "title": "solvers: CVaR efficient frontier over lever intensities",
+    "epic": "QNT",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "opus",
+    "effort": "xhigh",
+    "depends_on": [
+      "QNT-01"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/solvers/src/quant",
+    "contract": "solve('cvar_frontier')",
+    "inputs": [
+      "docs/spec/solvers.json",
+      "tier2-logic/solvers/src/min-risk.ts",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "seeded Monte Carlo scenario set; for each of K risk budgets maximise expected net subject to CVaR95 ≤ budget (Rockafellar–Uryasev LP or projected gradient) (test on a toy problem with known optimum)",
+      "returns frontier points with lever mix, E[net], VaR95, CVaR95 and the dominated/efficient flag (test)",
+      "deterministic for a seed; bounds from the registry (test)"
+    ],
+    "gates": [
+      "G2"
+    ],
+    "size": "M",
+    "notes": ""
+  },
+  {
+    "id": "QNT-03",
+    "title": "solvers: Sobol sensitivity indices (Saltelli/Jansen)",
+    "epic": "QNT",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "opus",
+    "effort": "xhigh",
+    "depends_on": [
+      "QNT-01"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/solvers/src/quant",
+    "contract": "solve('sobol')",
+    "inputs": [
+      "tier2-logic/solvers/src/tornado.ts",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "first-order and total indices for the top inputs using Saltelli sampling with Jansen estimators and bootstrap CIs (test against Ishigami function within tolerance)",
+      "uses engine batch mode on the tenant model (test)"
+    ],
+    "gates": [
+      "G2"
+    ],
+    "size": "M",
+    "notes": ""
+  },
+  {
+    "id": "QNT-04",
+    "title": "server: jobs and routes for cvar_frontier and sobol with live trace",
+    "epic": "QNT",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "sonnet",
+    "effort": "high",
+    "depends_on": [
+      "QNT-02",
+      "QNT-03"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/server/src/routes/solver, tier2-logic/server/src/compose",
+    "contract": "POST /api/t/:tenant/solve kinds cvar_frontier, sobol; trace over job progress",
+    "inputs": [
+      "tier2-logic/server/src/routes/solver",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "jobs run in the worker, trace events relayed to the job progress stream (pg test)",
+      "results cached by params hash incl. tenant (test)"
+    ],
+    "gates": [
+      "G2",
+      "G7"
+    ],
+    "size": "S",
+    "notes": ""
+  },
+  {
+    "id": "QNT-05",
+    "title": "UI: Quant lab module",
+    "epic": "QNT",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "C",
+    "model": "opus",
+    "effort": "high",
+    "depends_on": [
+      "QNT-04",
+      "POP-01"
+    ],
+    "tier": 1,
+    "package": "tier1-presentation/web/src/modules/quant",
+    "contract": "module 'quant'",
+    "inputs": [
+      "tier1-presentation/web/src/modules/path (pattern)",
+      "tier1-presentation/ui/src/compute/ComputeFlow.tsx",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "frontier scatter (E[net] vs CVaR) with the current plan marked, click a point to see its lever mix and save it as a scenario (component test)",
+      "Sobol bars with first-order and total indices and CIs (test)",
+      "live run tape: streaming trace rows, iteration counter, objective sparkline, samples/sec (test)",
+      "fits 1280×720 and 1920×1080 (audit)"
+    ],
+    "gates": [
+      "G1",
+      "G2",
+      "G12"
+    ],
+    "size": "M",
+    "notes": ""
+  },
+  {
+    "id": "BMK-01",
+    "title": "Gather the benchmark snapshot with sources",
+    "epic": "BMK",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "sonnet",
+    "effort": "high",
+    "depends_on": [
+      "NXT-02"
+    ],
+    "tier": 3,
+    "package": "tier3-data/seed/benchmarks",
+    "contract": "market.json",
+    "inputs": [
+      "docs/backlog/BMK.md",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "≥ 40 benchmarks across compute (AWS/Azure/GCP on-demand vCPU-hour, storage GB-month, egress), labor (BLS OES median wages for IT occupations; offshore rate cards from public reports), and spend ratios, each with value, unit, region, source URL, as-of date and confidence (schema test)",
+      "no invented numbers: each value traceable to its URL; uncertain ones marked low confidence"
+    ],
+    "gates": [
+      "G2"
+    ],
+    "size": "S",
+    "notes": "Research with web search; no scraping behind logins."
+  },
+  {
+    "id": "BMK-02",
+    "title": "Tier 3 + data-access: global market_benchmark table and loader",
+    "epic": "BMK",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "opus",
+    "effort": "high",
+    "depends_on": [
+      "BMK-01"
+    ],
+    "tier": 3,
+    "package": "tier3-data/migrations/manual, tier2-logic/data-access",
+    "contract": "manual migration 0009_market_benchmark.sql, listBenchmarks",
+    "inputs": [
+      "tier3-data/migrations/manual",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "global table (no tenant_id) with SELECT-only grant to glidepath_app (catalog test)",
+      "seed loader upserts market.json idempotently (pg test)",
+      "tenant overrides are dimension members bmk_override applied via applyChangeset, isolated by RLS (pg test)"
+    ],
+    "gates": [
+      "G2",
+      "G7"
+    ],
+    "size": "S",
+    "notes": ""
+  },
+  {
+    "id": "BMK-03",
+    "title": "server: benchmarks routes (global + tenant override)",
+    "epic": "BMK",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "A",
+    "model": "sonnet",
+    "effort": "high",
+    "depends_on": [
+      "BMK-02"
+    ],
+    "tier": 2,
+    "package": "tier2-logic/server/src/routes/benchmarks",
+    "contract": "GET /api/t/:tenant/benchmarks, POST /api/t/:tenant/benchmarks/:id/override",
+    "inputs": [
+      "tier2-logic/server/src/routes/read",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "list returns global rows merged with the tenant's overrides, flagged (pg test)",
+      "override writes through applyChangeset; another tenant never sees it (pg test)"
+    ],
+    "gates": [
+      "G2",
+      "G7"
+    ],
+    "size": "S",
+    "notes": ""
+  },
+  {
+    "id": "BMK-04",
+    "title": "UI: Benchmarks tab",
+    "epic": "BMK",
+    "milestone": "M6",
+    "priority": "must",
+    "status": "todo",
+    "stream": "C",
+    "model": "sonnet",
+    "effort": "high",
+    "depends_on": [
+      "BMK-03",
+      "POP-01"
+    ],
+    "tier": 1,
+    "package": "tier1-presentation/web/src/modules/benchmarks",
+    "contract": "module 'benchmarks'",
+    "inputs": [
+      "tier1-presentation/web/src/modules/market (pattern)",
+      "docs/backlog/NXT.md#Build rules"
+    ],
+    "acceptance": [
+      "category chips, searchable dense table with value, unit, region, as-of, source link, confidence dot; override inline edit with reset (component test)",
+      "fits 1280×720 and 1920×1080 (audit)"
+    ],
+    "gates": [
+      "G1",
+      "G2",
+      "G12"
+    ],
+    "size": "S",
+    "notes": ""
   }
 ]
