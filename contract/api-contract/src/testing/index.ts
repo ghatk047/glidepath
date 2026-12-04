@@ -37,3 +37,13 @@ export {
   type PlanRouteFixtures,
   type SourcingRouteFixtures,
 } from '../fixtures/sourcing';
+export {
+  benchmarkRouteFixtures,
+  builderRouteFixtures,
+  onboardingRouteFixtures,
+  tenancyRouteFixtures,
+  type BenchmarkRouteFixtures,
+  type BuilderRouteFixtures,
+  type OnboardingRouteFixtures,
+  type TenancyRouteFixtures,
+} from '../fixtures/m6';

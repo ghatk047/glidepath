@@ -1,0 +1,178 @@
+import { z } from 'zod';
+import { InviteId, JobId, OneLine, TenantSlug, Timestamp, UserId } from './ids';
+import {
+  ClientType,
+  Industry,
+  Membership,
+  MembershipRole,
+  Tenant,
+  TenantLifecycle,
+} from './core';
+
+/**
+ * Onboarding (NXT-02 for the ONB epic): a signed-in user creates a tenant from a few answers, tier 2 brews its
+ * model data in the worker (`tenant.generate`), and invited colleagues join with the magic link.
+ *
+ * - `POST /api/onboarding`                   `OnboardingRequest` → `OnboardingResult` (201)
+ * - `POST /api/onboarding/detect`            `IndustryDetectRequest` → `IndustryDetectResponse`
+ * - `GET  /api/t/:tenant/status`             `TenantStatusResponse` (the one tenant route open while brewing)
+ * - `POST /api/t/:tenant/status/retry`       restart a `failed` brew → `TenantStatusResponse`
+ * - `GET  /api/t/:tenant/invites`            `InvitesResponse`
+ * - `POST /api/t/:tenant/invites`            `InviteRequest` → `InvitesResponse` (201)
+ * - `POST /api/invites/accept`               `InviteAcceptRequest` → `InviteAcceptResult`
+ *
+ * Every other tenant route answers 409 `problemTypes.tenantBrewing` while the tenant is brewing.
+ */
+
+// ---------------------------------------------------------------------------
+// The wizard's answers
+// ---------------------------------------------------------------------------
+
+/**
+ * Prefilled sizing and footprint questions (from detect, editable). All optional: tier 2 drafts what is missing.
+ * Money in `$M` of the tenant currency; `cloudShare` is a fraction (0.4 = 40%).
+ */
+export const OnboardingAnswers = z.object({
+  /** Size band label as the wizard offers it, e.g. `large`, `10k-50k employees`. */
+  sizeBand: OneLine.optional(),
+  employees: z.number().int().nonnegative().optional(),
+  /** Annual IT spend, $M. */
+  annualItSpend: z.number().nonnegative().optional(),
+  /** Regions of operation, e.g. `North America`, `EMEA`. */
+  regions: z.array(OneLine).optional(),
+  /** Share of IT spend in public cloud, a fraction 0..1. */
+  cloudShare: z.number().min(0).max(1).optional(),
+  /** Sourcing model label, e.g. `mostly outsourced`, `hybrid`, `in-house`. */
+  sourcingModel: OneLine.optional(),
+});
+export type OnboardingAnswers = z.infer<typeof OnboardingAnswers>;
+
+/** `POST /api/onboarding`: create a tenant, start brewing, send the invites (any number, possibly none). */
+export const OnboardingRequest = z.object({
+  clientType: ClientType,
+  companyName: OneLine,
+  industry: Industry,
+  answers: OnboardingAnswers,
+  invites: z.array(z.email()),
+  /** Wanted path slug; absent = tier 2 derives a monogram from the company name. */
+  slug: TenantSlug.optional(),
+});
+export type OnboardingRequest = z.infer<typeof OnboardingRequest>;
+
+// ---------------------------------------------------------------------------
+// Industry detect
+// ---------------------------------------------------------------------------
+
+/** `POST /api/onboarding/detect`: guess the industry and sizing from a company name. */
+export const IndustryDetectRequest = z.object({
+  companyName: OneLine,
+  clientType: ClientType.optional(),
+});
+export type IndustryDetectRequest = z.infer<typeof IndustryDetectRequest>;
+
+/** How a detect answer was reached: the configured LLM, the seed keyword table, or nothing matched. */
+export const DetectSource = z.enum(['llm', 'keywords', 'none']);
+export type DetectSource = z.infer<typeof DetectSource>;
+
+export const IndustryDetectResponse = z.object({
+  companyName: OneLine,
+  clientType: ClientType,
+  industry: Industry,
+  /** Tier 2's confidence in `industry`, 0..1. */
+  confidence: z.number().min(0).max(1),
+  source: DetectSource,
+  /** Suggested answers to prefill the sizing questions; any may be absent. */
+  suggested: OnboardingAnswers,
+});
+export type IndustryDetectResponse = z.infer<typeof IndustryDetectResponse>;
+
+// ---------------------------------------------------------------------------
+// Tenant status (brewing progress)
+// ---------------------------------------------------------------------------
+
+export const TenantStepState = z.enum(['pending', 'running', 'done', 'failed']);
+export type TenantStepState = z.infer<typeof TenantStepState>;
+
+/** One step of `tenant.generate` (`profile`, `baseline`, `org`, `vendors`, `drivers`, `levers`, `validate`, `apply`). */
+export const TenantStep = z.object({
+  key: z.string().min(1),
+  label: OneLine,
+  state: TenantStepState,
+  startedAt: Timestamp.nullable(),
+  finishedAt: Timestamp.nullable(),
+});
+export type TenantStep = z.infer<typeof TenantStep>;
+
+/** Why a brew failed: the step (when known) and tier 2's one-line reason. */
+export const TenantStatusError = z.object({
+  step: z.string().min(1).nullable(),
+  message: OneLine,
+});
+export type TenantStatusError = z.infer<typeof TenantStatusError>;
+
+/** `GET /api/t/:tenant/status` and `POST .../status/retry`: lifecycle and step progress (`tenant.status_detail`). */
+export const TenantStatusResponse = z.object({
+  tenant: TenantSlug,
+  status: TenantLifecycle,
+  steps: z.array(TenantStep),
+  /** Set when `status` is `failed`, else null. */
+  error: TenantStatusError.nullable(),
+  /** The `tenant.generate` job, while one exists. */
+  jobId: JobId.nullable(),
+  startedAt: Timestamp.nullable(),
+  updatedAt: Timestamp,
+});
+export type TenantStatusResponse = z.infer<typeof TenantStatusResponse>;
+
+// ---------------------------------------------------------------------------
+// Invites
+// ---------------------------------------------------------------------------
+
+export const InviteState = z.enum(['pending', 'accepted', 'expired']);
+export type InviteState = z.infer<typeof InviteState>;
+
+/** A `tenant_invite` row as tier 1 lists it (the token hash never leaves tier 2). */
+export const Invite = z.object({
+  id: InviteId,
+  email: z.email(),
+  role: MembershipRole,
+  state: InviteState,
+  invitedBy: UserId.nullable(),
+  createdAt: Timestamp,
+  expiresAt: Timestamp,
+  acceptedAt: Timestamp.nullable(),
+});
+export type Invite = z.infer<typeof Invite>;
+
+export const InvitesResponse = z.object({ invites: z.array(Invite) });
+export type InvitesResponse = z.infer<typeof InvitesResponse>;
+
+/** `POST /api/t/:tenant/invites`: one mail per address; `role` absent = tier 2's default (editor). */
+export const InviteRequest = z.object({
+  emails: z.array(z.email()).min(1),
+  role: MembershipRole.optional(),
+});
+export type InviteRequest = z.infer<typeof InviteRequest>;
+
+/** `POST /api/invites/accept`: the token from the mail link; single use, expiring. */
+export const InviteAcceptRequest = z.object({ token: z.string().min(16) });
+export type InviteAcceptRequest = z.infer<typeof InviteAcceptRequest>;
+
+export const InviteAcceptResult = z.object({
+  membership: Membership,
+  /** true when the user already belonged to the tenant (the invite is still consumed). */
+  alreadyMember: z.boolean(),
+});
+export type InviteAcceptResult = z.infer<typeof InviteAcceptResult>;
+
+// ---------------------------------------------------------------------------
+// Create result
+// ---------------------------------------------------------------------------
+
+/** `POST /api/onboarding` answer: the new tenant (lifecycle `brewing`), its status and the invites sent. */
+export const OnboardingResult = z.object({
+  tenant: Tenant,
+  status: TenantStatusResponse,
+  invites: z.array(Invite),
+});
+export type OnboardingResult = z.infer<typeof OnboardingResult>;

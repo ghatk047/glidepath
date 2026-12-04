@@ -109,7 +109,7 @@ effort: high
 depends_on: [QNT-02, QNT-03]
 tier: 2
 package: "tier2-logic/server/src/routes/solver, tier2-logic/server/src/compose"
-contract: "POST /api/t/:tenant/solve kinds cvar_frontier, sobol; trace over job progress"
+contract: "existing /solver-runs routes with problems cvar_frontier, sobol; trace over job progress"
 inputs:
   - "tier2-logic/server/src/routes/solver"
   - "docs/backlog/NXT.md#Build rules"

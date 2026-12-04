@@ -132,9 +132,10 @@ describe('schemas.spec: enums match docs/spec/schema.json', () => {
 });
 
 describe('schemas.spec: app modules', () => {
-  it('AppModule.options has eleven ids, wizard second, sourcing and plan after path', () => {
+  it('AppModule.options has fifteen ids, wizard second, sourcing and plan after path, NXT-02 modules last', () => {
     expect([...AppModule.options]).toEqual([
       'cockpit', 'wizard', 'baseline', 'levers', 'vps', 'path', 'sourcing', 'plan', 'market', 'excel', 'airlines',
+      'builder', 'quant', 'benchmarks', 'data',
     ]);
   });
   it('SearchResult parses for every module including wizard', () => {

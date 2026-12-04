@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import { AppModule } from '@glidepath/api-contract';
 
-/** The eleven modules, in site-map order (IA §1; SRC adds Sourcing and Plan after Path). The list itself is owned by the contract. */
+/** The modules, in site-map order (IA §1; SRC adds Sourcing and Plan after Path; NXT-02 appends the M6 four). The list itself is owned by the contract. */
 export const MODULE_IDS = AppModule.options;
 export type ModuleId = AppModule;
 
@@ -25,6 +25,10 @@ export const moduleLoaders: Record<ModuleId, ModuleLoader> = {
   market: () => import('../modules/market'),
   excel: () => import('../modules/excel'),
   airlines: () => import('../modules/airlines'),
+  builder: () => import('../modules/builder'),
+  quant: () => import('../modules/quant'),
+  benchmarks: () => import('../modules/benchmarks'),
+  data: () => import('../modules/data'),
 };
 
 /** Modules whose chunks are fetched right after first paint (07 §5: Cockpit, Levers, Path). */

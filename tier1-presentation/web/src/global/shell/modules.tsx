@@ -2,7 +2,7 @@ import type { RailItem } from '@glidepath/ui/shell';
 import { MODULE_IDS, type ModuleId } from '../../app/modules';
 
 /**
- * Rail entries and screen titles of the eleven modules (IA §1, prototype `NAV`). UX copy only:
+ * Rail entries and screen titles of the modules (IA §1, prototype `NAV`). UX copy only:
  * module ids come from the contract (`AppModule`), labels and titles are the approved wording.
  */
 interface ModuleCopy {
@@ -70,6 +70,27 @@ export const MODULE_COPY: Readonly<Record<ModuleId, ModuleCopy>> = {
     title: 'Airlines',
     icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/>',
   },
+  // NXT-02: the M6 modules (stub screens until SCN-03, QNT-05, BMK-04 and TEN-05 build them).
+  builder: {
+    label: 'Builder',
+    title: 'Scenario builder',
+    icon: '<path d="M4 20h16M6 16l8-8 3 3-8 8H6z"/><path d="M14 8l2-2 3 3-2 2"/>',
+  },
+  quant: {
+    label: 'Quant',
+    title: 'Quant lab',
+    icon: '<path d="M4 20V4M4 20h16"/><circle cx="9" cy="14" r="1.2"/><circle cx="13" cy="10" r="1.2"/><circle cx="17" cy="7" r="1.2"/><path d="M7 17c4-1 8-5 11-11"/>',
+  },
+  benchmarks: {
+    label: 'Benchmarks',
+    title: 'Market benchmarks',
+    icon: '<path d="M5 20V10M10 20V5M15 20v-7M20 20V8"/><path d="M3 20h18"/>',
+  },
+  data: {
+    label: 'Data',
+    title: 'Tenant data',
+    icon: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+  },
 };
 
 /** Tool icons of the top bar (prototype `ICONS.search`, `ICONS.sun`). */
@@ -100,7 +121,7 @@ export function Icon({ paths }: { paths: string }) {
 export const modulePath = (tenant: string, scenario: string, module: ModuleId): string =>
   `/${encodeURIComponent(tenant)}/${encodeURIComponent(scenario)}/${module}`;
 
-/** The rail's eleven items, in site-map order. */
+/** The rail's items, in site-map order. */
 export function railItems(tenant: string, scenario: string): RailItem[] {
   return MODULE_IDS.map((id) => ({
     id,

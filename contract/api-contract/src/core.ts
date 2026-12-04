@@ -36,6 +36,32 @@ export type MembershipRole = z.infer<typeof MembershipRole>;
 export const TenantStatus = z.enum(['setup', 'active', 'archived']);
 export type TenantStatus = z.infer<typeof TenantStatus>;
 
+/**
+ * Lifecycle of a tenant's model data (NXT-02, ONB/TEN epics): `brewing` while the `tenant.generate` job drafts
+ * and applies it, `ready` once the engine can evaluate it, `failed` with the step and reason (see
+ * `TenantStatusResponse`). Distinct from `TenantStatus`, which is the spec's `tables.tenant.status` verbatim.
+ * Tenants that predate onboarding read `ready`.
+ */
+export const TenantLifecycle = z.enum(['brewing', 'ready', 'failed']);
+export type TenantLifecycle = z.infer<typeof TenantLifecycle>;
+
+/** Kind of client a tenant models (onboarding wizard's first question). Steers prompts and benchmarks only. */
+export const ClientType = z.enum([
+  'airline',
+  'bank',
+  'insurer',
+  'retail',
+  'manufacturing',
+  'healthcare',
+  'telecom',
+  'public_sector',
+  'other',
+]);
+export type ClientType = z.infer<typeof ClientType>;
+
+/** Free-text industry label (auto-detected, editable), e.g. `Passenger airline`, `Retail banking`. */
+export const Industry = OneLine;
+
 export const User = z.object({
   id: UserId,
   email: z.email(),
@@ -69,6 +95,13 @@ export const Tenant = z.object({
   status: TenantStatus,
   modelVersionId: ModelVersionId,
   role: MembershipRole,
+  /**
+   * NXT-02: model-data lifecycle, client type and industry. Optional so servers and fixtures that predate
+   * onboarding still parse; absent `lifecycle` means `ready`, absent `clientType` / `industry` means unknown.
+   */
+  lifecycle: TenantLifecycle.optional(),
+  clientType: ClientType.nullable().optional(),
+  industry: Industry.nullable().optional(),
 });
 export type Tenant = z.infer<typeof Tenant>;
 
@@ -387,7 +420,11 @@ export type ExplainResponse = z.infer<typeof ExplainResponse>;
 // GET /api/t/:tenant/search?q=  (⌘K)
 // ---------------------------------------------------------------------------
 
-/** The eleven app modules a result can jump to (07 §1, SRC-03 adds `sourcing` and `plan` after `path`); `wizard` is second, so the rail reads Cockpit, Build, ... */
+/**
+ * The app modules a result can jump to (07 §1, SRC-03 adds `sourcing` and `plan` after `path`); `wizard` is
+ * second, so the rail reads Cockpit, Build, ... NXT-02 appends the M6 modules: `builder` (scenario builder,
+ * SCN-03), `quant` (Quant lab, QNT-05), `benchmarks` (BMK-04) and `data` (tenant data export/import, TEN-05).
+ */
 export const AppModule = z.enum([
   'cockpit',
   'wizard',
@@ -400,6 +437,10 @@ export const AppModule = z.enum([
   'market',
   'excel',
   'airlines',
+  'builder',
+  'quant',
+  'benchmarks',
+  'data',
 ]);
 export type AppModule = z.infer<typeof AppModule>;
 

@@ -17,6 +17,7 @@ Milestone **M6** = this wave (post demo). Built on one branch `claude/project-th
 - **Email:** pluggable provider; dev and tests use Mailpit or an in-memory outbox. No real send without the owner's say.
 - **Tests:** affected packages only, `pnpm turbo run typecheck lint test --filter=<pkg> --concurrency=1 --env-mode=loose`, pg tests with `LC_ALL=en_US.UTF-8 PG_BIN=/opt/homebrew/opt/postgresql@16/bin`. E2E only against `glidepath-next`.
 - **UI:** tokens only, glass panels from `@glidepath/ui`, dense desktop layout, minimal text, fits 1280×720 and 1920×1080 with no page scroll.
+- **Contract decisions (NXT-02):** tenant lifecycle is `lifecycle` (brewing|ready|failed), not `status` (spec enum). Tenant bundle at `/api/t/:tenant/data/bundle`. Quant problems run through `/solver-runs`. `ChangesetOrigin` is the spec enum: LLM generation applies with origin `ai_reconfig`, bundle import with `api`.
 - **Report:** files changed, tests run with pass counts, anything left undone.
 
 ## Assumptions (owner can overrule)

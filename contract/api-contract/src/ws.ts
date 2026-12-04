@@ -11,6 +11,7 @@ import {
   Version,
 } from './ids';
 import { Problem, Violation } from './problem';
+import { SolverTrace } from './quant';
 import {
   ChangesetAuthor,
   ChangesetConflict,
@@ -364,6 +365,11 @@ export const Job = message('job', {
   note: OneLine.nullable(),
   kind: JobKind.optional(),
   cancelRequested: z.boolean().optional(),
+  /**
+   * NXT-02 (QNT-01): the solver's iteration log rows since the previous `job` message, oldest first. Optional,
+   * so older servers and non-solver jobs simply omit it.
+   */
+  trace: z.array(SolverTrace).optional(),
 });
 /**
  * A changeset was applied to the session's scenario (by this or another user, or a job).

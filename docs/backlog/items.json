@@ -7777,7 +7777,7 @@
       "docs/backlog/NXT.md#Build rules"
     ],
     "acceptance": [
-      "tenant gains status (brewing|ready|failed, default ready), status_detail jsonb, client_type, industry, created_by; existing rows read ready (pg test)",
+      "tenant gains lifecycle (brewing|ready|failed, default ready; `status` is the spec enum setup|active|archived), lifecycle_detail jsonb, client_type, industry, created_by; existing rows read ready (pg test)",
       "tenant_invite(tenant_id, email, role, token_hash, invited_by, expires_at, accepted_at) with ENABLE+FORCE RLS and tenant_isolation policy (catalog test)",
       "SECURITY DEFINER create_tenant(slug, name, client_type, industry, custodian_user) inserts tenant + owner membership atomically, callable by glidepath_app, rejects duplicate slugs (pg test)",
       "glidepath_app still cannot read another tenant's invites (leak pg test)"
@@ -7839,7 +7839,7 @@
     ],
     "tier": 2,
     "package": "tier2-logic/domain (bundle), tier2-logic/server/src/routes/tenancy",
-    "contract": "GET /api/t/:tenant/bundle, POST /api/t/:tenant/bundle",
+    "contract": "GET /api/t/:tenant/data/bundle, POST /api/t/:tenant/data/bundle (/bundle is the model-definitions route)",
     "inputs": [
       "tier2-logic/domain/src/changeset.ts",
       "tier2-logic/domain/src/apply.ts",
@@ -8037,7 +8037,7 @@
     ],
     "tier": 2,
     "package": "tier2-logic/server/src/routes/solver, tier2-logic/server/src/compose",
-    "contract": "POST /api/t/:tenant/solve kinds cvar_frontier, sobol; trace over job progress",
+    "contract": "existing /solver-runs routes with problems cvar_frontier, sobol; trace over job progress",
     "inputs": [
       "tier2-logic/server/src/routes/solver",
       "docs/backlog/NXT.md#Build rules"

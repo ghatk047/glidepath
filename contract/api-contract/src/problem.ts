@@ -13,6 +13,8 @@ export const problemTypes = {
   forbidden: '/problems/forbidden',
   badRequest: '/problems/bad-request',
   internal: '/problems/internal',
+  /** NXT-02 (ONB-03): 409 from every tenant route but `status` while the tenant is still `brewing`. */
+  tenantBrewing: '/problems/tenant-brewing',
 } as const;
 
 /** Validation rule ids, verbatim from `docs/spec/schema.json` `validation_rules`. */
