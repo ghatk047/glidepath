@@ -178,6 +178,7 @@ function TrayPanel({
         role="dialog"
         aria-label={title}
         style={style}
+        expandable={false}
         header={{
           label: title,
           labelAs: 'h3',
