@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { ApiError, type TenantStatusResponse, type TenantStep } from '@glidepath/api-contract';
+import {
+  ApiError,
+  TenantSlug,
+  type TenantStatusResponse,
+  type TenantStep,
+} from '@glidepath/api-contract';
 import { ComputeFlow } from '@glidepath/ui/compute';
 import { GlassPanel } from '@glidepath/ui/glass';
+import { BundleImport } from '../bundle';
 import { dataKeys, useApiClient, useServerState, useTenants } from '../data';
 import { BREWING } from './copy';
 import { PublicFrame } from './Frame';
@@ -80,6 +86,7 @@ export default function Brewing({ tenant, pollMs = BREW_POLL_MS, now = Date.now 
   const [retryError, setRetryError] = useState<string | null>(null);
   const [openError, setOpenError] = useState(false);
   const [tick, setTick] = useState(0);
+  const [importing, setImporting] = useState(false);
   const opened = useRef(false);
 
   // Poll the status while brewing (and once for any other state).
@@ -173,6 +180,7 @@ export default function Brewing({ tenant, pollMs = BREW_POLL_MS, now = Date.now 
     ? (status.steps.find((s) => s.key === status.error?.step)?.label ?? status.error.step)
     : null;
   const owner = row?.role === 'owner';
+  const canImport = owner && (lifecycle === 'brewing' || lifecycle === 'failed');
 
   if (load.kind === 'missing') {
     return (
@@ -264,21 +272,47 @@ export default function Brewing({ tenant, pollMs = BREW_POLL_MS, now = Date.now 
             </p>
           </>
         )}
+        {canImport ? (
+          <div>
+            <button
+              type="button"
+              className="gp-btn"
+              data-variant="ghost"
+              aria-pressed={importing}
+              onClick={() => setImporting((v) => !v)}
+            >
+              {importing ? BREWING.importBack : BREWING.importInstead}
+            </button>
+          </div>
+        ) : null}
       </div>
-      <GlassPanel
-        level={1}
-        as="section"
-        className="gp-brew-steps"
-        header={{ label: BREWING.steps }}
-        expandable={false}
-        loading={load.kind === 'loading'}
-      >
-        <ol aria-live="polite">
-          {(status?.steps ?? []).map((s) => (
-            <StepRow key={s.key} step={s} />
-          ))}
-        </ol>
-      </GlassPanel>
+      {canImport && importing ? (
+        <GlassPanel
+          level={1}
+          as="section"
+          className="gp-brew-steps"
+          header={{ label: BREWING.importTitle }}
+          expandable={false}
+        >
+          {/* After a real import tier 2 marks the tenant ready: ask the status now, the poll opens the Cockpit. */}
+          <BundleImport tenant={TenantSlug.parse(tenant)} onImported={() => setTick((n) => n + 1)} />
+        </GlassPanel>
+      ) : (
+        <GlassPanel
+          level={1}
+          as="section"
+          className="gp-brew-steps"
+          header={{ label: BREWING.steps }}
+          expandable={false}
+          loading={load.kind === 'loading'}
+        >
+          <ol aria-live="polite">
+            {(status?.steps ?? []).map((s) => (
+              <StepRow key={s.key} step={s} />
+            ))}
+          </ol>
+        </GlassPanel>
+      )}
     </PublicFrame>
   );
 }
