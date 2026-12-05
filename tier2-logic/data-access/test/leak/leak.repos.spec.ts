@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
-import type { ApplyOptions, ChangesetTx, UserId } from '@glidepath/domain';
+import { buildTenantBundle } from '@glidepath/domain';
+import type { ApplyOptions, ChangesetTx, TenantBundleDoc, UserId } from '@glidepath/domain';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as dataAccess from '../../src/index';
@@ -182,6 +183,23 @@ const overrideAsA = async (tx: TenantTx): Promise<unknown> => {
   });
 };
 
+/**
+ * TEN-03: tenant A's own export imported back into tenant A (a plan with nothing to write). The bundle is built from
+ * tenant A's state on the first (own) call and kept, so the crossed call imports A's bundle with tenant B's scope:
+ * B's tenant is not visible over A's connection, so there is nothing to import into.
+ */
+let ownBundle: TenantBundleDoc | null = null;
+const importOwnBundle = async (tx: TenantTx): Promise<unknown> => {
+  if (ownBundle === null) {
+    const state = await dataAccess.loadTenantBundleState(tx);
+    if (state === null) return null;
+    ownBundle = buildTenantBundle(state, { exportedAt: NOW });
+  }
+  return dataAccess.importTenantBundle(tx, {
+    bundle: ownBundle, actor: ANA, specBundle: { variables: [], nodes: [], dimensions: [] } as unknown as ApplyOptions['bundle'],
+  });
+};
+
 // ---------------------------------------------------------------------------------- the exports
 
 /** Every repository data-access exports, with its leak case. */
@@ -248,6 +266,10 @@ const CASES: Record<string, Entry> = {
   listBenchmarks: tenant(read([])),
   getBenchmark: tenant(read([BENCHMARKS[0].id])),
   setBenchmarkOverride: tenant(write(overrideAsA)),
+  // TEN-03: the tenant bundle. Rows carry keys, never ids, so there is nothing of B to aim at by id; the crossed call
+  // (B's scope over A's connection) must find no tenant to read or import into.
+  loadTenantBundleState: tenant(read([])),
+  importTenantBundle: tenant(write(importOwnBundle)),
   // write repositories (DATA-06): the ChangesetStore port
   changesetTx: { via: 'port' },
   createChangesetStore: { via: 'port' },

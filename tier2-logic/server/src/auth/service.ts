@@ -29,6 +29,7 @@ import {
   insertSession,
   insertToken,
   lockAddress,
+  provisionAccessUser,
   pruneSessions,
   pruneTokens,
 } from './store';
@@ -39,7 +40,9 @@ import type { Executor } from './store';
  *
  * Request a link: the address is looked up in app_user (the app role cannot create users: sign-in is
  * for users a seed or an owner created). For a known address a token is stored as its hash and the
- * link is mailed through SMTP_URL. The answer is the same 202 for every address and is sent before
+ * link is mailed through SMTP_URL. With AUTH_OPEN_SIGNUP on, an unknown address gets a link too, with no
+ * user on its token; following it creates the account through access_provision_user (manual migration
+ * 0006), inside the sign-in transaction. The answer is the same 202 for every address and is sent before
  * the lookup, so neither the body nor the timing tells whether an address has an account.
  *
  * Follow the link: the token is consumed in one UPDATE (single use, unexpired), the browser's previous
@@ -139,11 +142,15 @@ export function createAuthCore(deps: AuthDeps): AuthCore {
   async function sendLink(email: string, log: Logger): Promise<void> {
     if (!mailer || !publicOrigin) return;
     const now = clock();
-    const user = await findUserByEmail(db, email);
-    if (!user) {
+    const found = await findUserByEmail(db, email);
+    if (!found && !settings.openSignup) {
       log.info('sign-in link requested for an address with no account');
       return;
     }
+    // Open sign-up: a link for a new address carries no user; following it creates the account (not this request,
+    // so a mistyped address creates nobody).
+    const user = found ?? { id: null, email };
+    if (!found) log.info('sign-up link requested for an address with no account');
     const token = newSecret();
     const tokenHash = hashLinkToken(keys, token);
     const expiresAt = new Date(now.getTime() + minutesToMs(settings.linkTtlMin));
@@ -222,9 +229,13 @@ export function createAuthCore(deps: AuthDeps): AuthCore {
       const now = clock();
       return startSession(c, async (tx) => {
         const consumed = await consumeToken(tx, hashLinkToken(keys, token), now);
-        if (!consumed?.userId) return null;
+        if (!consumed) return null;
+        // A sign-up link (open sign-up): the account is created now, by the one path the app role has for it
+        // (access_provision_user). With open sign-up turned off since, the link no longer works.
+        const userId = consumed.userId ?? (settings.openSignup ? await provisionAccessUser(tx, consumed.email) : null);
+        if (userId === null) return null;
         await deleteOtherTokens(tx, consumed.email, consumed.id);
-        return consumed.userId;
+        return userId;
       });
     },
     startSession,

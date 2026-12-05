@@ -1,4 +1,6 @@
 import type {
+  authRoutes,
+  AuthRouteId,
   benchmarkRoutes,
   BenchmarkRouteId,
   builderRoutes,
@@ -23,6 +25,9 @@ export type OnboardingRouteFixtures = {
 };
 export type TenancyRouteFixtures = {
   [Id in TenancyRouteId]: RouteFixture<(typeof tenancyRoutes)[Id]>;
+};
+export type AuthRouteFixtures = {
+  [Id in AuthRouteId]: RouteFixture<(typeof authRoutes)[Id]>;
 };
 export type BuilderRouteFixtures = {
   [Id in BuilderRouteId]: RouteFixture<(typeof builderRoutes)[Id]>;
@@ -283,6 +288,14 @@ const unnamedRecipe = {
   phasingShiftMonths: -1,
 };
 const recipe = { ...unnamedRecipe, name: 'Cloud first' };
+
+/** The magic-link request (TEN-03 open sign-up puts it in the contract): the same 202 for every address. */
+export const authRouteFixtures = {
+  authMagicLink: {
+    body: { email: 'new.visitor@example.test' },
+    response: { status: 'accepted' },
+  },
+} satisfies AuthRouteFixtures;
 
 export const builderRouteFixtures = {
   builderPreview: {

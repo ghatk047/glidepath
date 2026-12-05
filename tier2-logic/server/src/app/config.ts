@@ -39,6 +39,14 @@ export const MAX_AUTH_LINK_TTL_MIN = 24 * 60;
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error', 'silent'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
+/** An on/off switch: `1`, `true`, `yes` or `on` (any case) is on; unset or empty is `def`; anything else is an error. */
+const flagFromEnv = (name: string, def = false) =>
+  z.preprocess(
+    (v) => (v === undefined || (typeof v === 'string' && v.trim() === '') ? def : typeof v === 'string' ? v.trim().toLowerCase() : v),
+    z.union([z.boolean(), z.enum(['1', 'true', 'yes', 'on', '0', 'false', 'no', 'off'], { error: `${name} must be on or off (1/0, true/false, yes/no)` })])
+      .transform((v) => v === true || v === '1' || v === 'true' || v === 'yes' || v === 'on'),
+  );
+
 const optionalText = z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.string().trim().optional());
 
 /** A comma-separated list: trimmed, lower case, empty entries dropped. */
@@ -115,6 +123,11 @@ export const ConfigSchema = z.object({
   AUTH_LINK_TTL_MIN: intFromEnv('AUTH_LINK_TTL_MIN', DEFAULT_AUTH_LINK_TTL_MIN).pipe(
     z.number().max(MAX_AUTH_LINK_TTL_MIN, `AUTH_LINK_TTL_MIN must be at most ${MAX_AUTH_LINK_TTL_MIN}`),
   ),
+  /**
+   * Open sign-up (TEN-03): when on, a magic link may be requested for an address with no account; following it
+   * creates the account (never the request, so a typo creates nobody). Off by default: only known users sign in.
+   */
+  AUTH_OPEN_SIGNUP: flagFromEnv('AUTH_OPEN_SIGNUP'),
   /** Days an invite to a tenant stays valid (ONB-03). */
   INVITE_TTL_DAYS: intFromEnv('INVITE_TTL_DAYS', DEFAULT_INVITE_TTL_DAYS).pipe(
     z.number().max(MAX_INVITE_TTL_DAYS, `INVITE_TTL_DAYS must be at most ${MAX_INVITE_TTL_DAYS}`),

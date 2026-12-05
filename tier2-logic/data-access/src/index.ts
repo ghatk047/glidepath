@@ -87,3 +87,6 @@ export * from './jobs';
 /** Raw SQL fragments for callers that hold a transaction or Db but may not import drizzle (G13). */
 export { sql } from 'drizzle-orm';
 export * as schema from './schema';
+// TEN-03: the tenant bundle (export state, import); inside withTenant.
+export { importTenantBundle, loadTenantBundleState } from './tenant-bundle';
+export type { ImportTenantBundleOptions, TenantBundleImportRecord } from './tenant-bundle';

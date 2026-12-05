@@ -20,6 +20,10 @@ export interface OnboardingDeps {
   inviteTtlDays: number;
   /** Minutes a `brewing` tenant may go without progress before its owner may retry (GENERATE_STALE_MIN). */
   generateStaleMin: number;
+  /** AUTH_OPEN_SIGNUP: signed-out visitors may use detect (keyword table only, rate-limited per address). */
+  openSignup?: boolean;
+  /** Signed-out detect requests per address and window; default 20 a minute. */
+  detectLimit?: { max: number; windowMs: number };
   /** The clock (tests). */
   now?: () => Date;
   /** Suffix of a derived slug after the numbered attempts are used up (tests). */

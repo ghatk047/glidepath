@@ -88,6 +88,8 @@ const A = {
   onboarded: '',
   /** The token of the invite tenant A's owner sent to an address of nobody who is signed in here. */
   inviteToken: '',
+  /** Tenant A's own bundle (TEN-03), exported by its owner. */
+  bundle: null as unknown,
 };
 
 const at = (slug: string, path: string): string => `/api/t/${slug}${path}`;
@@ -635,6 +637,27 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     expect((r.json as { override: { value: number } }).override.value).toBe(0.8473921);
     await p.own('benchmark override reset by a member of the copy too', 'max', 'POST', path, json({ value: null }));
     await p.foreign('benchmark override', 'POST', (s) => at(s, `/benchmarks/${BENCHMARK_ID}/override`), json({ value: 0.9137 }));
+  },
+
+  // ----- tenant bundle (TEN-03): owners only; an export holds tenant A's rows alone, an import writes tenant A alone
+  'GET /api/t/:tenant/data/bundle': async (p) => {
+    const r = await p.own('bundle export', 'ana', 'GET', own('/data/bundle'));
+    const b = r.json as { tenant: { slug: string }; members: unknown[]; scenarios: { key: string }[] };
+    expect(b.tenant.slug).toBe(SLUG.A);
+    expect(b.members).toEqual([]);
+    for (const t of OTHERS) expect(r.text).not.toContain(TENANT_ID[t]);
+    A.bundle = r.json;
+    await p.call('bundle export by an editor', 'max', 'GET', own('/data/bundle'), undefined, { expect: [403] });
+    await p.foreign('bundle export', 'GET', (s) => at(s, '/data/bundle'));
+  },
+  'POST /api/t/:tenant/data/bundle': async (p) => {
+    const dry = await p.own('bundle import, dry run of its own export', 'ana', 'POST', own('/data/bundle'), json({ bundle: A.bundle, dryRun: true }));
+    expect(dry.json).toMatchObject({ dryRun: true, changesetId: null });
+    // its own export imported back changes nothing in tenant A (and nothing anywhere else: the oracle checks B and C)
+    const real = await p.own('bundle import of its own export', 'ana', 'POST', own('/data/bundle'), json({ bundle: A.bundle }));
+    expect(real.json).toMatchObject({ dryRun: false, changesetId: null, added: { scenarios: 0, values: 0, dimensionMembers: 0, changesets: 0 } });
+    await p.call('bundle import by an editor', 'max', 'POST', own('/data/bundle'), json({ bundle: A.bundle, dryRun: true }), { expect: [403] });
+    await p.foreign('bundle import', 'POST', (s) => at(s, '/data/bundle'), json({ bundle: A.bundle, dryRun: true }));
   },
 
   // ----- AI reconfiguration (API-11): the tenant is named in the body, not in the path

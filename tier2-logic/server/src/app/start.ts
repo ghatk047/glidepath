@@ -112,6 +112,7 @@ export async function startServer(
     }),
     publicOrigin: auth.settings.publicOrigin,
     inviteTtlDays: config.INVITE_TTL_DAYS,
+    openSignup: config.AUTH_OPEN_SIGNUP,
     generateStaleMin: config.GENERATE_STALE_MIN,
   };
   // Job progress reaches the open sessions as WS `job` messages, by polling solver_run (ADR-024).
@@ -138,6 +139,7 @@ export async function startServer(
       jobs: aiJobsOverQueue(queue),
       objects: (who) => new PostgresObjectStore(db.db, who.tenantId, who.userId),
     },
+    tenancy: { maxBundleBytes: importMaxBytes(env) },
     solver: { loader, specBundle, submit: createSolverSubmitter({ withTenant, enqueue: queue.enqueue, logger }) },
     ...deps,
   });

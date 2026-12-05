@@ -64,7 +64,7 @@ export async function countLiveTokens(ex: Executor, email: string, now: Date): P
 
 export async function insertToken(
   ex: Executor,
-  t: { tokenHash: string; email: string; userId: string; expiresAt: Date },
+  t: { tokenHash: string; email: string; userId: string | null; expiresAt: Date },
 ): Promise<void> {
   await ex.execute(
     sql`insert into auth_token (token_hash, email, user_id, expires_at) values (${t.tokenHash}, ${t.email}, ${t.userId}, ${t.expiresAt})`,

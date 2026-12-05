@@ -111,7 +111,7 @@ const NUMERIC_LINE_COLUMNS = new Set(
 );
 
 /** A line_item row as the domain's `MemberWrite.row` / `loadMemberRows` content: the table's columns. */
-function lineRowJson(r: typeof line_item.$inferSelect): JsonObject {
+export function lineRowJson(r: typeof line_item.$inferSelect): JsonObject {
   const out: Record<string, JsonValue> = {};
   for (const c of LINE_ROW_COLUMNS) {
     const v = (r as Record<string, unknown>)[c] as JsonValue | undefined;

@@ -1,3 +1,4 @@
+import { MagicLinkAccepted, MagicLinkRequest } from '@glidepath/api-contract';
 import type { Db } from '@glidepath/data-access';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -11,17 +12,12 @@ import type { AuthCore } from './service';
  * Auth routes (API-02 contract): `POST /api/auth/magic-link`, `GET /api/auth/callback`, `GET /api/me`,
  * `GET /api/tenants`, plus `POST /api/auth/logout`; and the passkey routes (API-03 contract
  * `POST /api/auth/passkey/*`): `register/options`, `register/verify`, `login/options`, `login/verify`. `/api/me` and `/api/tenants` answer with the
- * contract's `MeResponse` / `TenantsResponse`. The magic-link and callback routes are not in
- * `@glidepath/api-contract` yet; their wire shapes are defined here (MagicLinkRequest, MagicLinkAccepted).
+ * contract's `MeResponse` / `TenantsResponse`; the magic-link route the contract's `MagicLinkRequest` /
+ * `MagicLinkAccepted`. The callback is a 303 navigation, not a contract route.
  */
 
-/** Body of `POST /api/auth/magic-link`. */
-export const MagicLinkRequest = z.object({ email: z.string().trim().max(254).pipe(z.email()) });
-export type MagicLinkRequest = z.infer<typeof MagicLinkRequest>;
-
-/** 202 body of `POST /api/auth/magic-link`: the same for every address (no account oracle). */
-export const MagicLinkAccepted = z.object({ status: z.literal('accepted') });
-export type MagicLinkAccepted = z.infer<typeof MagicLinkAccepted>;
+/** Body and 202 answer of `POST /api/auth/magic-link`: in the contract since TEN-03 (`authRoutes.authMagicLink`). */
+export { MagicLinkAccepted, MagicLinkRequest };
 
 /** Where the callback sends the browser: the SPA, signed in, or told the link did not work. */
 export const SIGNED_IN_REDIRECT = '/';

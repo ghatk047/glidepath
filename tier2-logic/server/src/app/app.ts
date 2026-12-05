@@ -21,6 +21,8 @@ import { registerPlanRoutes } from '../routes/plan';
 import { registerReadRoutes } from '../routes/read';
 import { registerSourcingRoutes } from '../routes/sourcing';
 import { registerSolverRoutes } from '../routes/solver';
+import { registerTenancyRoutes } from '../routes/tenancy';
+import type { TenancyRoutesDeps } from '../routes/tenancy';
 import type { SolverRoutesDeps } from '../routes/solver';
 import { afterCommitMiddleware, registerWriteRoutes } from '../routes/write';
 import type { SessionHub as CommitNotifier } from '../routes/write';
@@ -60,6 +62,8 @@ export interface AppDeps {
   ai?: AiRoutesDeps;
   /** Onboarding, industry detect, status and invite routes (ONB-03): the job port, mailer and detector; absent = they are not mounted. */
   onboarding?: OnboardingDeps;
+  /** Tenant bundle export and import (TEN-03): the import body cap; default the Excel upload cap. */
+  tenancy?: Pick<TenancyRoutesDeps, 'maxBundleBytes'>;
   /** Health probe timeout in ms. */
   healthTimeoutMs?: number;
   /** What-if sessions (API-06): mounts the `GET /ws/session` handshake; `listen` wires the upgrades. */
@@ -165,6 +169,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   registerBuilderRoutes(app, { specBundle, ...(hub ? { hub } : {}) });
   // BMK-03: the global market benchmarks merged with the tenant's overrides.
   registerBenchmarkRoutes(app, { specBundle });
+  // TEN-03: the tenant bundle, owners only.
+  registerTenancyRoutes(app, { specBundle, ...deps.tenancy });
   if (deps.onboarding) {
     registerOnboardingRoutes(app, {
       ...deps.onboarding,

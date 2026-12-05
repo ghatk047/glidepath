@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MagicLinkAccepted, MagicLinkRequest } from './auth';
 import { ChangesetId, TenantSlug } from './ids';
 import {
   ChangesetConflict,
@@ -107,8 +108,8 @@ export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 export interface RouteDef {
   method: HttpMethod;
   path: string;
-  /** Status of a successful answer. */
-  status: 200 | 201;
+  /** Status of a successful answer (202: accepted for later, e.g. a sign-in mail). */
+  status: 200 | 201 | 202;
   params?: z.ZodObject;
   query?: z.ZodObject;
   body?: z.ZodType;
@@ -514,6 +515,19 @@ export const tenancyRoutes = {
 
 export type TenancyRouteId = keyof typeof tenancyRoutes;
 
+/** Auth routes in the contract (TEN-03 open sign-up): the magic-link request. The callback is a 303 navigation. */
+export const authRoutes = {
+  authMagicLink: {
+    method: 'POST',
+    path: '/api/auth/magic-link',
+    status: 202,
+    body: MagicLinkRequest,
+    response: MagicLinkAccepted,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type AuthRouteId = keyof typeof authRoutes;
+
 /** Scenario builder routes (NXT-02 for SCN-02): preview (no write), save (one changeset), compare 2–4. */
 export const builderRoutes = {
   builderPreview: {
@@ -578,6 +592,7 @@ export const apiRoutes = {
   ...planRoutes,
   ...onboardingRoutes,
   ...tenancyRoutes,
+  ...authRoutes,
   ...builderRoutes,
   ...benchmarkRoutes,
 } as const satisfies Record<

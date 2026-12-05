@@ -20,6 +20,8 @@ export const DETECT_TIMEOUT_MS = 10_000;
 
 export interface IndustryDetector {
   detect(request: IndustryDetectRequest): Promise<IndustryDetectResponse>;
+  /** The keyword table's answer alone, never a model call (signed-out callers under open sign-up). */
+  detectKeywords?(request: IndustryDetectRequest): IndustryDetectResponse;
 }
 
 export interface DetectorOptions {
@@ -149,6 +151,9 @@ export function createIndustryDetector(options: DetectorOptions): IndustryDetect
   return {
     async detect(request) {
       return (await viaModel(request)) ?? detectFromKeywords(options.keywords(), request);
+    },
+    detectKeywords(request) {
+      return detectFromKeywords(options.keywords(), request);
     },
   };
 }

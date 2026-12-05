@@ -9,6 +9,8 @@ export type { OnboardingDeps, OnboardingRoutesDeps } from './context';
 export { DETECT_TIMEOUT_MS, createIndustryDetector, detectFromKeywords, detectFromModel, detectStep } from './detect';
 export type { DetectorOptions, IndustryDetector } from './detect';
 export { tenantBrewingGuard } from './guard';
+export { DETECT_SIGNED_OUT_MAX, DETECT_SIGNED_OUT_WINDOW_MS, clientAddress, createRateLimiter } from './rate-limit';
+export type { RateLimiter, RateLimiterOptions } from './rate-limit';
 export { KEYWORDS_FILE, KeywordTable, loadKeywordTable, matchKeywords } from './keywords';
 export { slugBase, slugCandidates } from './slug';
 

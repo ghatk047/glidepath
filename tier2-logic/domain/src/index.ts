@@ -235,3 +235,5 @@ export * from './plan';
 export * from './builder';
 // BMK-02: a tenant's override of a global market benchmark (data-only dimension bmk_override).
 export * from './benchmarks';
+// TEN-03: the tenant bundle (export, check, import plan and apply).
+export * from './bundle';

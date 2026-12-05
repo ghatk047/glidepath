@@ -7,11 +7,13 @@ import type { CreatedInvite, TenantSummaryRecord } from '@glidepath/data-access'
 import type { Hono } from 'hono';
 import { provisionAccessUser } from '../../auth/store';
 import type { InviteMail } from '../../auth/mailer';
-import { ApiError } from '../../app/problem';
+import { ApiError, problemResponse } from '../../app/problem';
 import type { AppEnv } from '../../app/tenant';
 import { GENERATE_REQUEST_KEY, MS_PER_DAY, currentUser, dedupeEmails, mailNotConfigured, requireUser, tenancyProblem } from './context';
 import type { OnboardingRoutesDeps } from './context';
+import { detectFromKeywords } from './detect';
 import { DEFAULT_INVITE_ROLE, inviteLink } from './invites';
+import { DETECT_SIGNED_OUT_MAX, DETECT_SIGNED_OUT_WINDOW_MS, clientAddress, createRateLimiter } from './rate-limit';
 import { SLUG_MAX, slugBase, slugCandidates } from './slug';
 
 /** Attempts at a free slug for a derived one before giving up (the numbered ones, then random suffixes). */
@@ -20,16 +22,39 @@ const RANDOM_SUFFIX_LENGTH = 6;
 
 const BREW_NOT_STARTED = 'The job queue did not take the setup. Retry it from the status page.';
 
-/** `POST /api/onboarding` and `POST /api/onboarding/detect`. */
+/**
+ * `POST /api/onboarding` and `POST /api/onboarding/detect`. Detect needs a session, except with open sign-up
+ * (`openSignup`): a signed-out visitor from the landing page then gets the keyword table's answer only (no model
+ * call without a session), at most `detectLimit` per address and window (429 with Retry-After beyond).
+ */
 export function registerCreateRoutes(app: Hono<AppEnv>, deps: OnboardingRoutesDeps): void {
   const now = deps.now ?? (() => new Date());
   const randomSuffix = deps.randomSuffix ?? (() => randomUUID().replace(/-/g, '').slice(0, RANDOM_SUFFIX_LENGTH));
 
+  // Signed-out detect (open sign-up): the keyword table only, never a model call, rate-limited per address.
+  const limiter = createRateLimiter({
+    max: deps.detectLimit?.max ?? DETECT_SIGNED_OUT_MAX,
+    windowMs: deps.detectLimit?.windowMs ?? DETECT_SIGNED_OUT_WINDOW_MS,
+    now: () => now().getTime(),
+  });
+
   app.post('/api/onboarding/detect', async (c) => {
-    await requireUser(deps, c);
+    const userId = await deps.authenticate(c);
+    if (userId === null && deps.openSignup !== true) throw ApiError.unauthenticated();
+    if (userId === null) {
+      const wait = limiter.take(clientAddress(c));
+      if (wait > 0) {
+        return problemResponse(
+          { status: 429, title: 'Too many requests', detail: 'Too many lookups from this address. Wait a minute, or type the industry yourself.' },
+          c.req.path,
+          { 'retry-after': String(wait) },
+        );
+      }
+    }
     const body = IndustryDetectRequest.parse(await c.req.json());
     c.header('cache-control', 'private, no-store');
-    return c.json(await deps.detector.detect(body));
+    if (userId !== null) return c.json(await deps.detector.detect(body));
+    return c.json(deps.detector.detectKeywords?.(body) ?? detectFromKeywords(null, body));
   });
 
   app.post('/api/onboarding', async (c) => {
