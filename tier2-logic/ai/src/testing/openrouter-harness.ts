@@ -8,7 +8,7 @@ import { type Exchange, fakeTransport } from './fake-transport';
 export const TEST_OPENROUTER_KEY = 'sk-or-test-0000-never-sent-anywhere';
 
 export const openRouterTestConfig = (env: Record<string, string> = {}): OpenRouterConfig => {
-  const config = requireModelConfig(resolveAiSetup({ OPENROUTER_API_KEY: TEST_OPENROUTER_KEY, ...env }));
+  const config = requireModelConfig(resolveAiSetup({ AI_PROVIDER: 'openrouter', OPENROUTER_API_KEY: TEST_OPENROUTER_KEY, ...env }));
   if (config.provider !== 'openrouter') throw new Error('openRouterTestConfig: provider is not openrouter');
   return config;
 };

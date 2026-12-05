@@ -1,0 +1,31 @@
+{
+  "note": "The estimate the onboarding wizard shows before Create (NXT-06): time, tokens and approximate dollars of one tenant.generate brew. Informational only, never a limit. Per-step figures are planning defaults used until real brews exist; then the recent actuals of the same provider replace them (actuals.window most recent, at least actuals.minRuns). Edit this file, not the code, when prompts, models or prices move.",
+  "steps": {
+    "profile": { "tokens": { "low": 120000, "high": 260000 }, "minutes": { "low": 3, "high": 8 }, "webSearches": { "low": 4, "high": 10 } },
+    "baseline": { "tokens": { "low": 30000, "high": 60000 }, "minutes": { "low": 1.5, "high": 3.5 }, "webSearches": { "low": 0, "high": 0 } },
+    "org": { "tokens": { "low": 30000, "high": 60000 }, "minutes": { "low": 1.5, "high": 3.5 }, "webSearches": { "low": 0, "high": 0 } },
+    "vendors": { "tokens": { "low": 30000, "high": 60000 }, "minutes": { "low": 1.5, "high": 3.5 }, "webSearches": { "low": 0, "high": 0 } },
+    "drivers": { "tokens": { "low": 25000, "high": 50000 }, "minutes": { "low": 1, "high": 3 }, "webSearches": { "low": 0, "high": 0 } },
+    "levers": { "tokens": { "low": 20000, "high": 40000 }, "minutes": { "low": 1, "high": 2.5 }, "webSearches": { "low": 0, "high": 0 } }
+  },
+  "outputShare": 0.12,
+  "actuals": { "window": 10, "minRuns": 3 },
+  "fixture": { "note": "A recorded draft: no model call, no tokens; the time is GENERATE_STEP_DELAY_MS per step.", "steps": 8 },
+  "prices": {
+    "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "asOf": "2026-12-05",
+    "note": "Claude API list prices, USD per million tokens (base input, output, cache hits, 5-minute cache writes), and web search per 1,000 searches. On AI_PROVIDER=claude-cli the brew runs on the Claude plan, so these are the API-equivalent cost, not a bill.",
+    "webSearchUsdPerThousand": 10,
+    "fallbackModel": "claude-opus-5-5",
+    "aliases": { "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5", "fable": "claude-fable-5-2" },
+    "models": {
+      "claude-fable-5-2": { "inputUsdPerMTok": 8, "outputUsdPerMTok": 40, "cacheReadUsdPerMTok": 0.2, "cacheWriteUsdPerMTok": 10 },
+      "claude-opus-5-5": { "inputUsdPerMTok": 4, "outputUsdPerMTok": 20, "cacheReadUsdPerMTok": 0.2, "cacheWriteUsdPerMTok": 5 },
+      "claude-opus-5": { "inputUsdPerMTok": 5, "outputUsdPerMTok": 25, "cacheReadUsdPerMTok": 0.5, "cacheWriteUsdPerMTok": 6.25 },
+      "claude-sonnet-5-5": { "inputUsdPerMTok": 2, "outputUsdPerMTok": 10, "cacheReadUsdPerMTok": 0.1, "cacheWriteUsdPerMTok": 2.5 },
+      "claude-sonnet-5": { "inputUsdPerMTok": 2, "outputUsdPerMTok": 10, "cacheReadUsdPerMTok": 0.2, "cacheWriteUsdPerMTok": 2.5 },
+      "claude-haiku-5-5": { "inputUsdPerMTok": 0.1, "outputUsdPerMTok": 0.5, "cacheReadUsdPerMTok": 0.01, "cacheWriteUsdPerMTok": 0.125 },
+      "claude-haiku-4-5": { "inputUsdPerMTok": 1, "outputUsdPerMTok": 5, "cacheReadUsdPerMTok": 0.1, "cacheWriteUsdPerMTok": 1.25 }
+    }
+  }
+}

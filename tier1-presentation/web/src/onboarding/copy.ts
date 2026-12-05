@@ -1,4 +1,5 @@
-import type { ClientType } from '@glidepath/api-contract';
+import type { ClientType, GenerateEstimate } from '@glidepath/api-contract';
+import { fmt } from '@glidepath/ui/format';
 
 /**
  * Onboarding wording (ONB-06, ONB-07, invite page). UX copy only: the client types are the contract's
@@ -94,6 +95,30 @@ export const COPY = {
   edit: (what: string) => `Change ${what}`,
   required: 'Needed to continue',
   home: 'Glidepath home',
+} as const;
+
+/** Tokens in thousands (`255k`); display only, the numbers are tier 2's. */
+const tokensText = (n: number): string => `${fmt.fte(n / 1_000)}k`;
+const range = (low: string, high: string): string => (low === high ? low : `${low}–${high}`);
+
+/**
+ * The brew estimate on the review step (NXT-06): tier 2's `GenerateEstimate`, worded. Informational: Create never
+ * waits for it, and nothing shows when it cannot be fetched.
+ */
+export const ESTIMATE = {
+  label: 'Estimate',
+  minutes: (e: GenerateEstimate) => (e.minutes.high <= 1 ? 'About a minute' : `About ${range(String(e.minutes.low), String(e.minutes.high))} min`),
+  tokens: (e: GenerateEstimate) =>
+    e.tokens.high === 0 ? 'recorded draft, no tokens' : `~${range(tokensText(e.tokens.low), tokensText(e.tokens.high))} tokens`,
+  usd: (e: GenerateEstimate) =>
+    e.usd.high === 0 ? null : `≈ ${range(fmt.eps(e.usd.low, { digits: 2 }), fmt.eps(e.usd.high, { digits: 2 }))} at API prices`,
+  coverage: (e: GenerateEstimate) => (e.usd.high === 0 ? null : e.coveredByPlan ? 'covered by your Claude plan' : 'billed to the API account'),
+  basis: (e: GenerateEstimate) =>
+    e.basis === 'recent'
+      ? `From the last ${e.runs} brews. API prices as of ${e.prices.asOf}.`
+      : e.basis === 'fixture'
+        ? 'A recorded draft: no model calls.'
+        : `Planning figures until real brews exist. API prices as of ${e.prices.asOf}.`,
 } as const;
 
 export const SIGN_IN = {

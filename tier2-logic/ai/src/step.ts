@@ -63,6 +63,11 @@ export interface StepRun<O> {
   usage: StepUsage;
   /** Audit object keys written for this step, as `ai/<job-id>/...`. */
   audit: string[];
+  /**
+   * What the step would cost at API prices, in USD, when the provider reports it (the Claude Code CLI's
+   * `total_cost_usd`). Absent: callers price `usage` themselves. On a Claude plan this is not billed.
+   */
+  costUsd?: number;
 }
 
 /** The port pipeline steps depend on (AI-01 contract): run(step, input) → typed output. */

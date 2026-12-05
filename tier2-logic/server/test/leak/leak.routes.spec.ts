@@ -803,6 +803,11 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     const r = await p.own('detect', 'ana', 'POST', '/api/onboarding/detect', json({ companyName: 'Leak Probe Air Lines' }));
     expect(r.json).toMatchObject({ clientType: 'airline', source: 'keywords' });
   },
+  // NXT-06: the brew estimate, read through the real estimator and generate_run_actuals (aggregates across tenants)
+  'GET /api/onboarding/estimate': async (p) => {
+    const r = await p.own('brew estimate', 'ana', 'GET', '/api/onboarding/estimate');
+    expect(Object.keys(r.json as object).sort()).toEqual(['basis', 'coveredByPlan', 'minutes', 'model', 'prices', 'provider', 'runs', 'tokens', 'usd']);
+  },
   'POST /api/onboarding': async (p) => {
     const wizard = (over: Record<string, unknown>) =>
       json({ clientType: 'airline', companyName: 'Leak Probe Airways', industry: 'Passenger airline', answers: { employees: 1000 }, invites: [], ...over });

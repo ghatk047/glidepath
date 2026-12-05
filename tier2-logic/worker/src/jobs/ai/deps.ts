@@ -30,7 +30,8 @@ export interface AiJobDeps {
   readonly env: Readonly<Record<string, string | undefined>>;
   spec(): Promise<AiSpec>;
   /**
-   * AI client settings of the configured provider (`loadModelConfig(env)`: `AI_PROVIDER`, default openrouter, with
+   * AI client settings of the configured provider (`loadModelConfig(env)`: `AI_PROVIDER`, default claude-cli with
+   * CLAUDE_CODE_OAUTH_TOKEN, the Claude sign-in token from `claude setup-token`; openrouter with
    * `OPENROUTER_*`; `anthropic` with `ANTHROPIC_API_KEY`): throws `AiNotConfiguredError` / `AiConfigError` (variable
    * names only) when the provider's key is missing or a value is malformed.
    */

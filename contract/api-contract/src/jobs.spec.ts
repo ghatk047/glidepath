@@ -532,6 +532,8 @@ describe('jobs.spec: files and storage (04 §5, ADR-025)', () => {
     /^BenchmarkSource\.url$/,
     /(^MarketBenchmark|benchmarks\[\]|^benchmarkOverride\.response)\.source\.url$/,
     /^(MeResponse|me\.response|meProfile\.response)\.feedbackUrl$/,
+    // NXT-06: the public price list the brew estimate's dollars come from (not storage)
+    /^(GenerateEstimate|onboardingEstimate\.response)\.prices\.source$/,
   ];
   const storageName =
     /bucket|storage|presign|signed_?url|object_?key|file_?ur[il]|s3|minio|^ur[il]$|ur[il]$/i;

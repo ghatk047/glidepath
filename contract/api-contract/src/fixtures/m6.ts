@@ -131,6 +131,19 @@ export const onboardingRouteFixtures = {
       suggested: { sizeBand: 'large', regions: ['North America'] },
     },
   },
+  onboardingEstimate: {
+    response: {
+      minutes: { low: 10, high: 24 },
+      tokens: { low: 255_000, high: 530_000 },
+      usd: { low: 1.55, high: 3.24 },
+      provider: 'claude-cli',
+      coveredByPlan: true,
+      basis: 'defaults',
+      runs: 0,
+      model: 'claude-opus-5-5',
+      prices: { source: 'https://platform.claude.com/docs/en/about-claude/pricing', asOf: '2026-12-05' },
+    },
+  },
   tenantStatus: {
     params: { tenant: 'nb' },
     response: brewingStatus,

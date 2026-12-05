@@ -1,5 +1,9 @@
 import {
   AiNotConfiguredError,
+  ClaudeCliError,
+  DEFAULT_AI_PROVIDER,
+  generateModelSetting,
+  generateRunTotals,
   type AuditSink,
   GENERATE_STEP_KEYS,
   generateStepPlan,
@@ -10,7 +14,7 @@ import {
   type GenerateStepKey,
   validateDraft,
 } from '@glidepath/ai';
-import { getTenantLifecycle, schema, setTenantLifecycle, sql, type TenantTx } from '@glidepath/data-access';
+import { getTenantLifecycle, schema, setTenantLifecycle, sql, type GenerateRunRecord, type TenantTx } from '@glidepath/data-access';
 import { redact, secretsOf } from '../ai/redact';
 import { applyGenerated } from './apply';
 import { type GenerateDeps, stepDelayMs } from './deps';
@@ -19,6 +23,33 @@ import { type GenerateJobContext, GenerateJobError, type GenerateJobResult, type
 /** Object keys in the tenant's `ai` bucket: the request a retry re-reads, and each job's review (flags, facts, validation). */
 export const REQUEST_KEY = 'tenant-generate/request.json';
 export const generateReviewKey = (jobId: string): string => `${jobId}/generate-review.json`;
+
+/** The provider a brew ran on, for its run record (never throws: a malformed setting failed the job earlier). */
+function providerOf(env: Readonly<Record<string, string | undefined>>): string {
+  try {
+    return generateModelSetting(env).provider;
+  } catch {
+    return DEFAULT_AI_PROVIDER;
+  }
+}
+
+/** What a finished brew took (NXT-06): kept on the tenant for the onboarding estimate's recent actuals. */
+export function generateRunRecord(
+  generated: Pick<GeneratedTenant, 'calls'>,
+  o: { provider: string; source: 'provider' | 'fixture'; startedAt: Date; finishedAt: Date },
+): GenerateRunRecord {
+  const totals = generateRunTotals(generated.calls);
+  return {
+    provider: o.provider,
+    source: o.source,
+    model: generated.calls[0]?.model ?? null,
+    calls: totals.calls,
+    tokens: totals.tokens,
+    usd: totals.usd,
+    durationMs: Math.max(0, o.finishedAt.getTime() - o.startedAt.getTime()),
+    finishedAt: o.finishedAt.toISOString(),
+  };
+}
 
 /** The longest failure reason kept on the tenant (one line). */
 const MAX_REASON = 300;
@@ -35,12 +66,20 @@ export function safeReason(text: string, secrets: readonly string[]): string {
 
 /** An error as `code` and a one-line safe reason. Never a stack. */
 function describe(err: unknown, secrets: readonly string[]): { code: string; reason: string } {
-  if (err instanceof AiNotConfiguredError)
-    return { code: 'ai_not_configured', reason: safeReason(`ai_not_configured: set ${err.variable} or GENERATE_FIXTURE=1`, secrets) };
+  if (err instanceof AiNotConfiguredError) {
+    // claude-cli: "Claude CLI is not signed in: run `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN"
+    const text = err.provider === 'claude-cli' ? err.hint : `ai_not_configured: set ${err.variable} or GENERATE_FIXTURE=1`;
+    return { code: 'ai_not_configured', reason: safeReason(text, secrets) };
+  }
+  // The Claude Code CLI's failures (not signed in, plan usage limit, timeout, ...): the fixed message of the kind.
+  if (err instanceof ClaudeCliError) return { code: `claude_cli_${err.kind}`, reason: safeReason(err.message.replace(/^step [^:]+: /, ''), secrets) };
   if (err instanceof GenerateJobError) return { code: err.code, reason: safeReason(err.message, secrets) };
   const text = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
   return { code: 'failed', reason: safeReason(text, secrets) };
 }
+
+/** `describe`, for tests: the code and the one-line reason a failure is recorded with. */
+export const describeFailure = describe;
 
 interface TenantRow {
   slug: string;
@@ -123,7 +162,8 @@ export async function runGenerate(ctx: GenerateJobContext, payload: GeneratePayl
 
   try {
     // A new brew: every step pending, the job id recorded (from `failed` this also clears the old error).
-    if (await progress({ status: 'brewing', steps: generateStepPlan(), jobId })) return skipped();
+    const brewStart = at();
+    if (await progress({ status: 'brewing', steps: generateStepPlan(), jobId, at: brewStart })) return skipped();
     const delay = stepDelayMs(deps.env);
 
     const objects = deps.objects({ tenantId: ctx.tenantId, userId: ctx.userId });
@@ -206,7 +246,9 @@ export async function runGenerate(ctx: GenerateJobContext, payload: GeneratePayl
         newId: () => deps.newId(),
         now: at,
       });
-      await lifecycle(tx, { status: 'ready', step: { key: 'apply', state: 'done' } });
+      const finishedAt = at();
+      const run = generateRunRecord(generated, { provider: providerOf(deps.env), source, startedAt: brewStart, finishedAt });
+      await lifecycle(tx, { status: 'ready', step: { key: 'apply', state: 'done' }, run, at: finishedAt });
       return result;
     });
 

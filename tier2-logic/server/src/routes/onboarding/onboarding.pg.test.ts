@@ -1,4 +1,5 @@
 import {
+  GenerateEstimate,
   IndustryDetectResponse,
   InviteAcceptResult,
   InvitesResponse,
@@ -16,7 +17,7 @@ import { memoryMailer } from '../../auth/mailer';
 import { EDITOR, NOBODY, OWNER, PUBLIC_BASE_URL, TENANT_A, VIEWER, startAuthHarness } from '../../auth/testing/harness';
 import type { AuthHarness, Browser } from '../../auth/testing/harness';
 import type { TenantJobs } from '../../compose/tenant-jobs';
-import { createIndustryDetector, loadKeywordTable } from './index';
+import { createBrewEstimator, createIndustryDetector, loadKeywordTable } from './index';
 import type { OnboardingDeps } from './index';
 
 /** A fake of the worker's queue: records every `tenant.generate` start, and can refuse it. */
@@ -36,7 +37,9 @@ const jobs = {
 
 const mailer = memoryMailer();
 const detector = createIndustryDetector({ keywords: () => loadKeywordTable(), model: null });
-const deps: OnboardingDeps = { jobs, mailer, detector, publicOrigin: PUBLIC_BASE_URL, inviteTtlDays: 7, generateStaleMin: 45 };
+// NXT-06: no GENERATE_ETA_MIN, so the brewing ETA is the estimate's midpoint (claude-cli defaults, no actuals yet)
+const estimator = createBrewEstimator({ env: {}, actuals: () => Promise.resolve(null) });
+const deps: OnboardingDeps = { jobs, mailer, detector, publicOrigin: PUBLIC_BASE_URL, inviteTtlDays: 7, generateStaleMin: 45, estimator };
 
 let h: AuthHarness;
 let app: AuthHarness['app'];
@@ -203,6 +206,27 @@ describe('POST /api/onboarding/detect: industry and confidence from the company 
 
   it('needs a session', async () => {
     const res = await app.request('/api/onboarding/detect', { method: 'POST', headers: { origin: h.origin, 'content-type': 'application/json' }, body: JSON.stringify({ companyName: 'X' }) });
+    expect(res.status).toBe(401);
+  });
+});
+
+describe('GET /api/onboarding/estimate (NXT-06): the brew estimate before Create', () => {
+  it('answers the contract shape from tier 2 (claude-cli defaults: covered by the plan); the new brew ETA is its midpoint', async () => {
+    const res = await get('/api/onboarding/estimate', OWNER.email);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    const e = GenerateEstimate.parse(await res.json());
+    expect(e).toMatchObject({ provider: 'claude-cli', coveredByPlan: true, basis: 'defaults' });
+    expect(e.minutes.low).toBeLessThan(e.minutes.high);
+    expect(e.tokens.high).toBeGreaterThan(0);
+
+    const made = await created(NOBODY.email, { companyName: 'Estimate Air' });
+    const start = Date.parse(made.status.startedAt!);
+    expect(Date.parse(made.status.estimatedReadyAt!) - start).toBe(((e.minutes.low + e.minutes.high) / 2) * 60_000);
+  });
+
+  it('needs a session (open sign-up is off here)', async () => {
+    const res = await app.request('/api/onboarding/estimate', { headers: { origin: h.origin } });
     expect(res.status).toBe(401);
   });
 });

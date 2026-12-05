@@ -48,7 +48,10 @@ export interface GenerateModelJob {
 export type GenerateModelSource = 'provider' | 'fixture';
 
 export interface GenerateDeps {
-  /** The process environment: AI_PROVIDER, OPENROUTER_*, ANTHROPIC_API_KEY, GENERATE_FIXTURE, GENERATE_STEP_DELAY_MS, PUBLIC_BASE_URL. */
+  /**
+   * The process environment: AI_PROVIDER, CLAUDE_CODE_OAUTH_TOKEN and CLAUDE_CLI_*, OPENROUTER_*, ANTHROPIC_API_KEY,
+   * GENERATE_FIXTURE, GENERATE_STEP_DELAY_MS, PUBLIC_BASE_URL.
+   */
   readonly env: Readonly<Record<string, string | undefined>>;
   spec(): Promise<GenerateSpec>;
   /**

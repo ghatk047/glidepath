@@ -72,6 +72,12 @@ export class SourceCollector {
     }
   }
 
+  /** Claude Code CLI (claude-cli): a page its WebSearch listed or its WebFetch opened. */
+  addPage(url: string, via: 'search' | 'fetch', title: string | null = null): void {
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return;
+    this.touch(url, via, { title });
+  }
+
   list(): Source[] {
     return [...this.byUrl.values()].map((s) => ({
       ...s,

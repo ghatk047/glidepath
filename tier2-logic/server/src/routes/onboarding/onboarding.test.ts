@@ -7,6 +7,7 @@ import { DETECT_TIMEOUT_MS, createIndustryDetector, detectFromModel } from './de
 import { dedupeEmails } from './context';
 import { KeywordTable, loadKeywordTable, matchKeywords } from './keywords';
 import { estimateReadyAt, retryRefusal, statusOf } from './status';
+import { ESTIMATE_TTL_MS, brewEtaMinutes, createBrewEstimator } from './estimate';
 import { SLUG_MAX, slugBase, slugCandidates, isValidSlug } from './slug';
 
 const table = (): KeywordTable => {
@@ -234,5 +235,44 @@ describe('configuration', () => {
     expect(() => loadConfig({ ...env, INVITE_TTL_DAYS: '0' })).toThrow(/INVITE_TTL_DAYS/);
     expect(() => loadConfig({ ...env, INVITE_TTL_DAYS: '9999' })).toThrow(/INVITE_TTL_DAYS/);
     expect(() => loadConfig({ ...env, GENERATE_STALE_MIN: 'soon' })).toThrow(/GENERATE_STALE_MIN/);
+  });
+});
+
+describe('brew estimate (NXT-06)', () => {
+  const actuals = { runs: 5, tokens: { p25: 300_000, p75: 500_000 }, usd: { p25: 2, p75: 4 }, durationMs: { p25: 12 * 60_000, p75: 22 * 60_000 } };
+
+  it('fixture mode: zero tokens and dollars, never reads the actuals', async () => {
+    let asked = 0;
+    const e = await createBrewEstimator({ env: { GENERATE_FIXTURE: '1', GENERATE_STEP_DELAY_MS: '4000' }, actuals: () => (asked++, Promise.resolve(actuals)) }).estimate();
+    expect(e).toMatchObject({ basis: 'fixture', provider: 'claude-cli', coveredByPlan: true, tokens: { low: 0, high: 0 }, usd: { low: 0, high: 0 } });
+    expect(asked).toBe(0);
+  });
+
+  it('recent actuals of the configured provider; cached for ESTIMATE_TTL_MS', async () => {
+    let t = 0;
+    const asked: [string, number][] = [];
+    const est = createBrewEstimator({ env: { AI_PROVIDER: 'openrouter' }, now: () => t, actuals: (p, n) => (asked.push([p, n]), Promise.resolve(actuals)) });
+    expect(await est.estimate()).toMatchObject({ basis: 'recent', provider: 'openrouter', coveredByPlan: false, minutes: { low: 12, high: 22 }, usd: { low: 2, high: 4 } });
+    await est.estimate();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]![0]).toBe('openrouter');
+    t = ESTIMATE_TTL_MS;
+    await est.estimate();
+    expect(asked).toHaveLength(2);
+  });
+
+  it('falls back to the defaults when the actuals cannot be read, and to the default provider on a malformed setting', async () => {
+    const logs: string[] = [];
+    const e = await createBrewEstimator({ env: { AI_PROVIDER: 'bogus' }, log: (m) => logs.push(m), actuals: () => Promise.reject(new Error('db down')) }).estimate();
+    expect(e).toMatchObject({ basis: 'defaults', provider: 'claude-cli' });
+    expect(logs).toHaveLength(2);
+  });
+
+  it('the brewing ETA: GENERATE_ETA_MIN when set, else the midpoint, else the fallback', async () => {
+    const estimator = createBrewEstimator({ env: {}, actuals: () => Promise.resolve(actuals) });
+    expect(await brewEtaMinutes({ generateEtaMin: 7, estimator }, 30)).toBe(7);
+    expect(await brewEtaMinutes({ estimator }, 30)).toBe(17);
+    expect(await brewEtaMinutes({}, 30)).toBe(30);
+    expect(await brewEtaMinutes({ estimator: { estimate: () => Promise.reject(new Error('x')) } }, 30)).toBe(30);
   });
 });

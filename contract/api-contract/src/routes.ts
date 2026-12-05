@@ -74,6 +74,7 @@ import {
 } from './sourcing';
 import { BusinessCase, PlanQuery } from './plan';
 import {
+  GenerateEstimate,
   IndustryDetectRequest,
   IndustryDetectResponse,
   InviteAcceptRequest,
@@ -452,6 +453,13 @@ export const onboardingRoutes = {
     status: 200,
     body: IndustryDetectRequest,
     response: IndustryDetectResponse,
+  },
+  /** NXT-06: the brew estimate before Create (signed in, or signed out with open sign-up). */
+  onboardingEstimate: {
+    method: 'GET',
+    path: '/api/onboarding/estimate',
+    status: 200,
+    response: GenerateEstimate,
   },
   tenantStatus: {
     method: 'GET',

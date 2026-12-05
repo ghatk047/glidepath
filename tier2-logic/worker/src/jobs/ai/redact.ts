@@ -1,7 +1,8 @@
 import { AI_SECRET_ENV } from '@glidepath/ai';
 
 /**
- * Keeps secrets out of anything stored or logged. The provider keys (OPENROUTER_API_KEY, ANTHROPIC_API_KEY) are read
+ * Keeps secrets out of anything stored or logged. The provider keys (OPENROUTER_API_KEY, ANTHROPIC_API_KEY) and the Claude
+ * sign-in token (CLAUDE_CODE_OAUTH_TOKEN, from `claude setup-token`; not an API key) are read
  * from the environment and handed to the model client only; an error that happens to carry it (a proxy echoing a header, say) is scrubbed before it reaches a job row.
  */
 export const REDACTED = '[redacted]';

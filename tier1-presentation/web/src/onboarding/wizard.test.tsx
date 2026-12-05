@@ -229,6 +229,9 @@ function wizardHandlers(onCreate?: (body: OnboardingRequest) => Response | Promi
     http.get(url(apiRoutes.tenants.path), () =>
       HttpResponse.json({ tenants: [ofx.onboardingCreate.response.tenant] }),
     ),
+    http.get(url(apiRoutes.onboardingEstimate.path), () =>
+      HttpResponse.json(ofx.onboardingEstimate.response),
+    ),
   );
   return created;
 }
@@ -300,6 +303,14 @@ describe('ONB-06 wizard (/start)', () => {
       expect(
         within(review).getByRole('button', { name: /Change Team: a@example.com, c@example.com/ }),
       ).toBeTruthy();
+
+      // NXT-06: tier 2's brew estimate, one compact line of chips (the contract fixture: 10-24 min, claude-cli)
+      const estimate = (await screen.findByText('About 10–24 min')).closest('[data-estimate]') as HTMLElement;
+      expect(estimate.getAttribute('data-estimate')).toBe('defaults');
+      expect(estimate.textContent).toBe(
+        'EstimateAbout 10–24 min~255k–530k tokens≈ $1.55–$3.24 at API pricescovered by your Claude plan',
+      );
+      expect(estimate.getAttribute('title')).toMatch(/API prices as of 2026-12-05/);
 
       // every answer is editable from the review: jump back, change, come back via the rail
       fireEvent.click(within(review).getByRole('button', { name: /Change Industry/ }));
@@ -426,6 +437,49 @@ describe('ONB-06 wizard (/start)', () => {
     await waitFor(() => expect(localStorage.getItem(RESUME_KEY)).toBeNull());
     fireEvent.click(create);
     await waitFor(() => expect(tab.state.location.pathname).toBe('/nb/brewing'));
+  });
+
+  it('the estimate is informational: a fixture says no tokens; when it cannot be fetched nothing shows and Create still works', async () => {
+    wizardHandlers();
+    server.use(
+      http.get(url(apiRoutes.onboardingEstimate.path), () =>
+        HttpResponse.json({
+          ...ofx.onboardingEstimate.response,
+          basis: 'fixture',
+          model: null,
+          minutes: { low: 0, high: 1 },
+          tokens: { low: 0, high: 0 },
+          usd: { low: 0, high: 0 },
+        }),
+      ),
+    );
+    mount('/start');
+    await throughCompany();
+    enter();
+    await waitFor(() => expect(question()).toBe('Which industry is it in?'));
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }));
+    await waitFor(() => expect(question()).toBe('Ready to brew'));
+    const line = (await screen.findByText('About a minute')).closest('[data-estimate]') as HTMLElement;
+    expect(line.textContent).toBe('EstimateAbout a minuterecorded draft, no tokens');
+
+    cleanup();
+    sessionStorage.clear();
+    const router = (() => {
+      const created = wizardHandlers();
+      server.use(http.get(url(apiRoutes.onboardingEstimate.path), () => problem(503, 'No brew estimate is configured.')));
+      return { created, router: mount('/start') };
+    })();
+    await throughCompany();
+    enter();
+    await waitFor(() => expect(question()).toBe('Which industry is it in?'));
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }));
+    await waitFor(() => expect(question()).toBe('Ready to brew'));
+    // the refused estimate leaves no line (give its request time to settle)
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.querySelector('[data-estimate]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(router.router.state.location.pathname).toBe('/nb/brewing'));
+    expect(router.created).toHaveLength(1);
   });
 
   it('a refused Create shows tier 2’s line and keeps the draft', async () => {
