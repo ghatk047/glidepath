@@ -10,6 +10,7 @@ import { requestSecrets } from './logger';
 import type { Logger } from './logger';
 import { registerAiRoutes, registerMarketRoutes } from '../routes/ai';
 import type { AiRoutesDeps } from '../routes/ai';
+import { registerBuilderRoutes } from '../routes/builder';
 import { registerExcelRoutes } from '../routes/excel';
 import type { ExcelRoutesDeps } from '../routes/excel';
 import { registerExplainRoutes } from '../routes/explain';
@@ -159,6 +160,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   // SRC-05: sourcing and plan routers (stubs until SRC-07 / SRC-17 fill their folders).
   registerSourcingRoutes(app, { specBundle });
   registerPlanRoutes(app, { specBundle });
+  // SCN-02: scenario builder preview, save and compare.
+  registerBuilderRoutes(app, { specBundle, ...(hub ? { hub } : {}) });
   if (deps.onboarding) {
     registerOnboardingRoutes(app, {
       ...deps.onboarding,

@@ -225,3 +225,5 @@ export type {
 export * from './sourcing';
 // SRC-16: the lever business case (NPV, payback, IRR, ROI).
 export * from './plan';
+// SCN-01: the scenario builder (recipe → changeset, preview, save, compare).
+export * from './builder';

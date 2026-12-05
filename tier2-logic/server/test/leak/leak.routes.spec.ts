@@ -495,6 +495,36 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     await p.foreign('business case', 'GET', (s) => at(s, `/plan/business-case?scenario=${A.fork}`));
   },
 
+  // ----- scenario builder (SCN-02): preview and compare evaluate without writing; save writes tenant A's own scenario
+  'POST /api/t/:tenant/builder/preview': async (p) => {
+    const recipe = (base: string) => json({ recipe: { baseScenarioId: base, leverIntensities: { L01: 0.8 }, inputOverrides: [], phasingShiftMonths: -1 } });
+    await p.own('builder preview', 'ana', 'POST', own('/builder/preview'), recipe(A.fork));
+    await p.own('builder preview by a member of the copy too', 'max', 'POST', own('/builder/preview'), recipe(A.presetC));
+    for (const t of OTHERS) {
+      for (const id of [other[t].fork, other[t].presetC]) await p.aimed('builder preview on their scenario', 'POST', (s) => at(s, '/builder/preview'), recipe(id), t, [id]);
+    }
+    await p.foreign('builder preview', 'POST', (s) => at(s, '/builder/preview'), recipe(A.fork));
+  },
+  'POST /api/t/:tenant/builder/save': async (p) => {
+    const recipe = (base: string, name: string) =>
+      json({ recipe: { baseScenarioId: base, name, leverIntensities: { L01: 0.8 }, inputOverrides: [], phasingShiftMonths: 0 } });
+    await p.own('builder save', 'ana', 'POST', own('/builder/save'), recipe(A.presetC, 'tenant A built'), [201]);
+    for (const t of OTHERS) {
+      for (const id of [other[t].fork, other[t].presetC]) await p.aimed('builder save on their scenario', 'POST', (s) => at(s, '/builder/save'), recipe(id, 'taken over'), t, [id]);
+    }
+    await p.foreign('builder save', 'POST', (s) => at(s, '/builder/save'), recipe(A.presetC, 'tenant A built'));
+  },
+  'GET /api/t/:tenant/builder/compare': async (p) => {
+    await p.own('builder compare', 'ana', 'GET', own(`/builder/compare?ids=${A.presetC},${A.fork}`));
+    await p.own('builder compare by a member of the copy too', 'max', 'GET', own(`/builder/compare?ids=${A.fork},${A.presetC}`));
+    for (const t of OTHERS) {
+      for (const id of [other[t].fork, other[t].presetC]) {
+        await p.aimed('builder compare with their scenario', 'GET', (s) => at(s, `/builder/compare?ids=${A.presetC},${id}`), undefined, t, [id]);
+      }
+    }
+    await p.foreign('builder compare', 'GET', (s) => at(s, `/builder/compare?ids=${A.presetC},${A.fork}`));
+  },
+
   // ----- solvers
   'POST /api/t/:tenant/solver-runs/quick': async (p) => {
     const r = await p.own('quick tornado', 'ana', 'POST', own('/solver-runs/quick'), json({
