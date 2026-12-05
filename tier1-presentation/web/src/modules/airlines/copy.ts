@@ -14,6 +14,7 @@ export const COPY = {
   setUpWithAi: 'Set up with AI',
   addAirline: 'Add an airline',
   addBlurb: 'Describe it. The AI drafts every input with a source, then waits for your review.',
+  setUpCompany: 'Set up another company',
   reconfigure: 'Reconfigure with AI',
   nothingWritten: 'nothing is written until you accept',
   promptLabel: 'Describe the airline or the change',

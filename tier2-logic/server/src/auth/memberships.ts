@@ -16,6 +16,7 @@ import {
 } from '@glidepath/data-access';
 import type { Db, TenantLifecycleInfo, UserMembership } from '@glidepath/data-access';
 import type { MembershipResolver } from '../app/tenant';
+import { tenantMonogram } from './monogram';
 
 /**
  * Roles come from tenant_membership (ADR-014), read with DATA-05's `withUser` repositories: RLS
@@ -47,6 +48,11 @@ const toMembership = (m: UserMembership): MeResponse['memberships'][number] => (
   role: m.role,
 });
 
+const monogramOf = (t: { slug: string; name: string }): { monogram?: string } => {
+  const monogram = tenantMonogram(t);
+  return monogram === t.slug.toUpperCase() ? {} : { monogram };
+};
+
 const toTenant = (m: UserMembership, life: TenantLifecycleInfo | undefined): TenantsResponse['tenants'][number] => ({
   id: m.tenant.id as TenantId,
   slug: m.tenant.slug as TenantSlug,
@@ -59,6 +65,8 @@ const toTenant = (m: UserMembership, life: TenantLifecycleInfo | undefined): Ten
   status: m.tenant.status,
   modelVersionId: m.tenant.model_version_id as ModelVersionId,
   role: m.role,
+  // Sent when it is not simply the slug in capitals (the contract's reading of an absent monogram): `UA` for united-airlines.
+  ...monogramOf(m.tenant),
   // The contract reads an absent lifecycle as `ready` and an absent client type or industry as unknown.
   ...(life && life.lifecycle !== 'ready' ? { lifecycle: life.lifecycle } : {}),
   ...(life?.clientType ? { clientType: life.clientType as ClientType } : {}),

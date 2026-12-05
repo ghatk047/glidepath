@@ -1,7 +1,7 @@
 import type { JobQueue } from './queue';
 
 /** Queue names of the worker's tenant handlers (ONB-02). */
-export const TENANT_QUEUES = { generate: 'tenant.generate' } as const;
+export const TENANT_QUEUES = { generate: 'tenant.generate', warm: 'tenant.warm' } as const;
 
 /** The onboarding answers the brew drafts for (contract `OnboardingRequest`, without invites and slug). */
 export interface GenerateRequestInput {
@@ -22,10 +22,15 @@ export interface TenantJobs {
     who: { readonly tenantId: string; readonly userId: string },
     input?: { readonly jobId?: string; readonly request?: GenerateRequestInput },
   ): Promise<string | null>;
+  /**
+   * Enqueues `tenant.warm` for a tenant that just became ready without a brew (a bundle import filled it): the worker
+   * pre-runs the seed warmer's solver jobs, so its Cockpit tiles and Path results are there when it opens.
+   */
+  startWarm?(who: { readonly tenantId: string; readonly userId: string }): Promise<string | null>;
 }
 
 /** `TenantJobs` over the worker's pg-boss queue. Fire and forget: the brew takes as long as the model takes. */
-export function tenantJobsOverQueue(queue: JobQueue): TenantJobs {
+export function tenantJobsOverQueue(queue: JobQueue): Required<TenantJobs> {
   return {
     startGenerate(who, input = {}) {
       return queue.enqueue(TENANT_QUEUES.generate, {
@@ -34,6 +39,9 @@ export function tenantJobsOverQueue(queue: JobQueue): TenantJobs {
         ...(input.jobId === undefined ? {} : { jobId: input.jobId }),
         ...(input.request === undefined ? {} : { request: input.request }),
       });
+    },
+    startWarm(who) {
+      return queue.enqueue(TENANT_QUEUES.warm, { tenantId: who.tenantId, userId: who.userId });
     },
   };
 }

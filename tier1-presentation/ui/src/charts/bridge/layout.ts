@@ -115,3 +115,68 @@ export function bridgeGeometry(
   const ticks = y.ticks(BRIDGE_TICK_COUNT).filter((t) => t >= domain[0] && t <= domain[1]);
   return { y, x, bars, ticks, yTarget: y(view.targetOutlay) };
 }
+
+/**
+ * Label boxes for placing the target outlay label (user units). The text is the prototype's monospace label (~10.5
+ * units) and the bar value labels (~12 units); widths are estimated per character, on the generous side.
+ */
+export const BRIDGE_LABEL_BOX = {
+  /** Width of one character of the target label (monospace). */
+  targetChar: 6.6,
+  /** Width of one character of a bar's value label. */
+  valueChar: 7.2,
+  /** Height of a label above its baseline, and below it (descenders). */
+  ascent: 11,
+  descent: 3,
+  /** Baseline of the label above the target line, when it goes above. */
+  above: 6,
+} as const;
+
+interface Box {
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+}
+
+const overlaps = (a: Box, b: Box): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/**
+ * Where the target outlay label goes (its centre x and baseline y): the prototype's spot (under the line at the
+ * savings bar's right edge) when that is clear, else the first clear spot among the gaps between bars, under then
+ * over the line, else over the line at the prototype's x. Clear: no bar and no bar value label under it, inside the
+ * box. Layout only; `valueTexts` are the bars' value labels as drawn, in bar order.
+ */
+export function targetLabelSpot(
+  g: Pick<BridgeGeometry, 'bars' | 'yTarget'>,
+  text: string,
+  valueTexts: readonly string[],
+): { x: number; y: number } {
+  const B = BRIDGE_LABEL_BOX;
+  const half = (text.length * B.targetChar) / 2;
+  const obstacles: Box[] = g.bars.flatMap((b, i) => {
+    const vHalf = ((valueTexts[i] ?? '').length * B.valueChar) / 2;
+    const vy = b.y - BRIDGE_OFFSETS.valueLabel;
+    return [
+      { x0: b.x, x1: b.x + b.width, y0: b.y, y1: b.y + b.height },
+      { x0: b.cx - vHalf, x1: b.cx + vHalf, y0: vy - B.ascent, y1: vy + B.descent },
+    ];
+  });
+  const below = g.yTarget + BRIDGE_OFFSETS.targetLabel;
+  const above = g.yTarget - B.above;
+  const savings = g.bars.find((b) => b.step.key === 'savings') ?? g.bars[0];
+  const proto = savings ? savings.x + savings.width : (BRIDGE_PLOT.left + BRIDGE_PLOT.right) / 2;
+  const gaps = g.bars.slice(0, -1).map((b, i) => (b.x + b.width + g.bars[i + 1]!.x) / 2);
+  const candidates = [
+    { x: proto, y: below },
+    ...gaps.map((x) => ({ x, y: below })),
+    ...gaps.map((x) => ({ x, y: above })),
+    { x: proto, y: above },
+  ];
+  const clear = (c: { x: number; y: number }): boolean => {
+    const box = { x0: c.x - half, x1: c.x + half, y0: c.y - B.ascent, y1: c.y + B.descent };
+    const inside = box.x0 >= 0 && box.x1 <= BRIDGE_VIEWBOX.width && box.y0 >= 0 && box.y1 <= BRIDGE_PLOT.bottom;
+    return inside && !obstacles.some((o) => overlaps(box, o));
+  };
+  return candidates.find(clear) ?? candidates[0]!;
+}

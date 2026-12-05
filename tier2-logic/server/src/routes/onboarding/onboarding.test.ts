@@ -33,6 +33,19 @@ describe('the keyword table in the seed folder', () => {
     expect(matchKeywords(t, 'Delta Air Lines', 'bank')).toMatchObject({ clientType: 'bank', confidence: 0, matched: false });
   });
 
+  it('well-known companies named exactly: BP is energy, Delta an airline; suffixes aside; a chosen client type still wins', () => {
+    const t = table();
+    expect(matchKeywords(t, 'BP')).toMatchObject({ clientType: 'other', industry: expect.stringMatching(/energy/i), matched: true });
+    expect(matchKeywords(t, 'bp p.l.c.').matched).toBe(false); // "p l c" is not a listed suffix word
+    expect(matchKeywords(t, 'BP plc')).toMatchObject({ clientType: 'other', matched: true });
+    expect(matchKeywords(t, 'Delta')).toMatchObject({ clientType: 'airline', matched: true });
+    expect(matchKeywords(t, 'United Airlines Holdings')).toMatchObject({ clientType: 'airline', matched: true });
+    // only the whole name: a name that merely contains one is left to the keywords
+    expect(matchKeywords(t, 'BP Bank')).toMatchObject({ clientType: 'bank' });
+    expect(matchKeywords(t, 'Delta Dental Insurance')).toMatchObject({ clientType: 'insurer' });
+    expect(matchKeywords(t, 'BP', 'bank')).toMatchObject({ clientType: 'bank', confidence: 0, matched: false });
+  });
+
   it('finds the table past an unusable TIER3_DATA_DIR, and rejects a malformed one', () => {
     expect(loadKeywordTable({ TIER3_DATA_DIR: '/nonexistent/tier3-data' })).not.toBeNull(); // falls through to the repository's own
     expect(KeywordTable.safeParse({ default: {}, industries: [] }).success).toBe(false);

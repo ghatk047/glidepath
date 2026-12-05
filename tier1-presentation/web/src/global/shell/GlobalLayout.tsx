@@ -280,7 +280,7 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
         <Rail
           items={railItems(tenant, scenarioId)}
           current={module}
-          tenantCode={tenant}
+          tenantCode={tenantRow?.monogram ?? tenant}
           tenantName={tenantRow?.name}
           tenantStatus={tenantStatus}
           tenantBadge={tenantBadge}

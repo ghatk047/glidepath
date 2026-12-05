@@ -18,6 +18,7 @@ import {
   type BridgeProps,
   type BridgeStep,
 } from './index';
+import { BRIDGE_LABEL_BOX } from './layout';
 
 afterEach(cleanup);
 
@@ -280,3 +281,47 @@ describe('UI-13 Bridge: extents are d3 scale mappings of props only', () => {
     }
   });
 });
+
+describe('target outlay label placement', () => {
+  /** A view whose target outlay falls inside the savings bar (the prototype's spot would print over it). */
+  const inside = (): BridgeProps => ({
+    steps: [
+      { key: 'base', cell: cell('base.total[]'), value: 600, from: 0, to: 600 },
+      { key: 'growth', cell: cell('base.headwinds[]'), value: 30, from: 600, to: 630 },
+      { key: 'savings', cell: cell('res.tot_iy[]'), value: -160, from: 630, to: 470 },
+      { key: 'oneTime', cell: cell('res.tot_ot_it[]'), value: 20, from: 470, to: 490 },
+      { key: 'outlay', cell: cell('res.cy27_outlay[]'), value: 490, from: 0, to: 490 },
+    ],
+    targetOutlay: 520,
+    gap: 0,
+  });
+
+  const box = (t: Element) => {
+    const x = num(t, 'x');
+    const y = num(t, 'y');
+    const half = ((t.textContent ?? '').length * BRIDGE_LABEL_BOX.targetChar) / 2;
+    return { x0: x - half, x1: x + half, y0: y - BRIDGE_LABEL_BOX.ascent, y1: y + BRIDGE_LABEL_BOX.descent };
+  };
+
+  it('keeps the prototype spot when it is clear: under the line at the savings bar\'s right edge', () => {
+    render(<Bridge {...view()} />);
+    const t = q('text[data-part="target-label"]')!;
+    const s = bar('savings')!;
+    expect(num(t, 'x')).toBeCloseTo(num(s, 'x') + num(s, 'width'), 6);
+    expect(num(t, 'y')).toBeGreaterThan(num(q('line[data-part="target"]'), 'y1'));
+  });
+
+  it('moves off a bar the line crosses: the label overlaps no bar', () => {
+    render(<Bridge {...inside()} />);
+    const t = q('text[data-part="target-label"]')!;
+    const b = box(t);
+    for (const k of KEYS) {
+      const r = bar(k)!;
+      const rx0 = num(r, 'x');
+      const ry0 = num(r, 'y');
+      const clear = b.x1 <= rx0 || rx0 + num(r, 'width') <= b.x0 || b.y1 <= ry0 || ry0 + num(r, 'height') <= b.y0;
+      expect(clear, k).toBe(true);
+    }
+  });
+});
+

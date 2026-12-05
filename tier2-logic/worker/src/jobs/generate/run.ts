@@ -78,6 +78,8 @@ function requestOf(row: TenantRow, kept: GenerateRequestPayload | null, payload:
  *    changeset (then the copied presets as the seed loader writes them), and lifecycle `ready` (status → active).
  * 5. After the commit, the custodian gets the ready mail when a mailer is configured (a mail failure is logged, the
  *    tenant stays ready).
+ * 6. Then the seed warmer's solver runs (`deps.warm`: Monte Carlo odds, the fastest path, the Path tornado), so the new
+ *    tenant's Cockpit opens with its tiles filled. A warm failure is logged; the tenant stays ready.
  *
  * A failure marks the tenant `failed` with the step and a one-line reason with no secrets, in a fresh transaction, and
  * is rethrown (scrubbed). Nothing of a failed brew is applied, so a retry starts clean. A tenant already `ready` is
@@ -226,6 +228,14 @@ export async function runGenerate(ctx: GenerateJobContext, payload: GeneratePayl
         }
       } catch (err) {
         deps.log('tenant ready mail failed', { tenantId: ctx.tenantId, error: describe(err, secrets).reason });
+      }
+    }
+    // the warm, after the commit and the mail: never fails the brew (the tenant is ready already)
+    if (deps.warm) {
+      try {
+        await deps.warm({ tenantId: ctx.tenantId, userId: ctx.userId });
+      } catch (err) {
+        deps.log('tenant warm failed', { tenantId: ctx.tenantId, error: describe(err, secrets).reason });
       }
     }
     return { jobId, tenantId: ctx.tenantId, status: 'ready', changesets: applied.changesets, flags: generated.flags.length, mailed };

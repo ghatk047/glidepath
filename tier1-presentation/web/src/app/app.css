@@ -61,3 +61,44 @@ body {
   outline: 0.125rem solid var(--accent);
   outline-offset: 0.125rem;
 }
+
+/* A tenant that does not exist or is not the viewer's: their own tenants and the wizard. */
+.gp-notfound {
+  max-width: 32rem;
+  margin: 22vh auto 0;
+  padding: 0 var(--space-gap);
+  text-align: center;
+}
+
+.gp-notfound-title {
+  margin: 0;
+  color: var(--ink);
+}
+
+.gp-notfound-note {
+  margin: var(--space-gap) 0 0;
+}
+
+.gp-notfound-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: var(--space-gap) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gp-notfound-tenant {
+  display: inline-flex;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-control);
+  background: var(--glass);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.gp-notfound-tenant:focus-visible {
+  outline: 0.125rem solid var(--accent);
+  outline-offset: 0.125rem;
+}

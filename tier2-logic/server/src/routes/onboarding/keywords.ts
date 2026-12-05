@@ -17,9 +17,21 @@ const Entry = z.object({
   keywords: z.array(z.string().trim().min(1)),
 });
 
+/**
+ * A well-known company named exactly (`BP`, `Delta`): a short name no industry keyword can catch. It matches when the
+ * whole company name is one of `names`, optionally followed by corporate suffixes (`BP plc`), case and punctuation
+ * aside; it wins over the keywords.
+ */
+const Company = Entry.omit({ keywords: true }).extend({
+  names: z.array(z.string().trim().min(1)).min(1),
+});
+
 export const KeywordTable = z.object({
   default: Entry.omit({ keywords: true }),
   industries: z.array(Entry),
+  companies: z.array(Company).optional(),
+  /** Words a company name may end with and still be the exact name (`plc`, `inc`, `group`). */
+  suffixes: z.array(z.string().trim().min(1)).optional(),
 });
 export type KeywordTable = z.infer<typeof KeywordTable>;
 
@@ -37,11 +49,14 @@ export interface KeywordMatch {
 }
 
 /**
- * The best entry for a company name: most keywords found, then higher confidence, then table order. With a client
- * type given only that type's entries compete, and no match answers that type's own label with confidence 0.
+ * The best entry for a company name: a well-known company named exactly (`companies`), else the entry with most keywords
+ * found, then higher confidence, then table order. With a client type given only that type's entries compete, and no
+ * match answers that type's own label with confidence 0.
  */
 export function matchKeywords(table: KeywordTable, companyName: string, clientType?: ClientType): KeywordMatch {
   const name = normalise(companyName);
+  const company = exactCompany(table, name, clientType);
+  if (company) return { clientType: company.clientType, industry: company.industry, confidence: company.confidence, matched: true };
   const pool = clientType === undefined ? table.industries : table.industries.filter((e) => e.clientType === clientType);
   let best: { entry: (typeof pool)[number]; hits: number } | null = null;
   for (const entry of pool) {
@@ -53,6 +68,17 @@ export function matchKeywords(table: KeywordTable, companyName: string, clientTy
   const own = clientType === undefined ? undefined : pool[0];
   if (own) return { clientType: own.clientType, industry: own.industry, confidence: 0, matched: false };
   return { clientType: table.default.clientType, industry: table.default.industry, confidence: 0, matched: false };
+}
+
+/** The company entry whose exact name is `name` (normalised), suffixes aside; only entries of `clientType` when given. */
+function exactCompany(table: KeywordTable, name: string, clientType?: ClientType) {
+  const suffixes = new Set((table.suffixes ?? []).map((x) => normalise(x).trim()));
+  let words = name.trim().split(' ');
+  while (words.length > 1 && suffixes.has(words[words.length - 1]!)) words = words.slice(0, -1);
+  const bare = ` ${words.join(' ')} `;
+  return (table.companies ?? []).find(
+    (c) => (clientType === undefined || c.clientType === clientType) && c.names.some((n) => normalise(n) === bare || normalise(n) === name),
+  );
 }
 
 /** `tier3-data` as the worker's seed loader finds it: `TIER3_DATA_DIR`, else the nearest one above this module or the working directory. */

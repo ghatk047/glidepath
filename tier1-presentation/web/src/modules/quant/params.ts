@@ -33,7 +33,7 @@ export const FIELDS: Readonly<Record<QuantProblem, readonly FieldDef[]>> = {
     { key: 'seed', label: 'Seed', name: 'Seed', integer: true },
   ],
   sobol: [
-    { key: 'top', label: 'Inputs', name: 'Inputs, top N of the tornado', integer: true },
+    { key: 'top', label: 'Inputs', name: 'Inputs, top N by swing', integer: true },
     { key: 'samples', label: 'N', name: 'Base sample size N', integer: true },
     { key: 'seed', label: 'Seed', name: 'Seed', integer: true },
   ],

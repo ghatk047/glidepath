@@ -102,6 +102,11 @@ export const Tenant = z.object({
   lifecycle: TenantLifecycle.optional(),
   clientType: ClientType.nullable().optional(),
   industry: Industry.nullable().optional(),
+  /**
+   * The tenant's monogram as tier 2 picks it (rule 9: an IATA-style code, never a logo): a 2–3 character slug as it is
+   * (`AA`, `BP`), else the initials of the name (`UA` for United Airlines). Absent: the slug in capitals is the monogram.
+   */
+  monogram: z.string().regex(/^[A-Z0-9]{1,3}$/).optional(),
 });
 export type Tenant = z.infer<typeof Tenant>;
 

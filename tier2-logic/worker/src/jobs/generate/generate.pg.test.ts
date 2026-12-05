@@ -23,6 +23,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findTier3Data, readSeedInputs } from '../../seed/files';
 import { SEED_ACTOR_EMAIL, seedIds } from '../../seed/ids';
 import { runMigrate } from '../../seed/run';
+import { WARM_JOBS, warmReadyTenant } from '../../warm';
+import type { WarmReport } from '../../warm';
+import { defaultSolverDeps } from '../solver/deps';
 import { GENERATE_FIXTURE, generateFixtureFor, generateModelFromEnv, type GenerateDeps, type GenerateSpec, type TenantReadyMailer } from './deps';
 import { generateReviewKey, REQUEST_KEY, runGenerate } from './run';
 import { GenerateJobError, type GenerateJobContext } from './types';
@@ -358,6 +361,49 @@ describe('ONB-02 tenant.generate on pg-local', { timeout: 180_000 }, () => {
     for (const [scope, cells] of Object.entries(results)) for (const [n, v] of Object.entries(cells)) expect(Number.isFinite(v), `${name} ${scope} ${n}`).toBe(true);
     const lineTotal = sample.steps.baseline.baseline.values.find((v) => v.variable === 'line.amount')!.perMember!.reduce((s, e) => s + e.value, 0);
     expect(results.defaults!['base.total']).toBeCloseTo(lineTotal, 6);
+  });
+
+  it('once ready, the seed warmer\'s solver runs are filed for the new tenant (custodian), so its Cockpit and Path open with results (test)', async () => {
+    const id = await newTenant('ew', 'Example Warm Co');
+    let report: WarmReport | null = null;
+    const asked: { tenantId: string; userId: string }[] = [];
+    const out = await runGenerate(
+      ctxFor(id),
+      { tenantId: id, userId: actor, jobId: randomUUID(), request: request() },
+      deps(
+        { GENERATE_FIXTURE: '1' },
+        {
+          warm: async (who) => {
+            asked.push({ ...who });
+            // Ready and committed before the warm starts: the presets have their calc runs (the cache key's input hash).
+            expect((await lifecycleOf(id)).status).toBe('ready');
+            report = await warmReadyTenant({ db: app.db, ...who, deps: defaultSolverDeps() });
+          },
+        },
+      ),
+    );
+    expect(out.status).toBe('ready');
+    expect(asked).toEqual([{ tenantId: id, userId: actor }]);
+    const r = report as WarmReport | null;
+    expect(r).not.toBeNull();
+    expect(r!.entries.map((e) => [e.problem, e.preset, e.status])).toEqual(WARM_JOBS.map((j) => [j.problem, j.preset, 'ran']));
+    const runs = await withTenant(app.db, id, actor, (tx) =>
+      tx.execute(sql`select r.status, r.spec->>'problem' as problem, s.key, r.spec->'cache'->>'inputHash' = (select c.input_hash from calc_run c where c.scenario_id = s.id order by c.created_at desc limit 1) as current from solver_run r join scenario s on s.id = r.scenario_id order by r.created_at`),
+    );
+    expect(runs.rows).toEqual(WARM_JOBS.map((j) => ({ status: 'done', problem: j.problem, key: j.preset, current: true })));
+  }, 300_000);
+
+  it('a warm that fails leaves the brew ready, its result as it was, and logs one line (test)', async () => {
+    const id = await newTenant('ef', 'Example Fail Warm Co');
+    const lines: string[] = [];
+    const out = await runGenerate(
+      ctxFor(id),
+      { tenantId: id, userId: actor, jobId: randomUUID(), request: request() },
+      deps({ GENERATE_FIXTURE: '1' }, { warm: () => Promise.reject(new Error('solver away')), log: (m) => void lines.push(m) }),
+    );
+    expect(out.status).toBe('ready');
+    expect((await lifecycleOf(id)).status).toBe('ready');
+    expect(lines).toEqual(['tenant warm failed']);
   });
 
   it('the seeded reference tenant is untouched: values, members, scenarios, changesets, calc runs and its engine results (test)', async () => {

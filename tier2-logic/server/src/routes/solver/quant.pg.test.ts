@@ -256,3 +256,23 @@ describe('QNT-04 quant problems run as worker jobs through /solver-runs', () => 
     expect(detail.rows).toHaveLength(30);
   }, 120_000);
 });
+
+describe('cvar_frontier points can be saved as scenarios (the builder accepts every mix)', () => {
+  it('every point of a full frontier on the seed tenant passes the builder: no error on its lever mix from C', async () => {
+    // Every lever (the reference decision bounds of the worker's model), as the Quant lab runs it.
+    const { job } = await start({ problem: 'cvar_frontier', params: { points: 4, scenarios: 60, seed: 11 } });
+    const done = await work(job);
+    expect(done.status).toBe('done');
+    const answered = await assertContract('solverRunGet', await get(`/api/t/aa/solver-runs/${job.payload.runId}`));
+    const detail = answered.result!.detail as Extract<NonNullable<SolverRun['result']>['detail'], { problem: 'cvar_frontier' }>;
+    expect(detail.points.length).toBeGreaterThanOrEqual(2);
+    // The max-E end pushes levers to their caps: the reference bounds alone allow L01 up to k = 1.4 (cut 0.35 > max 0.3).
+    expect(Math.max(...detail.points.map((p) => (p.mix as Record<string, number>).L01 ?? 0))).toBeGreaterThan(1);
+    for (const p of detail.points) {
+      // What the Quant lab's "Save as scenario" sends (FrontierPanel), previewed instead of saved.
+      const recipe = { baseScenarioId: C, name: 'frontier point', leverIntensities: p.mix, inputOverrides: [], phasingShiftMonths: 0 };
+      const preview = await assertContract('builderPreview', await post('/api/t/aa/builder/preview', { recipe }));
+      expect(preview.violations.filter((v) => v.severity === 'error'), JSON.stringify(p.mix)).toEqual([]);
+    }
+  }, 180_000);
+});

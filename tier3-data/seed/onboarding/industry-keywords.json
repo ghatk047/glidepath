@@ -1,5 +1,5 @@
 {
-  "$comment": "ONB-03: the keyword table POST /api/onboarding/detect falls back to when no LLM is configured. A company name matches an entry when it contains one of its keywords as a whole word or phrase (case-insensitive); the entry with the most matches wins, ties go to the higher confidence, then to the entry listed first. `confidence` is tier 2's confidence in the industry when the name matches. `default` answers when nothing matches. Every `clientType` is a contract ClientType.",
+  "$comment": "ONB-03: the keyword table POST /api/onboarding/detect falls back to when no LLM is configured. A company name matches an entry when it contains one of its keywords as a whole word or phrase (case-insensitive); the entry with the most matches wins, ties go to the higher confidence, then to the entry listed first. `confidence` is tier 2's confidence in the industry when the name matches. `default` answers when nothing matches. `companies` names well-known companies a keyword cannot catch (`BP`, `Delta`): the whole company name equal to one of `names`, case and punctuation aside, optionally followed by words of `suffixes` (`BP plc`); it wins over the keywords. Every `clientType` is a contract ClientType.",
   "default": {"clientType": "other", "industry": "Other", "confidence": 0},
   "industries": [
     {
@@ -56,5 +56,20 @@
       "confidence": 0,
       "keywords": []
     }
-  ]
+  ],
+  "companies": [
+    {
+      "clientType": "other",
+      "industry": "Integrated energy (oil, gas and low carbon)",
+      "confidence": 0.95,
+      "names": ["BP", "British Petroleum", "Shell", "ExxonMobil", "Exxon Mobil", "Chevron", "TotalEnergies", "Equinor", "Eni", "ConocoPhillips"]
+    },
+    {
+      "clientType": "airline",
+      "industry": "Passenger airline",
+      "confidence": 0.95,
+      "names": ["United Airlines", "Delta", "Delta Air Lines", "American Airlines", "Southwest", "JetBlue", "Lufthansa", "Ryanair", "easyJet", "Emirates", "Qantas", "KLM", "Iberia"]
+    }
+  ],
+  "suffixes": ["plc", "inc", "incorporated", "corp", "corporation", "co", "company", "ltd", "limited", "llc", "sa", "se", "ag", "nv", "group", "holdings"]
 }

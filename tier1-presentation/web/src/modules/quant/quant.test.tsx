@@ -336,10 +336,10 @@ describe('QNT-05: run bar', () => {
     const t = await mount();
     await t.until(() => expect(runButton(t).disabled).toBe(false));
     fireEvent.click(within(t.bar()).getByRole('button', { name: 'Sobol sensitivity' }));
-    await t.until(() => within(t.bar()).getByRole('textbox', { name: 'Inputs, top N of the tornado' }));
+    await t.until(() => within(t.bar()).getByRole('textbox', { name: 'Inputs, top N by swing' }));
     within(t.bar()).getByRole('textbox', { name: 'Base sample size N' });
     expect(within(t.bar()).queryByRole('textbox', { name: 'Frontier points' })).toBeNull();
-    fireEvent.change(within(t.bar()).getByRole('textbox', { name: 'Inputs, top N of the tornado' }), { target: { value: '5' } });
+    fireEvent.change(within(t.bar()).getByRole('textbox', { name: 'Inputs, top N by swing' }), { target: { value: '5' } });
     fireEvent.click(runButton(t, 'Run Sobol'));
     await t.until(() => expect(t.served.starts).toHaveLength(1));
     expect(t.served.starts[0]).toEqual({ scenarioId: PRESET_C, spec: { problem: 'sobol', params: { top: 5 } }, save: false });

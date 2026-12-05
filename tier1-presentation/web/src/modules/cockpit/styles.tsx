@@ -150,7 +150,8 @@ export const cockpitCss = [
   `  .gp-cockpit-odds .gp-cockpit-spread > .gp-chip { display: none; }`,
   `  .gp-cockpit .gp-grid { grid-template-rows: minmax(0, 1.5fr) auto minmax(0, 1fr); }`,
   `  .gp-cockpit .gp-grid .gp-cockpit-net > .gp-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: ${rem(12)}; }`,
-  `  .gp-cockpit-net .gp-gauge { width: min(100%, calc((100cqh - ${rem(76)}) * 1.13)); }`,
+  // a low target's label sits left of the arc (UI gauge): keep a gutter for it inside the panel
+  `  .gp-cockpit-net .gp-gauge { width: min(calc(100% - ${rem(24)}), calc((100cqh - ${rem(76)}) * 1.13)); margin: 0 auto 0 ${rem(24)}; }`,
   `  .gp-cockpit-net .gp-gauge-hero { font-size: clamp(${rem(28)}, calc((100cqh - ${rem(76)}) * 0.15), ${rem(40)}); }`,
   `  .gp-cockpit-net .gp-gauge-svg text { font-size: calc(var(--type-xs-size) * 1.45); }`,
   `  .gp-cockpit-net .gp-cockpit-stats { grid-template-columns: minmax(0, 1fr); gap: ${rem(14)}; margin: 0; padding: 0 0 0 ${rem(12)}; border-top: 0; border-left: ${line}; }`,

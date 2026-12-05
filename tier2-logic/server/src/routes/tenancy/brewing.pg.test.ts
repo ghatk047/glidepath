@@ -54,6 +54,8 @@ const lifecycleOf = (tenantId: string): Promise<TenantLifecycleRecord> =>
 const specStatusOf = (tenantId: string): Promise<string> =>
   withTenant(env.app.db, tenantId, ANA, async (tx) => (await tx.execute<{ s: string }>(sql`select status::text as s from tenant`)).rows[0]!.s);
 
+const readied: { tenantId: string; userId: string; seen: string }[] = [];
+
 async function problemOf(res: Response): Promise<Problem> {
   return Problem.parse(await res.json());
 }
@@ -71,6 +73,13 @@ beforeAll(async () => {
     membership: dbMemberships(env.app.db),
     specBundle: specBundleFromDir(),
     ai: { jobs, objects: (who) => new PostgresObjectStore(env.app.db, who.tenantId, who.userId), estimateWaitMs: 0 },
+    tenancy: {
+      // The warm the server enqueues once an import made a tenant ready: recorded with the lifecycle another
+      // transaction sees at that moment (after the commit).
+      onReady: async (who) => {
+        readied.push({ ...who, seen: (await lifecycleOf(who.tenantId)).status });
+      },
+    },
   });
 }, 180_000);
 
@@ -78,6 +87,7 @@ afterAll(() => env?.close());
 
 describe('the tenant bundle while a tenant brews (TEN-04)', () => {
   let brew: string;
+  let failedId = '';
   let aaBundle: TenantBundle;
 
   beforeAll(async () => {
@@ -146,6 +156,7 @@ describe('the tenant bundle while a tenant brews (TEN-04)', () => {
 
   it('a failed tenant is filled the same way; its failure is cleared', async () => {
     const failed = await brewingTenant('nb-fail', true);
+    failedId = failed;
     expect((await lifecycleOf(failed)).status).toBe('failed');
     expect((await get(ANA, '/api/t/nb-fail/scenarios')).status).toBe(409);
     const res = await post(ANA, path('nb-fail'), { bundle: aaBundle });
@@ -153,6 +164,13 @@ describe('the tenant bundle while a tenant brews (TEN-04)', () => {
     expect(await lifecycleOf(failed)).toMatchObject({ status: 'ready', error: null, jobId: null });
     expect((await get(ANA, '/api/t/nb-fail/scenarios')).status).toBe(200);
   }, 180_000);
+
+  it('each import that made a tenant ready asks for the warm once, after its commit, as the importing owner; dry runs and empty bundles do not', async () => {
+    expect(readied).toEqual([
+      { tenantId: brew, userId: ANA, seen: 'ready' },
+      { tenantId: failedId, userId: ANA, seen: 'ready' },
+    ]);
+  });
 });
 
 describe('the AI routes and a brewing tenant (TEN-04)', () => {

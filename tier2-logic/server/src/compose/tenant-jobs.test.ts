@@ -24,4 +24,19 @@ describe('tenantJobsOverQueue (ONB-02)', () => {
       { queue: 'tenant.generate', payload: { tenantId: 't', userId: 'u' } },
     ]);
   });
+
+  it('enqueues tenant.warm with the tenant and the user when an import made a tenant ready', async () => {
+    const sent: { queue: string; payload: Record<string, unknown> }[] = [];
+    const queue: JobQueue = {
+      enqueue: (q, p) => {
+        sent.push({ queue: q, payload: p });
+        return Promise.resolve('job-w');
+      },
+      run: () => Promise.reject(new Error('not used')),
+      close: () => Promise.resolve(),
+    };
+    expect(await tenantJobsOverQueue(queue).startWarm({ tenantId: 't', userId: 'u' })).toBe('job-w');
+    expect(TENANT_QUEUES.warm).toBe('tenant.warm');
+    expect(sent).toEqual([{ queue: 'tenant.warm', payload: { tenantId: 't', userId: 'u' } }]);
+  });
 });

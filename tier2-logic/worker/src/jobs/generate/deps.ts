@@ -22,6 +22,7 @@ import { PostgresObjectStore, createDb } from '@glidepath/data-access';
 import type { Db, DbHandle, ObjectStore } from '@glidepath/data-access';
 import type { ModelBundle, TenantSeed } from '@glidepath/spec';
 import { findTier3Data, readSeedInputs } from '../../seed/files';
+import { warmReadyTenant } from '../../warm/ready';
 import { REFERENCE_TENANT } from '../ai/deps';
 
 /** What the generate job reads of the spec: the registry bundle, the reference seed (shape, presets) and its sourcing seed. */
@@ -68,6 +69,11 @@ export interface GenerateDeps {
   newId(): string;
   /** Diagnostic lines (mail failures); never secrets. */
   log(message: string, fields?: Record<string, unknown>): void;
+  /**
+   * Pre-runs the seed warmer's solver jobs once the tenant is ready (`warmReadyTenant`), so its Cockpit and Path open
+   * with results. Absent: nothing is warmed. A failure is logged; the tenant stays ready.
+   */
+  warm?(who: { readonly tenantId: string; readonly userId: string }): Promise<unknown>;
 }
 
 /** GENERATE_FIXTURE=1 (or `true`): replay the recorded fixture instead of calling a model. */
@@ -192,5 +198,6 @@ export function defaultGenerateDeps(options: DefaultGenerateDepsOptions = {}): G
     now: () => new Date(),
     newId: () => randomUUID(),
     log: logLine,
+    warm: ({ tenantId, userId }) => warmReadyTenant({ db: database(), tenantId, userId, log: (msg) => logLine(msg, { tenantId }) }),
   };
 }

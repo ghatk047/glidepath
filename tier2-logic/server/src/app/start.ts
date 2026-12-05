@@ -102,8 +102,9 @@ export async function startServer(
   // Onboarding (ONB-03): brews go to the worker's queue, invites through the auth mailer, detect through the light model when configured.
   const ai = aiSetupOrNull(env, logger);
   let keywords: KeywordTable | null = null;
+  const tenantJobs = tenantJobsOverQueue(queue);
   const onboarding = {
-    jobs: tenantJobsOverQueue(queue),
+    jobs: tenantJobs,
     mailer: auth.mailer,
     detector: createIndustryDetector({
       keywords: () => (keywords ??= loadKeywordTable(env)),
@@ -140,7 +141,7 @@ export async function startServer(
       jobs: aiJobsOverQueue(queue),
       objects: (who) => new PostgresObjectStore(db.db, who.tenantId, who.userId),
     },
-    tenancy: { maxBundleBytes: importMaxBytes(env) },
+    tenancy: { maxBundleBytes: importMaxBytes(env), onReady: (who) => tenantJobs.startWarm(who) },
     solver: { loader, specBundle, submit: createSolverSubmitter({ withTenant, enqueue: queue.enqueue, logger }) },
     ...deps,
   });

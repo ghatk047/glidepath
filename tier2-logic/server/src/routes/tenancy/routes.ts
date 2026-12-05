@@ -23,6 +23,7 @@ import { BundleError } from '../read/bundle';
 import { checked, shortLabelOf } from '../read/mappers';
 import type { SpecBundleSource } from '../read/spec-source';
 import { guarded } from '../write/errors';
+import { afterCommit } from '../write/hub';
 import { LruModelCache } from '../write/model-cache';
 import { pinnedModel } from '../write/support';
 
@@ -36,6 +37,11 @@ export interface TenancyRoutesDeps {
   maxBundleBytes?: number;
   /** The export clock (tests). */
   now?: () => Date;
+  /**
+   * Told after the commit when a real import made a brewing (or failed) tenant ready, with the tenant and the importing
+   * owner: the server enqueues the worker's warm (`tenant.warm`). A failure is logged; the import stands.
+   */
+  onReady?: (who: { readonly tenantId: string; readonly userId: string }) => Promise<unknown>;
 }
 
 /** `glidepath-<slug>-<yyyy-mm-dd>.json`: the slug is the URL's (a-z, 0-9, -), so the name needs no quoting tricks. */
@@ -141,6 +147,13 @@ export function registerTenancyRoutes(app: Hono<AppEnv>, deps: TenancyRoutesDeps
         if (before !== null && before.status !== 'ready') {
           if ((await listScenarios(t.tx)).length > 0) {
             await setTenantLifecycle(t.tx, { status: 'ready', steps: [], jobId: null, at: now() });
+            const onReady = deps.onReady;
+            if (onReady) {
+              const who = { tenantId: t.tenantId, userId: t.userId };
+              afterCommit(c, async () => {
+                await onReady(who);
+              });
+            }
           } else {
             result = { ...out, warnings: [...out.warnings, `The tenant stays ${before.status}: the bundle gave it no scenario.`] };
           }

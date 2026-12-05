@@ -8,6 +8,7 @@ import {
   bridgeDomain,
   bridgeGeometry,
   isLevelStep,
+  targetLabelSpot,
   type BridgeDomain,
   type BridgeStep,
   type BridgeStepKey,
@@ -81,8 +82,13 @@ export function Bridge({
   const first = g.bars[0]!;
   const last = g.bars[g.bars.length - 1]!;
   const targetText = `${targetLabel} ${fmt.money(targetOutlay)}`;
-  // the target label sits under the line at the right edge of the savings bar (prototype)
-  const savings = g.bars.find((b) => b.step.key === 'savings') ?? first;
+  // the target label sits under the line at the right edge of the savings bar (prototype), unless a bar or a value
+  // label is there: then in the first clear gap between bars, under or over the line
+  const targetSpot = targetLabelSpot(
+    g,
+    targetText,
+    g.bars.map((b) => stepText(b.step)),
+  );
   const bracketX = last.x + last.width + O.bracketInset;
   const floorY = BRIDGE_PLOT.bottom;
 
@@ -212,8 +218,8 @@ export function Bridge({
             className="gp-bridge-target-label"
             data-part="target-label"
             aria-hidden="true"
-            x={savings.x + savings.width}
-            y={g.yTarget + O.targetLabel}
+            x={targetSpot.x}
+            y={targetSpot.y}
             textAnchor="middle"
           >
             {targetText}

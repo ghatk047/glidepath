@@ -12,7 +12,7 @@ export {
   traceSnapshot,
 } from './relay';
 export type { JobRelay, JobRelayDeps, JobSource, JobTarget, TraceSnapshot } from './relay';
-export { cacheKeyOf, cachedResult, findCachedRun, findLatestRun, storedKey, withCacheKey, CACHE_SCAN_LIMIT, TENANT_KEYED_PROBLEMS } from './cache';
+export { cacheKeyOf, cachedResult, findCachedRun, findLatestRun, lookupTakesAnyParams, storedKey, withCacheKey, CACHE_SCAN_LIMIT, LOOKUP_EXACT_PROBLEMS, TENANT_KEYED_PROBLEMS } from './cache';
 export type { CacheKey, FoundRun, SpecLike } from './cache';
 export { canonicalJson, paramsHash } from './params-hash';
 export { createSolverSubmitter, latestCalcInputHash, solverQueue } from './submit';

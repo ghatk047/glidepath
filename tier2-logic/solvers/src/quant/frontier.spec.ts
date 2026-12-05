@@ -318,7 +318,7 @@ describe('QNT-02 acceptance 3: deterministic for a seed; bounds from the registr
     }
   });
 
-  it('user caps widen a bound; a lever at its floor does not move; levers outside the members come after them', async () => {
+  it('user caps narrow a bound but never widen it past the registry max (the builder saves within it); a lever at its floor does not move; levers outside the members come after them', async () => {
     const model = toyModel({
       levers: [
         { id: 'L01', input: 'lev.L01.x', gain: 10, cost: 2, conf: 0.6, base: 1, max: 2 },
@@ -328,10 +328,13 @@ describe('QNT-02 acceptance 3: deterministic for a seed; bounds from the registr
       members: ['L01', 'L02'],
       caps: new Map([['lev.L01.x', 3]]),
     });
+    // A cap of 3 above the registry max 2: k stops at 2, the most the builder saves (bug fix: it was 3, an unsaveable mix).
     expect(leverIntensities(model).map((l) => [l.lever, l.hi])).toEqual([
-      ['L01', 3],
+      ['L01', 2],
       ['L99', 1],
     ]);
+    // A cap below the registry max still narrows it.
+    expect(leverIntensities({ ...model, caps: new Map([['lev.L01.x', 1.5]]) }).map((l) => [l.lever, l.hi])[0]).toEqual(['L01', 1.5]);
     expect(() => leverIntensities(model, ['L02'])).toThrow(/at its floor/);
     expect(leverIntensities(model, ['L99', 'L01']).map((l) => l.lever)).toEqual(['L99', 'L01']);
   });
@@ -453,7 +456,9 @@ describe('QNT-02 smoke on the seed tenant (small sample count)', () => {
     const levers = leverIntensities(model);
     expect(levers.map((l) => l.lever)).toEqual(model.members.lever!.map((m) => m.id));
     const hi = Object.fromEntries(levers.map((l) => [l.lever, l.hi]));
-    expect(hi.L01).toBeCloseTo(1.4, 12); // lev.L01.cut 0.25 → 0.35
+    // Bug fix: the reference bound takes lev.L01.cut 0.25 → 0.35, past its registry max 0.3, which the builder refuses to
+    // save; k now stops at the registry max (0.25 → 0.3), so every frontier mix is saveable (was 1.4).
+    expect(hi.L01).toBeCloseTo(1.2, 12);
     expect(hi.L05).toBe(1); // lev.L05.bf already at its cap
     expect(hi.L09).toBeCloseTo(300 / 170, 12);
     expect(levers.every((l) => l.lo === 0)).toBe(true);

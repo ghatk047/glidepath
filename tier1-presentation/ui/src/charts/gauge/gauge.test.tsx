@@ -308,3 +308,19 @@ describe('no formulas or business rules', () => {
     }
   });
 });
+
+describe('Gauge notch labels clear the arc', () => {
+  it('a low target (left flank) is right-aligned just outside the ticks, never centred over the track', () => {
+    // A target at a quarter of the scale sits on the left flank (the sample tenants' $150M of 600).
+    render(<Gauge net={458.7} bar={263.8} target={150} max={600} />);
+    const t = q('g[data-mark="target"] text');
+    expect(t.getAttribute('text-anchor')).toBe('end');
+    const a = angleAt(150, 600);
+    const tickOuter = polar(a, GAUGE.r + GAUGE.tickMajor)[0];
+    // The label ends left of the outermost tick: no part of it reaches the ticks or the track.
+    expect(Number(t.getAttribute('x'))).toBeLessThan(tickOuter);
+    // A bar near the top keeps its centred label.
+    expect(q('g[data-mark="bar"] text').getAttribute('text-anchor')).toBe('middle');
+  });
+});
+

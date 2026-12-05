@@ -42,7 +42,7 @@ function IdentityPanel({ tenant, row, semver }: { tenant: string; row: Tenant | 
     >
       <div className="gp-dt-id">
         <span className="gp-dt-mono" role="img" aria-label={COPY.monogram(tenant)} data-testid="monogram">
-          {tenant.toUpperCase()}
+          {row?.monogram ?? tenant.toUpperCase()}
         </span>
         <dl className="gp-dt-facts">
           <Fact id="name" term={COPY.name} value={row?.name ?? COPY.none} />

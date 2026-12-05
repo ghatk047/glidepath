@@ -9,9 +9,21 @@ import {
   redirect,
   type RouterHistory,
 } from '@tanstack/react-router';
-import { ScenarioId, TenantSlug, type ApiClient, type MeResponse } from '@glidepath/api-contract';
+import {
+  ScenarioId,
+  TenantSlug,
+  type ApiClient,
+  type MeResponse,
+  type Tenant,
+} from '@glidepath/api-contract';
 import { Tooltip } from '@glidepath/ui/overlays/drawer';
-import { DataProvider, createDataClient, createServerState, type ServerState } from '../data';
+import {
+  DataProvider,
+  createDataClient,
+  createServerState,
+  useTenants,
+  type ServerState,
+} from '../data';
 import { GlobalOverlays, overlayController } from '../global/overlays';
 import { GlobalLayout } from '../global/shell';
 import { createSignInService, isSignedOut, type SignInService } from '../onboarding/auth';
@@ -75,16 +87,43 @@ function useTenantSession(
   create: AppServices['createSession'],
   tenant: string,
   scenario: string,
+  enabled = true,
 ): SessionClient | null {
   const [state, setState] = useState<{ tenant: string; session: SessionClient } | null>(null);
   const scenarioRef = useRef(scenario);
   scenarioRef.current = scenario;
   useEffect(() => {
+    // Not a tenant of the viewer's (tier 2's list says so): no socket, so no reconnect loop on its refused handshake.
+    if (!enabled) return;
     const session = create(tenant, scenarioRef.current);
     setState({ tenant, session });
     return () => session.close();
-  }, [create, tenant]);
-  return state?.tenant === tenant ? state.session : null;
+  }, [create, tenant, enabled]);
+  return enabled && state?.tenant === tenant ? state.session : null;
+}
+
+/**
+ * The URL's tenant is not one of the viewer's: tier 2's tenant list (their memberships) answered without it. Unknown
+ * while the list loads or could not be read (signed out, server away): the screen then goes on as usual.
+ */
+function useNotMember(tenant: string): readonly Tenant[] | null {
+  const tenants = useTenants();
+  const rows = tenants.data?.tenants;
+  // Only a settled answer counts (not one being refetched or past its stale time), so a tenant just created is never
+  // judged by a cached list that predates it.
+  if (!rows || tenants.isError || tenants.isFetching || tenants.isStale) return null;
+  return rows.some((t) => t.slug === tenant) ? null : rows;
+}
+
+/** The not-found screen of a tenant that is not the viewer's: its own chunk, like the screens outside a tenant. */
+const LazyTenantNotFound = lazy(() => import('./TenantNotFound'));
+
+function TenantNotFound({ tenants }: { tenants: readonly Tenant[] }) {
+  return (
+    <Suspense fallback={publicLoading}>
+      <LazyTenantNotFound tenants={tenants} />
+    </Suspense>
+  );
 }
 
 function Root() {
@@ -106,11 +145,13 @@ function ModuleScreen() {
   useEffect(() => {
     viewStore.getState().syncSelection({ lever, group, key, node });
   }, [lever, group, key, node]);
-  const session = useTenantSession(services.createSession, tenant, scenario);
+  const notMember = useNotMember(tenant);
+  const session = useTenantSession(services.createSession, tenant, scenario, notMember === null);
   const Screen = lazyModules[module];
   const loading = <div className="gp-module-loading" aria-busy="true" />;
   // ONB-07: a tenant that is still brewing (or failed) shows its brewing screen instead.
   const watch = <BrewingWatch tenant={tenant} />;
+  if (notMember) return <TenantNotFound tenants={notMember} />;
   if (!session)
     return (
       <>
@@ -275,6 +316,30 @@ const indexRoute = createRoute({
   component: Home,
 });
 
+/**
+ * `/:tenant`: the tenant's opening scenario (as `/` picks it), on its Cockpit; its brewing screen while it brews. A
+ * tenant that does not exist or is not the viewer's shows the not-found screen with their own tenants. The look-up
+ * and the screen load with their own chunk.
+ */
+const LazyTenantHome = lazy(() => import('./TenantNotFound').then((m) => ({ default: m.TenantHome })));
+
+function TenantHome() {
+  const state = tenantIndexRoute.useLoaderData();
+  return (
+    <Suspense fallback={publicLoading}>
+      <LazyTenantHome state={state} unreachable={HOME_TEXT.unreachable} />
+    </Suspense>
+  );
+}
+
+const tenantIndexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '$tenant',
+  loader: ({ context, params }) =>
+    import('./tenant-home').then((m) => m.tenantHomeLoader(context.services.client, params.tenant)),
+  component: TenantHome,
+});
+
 const scenarioRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '$tenant/$scenario',
@@ -344,6 +409,7 @@ const routeTree = rootRoute.addChildren([
   startRoute,
   inviteRoute,
   brewingRoute,
+  tenantIndexRoute,
   scenarioRoute.addChildren([scenarioIndexRoute, moduleRoute]),
 ]);
 

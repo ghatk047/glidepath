@@ -62,8 +62,8 @@ export interface AppDeps {
   ai?: AiRoutesDeps;
   /** Onboarding, industry detect, status and invite routes (ONB-03): the job port, mailer and detector; absent = they are not mounted. */
   onboarding?: OnboardingDeps;
-  /** Tenant bundle export and import (TEN-03): the import body cap; default the Excel upload cap. */
-  tenancy?: Pick<TenancyRoutesDeps, 'maxBundleBytes'>;
+  /** Tenant bundle export and import (TEN-03): the import body cap (default the Excel upload cap); the warm when an import makes a tenant ready. */
+  tenancy?: Pick<TenancyRoutesDeps, 'maxBundleBytes' | 'onReady'>;
   /** Health probe timeout in ms. */
   healthTimeoutMs?: number;
   /** What-if sessions (API-06): mounts the `GET /ws/session` handshake; `listen` wires the upgrades. */

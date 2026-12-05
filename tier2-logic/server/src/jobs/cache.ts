@@ -90,10 +90,31 @@ export interface FoundRun {
 }
 
 /**
+ * Problems whose params change what the result is (`sensitivity`: a tornado, an elasticity or a spider), so a lookup
+ * never answers one with a run of other params, even when it asks with none.
+ */
+export const LOOKUP_EXACT_PROBLEMS: readonly string[] = ['sensitivity'];
+
+/**
+ * True when a lookup for `spec` takes any params of its problem: it names none (`{}`, "whatever is held") and the
+ * problem's params do not change the kind of result ({@link LOOKUP_EXACT_PROBLEMS}).
+ */
+export function lookupTakesAnyParams(spec: SpecLike): boolean {
+  const params = spec.params;
+  const empty = params === undefined || params === null || (typeof params === 'object' && !Array.isArray(params) && Object.keys(params).length === 0);
+  return empty && !LOOKUP_EXACT_PROBLEMS.includes(spec.problem);
+}
+
+/**
  * The newest finished run of the scenario for `(problem, params)`, read only (API-13): the newest one with the
  * present `inputHash` (`current`) when there is one, else the newest with any other hash (kept for display as
  * out of date), else none. `inputHash` null (no committed inputs hashed yet) finds only the out-of-date kind.
  * `tenantId` as for {@link cacheKeyOf} (the request's tenant). Writes nothing and enqueues nothing.
+ *
+ * A lookup with no params ({@link lookupTakesAnyParams}: the Cockpit tiles, the Path result, the Quant lab) finds the
+ * scenario's most recent run of the problem whatever its params: the newest current one (a run started from Path or the
+ * Quant lab with its own params shows on a revisit and on the Cockpit), else the newest out-of-date run with the same
+ * params, else the newest out-of-date one with any.
  */
 export async function findLatestRun(
   tx: TenantTx,
@@ -103,15 +124,20 @@ export async function findLatestRun(
   tenantId?: string,
 ): Promise<FoundRun> {
   const wanted = cacheKeyOf(spec, inputHash ?? '', tenantId);
+  const anyParams = lookupTakesAnyParams(spec);
   const runs = await listSolverRuns(tx, { scenarioId, status: 'done', limit: CACHE_SCAN_LIMIT });
   let older: SolverRunRecord | null = null;
+  let olderAny: SolverRunRecord | null = null;
   for (const r of runs) {
     const k = storedKey(r.spec);
-    if (k === null || k.problem !== wanted.problem || k.paramsHash !== wanted.paramsHash) continue;
+    if (k === null || k.problem !== wanted.problem) continue;
+    const sameParams = k.paramsHash === wanted.paramsHash;
+    if (!sameParams && !anyParams) continue;
     if (inputHash !== null && k.inputHash === inputHash) return { run: r, current: true };
-    older ??= r;
+    if (sameParams) older ??= r;
+    else olderAny ??= r;
   }
-  return { run: older, current: false };
+  return { run: older ?? olderAny, current: false };
 }
 
 /**

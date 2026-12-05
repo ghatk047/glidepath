@@ -127,7 +127,7 @@ function Tile({
   );
 }
 
-/** Tenant tiles: the tenants tier 2 lists, an AI draft not yet a tenant, and "Add an airline". */
+/** Tenant tiles: the tenants tier 2 lists, an AI draft not yet a tenant, and "Add an airline" (with the setup wizard). */
 export function Tiles({ tenants, current, job, parity, onSetUp }: TilesProps) {
   const first = tenants[0];
   const cy = first ? cyLabel(first.targetYear) : '';
@@ -178,6 +178,10 @@ export function Tiles({ tenants, current, job, parity, onSetUp }: TilesProps) {
           </button>
           <h3 className="gp-airlines-name">{COPY.addAirline}</h3>
           <p className="gp-airlines-sub">{COPY.addBlurb}</p>
+          {/* A new tenant of any industry: the setup wizard (ONB-06), signed in already. */}
+          <Link to="/start" className="gp-airlines-action" data-setup-company="">
+            {COPY.setUpCompany}
+          </Link>
         </GlassPanel>
       </GridCell>
     </>

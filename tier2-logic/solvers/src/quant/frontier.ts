@@ -5,8 +5,10 @@
  * `leverIntensityValue`), k scales each of the lever's lever-intensity inputs (the solvers' `lever_intensity`
  * set: `lev.<lever>.*`, scalar, scenario-varying decisions) between its floor (registry min, 0 when open) and
  * the start value: floor + k (start − floor), exactly the start at k = 1. Bounds come from the set's bounds
- * (registry min/max with the stretch cap or the user's caps): k ranges over the intensities that keep every
- * input of the lever within them, widened to keep 1 (a start already past a bound may stay there). The search
+ * (registry min/max with the stretch cap or the user's caps), never past the registry max the builder saves
+ * within (SCN-01 refuses a value above it unless the start already is): k ranges over the intensities that keep
+ * every input of the lever within them, widened to keep 1 (a start already past a bound may stay there), so
+ * every point's mix can be saved as a scenario. The search
  * is continuous; a point's `changes` round integer inputs as the builder saves them, and the point's figures
  * are evaluated at those rounded inputs.
  *
@@ -103,7 +105,7 @@ export interface LeverIntensity {
   readonly lever: string;
   /** The lever's lever-intensity inputs that intensity moves (an input at its floor does not move). */
   readonly cells: readonly IntensityCell[];
-  /** Intensity bounds (see the module comment). */
+  /** Intensity bounds (see the module comment): within the decision bounds and the registry max the builder saves within. */
   readonly lo: number;
   readonly hi: number;
 }
@@ -147,8 +149,11 @@ export function leverIntensities(model: SolverModel, levers?: readonly string[])
     let hi = Infinity;
     for (const c of cells) {
       const span = c.d.value - c.floor;
+      // The builder's upper bound on a value it saves: the registry max, or the start when that is already past it.
+      // A reference or user cap above it would propose a mix that cannot be saved.
+      const top = c.d.max === null ? c.d.hi : Math.min(c.d.hi, Math.max(c.d.max, c.d.value));
       const a = (c.d.lo - c.floor) / span;
-      const b = (c.d.hi - c.floor) / span;
+      const b = (top - c.floor) / span;
       lo = Math.max(lo, Math.min(a, b));
       hi = Math.min(hi, Math.max(a, b));
     }
