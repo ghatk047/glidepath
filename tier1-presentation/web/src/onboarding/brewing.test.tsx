@@ -16,7 +16,7 @@ import {
 import { createSessionClient } from '../session';
 import { createAppRouter, type AppServices } from '../app/router';
 import { createDataClient, createServerState } from '../data';
-import { elapsedLabel } from './Brewing';
+import { elapsedLabel, etaLabel } from './Brewing';
 import { INVITE_KEY } from './storage';
 
 /**
@@ -101,6 +101,17 @@ describe('ONB-07 routes', () => {
     );
     expect(elapsedLabel(null, 0)).toBe('0:00');
   });
+
+  it('time left is tier 2\'s estimate from the clock: whole minutes rounded up, then under a minute', () => {
+    const at = '2026-12-04T10:12:00.000Z';
+    const now = (iso: string) => Date.parse(iso);
+    expect(etaLabel(at, now('2026-12-04T10:00:30.000Z'))).toBe('About 12 min left');
+    expect(etaLabel(at, now('2026-12-04T10:10:59.000Z'))).toBe('About 2 min left');
+    expect(etaLabel(at, now('2026-12-04T10:11:00.000Z'))).toBe('About 1 min left');
+    expect(etaLabel(at, now('2026-12-04T10:11:30.000Z'))).toBe('Under a minute left');
+    expect(etaLabel(at, now('2026-12-04T10:20:00.000Z'))).toBe('Under a minute left');
+    expect(etaLabel(null, 0)).toBeNull();
+  });
 });
 
 describe('ONB-07 brewing screen', () => {
@@ -139,6 +150,8 @@ describe('ONB-07 brewing screen', () => {
     );
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Brewing Northbank');
     expect(document.querySelector('[data-elapsed]')?.textContent).toMatch(/^Elapsed \d+:\d\d$/);
+    // the fixture's estimate is in the past by now
+    expect(document.querySelector('[data-eta]')?.textContent).toBe('Under a minute left');
     expect(document.querySelector('[data-mail-note]')?.textContent).toMatch(
       /e-mail you when it is ready/,
     );

@@ -36,7 +36,15 @@ export const OVERLAY_TYPES = [
 export type OverlayType = (typeof OVERLAY_TYPES)[number];
 
 /** Column defaults an overlay may use: the SQL text as Postgres reports it in the catalog. */
-export type OverlayDefault = 'true' | 'false' | '0' | 'now()' | 'gen_random_uuid()' | "'ready'::text" | "'{}'::jsonb";
+export type OverlayDefault =
+  | 'true'
+  | 'false'
+  | '0'
+  | 'now()'
+  | 'gen_random_uuid()'
+  | "'ready'::text"
+  | "'{}'::jsonb"
+  | "'editor'::tenant_membership_role";
 
 /** A column of an enum type of schema.json (e.g. `tenant_membership_role`), by the enum's name. */
 export interface OverlayEnumType {
@@ -109,6 +117,7 @@ const M6 = 'manual/0006_access_provision_user.sql';
 const M7 = 'manual/0007_scenario_is_default.sql';
 const M8 = 'manual/0008_tenant_lifecycle.sql';
 const M9 = 'manual/0009_market_benchmark.sql';
+const M10 = 'manual/0010_access_domain_rule.sql';
 
 /** Composite (tenant_id, column) -> target (tenant_id, id): a tenant row can only reference its own tenant's rows. */
 const sameTenant = (table: string, column: string, refTable: string): OverlayFk => ({
@@ -302,6 +311,20 @@ export const MANUAL_OVERLAY: ManualOverlay = {
       primaryKey: ['id'],
       indexes: [{ name: 'market_benchmark_category_idx', columns: ['category'], unique: false }],
     },
+    {
+      name: 'access_domain_rule',
+      source: M10,
+      scope: 'global',
+      columns: [
+        { name: 'domain', type: 'citext', notNull: true },
+        { name: 'tenant_slug', type: 'text', notNull: true },
+        { name: 'role', type: { enum: 'tenant_membership_role' }, notNull: true, default: "'editor'::tenant_membership_role" },
+        { name: 'created_at', type: 'timestamptz', notNull: true, default: 'now()' },
+        { name: 'created_by', type: 'uuid', notNull: false },
+      ],
+      primaryKey: ['domain', 'tenant_slug'],
+      fks: [{ name: 'access_domain_rule_created_by_fkey', columns: ['created_by'], refTable: 'app_user', refColumns: ['id'] }],
+    },
   ],
   addedKeys: [
     {
@@ -341,7 +364,16 @@ export const MANUAL_OVERLAY: ManualOverlay = {
   routinesOnly: [{ source: M6, routines: ['access_provision_user(citext, text)'] }],
 };
 
-const OVERLAY_DEFAULTS: readonly string[] = ['true', 'false', '0', 'now()', 'gen_random_uuid()', "'ready'::text", "'{}'::jsonb"];
+const OVERLAY_DEFAULTS: readonly string[] = [
+  'true',
+  'false',
+  '0',
+  'now()',
+  'gen_random_uuid()',
+  "'ready'::text",
+  "'{}'::jsonb",
+  "'editor'::tenant_membership_role",
+];
 
 /** What `format_type()` reports for a column type of the model or the overlay. */
 export function pgTypeName(sqlType: string): string {

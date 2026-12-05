@@ -12,6 +12,7 @@ import { DEFAULT_IMPORT_MAX_BYTES } from '../routes/excel/limits';
  * an `http:` value turns the cookies' Secure attribute off for local plain-http runs.
  * CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD (both or neither) turn on sign-in by Cloudflare Access JWT (OPS-09);
  * ACCESS_AUTO_TENANTS, ACCESS_AUTO_ROLE and ACCESS_ALLOWED_DOMAINS shape the accounts it creates (auth/access.ts).
+ * PLATFORM_ADMIN_EMAILS names the users who may edit the e-mail domain access rules (auth/admin.ts).
  */
 
 const intFromEnv = (name: string, def: number, min = 1) =>
@@ -33,6 +34,8 @@ export const DEFAULT_INVITE_TTL_DAYS = 7;
 export const MAX_INVITE_TTL_DAYS = 90;
 /** Minutes a brewing tenant may go without a lifecycle write before its owner may retry the brew (a killed worker). */
 export const DEFAULT_GENERATE_STALE_MIN = 45;
+/** Minutes a brew is expected to take before any step has finished (the brewing screen's first estimate). */
+export const DEFAULT_GENERATE_ETA_MIN = 30;
 /** A sign-in link is a bearer credential in a mailbox: never valid for more than a day. */
 export const MAX_AUTH_LINK_TTL_MIN = 24 * 60;
 /**
@@ -71,6 +74,7 @@ const csv = (name: string, item: RegExp, def: string) =>
 const TEAM_DOMAIN = /^(?:https:\/\/)?([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)\/?$/i;
 const SLUG = /^[a-z0-9][a-z0-9_-]*$/;
 const DOMAIN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+const EMAIL_ADDRESS = /^[^@\s,]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
 /** ACCESS_AUTO_TENANTS default: the first tenant (CLAUDE.md: AA is the first tenant). `none` turns auto-membership off. */
 export const DEFAULT_ACCESS_AUTO_TENANTS = 'aa';
 export const DEFAULT_ACCESS_AUTO_ROLE: MembershipRole = 'editor';
@@ -142,6 +146,8 @@ export const ConfigSchema = z.object({
   ),
   /** Minutes without progress after which a `brewing` tenant counts as stalled and its owner may retry the brew. */
   GENERATE_STALE_MIN: intFromEnv('GENERATE_STALE_MIN', DEFAULT_GENERATE_STALE_MIN),
+  /** Minutes a brew is estimated to take before any of its steps has finished (`estimatedReadyAt` of the status). */
+  GENERATE_ETA_MIN: intFromEnv('GENERATE_ETA_MIN', DEFAULT_GENERATE_ETA_MIN),
   /** Tenant creations (`POST /api/onboarding`) one user may attempt per ONBOARDING_CREATE_WINDOW_MIN; then 429. */
   ONBOARDING_CREATE_MAX: intFromEnv('ONBOARDING_CREATE_MAX', DEFAULT_ONBOARDING_CREATE_MAX),
   ONBOARDING_CREATE_WINDOW_MIN: intFromEnv('ONBOARDING_CREATE_WINDOW_MIN', DEFAULT_ONBOARDING_CREATE_WINDOW_MIN),
@@ -172,6 +178,11 @@ export const ConfigSchema = z.object({
   ),
   /** Optional re-check of the address domain after Access (which enforces its own policy); empty: no re-check. */
   ACCESS_ALLOWED_DOMAINS: csv('ACCESS_ALLOWED_DOMAINS', DOMAIN, ''),
+  /**
+   * Addresses of the platform administrators (lower case): they may edit the e-mail domain -> tenant access rules
+   * (`/api/admin/domain-access`, `/admin/access`). Empty: nobody.
+   */
+  PLATFORM_ADMIN_EMAILS: csv('PLATFORM_ADMIN_EMAILS', EMAIL_ADDRESS, ''),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

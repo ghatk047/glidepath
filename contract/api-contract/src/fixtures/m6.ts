@@ -1,4 +1,6 @@
 import type {
+  adminRoutes,
+  AdminRouteId,
   authRoutes,
   AuthRouteId,
   benchmarkRoutes,
@@ -28,6 +30,9 @@ export type TenancyRouteFixtures = {
 };
 export type AuthRouteFixtures = {
   [Id in AuthRouteId]: RouteFixture<(typeof authRoutes)[Id]>;
+};
+export type AdminRouteFixtures = {
+  [Id in AdminRouteId]: RouteFixture<(typeof adminRoutes)[Id]>;
 };
 export type BuilderRouteFixtures = {
   [Id in BuilderRouteId]: RouteFixture<(typeof builderRoutes)[Id]>;
@@ -64,6 +69,8 @@ const brewingStatus: z.input<typeof TenantStatusResponse> = {
   jobId: 'job-gen-1',
   startedAt: at,
   updatedAt: later,
+  // one of three steps done four minutes in: about twelve minutes in all
+  estimatedReadyAt: '2026-12-04T10:12:00.000Z',
 };
 
 const invite = {
@@ -296,6 +303,23 @@ export const authRouteFixtures = {
     response: { status: 'accepted' },
   },
 } satisfies AuthRouteFixtures;
+
+const domainRules = [
+  { domain: 'example.com', tenant: '*', role: 'editor' },
+  { domain: 'northbank.example', tenant: 'nb', role: 'viewer' },
+] as const;
+
+export const adminRouteFixtures = {
+  adminDomainAccessList: { response: { rules: [...domainRules] } },
+  adminDomainAccessPut: {
+    body: domainRules[1],
+    response: { rules: [...domainRules] },
+  },
+  adminDomainAccessDelete: {
+    query: { domain: 'example.com', tenant: '*' },
+    response: { rules: [domainRules[1]] },
+  },
+} satisfies AdminRouteFixtures;
 
 export const builderRouteFixtures = {
   builderPreview: {

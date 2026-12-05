@@ -116,6 +116,9 @@ export const BREWING = {
   sub: 'Drafting the baseline, org, vendors, drivers and levers.',
   mail: 'We e-mail you when it is ready. You can close this tab.',
   elapsed: 'Elapsed',
+  /** Tier 2's estimate of the time left (`estimatedReadyAt`), in whole minutes rounded up. */
+  minutesLeft: (min: number) => `About ${min} min left`,
+  underAMinute: 'Under a minute left',
   ready: 'Ready',
   opening: 'Opening the Cockpit…',
   open: 'Open the Cockpit',

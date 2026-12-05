@@ -80,6 +80,8 @@ export type Membership = z.infer<typeof Membership>;
 export const MeResponse = z.object({
   user: User,
   memberships: z.array(Membership),
+  /** The user is a platform administrator (PLATFORM_ADMIN_EMAILS): sent only when true; absent means not. */
+  admin: z.boolean().optional(),
 });
 export type MeResponse = z.infer<typeof MeResponse>;
 

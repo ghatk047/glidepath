@@ -38,11 +38,13 @@ export {
   type SourcingRouteFixtures,
 } from '../fixtures/sourcing';
 export {
+  adminRouteFixtures,
   authRouteFixtures,
   benchmarkRouteFixtures,
   builderRouteFixtures,
   onboardingRouteFixtures,
   tenancyRouteFixtures,
+  type AdminRouteFixtures,
   type AuthRouteFixtures,
   type BenchmarkRouteFixtures,
   type BuilderRouteFixtures,

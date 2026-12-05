@@ -83,10 +83,18 @@ export const APP_WRITABLE_GLOBAL_TABLES: readonly string[] = ['auth_session', 'a
 
 /**
  * The SECURITY DEFINER functions of the migrations (manual 0006 access_provision_user, 0008 create_tenant and
- * accept_invite), each reviewed for tenant isolation. A new definer function fails the check until it is reviewed and
+ * accept_invite, 0010 access_domain_rule_put, access_domain_rule_delete and access_domain_sync; sorted by name),
+ * each reviewed for tenant isolation. A new definer function fails the check until it is reviewed and
  * listed here (TEN-04).
  */
-export const DEFINER_FUNCTIONS: readonly string[] = ['accept_invite', 'access_provision_user', 'create_tenant'];
+export const DEFINER_FUNCTIONS: readonly string[] = [
+  'accept_invite',
+  'access_domain_rule_delete',
+  'access_domain_rule_put',
+  'access_domain_sync',
+  'access_provision_user',
+  'create_tenant',
+];
 
 /** The global tables of schema.json (scope `global`): SELECT-only to the app role (04 §Tenancy). */
 export function globalSpecTables(spec = specTables()): string[] {

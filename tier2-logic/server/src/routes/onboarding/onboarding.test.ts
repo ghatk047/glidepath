@@ -2,11 +2,11 @@ import { IndustryDetectResponse } from '@glidepath/api-contract';
 import type { TenantLifecycleRecord } from '@glidepath/data-access';
 import type { ModelClient, StepRun } from '@glidepath/ai';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_GENERATE_STALE_MIN, DEFAULT_INVITE_TTL_DAYS, loadConfig } from '../../app/config';
+import { DEFAULT_GENERATE_ETA_MIN, DEFAULT_GENERATE_STALE_MIN, DEFAULT_INVITE_TTL_DAYS, loadConfig } from '../../app/config';
 import { DETECT_TIMEOUT_MS, createIndustryDetector, detectFromModel } from './detect';
 import { dedupeEmails } from './context';
 import { KeywordTable, loadKeywordTable, matchKeywords } from './keywords';
-import { retryRefusal } from './status';
+import { estimateReadyAt, retryRefusal, statusOf } from './status';
 import { SLUG_MAX, slugBase, slugCandidates, isValidSlug } from './slug';
 
 const table = (): KeywordTable => {
@@ -157,8 +157,58 @@ describe('retry rule', () => {
   });
 });
 
+describe('estimatedReadyAt (brewing ETA)', () => {
+  const start = '2026-12-04T10:00:00.000Z';
+  const at = (min: number): string => new Date(Date.parse(start) + min * 60_000).toISOString();
+  const step = (key: string, state: 'pending' | 'running' | 'done' | 'failed', finishedMin: number | null = null) => ({
+    key, label: key, state, startedAt: state === 'pending' ? null : start, finishedAt: finishedMin === null ? null : at(finishedMin),
+  });
+  const rec = (over: Partial<TenantLifecycleRecord>): TenantLifecycleRecord => ({
+    tenant: 'nb', status: 'brewing', error: null, jobId: 'j', startedAt: start, updatedAt: start,
+    steps: [step('a', 'running'), step('b', 'pending'), step('c', 'pending'), step('d', 'pending')], ...over,
+  });
+
+  it('is null unless brewing with a start time', () => {
+    expect(estimateReadyAt(rec({ status: 'ready' }), 30)).toBeNull();
+    expect(estimateReadyAt(rec({ status: 'failed' }), 30)).toBeNull();
+    expect(estimateReadyAt(rec({ startedAt: null }), 30)).toBeNull();
+  });
+
+  it('before any step is done: start + GENERATE_ETA_MIN', () => {
+    expect(estimateReadyAt(rec({}), 30)).toBe(at(30));
+    expect(estimateReadyAt(rec({}), 7)).toBe(at(7));
+  });
+
+  it('then at the pace of the steps done: start + elapsed to the latest finish / done x all', () => {
+    // two of four steps done, the later one 6 minutes in: 3 minutes a step, 12 in all
+    expect(estimateReadyAt(rec({ steps: [step('a', 'done', 2), step('b', 'done', 6), step('c', 'running'), step('d', 'pending')] }), 30)).toBe(at(12));
+    // every step done but not yet marked ready: the latest finish (the screen says "under a minute")
+    expect(estimateReadyAt(rec({ steps: [step('a', 'done', 1), step('b', 'done', 2), step('c', 'done', 3), step('d', 'done', 4)] }), 30)).toBe(at(4));
+  });
+
+  it('statusOf adds it to the lifecycle record', () => {
+    expect(statusOf(rec({}), DEFAULT_GENERATE_ETA_MIN).estimatedReadyAt).toBe(at(DEFAULT_GENERATE_ETA_MIN));
+    expect(statusOf(rec({ status: 'ready' }), DEFAULT_GENERATE_ETA_MIN).estimatedReadyAt).toBeNull();
+  });
+});
+
 describe('configuration', () => {
   const env = { DATABASE_URL: 'postgres://u:p@localhost/db', AUTH_SECRET: 'a-secret-of-sufficient-length' };
+  it('GENERATE_ETA_MIN defaults to 30 and is validated', () => {
+    expect(loadConfig(env).GENERATE_ETA_MIN).toBe(DEFAULT_GENERATE_ETA_MIN);
+    expect(DEFAULT_GENERATE_ETA_MIN).toBe(30);
+    expect(loadConfig({ ...env, GENERATE_ETA_MIN: '12' }).GENERATE_ETA_MIN).toBe(12);
+    expect(() => loadConfig({ ...env, GENERATE_ETA_MIN: '0' })).toThrow(/GENERATE_ETA_MIN/);
+  });
+
+  it('PLATFORM_ADMIN_EMAILS: a comma-separated list of addresses, lower-cased; empty by default', () => {
+    expect(loadConfig(env).PLATFORM_ADMIN_EMAILS).toEqual([]);
+    expect(loadConfig({ ...env, PLATFORM_ADMIN_EMAILS: ' Admin@Example.com, ops@example.org ' }).PLATFORM_ADMIN_EMAILS).toEqual([
+      'admin@example.com', 'ops@example.org',
+    ]);
+    expect(() => loadConfig({ ...env, PLATFORM_ADMIN_EMAILS: 'not-an-address' })).toThrow(/PLATFORM_ADMIN_EMAILS/);
+  });
+
   it('INVITE_TTL_DAYS and GENERATE_STALE_MIN have defaults and are validated', () => {
     const c = loadConfig(env);
     expect([c.INVITE_TTL_DAYS, c.GENERATE_STALE_MIN]).toEqual([DEFAULT_INVITE_TTL_DAYS, DEFAULT_GENERATE_STALE_MIN]);

@@ -9,7 +9,16 @@ export const LANDING = {
   start: 'Start',
   signIn: 'Sign in',
   open: 'Open Glidepath',
+  /** Signed in with exactly one ready company: the hero's primary button. */
+  openOne: (name: string) => `Open ${name}`,
   close: 'Close',
+  /** Signed in: the viewer's companies under the hero (the company switcher). */
+  companies: 'Your companies',
+  brewing: 'Brewing',
+  create: 'Create your own',
+  createLine: 'Set up another company',
+  /** Platform administrators: the access rules page. */
+  admin: 'Access',
   signInHint: 'We e-mail you a one-time sign-in link.',
   visual: 'A cost line gliding down to its target',
   visualLevers: ['Cloud', 'Vendors', 'Labor', 'Apps'],

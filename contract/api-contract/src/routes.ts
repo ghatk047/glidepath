@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DomainAccessKey, DomainAccessResponse, DomainAccessRule } from './admin';
 import { MagicLinkAccepted, MagicLinkRequest } from './auth';
 import { ChangesetId, TenantSlug } from './ids';
 import {
@@ -99,7 +100,7 @@ import {
   MarketBenchmark,
 } from './benchmarks';
 
-export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
  * One REST route. Every non-2xx answer is a `Problem` (application/problem+json);
@@ -528,6 +529,35 @@ export const authRoutes = {
 
 export type AuthRouteId = keyof typeof authRoutes;
 
+/**
+ * Platform administration routes (outside any tenant; PLATFORM_ADMIN_EMAILS only, else 403): the e-mail domain ->
+ * tenant access rules. Each answers the whole list after the change.
+ */
+export const adminRoutes = {
+  adminDomainAccessList: {
+    method: 'GET',
+    path: '/api/admin/domain-access',
+    status: 200,
+    response: DomainAccessResponse,
+  },
+  adminDomainAccessPut: {
+    method: 'PUT',
+    path: '/api/admin/domain-access',
+    status: 200,
+    body: DomainAccessRule,
+    response: DomainAccessResponse,
+  },
+  adminDomainAccessDelete: {
+    method: 'DELETE',
+    path: '/api/admin/domain-access',
+    status: 200,
+    query: DomainAccessKey,
+    response: DomainAccessResponse,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type AdminRouteId = keyof typeof adminRoutes;
+
 /** Scenario builder routes (NXT-02 for SCN-02): preview (no write), save (one changeset), compare 2–4. */
 export const builderRoutes = {
   builderPreview: {
@@ -593,6 +623,7 @@ export const apiRoutes = {
   ...onboardingRoutes,
   ...tenancyRoutes,
   ...authRoutes,
+  ...adminRoutes,
   ...builderRoutes,
   ...benchmarkRoutes,
 } as const satisfies Record<

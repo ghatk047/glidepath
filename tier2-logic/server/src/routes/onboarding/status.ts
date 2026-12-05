@@ -5,13 +5,31 @@ import { getTenantLifecycle, setTenantLifecycle } from '@glidepath/data-access';
 import type { TenantLifecycleRecord } from '@glidepath/data-access';
 import type { Hono } from 'hono';
 import { requireRole } from '../../auth/guard';
+import { DEFAULT_GENERATE_ETA_MIN } from '../../app/config';
 import { ApiError } from '../../app/problem';
 import type { AppEnv } from '../../app/tenant';
 import { MS_PER_MIN } from './context';
 import type { OnboardingRoutesDeps } from './context';
 
-/** The contract answer of a lifecycle record (the shapes are the same field for field). */
-export const statusOf = (r: TenantLifecycleRecord): TenantStatusResponse => r as unknown as TenantStatusResponse;
+/**
+ * When the brew is expected to be ready (contract `estimatedReadyAt`): null unless `brewing` with a start time. Once
+ * some steps are done, at their pace: start + (latest finish of a done step - start) / steps done x all steps. Before
+ * any is done, start + `etaMin` minutes (GENERATE_ETA_MIN). An estimate for the brewing screen.
+ */
+export function estimateReadyAt(r: TenantLifecycleRecord, etaMin: number): string | null {
+  if (r.status !== 'brewing' || r.startedAt === null) return null;
+  const start = Date.parse(r.startedAt);
+  if (Number.isNaN(start)) return null;
+  const done = r.steps.filter((s) => s.state === 'done');
+  const finishes = done.map((s) => (s.finishedAt === null ? Number.NaN : Date.parse(s.finishedAt))).filter((t) => !Number.isNaN(t));
+  if (done.length === 0 || finishes.length === 0 || r.steps.length === 0) return new Date(start + etaMin * MS_PER_MIN).toISOString();
+  const elapsed = Math.max(0, Math.max(...finishes) - start);
+  return new Date(start + (elapsed / done.length) * r.steps.length).toISOString();
+}
+
+/** The contract answer of a lifecycle record (the shapes are the same field for field) and its ready estimate. */
+export const statusOf = (r: TenantLifecycleRecord, etaMin: number): TenantStatusResponse =>
+  ({ ...r, estimatedReadyAt: estimateReadyAt(r, etaMin) }) as unknown as TenantStatusResponse;
 
 /**
  * Whether the owner may restart the brew: it failed, or it is `brewing` but nothing was written for longer than
@@ -28,12 +46,13 @@ export function retryRefusal(r: TenantLifecycleRecord, now: Date, staleMin: numb
 /** `GET /api/t/:tenant/status` (any member) and `POST /api/t/:tenant/status/retry` (owner). */
 export function registerStatusRoutes(app: Hono<AppEnv>, deps: OnboardingRoutesDeps): void {
   const now = deps.now ?? (() => new Date());
+  const etaMin = deps.generateEtaMin ?? DEFAULT_GENERATE_ETA_MIN;
 
   app.get('/api/t/:tenant/status', async (c) => {
     const record = await getTenantLifecycle(c.get('tenant').tx);
     if (!record) throw ApiError.notFound('No such tenant, or you are not a member of it.');
     c.header('cache-control', 'private, no-store');
-    return c.json(statusOf(record));
+    return c.json(statusOf(record, etaMin));
   });
 
   app.post('/api/t/:tenant/status/retry', requireRole('owner'), async (c) => {
@@ -54,6 +73,6 @@ export function registerStatusRoutes(app: Hono<AppEnv>, deps: OnboardingRoutesDe
       throw new ApiError({ status: 503, title: 'Service unavailable', detail: 'The job queue did not take the retry. Try again in a moment.' });
     }
     c.header('cache-control', 'private, no-store');
-    return c.json(statusOf(next));
+    return c.json(statusOf(next, etaMin));
   });
 }

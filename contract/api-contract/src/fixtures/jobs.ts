@@ -6,6 +6,7 @@ import type { ApiRouteId, apiRoutes, jobRoutes, JobRouteId } from '../routes';
 import { coreRouteFixtures, type RouteFixture } from './core';
 import { planRouteFixtures, sourcingRouteFixtures } from './sourcing';
 import {
+  adminRouteFixtures,
   authRouteFixtures,
   benchmarkRouteFixtures,
   builderRouteFixtures,
@@ -747,6 +748,7 @@ export const apiRouteFixtures = {
   ...onboardingRouteFixtures,
   ...tenancyRouteFixtures,
   ...authRouteFixtures,
+  ...adminRouteFixtures,
   ...builderRouteFixtures,
   ...benchmarkRouteFixtures,
 } satisfies ApiRouteFixtures;

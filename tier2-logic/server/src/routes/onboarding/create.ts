@@ -7,7 +7,7 @@ import type { CreatedInvite, TenantSummaryRecord } from '@glidepath/data-access'
 import type { Hono } from 'hono';
 import { provisionAccessUser } from '../../auth/store';
 import type { InviteMail } from '../../auth/mailer';
-import { DEFAULT_ONBOARDING_CREATE_MAX, DEFAULT_ONBOARDING_CREATE_WINDOW_MIN } from '../../app/config';
+import { DEFAULT_GENERATE_ETA_MIN, DEFAULT_ONBOARDING_CREATE_MAX, DEFAULT_ONBOARDING_CREATE_WINDOW_MIN } from '../../app/config';
 import { ApiError, problemResponse } from '../../app/problem';
 import type { AppEnv } from '../../app/tenant';
 import { GENERATE_REQUEST_KEY, MS_PER_DAY, MS_PER_MIN, currentUser, dedupeEmails, mailNotConfigured, requireUser, tenancyProblem } from './context';
@@ -16,6 +16,7 @@ import { detectFromKeywords } from './detect';
 import { DEFAULT_INVITE_ROLE, inviteLink } from './invites';
 import { DETECT_SIGNED_OUT_MAX, DETECT_SIGNED_OUT_WINDOW_MS, clientAddress, createRateLimiter } from './rate-limit';
 import { SLUG_MAX, slugBase, slugCandidates } from './slug';
+import { statusOf } from './status';
 
 /** Attempts at a free slug for a derived one before giving up (the numbered ones, then random suffixes). */
 const MAX_SLUG_ATTEMPTS = 40;
@@ -32,6 +33,7 @@ const BREW_NOT_STARTED = 'The job queue did not take the setup. Retry it from th
  */
 export function registerCreateRoutes(app: Hono<AppEnv>, deps: OnboardingRoutesDeps): void {
   const now = deps.now ?? (() => new Date());
+  const etaMin = deps.generateEtaMin ?? DEFAULT_GENERATE_ETA_MIN;
   const randomSuffix = deps.randomSuffix ?? (() => randomUUID().replace(/-/g, '').slice(0, RANDOM_SUFFIX_LENGTH));
 
   // Signed-out detect (open sign-up): the keyword table only, never a model call, rate-limited per address.
@@ -158,7 +160,7 @@ export function registerCreateRoutes(app: Hono<AppEnv>, deps: OnboardingRoutesDe
     if (!status) throw new Error('the new tenant is not visible to its owner');
     const result = OnboardingResult.parse({
       tenant: { ...tenant, lifecycle: status.status },
-      status,
+      status: statusOf(status, etaMin),
       invites: invites.map((i) => i.invite),
     });
     c.header('cache-control', 'private, no-store');

@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
-  Link,
   Outlet,
   createRootRouteWithContext,
   createRoute,
@@ -13,7 +12,6 @@ import {
   ScenarioId,
   TenantSlug,
   type ApiClient,
-  type MeResponse,
   type Tenant,
 } from '@glidepath/api-contract';
 import { Tooltip } from '@glidepath/ui/overlays/drawer';
@@ -26,8 +24,7 @@ import {
 } from '../data';
 import { GlobalOverlays, overlayController } from '../global/overlays';
 import { GlobalLayout } from '../global/shell';
-import { createSignInService, isSignedOut, type SignInService } from '../onboarding/auth';
-import { isTenantBrewing, openingScenario } from '../onboarding/resolve';
+import { createSignInService, type SignInService } from '../onboarding/auth';
 import { pendingInviteToken } from '../onboarding/storage';
 import { hasPendingDraft } from '../onboarding/store';
 import { BrewingWatch } from '../onboarding/watch';
@@ -46,6 +43,7 @@ const LazyLanding = lazy(() => import('../landing'));
 const LazyWizard = lazy(() => import('../onboarding/Wizard'));
 const LazyBrewing = lazy(() => import('../onboarding/Brewing'));
 const LazyInvite = lazy(() => import('../onboarding/Invite'));
+const LazyAdminAccess = lazy(() => import('../admin/Access'));
 
 const lazyModules = Object.fromEntries(
   MODULE_IDS.map((id) => [id, lazy(() => loadModule(id))]),
@@ -221,6 +219,14 @@ function InviteScreen() {
   );
 }
 
+function AdminAccessScreen() {
+  return (
+    <Suspense fallback={publicLoading}>
+      <LazyAdminAccess />
+    </Suspense>
+  );
+}
+
 function NotFound() {
   return <p role="alert">Page not found.</p>;
 }
@@ -231,37 +237,8 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   validateSearch: parseViewSearch,
 });
 
-/**
- * `/` has no tenant in the URL (WEB-12): tier 2 names the viewer's tenants (`/api/me`, first membership) and the
- * tenant's default scenario (`defaultScenarioId`, else the first listed that is not archived), and `/` redirects to
- * its Cockpit. With no tenant or scenario, or when tier 2 cannot be reached, it says so.
- */
-type HomeState = 'no-tenant' | 'no-scenario' | 'unreachable';
-
-const HOME_TEXT: Record<HomeState, string> = {
-  'no-tenant': 'No company is set up on your account yet.',
-  'no-scenario': 'This airline has no scenario yet.',
-  unreachable: 'Glidepath cannot reach its server. Reload to try again.',
-};
-
-function Home() {
-  const state = indexRoute.useLoaderData();
-  return (
-    <>
-      <p role="alert" className="gp-home-note">
-        {HOME_TEXT[state]}
-      </p>
-      {/* ONB-05: a signed-in viewer with no tenant is offered the setup wizard. */}
-      {state === 'no-tenant' ? (
-        <p className="gp-home-cta">
-          <Link to="/start" className="gp-home-start" data-home-start="">
-            Set up a company
-          </Link>
-        </p>
-      ) : null}
-    </>
-  );
-}
+/** What `/:tenant` says when tier 2 cannot be reached. */
+const UNREACHABLE = 'Glidepath cannot reach its server. Reload to try again.';
 
 /** A sign-in link lands on `/`: resume the invite or the wizard draft that was waiting for it. */
 function resumeTarget() {
@@ -271,49 +248,19 @@ function resumeTarget() {
   return null;
 }
 
+/**
+ * `/` is the landing for every viewer (signed in or not): signed in, it lists their companies under the hero and acts
+ * as the company switcher (each card opens `/:tenant`). Only an invite or a wizard draft waiting for a sign-in link
+ * sends it elsewhere.
+ */
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  loader: async ({ context }): Promise<HomeState> => {
-    const { client } = context.services;
-    let me: MeResponse;
-    try {
-      me = await client.me();
-    } catch (e) {
-      // ONB-05: signed out, `/` is the landing (or the invite / draft a sign-in link resumes).
-      if (isSignedOut(e)) throw resumeTarget() ?? redirect({ to: '/welcome', replace: true });
-      return 'unreachable';
-    }
+  beforeLoad: () => {
     const resume = resumeTarget();
     if (resume) throw resume;
-    if (me.memberships.length === 0) return 'no-tenant';
-    // The first tenant that opens; a brewing one is skipped (ONB-07) and shown only when none opens.
-    let brewing: string | null = null;
-    let target: { tenant: string; scenario: string } | HomeState | null = null;
-    for (const { tenantSlug: tenant } of me.memberships) {
-      try {
-        const scenario = await openingScenario(client, tenant);
-        target = scenario ? { tenant, scenario } : 'no-scenario';
-      } catch (e) {
-        if (isTenantBrewing(e)) {
-          brewing ??= tenant;
-          continue;
-        }
-        target = 'unreachable';
-      }
-      break;
-    }
-    if (target === null && brewing !== null)
-      throw redirect({ to: '/$tenant/brewing', params: { tenant: brewing }, replace: true });
-    target ??= 'unreachable';
-    if (typeof target === 'string') return target;
-    throw redirect({
-      to: '/$tenant/$scenario/$module',
-      params: { ...target, module: 'cockpit' },
-      replace: true,
-    });
   },
-  component: Home,
+  component: WelcomeScreen,
 });
 
 /**
@@ -327,7 +274,7 @@ function TenantHome() {
   const state = tenantIndexRoute.useLoaderData();
   return (
     <Suspense fallback={publicLoading}>
-      <LazyTenantHome state={state} unreachable={HOME_TEXT.unreachable} />
+      <LazyTenantHome state={state} unreachable={UNREACHABLE} />
     </Suspense>
   );
 }
@@ -396,6 +343,13 @@ const inviteRoute = createRoute({
   component: InviteScreen,
 });
 
+/** Platform administrators: which e-mail domains see which companies (tier 2 answers 403 to anyone else). */
+const adminAccessRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'admin/access',
+  component: AdminAccessScreen,
+});
+
 /** ONB-07: a tenant whose model data is being brewed. A static segment, so it outranks `$tenant/$scenario`. */
 const brewingRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -408,6 +362,7 @@ const routeTree = rootRoute.addChildren([
   welcomeRoute,
   startRoute,
   inviteRoute,
+  adminAccessRoute,
   brewingRoute,
   tenantIndexRoute,
   scenarioRoute.addChildren([scenarioIndexRoute, moduleRoute]),
