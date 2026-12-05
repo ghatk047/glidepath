@@ -205,6 +205,7 @@ export {
   bridge,
   domShareKey,
   engineCell,
+  leverGroupOf,
   leversFamilies,
   leversMonthly,
   leversScale,

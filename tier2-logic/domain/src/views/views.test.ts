@@ -25,6 +25,7 @@ import {
   bridge,
   domShareKey,
   engineCell,
+  leverGroupOf,
   leversFamilies,
   leversMonthly,
   leversScale,
@@ -252,6 +253,36 @@ describe('DOM-06 levers', () => {
     }
     const view = leversFamilies(evalOf('C'), members);
     expect(view.families.map((f) => [f.key, f.levers])).toEqual([...expected]);
+  });
+
+  it('levers.families groups: one broad category per family from the lever-groups table, one total each (UAT-9)', () => {
+    const ev = evalOf('C');
+    const view = leversFamilies(ev, members);
+    expect(view.groups.map((g) => [g.key, g.label])).toEqual([
+      ['labour', 'Labour'],
+      ['technology', 'Technology'],
+      ['locked', 'Core platforms (mostly locked)'],
+      ['cross_cutting', 'Cross-cutting'],
+    ]);
+    // Every family in exactly one group; a group's levers and value are its families' in order.
+    expect(view.groups.flatMap((g) => g.families).sort()).toEqual(view.families.map((f) => f.key).sort());
+    for (const g of view.groups) {
+      const fams = view.families.filter((f) => f.group === g.key);
+      expect(g.families).toEqual(fams.map((f) => f.key));
+      expect(g.levers).toEqual(fams.flatMap((f) => f.levers));
+      expect(g.value).toBe(fams.reduce((s, f) => s + f.value, 0));
+    }
+    expect(near(sum(view.groups.map((g) => g.value)), view.total)).toBe(true);
+    const tags = Object.fromEntries(view.families.map((f) => [f.key, [f.group, f.tag]]));
+    expect(tags['Labour (SI)']).toEqual(['labour', 'SI']);
+    expect(tags['Cross-cutting (avoidance)']).toEqual(['cross_cutting', 'avoidance']);
+    expect(tags['Technology']).toEqual(['technology', undefined]);
+  });
+
+  it('leverGroupOf: a family the table does not know falls back to "Name (tag)", else a group of its own (UAT-9)', () => {
+    expect(leverGroupOf('Labour (offshore)')).toEqual({ group: 'labour', groupLabel: 'Labour', tag: 'offshore' });
+    expect(leverGroupOf('Facilities (energy)')).toEqual({ group: 'facilities', groupLabel: 'Facilities', tag: 'energy' });
+    expect(leverGroupOf('Vendor management')).toEqual({ group: 'vendor_management', groupLabel: 'Vendor management' });
   });
 
   it('levers.scale: max lev.iy across levers in preset D (test)', () => {

@@ -1,4 +1,4 @@
-import type { ClientType, GenerateEstimate } from '@glidepath/api-contract';
+import type { GenerateEstimate } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
 
 /**
@@ -6,20 +6,15 @@ import { fmt } from '@glidepath/ui/format';
  * `ClientType` enum, every number shown comes from tier 2 or the user. No brand names (rule 9).
  */
 
-export const CLIENT_TYPE_LABEL: Readonly<Record<ClientType, string>> = {
-  airline: 'Airline',
-  bank: 'Bank',
-  insurer: 'Insurer',
-  retail: 'Retail',
-  manufacturing: 'Manufacturing',
-  healthcare: 'Healthcare',
-  telecom: 'Telecom',
-  public_sector: 'Public sector',
-  other: 'Other',
-};
+/** The contract's label of each client type (the list itself is tier 2 / contract data, `CLIENT_TYPES`). */
+export { CLIENT_TYPE_LABEL } from '@glidepath/api-contract';
+
+/** The region chip that stands for every region: picking it replaces the individual regions (sent as typed). */
+export const MULTINATIONAL = 'Multinational';
 
 /** Region chips offered on the footprint step (labels, sent as typed). */
 export const REGION_OPTIONS = [
+  MULTINATIONAL,
   'North America',
   'Latin America',
   'Europe',
@@ -78,8 +73,9 @@ export const COPY = {
   detectedKeywords: 'matched',
   confidence: 'confidence',
   edited: 'edited',
-  employees: 'Employees',
-  itSpend: 'Annual IT spend ($M)',
+  employees: 'Employees and contractors',
+  itSpend: 'Estimated annual IT spend ($M)',
+  itSpendShort: 'IT spend',
   regions: 'Regions',
   cloudShare: 'Cloud share',
   cloudUnset: 'Not set',
@@ -106,13 +102,15 @@ const range = (low: string, high: string): string => (low === high ? low : `${lo
  * waits for it, and nothing shows when it cannot be fetched.
  */
 export const ESTIMATE = {
-  label: 'Estimate',
+  label: 'Estimated build',
   minutes: (e: GenerateEstimate) => (e.minutes.high <= 1 ? 'About a minute' : `About ${range(String(e.minutes.low), String(e.minutes.high))} min`),
   tokens: (e: GenerateEstimate) =>
     e.tokens.high === 0 ? 'recorded draft, no tokens' : `~${range(tokensText(e.tokens.low), tokensText(e.tokens.high))} tokens`,
   usd: (e: GenerateEstimate) =>
     e.usd.high === 0 ? null : `≈ ${range(fmt.eps(e.usd.low, { digits: 2 }), fmt.eps(e.usd.high, { digits: 2 }))} at API prices`,
-  coverage: (e: GenerateEstimate) => (e.usd.high === 0 ? null : e.coveredByPlan ? 'covered by your Claude plan' : 'billed to the API account'),
+  coverage: (e: GenerateEstimate) => (e.usd.high === 0 ? null : e.coveredByPlan ? 'covered by WaffleBot' : 'billed to the API account'),
+  /** Under the estimate, right above Create (UAT-4): the build takes a while and needs no watching. */
+  leave: 'Building takes a while. You can leave and come back: we e-mail you when it is ready.',
   basis: (e: GenerateEstimate) =>
     e.basis === 'recent'
       ? `From the last ${e.runs} brews. API prices as of ${e.prices.asOf}.`
@@ -141,6 +139,10 @@ export const BREWING = {
   sub: 'Drafting the baseline, org, vendors, drivers and levers.',
   mail: 'We e-mail you when it is ready. You can close this tab.',
   elapsed: 'Elapsed',
+  /** The brew timer (UAT-5): a count-down to tier 2's estimate, then a count-up past it. */
+  timerLabel: 'Build timer',
+  timerLeft: 'left, by the estimate',
+  timerOver: 'running over the estimate',
   /** Tier 2's estimate of the time left (`estimatedReadyAt`), in whole minutes rounded up. */
   minutesLeft: (min: number) => `About ${min} min left`,
   underAMinute: 'Under a minute left',

@@ -5,6 +5,7 @@ import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPortal } from 'react-dom';
 import { CommandPalette } from '../overlays/palette';
+import { TraceDrawer, overlayCss, type TraceContent } from '../overlays/drawer';
 import { GlassPanel, GlassProvider, glassCss } from './index';
 
 afterEach(() => {
@@ -214,6 +215,53 @@ describe('POP-01 GlassPanel expand: the full-screen overlay', () => {
     fireEvent.click(expandBtn());
     const res = await axe.run(document.body, { rules: { region: { enabled: false } } });
     expect(res.violations.map((v) => v.id)).toEqual([]);
+  });
+});
+
+/** z-index of the top-level rule for `selector` in a one-rule-per-line stylesheet. */
+const zIndexOf = (css: string, selector: string): number => {
+  for (const line of css.split('\n')) {
+    const m = /^([^{}@]+)\{([^{}]*)\}$/.exec(line);
+    if (m && m[1]!.trim() === selector) return Number(/z-index:\s*(\d+)/.exec(m[2]!)?.[1] ?? NaN);
+  }
+  return NaN;
+};
+
+describe('UAT-6 a number pressed in the full-screen view opens its trace on top', () => {
+  const trace: TraceContent = { title: 'In-year saving', value: '$23.5M', nodeId: 'lev.iy', formula: 'run-rate × ramp' };
+
+  /** A shell with its own stacking context (as the app's `.gp-app`, z-index 1) holding the panel and the drawer. */
+  function Shell() {
+    const [open, setOpen] = useState(false);
+    return (
+      <GlassProvider frameSampling={false}>
+        <div className="gp-app" style={{ position: 'relative', zIndex: 1 }}>
+          <GlassPanel header={{ label: LABEL }}>
+            <button type="button" data-node="lev.iy" onClick={() => setOpen(true)}>
+              $23.5M
+            </button>
+          </GlassPanel>
+          <TraceDrawer content={open ? trace : null} onClose={() => setOpen(false)} />
+        </div>
+      </GlassProvider>
+    );
+  }
+
+  it('the drawer is portalled to the body, after the full-screen scrim and above it, outside the shell', () => {
+    render(<Shell />);
+    fireEvent.click(screen.getByRole('button', { name: `Expand ${LABEL}` }));
+    const scrim = screen.getByTestId('expand-scrim');
+    fireEvent.click(within(scrim).getByRole('button', { name: '$23.5M' }));
+    const drawer = screen.getByRole('dialog', { name: /Trace · In-year saving/ });
+    expect(drawer.parentElement).toBe(document.body);
+    expect(drawer.closest('.gp-app')).toBeNull();
+    // later in the body than the scrim, and a higher z-index: painted on top of the full-screen view
+    expect(scrim.compareDocumentPosition(drawer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(zIndexOf(overlayCss, '.gp-drawer')).toBeGreaterThan(zIndexOf(glassCss, '.gp-expand-scrim'));
+    // the full-screen view stays open under it, and the drawer's Escape closes the drawer only
+    fireEvent.keyDown(drawer, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Trace/ })?.getAttribute('data-state') ?? 'closed').toBe('closed');
+    expect(screen.getByTestId('expand-scrim')).toBeTruthy();
   });
 });
 

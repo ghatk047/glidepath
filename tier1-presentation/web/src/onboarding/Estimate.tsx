@@ -22,21 +22,28 @@ export function ReviewEstimate() {
     return () => ctrl.abort();
   }, [client]);
   if (!estimate) return null;
-  const chips = [ESTIMATE.minutes(estimate), ESTIMATE.tokens(estimate), ESTIMATE.usd(estimate)].filter((c): c is string => c !== null);
+  const parts = [ESTIMATE.minutes(estimate), ESTIMATE.tokens(estimate), ESTIMATE.usd(estimate)].filter((c): c is string => c !== null);
   const coverage = ESTIMATE.coverage(estimate);
+  // UAT-4: one clear block right above Create, in a larger type: time, tokens, ≈ dollars, who pays, and that the
+  // build needs no watching. Never blocks Create.
   return (
-    <div className="gp-onb-estimate" data-estimate={estimate.basis} title={ESTIMATE.basis(estimate)}>
+    <div className="gp-onb-estimate" data-estimate={estimate.basis} title={ESTIMATE.basis(estimate)} role="note">
       <span className="gp-onb-estimate-k">{ESTIMATE.label}</span>
-      {chips.map((c) => (
-        <span key={c} className="gp-chip-x">
-          {c}
-        </span>
-      ))}
-      {coverage ? (
-        <span className="gp-chip-x" data-tone={estimate.coveredByPlan ? 'pos' : undefined}>
-          {coverage}
-        </span>
-      ) : null}
+      <p className="gp-onb-estimate-v">
+        {parts.map((c, i) => (
+          <span key={c} data-estimate-part={i}>
+            {c}
+          </span>
+        ))}
+        {coverage ? (
+          <span className="gp-chip-x" data-tone={estimate.coveredByPlan ? 'pos' : undefined} data-coverage="">
+            {coverage}
+          </span>
+        ) : null}
+      </p>
+      <p className="gp-note-x" data-estimate-leave="">
+        {ESTIMATE.leave}
+      </p>
     </div>
   );
 }

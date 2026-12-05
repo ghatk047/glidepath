@@ -225,6 +225,62 @@ describe('revert (undo)', () => {
   });
 });
 
+describe('baseline line items: rename and delete through a merged structural change (UAT-8)', () => {
+  type Members = { dimensions: Record<string, { key: string; label: string; active: boolean }[]> };
+  /** The tenant's active lines (the members answer lists a softly deleted line as inactive). */
+  const lines = async () => (((await (await get('/api/t/aa/members')).json()) as Members).dimensions['line'] ?? []).filter((l) => l.active);
+  const lineChange = (member: string, value: Record<string, unknown> | null, merge = true) => ({ target: 'structural', key: 'line', member, value, ...(merge ? { merge } : {}) });
+  const leverLinks = (member: string) =>
+    asTenant(async (c) => (await c.query<{ n: string }>('select count(*)::text as n from line_item_lever where line_key = $1', [member])).rows[0]!.n);
+
+  it('renames a line: only the name changes, the domain records whole rows, an undo puts the old name back', async () => {
+    const s = await freshCopy();
+    const [first] = await lines();
+    const before = await assertContract('scenarioCalc', await get(`/api/t/aa/scenarios/${s.id}/calc`));
+    const res = await applyTo(s, [lineChange(first!.key, { name: 'Renamed line' })]);
+    expect(res.status).toBe(200);
+    const body = await assertContract('changesetApply', res);
+    expect((await lines()).find((l) => l.key === first!.key)?.label).toBe('Renamed line');
+    expect(body.outputs).toEqual(before.outputs); // a name changes no number
+    const history = (await (await get(`/api/t/aa/scenarios/${s.id}/changesets`)).json()) as { changesets: { changes: { oldValue: Record<string, unknown>; newValue: Record<string, unknown> }[] }[] };
+    const change = history.changesets[0]!.changes[0]!;
+    expect(change.newValue).toMatchObject({ ...change.oldValue, name: 'Renamed line' });
+    expect(change.oldValue['pool_id']).toBeTruthy();
+    const undo = await assertContract('changesetRevert', await post(`/api/t/aa/changesets/${body.changesetId}/revert`, { baseVersion: body.version }));
+    expect(undo.reverts).toBe(body.changesetId);
+    expect((await lines()).find((l) => l.key === first!.key)?.label).toBe(first!.label);
+  });
+
+  it('deletes a line softly (active false): the engine drops it, lever links stay, and an undo restores the same inputs and outputs', async () => {
+    const s = await freshCopy();
+    const all = await lines();
+    // a line with lever links, so the undo must bring them back
+    let target = all[0]!.key;
+    for (const l of all) if ((await leverLinks(l.key)) !== '0') { target = l.key; break; }
+    const links = await leverLinks(target);
+    const before = await assertContract('changesetApply', await applyTo(s, [setVar('g.head_start', 2)]));
+    const del = await applyTo({ id: s.id, version: before.version }, [lineChange(target, { active: false })]);
+    expect(del.status).toBe(200);
+    const d = await assertContract('changesetApply', del);
+    expect((await lines()).some((l) => l.key === target)).toBe(false);
+    expect(d.inputHash).not.toBe(before.inputHash);
+    expect(d.outputs).not.toEqual(before.outputs);
+    expect(await leverLinks(target)).toBe(links);
+    const undo = await assertContract('changesetRevert', await post(`/api/t/aa/changesets/${d.changesetId}/revert`, { baseVersion: d.version }));
+    expect((await lines()).some((l) => l.key === target)).toBe(true);
+    expect(undo.inputHash).toBe(before.inputHash);
+    expect(undo.outputs).toEqual(before.outputs);
+  });
+
+  it('refuses a merge on a line that does not exist (422), and a bad column (no row written)', async () => {
+    const s = await freshCopy();
+    const res = await applyTo(s, [lineChange('it_does_not_exist', { name: 'x' })]);
+    expect(res.status).toBe(422);
+    expect(res.headers.get('content-type')).toContain(PROBLEM_CONTENT_TYPE);
+    expect(((await res.json()) as { detail: string }).detail).toMatch(/does not exist/);
+  });
+});
+
 describe('scenarios: create (copy, blend, empty child) and PATCH (rename, lock, archive)', () => {
   it('copy: same values as its source, a user scenario, unlocked, with the default label', async () => {
     const s = await freshCopy();

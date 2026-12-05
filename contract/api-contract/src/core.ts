@@ -45,18 +45,73 @@ export type TenantStatus = z.infer<typeof TenantStatus>;
 export const TenantLifecycle = z.enum(['brewing', 'ready', 'failed']);
 export type TenantLifecycle = z.infer<typeof TenantLifecycle>;
 
-/** Kind of client a tenant models (onboarding wizard's first question). Steers prompts and benchmarks only. */
-export const ClientType = z.enum([
-  'airline',
-  'bank',
-  'insurer',
-  'retail',
-  'manufacturing',
-  'healthcare',
-  'telecom',
-  'public_sector',
-  'other',
-]);
+/**
+ * Kinds of client a tenant can model (onboarding wizard's first question), with the short label the wizard shows, in
+ * display order (by label, `other` last). Steers the drafted model's prompts and the industry detect only; the model
+ * is the same for every kind. New ids are snake_case (`tenant.client_type` CHECK `^[a-z][a-z_]{0,31}$`).
+ */
+export const CLIENT_TYPES = [
+  { id: 'aerospace_defence', label: 'Aerospace & defence' },
+  { id: 'agriculture', label: 'Agriculture' },
+  { id: 'airline', label: 'Airline' },
+  { id: 'airports', label: 'Airports' },
+  { id: 'asset_management', label: 'Asset management' },
+  { id: 'automotive', label: 'Automotive' },
+  { id: 'bank', label: 'Bank' },
+  { id: 'capital_markets', label: 'Capital markets' },
+  { id: 'car_rental', label: 'Car rental' },
+  { id: 'casinos_gaming', label: 'Casinos & gaming' },
+  { id: 'chemicals', label: 'Chemicals' },
+  { id: 'construction_materials', label: 'Construction materials' },
+  { id: 'consumer_goods', label: 'Consumer goods' },
+  { id: 'cruise_lines', label: 'Cruise lines' },
+  { id: 'education', label: 'Education' },
+  { id: 'electronics', label: 'Electronics' },
+  { id: 'oil_gas', label: 'Energy (oil & gas)' },
+  { id: 'entertainment', label: 'Entertainment' },
+  { id: 'engineering_construction', label: 'EPC / engineering & construction' },
+  { id: 'fintech', label: 'Fintech' },
+  { id: 'food_beverage', label: 'Food & beverage' },
+  { id: 'government', label: 'Government' },
+  { id: 'healthcare', label: 'Healthcare' },
+  { id: 'hospitals', label: 'Hospitals' },
+  { id: 'hotels', label: 'Hotels' },
+  { id: 'information_services', label: 'Information services' },
+  { id: 'insurer', label: 'Insurer' },
+  { id: 'life_sciences', label: 'Life sciences' },
+  { id: 'logistics', label: 'Logistics' },
+  { id: 'manufacturing', label: 'Manufacturing' },
+  { id: 'media', label: 'Media' },
+  { id: 'mining', label: 'Mining' },
+  { id: 'non_profit', label: 'Non-profit' },
+  { id: 'payers', label: 'Payers (health plans)' },
+  { id: 'pharma', label: 'Pharma' },
+  { id: 'professional_services', label: 'Professional services' },
+  { id: 'public_sector', label: 'Public sector' },
+  { id: 'pulp_paper', label: 'Pulp & paper' },
+  { id: 'rail', label: 'Rail' },
+  { id: 'real_estate', label: 'Real estate' },
+  { id: 'renewables', label: 'Renewables' },
+  { id: 'restaurants', label: 'Restaurants' },
+  { id: 'retail', label: 'Retail' },
+  { id: 'semiconductors', label: 'Semiconductors' },
+  { id: 'shipping', label: 'Shipping' },
+  { id: 'software', label: 'Software' },
+  { id: 'steel_metals', label: 'Steel & metals' },
+  { id: 'telecom', label: 'Telecom' },
+  { id: 'travel', label: 'Travel' },
+  { id: 'utilities', label: 'Utilities' },
+  { id: 'waste', label: 'Waste management' },
+  { id: 'water', label: 'Water' },
+  { id: 'other', label: 'Other' },
+] as const satisfies readonly { id: string; label: string }[];
+
+type ClientTypeId = (typeof CLIENT_TYPES)[number]['id'];
+export const ClientType = z.enum(CLIENT_TYPES.map((t) => t.id) as [ClientTypeId, ...ClientTypeId[]]);
+/** The wizard label of each client type (`Airline`, `EPC / engineering & construction`). */
+export const CLIENT_TYPE_LABEL: Readonly<Record<ClientTypeId, string>> = Object.fromEntries(
+  CLIENT_TYPES.map((t) => [t.id, t.label]),
+) as Record<ClientTypeId, string>;
 export type ClientType = z.infer<typeof ClientType>;
 
 /** Free-text industry label (auto-detected, editable), e.g. `Passenger airline`, `Retail banking`. */
@@ -405,8 +460,49 @@ export const TraceRef = z.object({
   value: z.number().nullable(),
   /** Distance from the explained cell along the upstream chain (1 = direct input). */
   depth: z.number().int().positive(),
+  /** UAT-7: the cell's node or variable id (`base.line_outlay`); absent from servers that predate it. */
+  id: z.string().min(1).optional(),
+  /** UAT-7: the cell's member key (`''` for a scalar). */
+  member: MemberKey.optional(),
+  /** UAT-7: the member's name alone (`Base salaries - …`), for a row shown under its group; absent for a scalar. */
+  memberLabel: z.string().optional(),
+  /** UAT-7: key of the `ExplainResponse.upstreamGroups` entry this cell is listed under. */
+  group: z.string().min(1).optional(),
 });
 export type TraceRef = z.infer<typeof TraceRef>;
+
+/**
+ * UAT-7: the upstream cells of one node or variable, as one group of the trace drawer: its label and id, how many of
+ * its cells feed the explained cell, how many are listed, and their total when the unit adds up (money, heads,
+ * counts; null for shares and rates). Tier 2 computes the total over every such cell, listed or not.
+ */
+export const TraceGroup = z.object({
+  key: z.string().min(1),
+  /** Node or variable id, verbatim (`base.line_outlay`). */
+  id: z.string().min(1),
+  label: z.string(),
+  unit: z.string(),
+  count: z.number().int().nonnegative(),
+  listed: z.number().int().nonnegative(),
+  total: z.number().nullable(),
+});
+export type TraceGroup = z.infer<typeof TraceGroup>;
+
+/**
+ * UAT-7: one piece of the formula with its numbers: text (an operator such as ` × `, or `since …: `), or an operand
+ * with its words, raw value and unit (`cell` when the operand is one cell). Tier 1 formats the value.
+ */
+export const CalcPart = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('text'), text: z.string() }),
+  z.object({
+    kind: z.literal('value'),
+    label: z.string(),
+    value: z.number().nullable(),
+    unit: z.string(),
+    cell: CellKey.nullable(),
+  }),
+]);
+export type CalcPart = z.infer<typeof CalcPart>;
 
 export const Driver = z.object({
   cell: CellKey,
@@ -432,6 +528,13 @@ export const ExplainResponse = z.object({
   override: z.object({ value: z.number(), reason: z.string() }).nullable(),
   upstream: z.array(TraceRef),
   drivers: z.array(Driver),
+  /**
+   * UAT-7: the formula with the evaluation's numbers, top-level operands in reading order (`value = a × b × c`).
+   * Absent for an input, a pinned cell, and from servers that predate it.
+   */
+  calc: z.array(CalcPart).optional(),
+  /** UAT-7: the groups `upstream` rows name in `group`, farthest first; absent from servers that predate it. */
+  upstreamGroups: z.array(TraceGroup).optional(),
 });
 export type ExplainResponse = z.infer<typeof ExplainResponse>;
 

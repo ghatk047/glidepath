@@ -274,8 +274,8 @@ export default function Wizard({
                 />
               ) : null}
               {step === 'review' ? <StepReview store={store} /> : null}
-              {step === 'review' ? <ReviewEstimate /> : null}
             </div>
+            {step === 'review' ? <ReviewEstimate /> : null}
             {error ? (
               <p className="gp-alert-x" role="alert">
                 {error}

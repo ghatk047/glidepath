@@ -82,6 +82,17 @@ export interface LeversFamiliesView {
     readonly label: string;
     readonly value: number;
     readonly levers: readonly MemberId[];
+    /** UAT-9: the broad category (`groups[].key`) and the family's short tag (`SI`, `avoidance`; none for a whole group). */
+    readonly group: string;
+    readonly tag?: string;
+  }[];
+  /** UAT-9: broad categories (Labour, Technology, …) with one total each, in order of their first lever. */
+  readonly groups: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly value: number;
+    readonly levers: readonly MemberId[];
+    readonly families: readonly string[];
   }[];
 }
 

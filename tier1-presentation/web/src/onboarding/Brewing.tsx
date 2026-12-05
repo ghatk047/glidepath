@@ -10,6 +10,7 @@ import { ComputeFlow } from '@glidepath/ui/compute';
 import { GlassPanel } from '@glidepath/ui/glass';
 import { BundleImport } from '../bundle';
 import { dataKeys, useApiClient, useServerState, useTenants } from '../data';
+import { brewClock } from './clock';
 import { BREWING } from './copy';
 import { PublicFrame } from './Frame';
 import { openingScenario } from './resolve';
@@ -194,6 +195,7 @@ export default function Brewing({ tenant, pollMs = BREW_POLL_MS, now = Date.now 
     : null;
   const owner = row?.role === 'owner';
   const eta = etaLabel(status?.estimatedReadyAt ?? null, clock);
+  const timer = brewClock(status?.startedAt, status?.estimatedReadyAt, clock);
   const canImport = owner && (lifecycle === 'brewing' || lifecycle === 'failed');
 
   if (load.kind === 'missing') {
@@ -223,6 +225,21 @@ export default function Brewing({ tenant, pollMs = BREW_POLL_MS, now = Date.now 
           ) : null}
         </div>
         <h1>{title}</h1>
+        {lifecycle === 'brewing' ? (
+          <div className="gp-brew-timer" data-timer={timer.state} role="timer" aria-label={BREWING.timerLabel}>
+            <span className="gp-brew-timer-main" data-timer-main="">
+              {timer.state === 'over' ? `+${timer.main}` : (timer.main ?? timer.elapsed ?? '0:00')}
+            </span>
+            <span className="gp-brew-timer-k">
+              {timer.state === 'left' ? BREWING.timerLeft : timer.state === 'over' ? BREWING.timerOver : BREWING.elapsed}
+            </span>
+            {timer.state !== 'none' && timer.elapsed !== null ? (
+              <span className="gp-brew-timer-sub" data-elapsed="">
+                {`${BREWING.elapsed} ${timer.elapsed}`}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <div className="gp-brew-meta">
           <span
             className="gp-chip-x"
@@ -235,11 +252,6 @@ export default function Brewing({ tenant, pollMs = BREW_POLL_MS, now = Date.now 
                 ? BREWING.failed
                 : BREWING.label}
           </span>
-          {lifecycle === 'brewing' ? (
-            <span className="gp-chip-x" data-elapsed="">
-              {`${BREWING.elapsed} ${elapsedLabel(status?.startedAt ?? null, clock)}`}
-            </span>
-          ) : null}
           {lifecycle === 'brewing' && eta ? (
             <span className="gp-chip-x" data-eta="">
               {eta}

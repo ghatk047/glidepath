@@ -1,9 +1,10 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { ClientType, type OnboardingAnswers } from '@glidepath/api-contract';
+import { CLIENT_TYPES, type OnboardingAnswers } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
 import {
   CLIENT_TYPE_LABEL,
   COPY,
+  MULTINATIONAL,
   REGION_OPTIONS,
   SOURCING_OPTIONS,
   STEP_IDS,
@@ -16,19 +17,6 @@ import { useWizardState, type AnswerKey, type WizardState, type WizardStore } fr
  * The six questions of the wizard (ONB-06), one per screen. Each step reads and writes the draft store;
  * nothing here computes a business value: numbers are what the user typed or what detect suggested.
  */
-
-/** Line icons for the client-type tiles (24-unit strokes; neutral glyphs, no brand marks). */
-const CLIENT_ICON: Readonly<Record<ClientType, string>> = {
-  airline: 'M3 14l18-6-6 12-3-5-5-1z',
-  bank: 'M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18',
-  insurer: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',
-  retail: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',
-  manufacturing: 'M3 20V10l5 3V10l5 3V6h3l1 14zM3 20h18',
-  healthcare: 'M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z',
-  telecom: 'M12 20V10M8 6a6 6 0 0 1 8 0M5 3.5a10 10 0 0 1 14 0M12 10a1.5 1.5 0 1 0 0-.1z',
-  public_sector: 'M4 20h16M6 20V10M10 20V10M14 20V10M18 20V10M3 10h18L12 4z',
-  other: 'M5 12h.01M12 12h.01M19 12h.01',
-};
 
 /** Whether the step's own required answer is there (Next is enabled). */
 export function stepComplete(
@@ -73,25 +61,24 @@ export function StepClient({
   onPicked(): void;
 }) {
   const current = useWizardState(store, (s) => s.clientType);
+  // The contract's client types (tier 2 data), in its display order; compact tiles, one pane, no scrolling.
   return (
-    <div className="gp-onb-tiles" role="group" aria-labelledby={labelledBy}>
-      {ClientType.options.map((t, i) => (
+    <div className="gp-onb-tiles" role="group" aria-labelledby={labelledBy} data-client-types={CLIENT_TYPES.length}>
+      {CLIENT_TYPES.map(({ id: t, label }, i) => (
         <button
           key={t}
           type="button"
           className="gp-onb-tile"
           aria-pressed={current === t}
           data-client-type={t}
+          title={label}
           data-autofocus={current === t || (current === null && i === 0) ? '' : undefined}
           onClick={() => {
             store.getState().setClientType(t);
             onPicked();
           }}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d={CLIENT_ICON[t]} />
-          </svg>
-          {CLIENT_TYPE_LABEL[t]}
+          {label}
         </button>
       ))}
     </div>
@@ -378,7 +365,13 @@ export function StepSize({
                 aria-pressed={on}
                 data-region={r}
                 onClick={() => {
-                  const next = on ? regions.filter((x) => x !== r) : [...regions, r];
+                  // Multinational stands for every region: it replaces the individual ones, and picking a region
+                  // replaces it.
+                  const next = on
+                    ? regions.filter((x) => x !== r)
+                    : r === MULTINATIONAL
+                      ? [r]
+                      : [...regions.filter((x) => x !== MULTINATIONAL), r];
                   set('regions', next.length ? next : undefined);
                 }}
               >
@@ -479,7 +472,7 @@ export function answerLines(
     {
       key: 'annualItSpend',
       step: 'size',
-      label: 'IT spend',
+      label: COPY.itSpendShort,
       value: a.annualItSpend === undefined ? null : fmt.money(a.annualItSpend),
     },
     {

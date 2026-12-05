@@ -20,6 +20,12 @@ export const leversCss = [
   `.gp-lv-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: ${rem(12)}; align-items: center; padding: ${rem(6)} ${rem(8)}; border-radius: var(--radius-card); border: ${rem(1)} solid transparent; }`,
   `.gp-lv-row:hover { background: var(--glass); }`,
   `.gp-lv-row[aria-current="true"] { background: var(--glass-2); border-color: var(--glass-line); }`,
+  // UAT-9: the sub-family tag sits under the name, at the end of the bar, so the name keeps its width
+  `.gp-lv-main:has(> .gp-lv-namerow) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: ${rem(8)}; row-gap: ${rem(3)}; align-items: center; }`,
+  `.gp-lv-namerow { display: contents; }`,
+  `.gp-lv-namerow > .gp-lv-name { grid-column: 1 / -1; }`,
+  `.gp-lv-main > .gp-lv-bar { grid-column: 1; grid-row: 2; }`,
+  `.gp-lv-tag { grid-column: 2; grid-row: 2; padding: 0 ${rem(5)}; border-radius: var(--radius-pill); border: ${rem(1)} solid var(--glass-line); color: var(--ink-3); font: 500 ${rem(10)}/1.25 var(--font-mono), ui-monospace, monospace; letter-spacing: .02em; white-space: nowrap; }`,
   `.gp-lv-name { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink); font: inherit; padding: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
   `.gp-lv-name:focus-visible { ${focus} }`,
   `.gp-lv-main { min-width: 0; display: flex; flex-direction: column; gap: ${rem(4)}; }`,

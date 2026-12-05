@@ -1,6 +1,8 @@
 export {
+  TRACE_GROUP_OPEN_MAX,
   TraceDrawer,
   type TraceDrawerProps,
+  type TraceGroupItem,
   type TraceContent,
   type TraceItem,
 } from './TraceDrawer';

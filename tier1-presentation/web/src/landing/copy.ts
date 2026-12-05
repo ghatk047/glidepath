@@ -6,7 +6,7 @@ export const LANDING = {
   eyebrow: 'IT cost · what-if',
   title: 'Glidepath',
   pitch: 'Find the path to your IT cost target, for any enterprise.',
-  start: 'Start',
+  start: 'Click here to create your own company',
   signIn: 'Sign in',
   open: 'Open Glidepath',
   /** Signed in with exactly one ready company: the hero's primary button. */
@@ -15,6 +15,11 @@ export const LANDING = {
   /** Signed in: the viewer's companies under the hero (the company switcher). */
   companies: 'Your companies',
   brewing: 'Brewing',
+  /** A brewing company's card (UAT-5): what is happening and the live timer, from tier 2's status. */
+  beingBuilt: 'Being built',
+  brewLeft: (clock: string) => `${clock} left`,
+  brewOver: (clock: string) => `+${clock} over the estimate`,
+  brewElapsed: (clock: string) => `${clock} so far`,
   create: 'Create your own',
   createLine: 'Set up another company',
   /** Platform administrators: the access rules page. */

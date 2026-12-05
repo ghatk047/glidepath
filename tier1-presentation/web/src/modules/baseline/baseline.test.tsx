@@ -372,6 +372,7 @@ describe('AC4: line table', () => {
       'Conf.',
       'Capex',
       'CY26 $M',
+      '', // UAT-8: the delete column (named "Delete" for assistive tech)
     ]);
     const sorted = [...first.lines].sort((a, b) => b.value - a.value);
     const rows = within(table.querySelector('tbody')!).getAllByRole('row');
@@ -390,16 +391,104 @@ describe('AC4: line table', () => {
         attr(l0, 'confidence'),
         fmt.pct(cell('line.capex_share', l0.key), { digits: 0 }),
         showAmount(cell('line.amount', l0.key)),
+        '',
       ]);
     });
   });
 
   it('"Edit in Excel" goes to the Excel module', async () => {
     const t = await mount(`?group=pool&key=${first.key}`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit in Excel' }));
+    await t.until(() => expect(screen.getByRole('table')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Edit in Excel' }));
     await t.until(() =>
       expect(t.router.state.location.pathname).toBe(`/${tenant}/${PRESET_C}/excel`),
     );
+  });
+});
+
+describe('UAT-8: line items renamed and deleted in place, through applyChangeset', () => {
+  const firstRow = () => {
+    const sorted = [...first.lines].sort((a, b) => b.value - a.value);
+    return lineOf(sorted[0]!.key);
+  };
+
+  it('a name is edited in place: Enter commits a merged structural change of the name only', async () => {
+    const t = await mount(`?group=pool&key=${first.key}`);
+    await t.until(() => expect(screen.getByRole('table')).toBeTruthy());
+    const l0 = firstRow();
+    fireEvent.click(screen.getByRole('button', { name: l0.label }));
+    const field = screen.getByRole('textbox', { name: `Rename ${l0.label}` });
+    fireEvent.change(field, { target: { value: '  Renamed line  ' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(t.posts).toHaveLength(1), { timeout: 3000 });
+    expect(t.posts[0]!.changes).toEqual([
+      { target: 'structural', key: 'line', member: l0.key, value: { name: 'Renamed line' }, merge: true },
+    ]);
+  });
+
+  it('Escape cancels a rename, and an unchanged name sends nothing', async () => {
+    const t = await mount(`?group=pool&key=${first.key}`);
+    await t.until(() => expect(screen.getByRole('table')).toBeTruthy());
+    const l0 = firstRow();
+    fireEvent.click(screen.getByRole('button', { name: l0.label }));
+    fireEvent.keyDown(screen.getByRole('textbox', { name: `Rename ${l0.label}` }), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: l0.label }));
+    fireEvent.keyDown(screen.getByRole('textbox', { name: `Rename ${l0.label}` }), { key: 'Enter' });
+    await new Promise((r) => setTimeout(r, 600));
+    expect(t.posts).toHaveLength(0);
+  });
+
+  it('delete asks first, then removes the line softly (active false); Undo reverts that changeset', async () => {
+    const reverts: string[] = [];
+    const t = await mount(`?group=pool&key=${first.key}`);
+    server.use(
+      http.post(`${BASE}${apiRoutes.changesetRevert.path}`, ({ params }) => {
+        reverts.push(String(params['id']));
+        return HttpResponse.json({
+          ...fx.changesetApply.response,
+          scenarioId: PRESET_C,
+          version: 2,
+          forkedFrom: undefined,
+          reverts: String(params['id']),
+        });
+      }),
+    );
+    await t.until(() => expect(screen.getByRole('table')).toBeTruthy());
+    const l0 = firstRow();
+    fireEvent.click(screen.getByRole('button', { name: `Delete ${l0.label}` }));
+    expect(t.posts).toHaveLength(0); // only asked
+    const ask = screen.getByRole('group', { name: `Delete ${l0.label}?` });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(t.posts).toHaveLength(1), { timeout: 3000 });
+    expect(t.posts[0]!.changes).toEqual([
+      { target: 'structural', key: 'line', member: l0.key, value: { active: false }, merge: true },
+    ]);
+    const note = await screen.findByText(`Deleted ${l0.label}.`);
+    fireEvent.click(within(note.closest('[data-line-deleted]') as HTMLElement).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(reverts).toEqual([fx.changesetApply.response.changesetId]), { timeout: 3000 });
+  });
+
+  it('"Keep" cancels a delete', async () => {
+    const t = await mount(`?group=pool&key=${first.key}`);
+    await t.until(() => expect(screen.getByRole('table')).toBeTruthy());
+    const l0 = firstRow();
+    fireEvent.click(screen.getByRole('button', { name: `Delete ${l0.label}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+    expect(screen.queryByRole('group', { name: `Delete ${l0.label}?` })).toBeNull();
+    await new Promise((r) => setTimeout(r, 600));
+    expect(t.posts).toHaveLength(0);
+  });
+
+  it('full screen: Edit in Excel, rename and delete are there too', async () => {
+    const t = await mount(`?group=pool&key=${first.key}`);
+    await t.until(() => expect(screen.getByRole('table')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Expand Line items`) }));
+    const dialog = await screen.findByRole('dialog', { name: /Line items/ });
+    const l0 = firstRow();
+    expect(within(dialog).getByRole('button', { name: l0.label })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: `Delete ${l0.label}` })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Edit in Excel' }));
+    await t.until(() => expect(t.router.state.location.pathname).toBe(`/${tenant}/${PRESET_C}/excel`));
   });
 });
 

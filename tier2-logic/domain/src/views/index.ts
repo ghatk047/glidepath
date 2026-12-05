@@ -14,6 +14,7 @@ export {
   LEVER_DIM,
   LEVER_FAMILY_ATTRIBUTE,
   MONTHS_IN_YEAR,
+  leverGroupOf,
   leversFamilies,
   leversMonthly,
   leversScale,
