@@ -34,6 +34,7 @@ import { SolverError } from '../errors';
 import type { SolverModel } from '../model';
 import type { RankOptions } from '../ranked';
 import type { ProblemSolver } from '../run';
+import type { SolverTrace } from '../trace';
 import type {
   BindingConstraint,
   Change,
@@ -128,6 +129,10 @@ export interface MixHost {
   partial(outcome: MixOutcome): void;
   rerun(changes: readonly Change[]): Evaluation;
   rank(changes: readonly Change[], output: CellKey, options?: RankOptions): RankedMove[];
+  /** QNT-01: true when the run streams a trace. */
+  readonly tracing?: boolean;
+  /** QNT-01: one iteration of the trace (see `SolverRun.trace`). */
+  trace?(build: () => SolverTrace, final?: boolean): void;
 }
 
 /** `min_risk_exposure`: Σ_l lev.iy[l] · (1 − lev.conf[l]), expected non-delivery. */
@@ -681,21 +686,65 @@ export interface MixSolution {
   readonly result: MixOutcome;
 }
 
+/**
+ * QNT-01 trace of a mix search: `objective` the cost at the current point, `bestSoFar` the lowest cost at a
+ * feasible point so far (the current cost while none is feasible), one constraint per row as its shortfall
+ * `−slack` held to ≤ 0, `samples` the engine evaluations so far. Reads only the search's current point.
+ */
+class MixTrace {
+  private best: number | undefined;
+
+  constructor(
+    private readonly host: MixHost,
+    private readonly setup: MixSetup,
+    private readonly s: Search,
+  ) {}
+
+  /** Reports the search's current point (call after each step). */
+  step(phase: string, final = false): void {
+    if (this.host.tracing !== true || this.host.trace === undefined) return;
+    const read = this.s.readCur;
+    const objective = this.setup.cost(read, this.s.x);
+    const feasible = violation(this.setup.constraints, read) <= FEASIBILITY_TOL;
+    if (feasible && (this.best === undefined || objective < this.best)) this.best = objective;
+    const best = this.best ?? objective;
+    const steps = this.s.steps;
+    const evaluations = this.s.evaluations;
+    this.host.trace(
+      () => ({
+        iter: steps,
+        objective,
+        bestSoFar: best,
+        constraints: this.setup.constraints.map((c) => ({ name: c.id, value: -c.slack(read), limit: 0 })),
+        samples: evaluations,
+        note: `${phase} step ${steps}${feasible ? '' : ', infeasible'}`,
+      }),
+      final,
+    );
+  }
+}
+
 /** Runs the mix search of `params` (03 §3 `min_risk_mix`) on `host`. */
 export async function solveMix(host: MixHost, params: MinRiskMixParams): Promise<MixSolution> {
   const setup = mixSetup(host, params);
   const s = new Search(host, setup.movers);
   const rounds: Round[] = [];
+  const trace = new MixTrace(host, setup, s);
   const v0 = violation(setup.constraints, s.readCur);
   const feasible = await greedy(s, setup.cost, setup.constraints, rounds, (v) => {
     host.progress(v0 > 0 ? Math.min(1, Math.max(0, 1 - v / v0)) : 1, `step ${s.steps}`);
     host.partial(mixOutcome(host, setup, s, v <= FEASIBILITY_TOL ? 'feasible' : 'infeasible'));
+    trace.step('greedy');
   });
   const end = s.snapshot();
   if (feasible && setup.seed !== undefined) {
-    await refine(s, setup.cost, setup.constraints, setup.seed, () => host.partial(mixOutcome(host, setup, s, 'feasible')));
+    await refine(s, setup.cost, setup.constraints, setup.seed, () => {
+      host.partial(mixOutcome(host, setup, s, 'feasible'));
+      trace.step('refine');
+    });
   }
   const result = finishMix(host, setup, s, feasible ? 'feasible' : 'infeasible');
+  trace.step(feasible ? 'done' : 'done, no feasible plan', true);
   const binding = feasible ? await bindingConstraints(host, setup, s, rounds, end) : [];
   host.progress(1);
   return { s, setup, feasible, result: { ...result, binding } };

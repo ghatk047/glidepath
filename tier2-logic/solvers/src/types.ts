@@ -14,9 +14,10 @@ import type { ProblemId as SpecProblemId } from '@glidepath/spec/generated';
 
 /**
  * Problems the product adds beyond `solvers.json` (read-only), as in the contract's `extensionProblems`:
- * `wave_plan`, the SRC epic's wave planner (SRC-14).
+ * `wave_plan`, the SRC epic's wave planner (SRC-14), then the QNT epic's `cvar_frontier` (QNT-02). The
+ * contract's `sobol` joins with QNT-03.
  */
-export const EXTENSION_PROBLEMS = ['wave_plan'] as const;
+export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier'] as const;
 
 /** `solvers.json` problem ids, then {@link EXTENSION_PROBLEMS}. */
 export type ProblemId = SpecProblemId | (typeof EXTENSION_PROBLEMS)[number];
@@ -219,6 +220,29 @@ export interface WavePlanParams {
   readonly levers?: readonly string[];
 }
 
+/** `cvar_frontier` inner solver: Rockafellar–Uryasev LP (cutting planes) or projected subgradient. */
+export type CvarFrontierMethod = 'lp' | 'projected_gradient';
+
+/**
+ * `cvar_frontier` (QNT-02; contract `CvarFrontierParams`): for each of `points` CVaR budgets, maximise
+ * E[`output`] over lever intensities subject to CVaR at `alpha` of the shortfall ≤ budget, on a seeded
+ * Monte Carlo scenario set. Absent fields take `CVAR_FRONTIER_DEFAULTS`.
+ */
+export interface CvarFrontierParams {
+  /** Number of risk budgets (frontier points), ≥ 2. */
+  readonly points?: number;
+  /** Monte Carlo scenarios in the set. */
+  readonly scenarios?: number;
+  readonly seed?: number;
+  /** Tail level in (0, 1), e.g. 0.95. */
+  readonly alpha?: number;
+  /** `lever` members the frontier may move; absent = every lever with lever-intensity inputs. */
+  readonly levers?: readonly string[];
+  /** Cell maximised; absent = `res.net`. */
+  readonly output?: CellKey;
+  readonly method?: CvarFrontierMethod;
+}
+
 /** Parameters of each problem id. */
 export interface SolverParamsMap {
   readonly goal_seek: GoalSeekParams;
@@ -231,6 +255,7 @@ export interface SolverParamsMap {
   readonly sensitivity: SensitivityParams;
   readonly stress_presets: StressPresetsParams;
   readonly wave_plan: WavePlanParams;
+  readonly cvar_frontier: CvarFrontierParams;
 }
 
 /** One problem and its parameters (`solver_run.spec`). */
@@ -335,6 +360,38 @@ export interface SolverDetailMap {
     readonly netBefore: number;
     readonly netAfter: number;
   };
+  readonly cvar_frontier: {
+    readonly alpha: number;
+    /** Scenarios the risk measures are taken over (the set's size less any lane the engine failed). */
+    readonly scenarios: number;
+    readonly seed: number;
+    /** By budget, ascending. */
+    readonly points: readonly CvarFrontierPoint[];
+    /** The start point's own position (every intensity 1). */
+    readonly current: CvarRisk | null;
+  };
+}
+
+/** Risk measures of one lever mix over the scenario set ($M; VaR and CVaR of the shortfall, larger = riskier). */
+export interface CvarRisk {
+  /** Mean of the output over the scenarios. */
+  readonly expectedNet: number;
+  /** α-quantile of the shortfall. */
+  readonly var95: number;
+  /** Rockafellar–Uryasev CVaR at α of the shortfall. */
+  readonly cvar95: number;
+}
+
+/** One point of the CVaR frontier. */
+export interface CvarFrontierPoint extends CvarRisk {
+  /** The CVaR budget this point was solved for. */
+  readonly budget: number;
+  /** `lever` member → intensity (1 = the start point's values). */
+  readonly mix: Readonly<Record<string, number>>;
+  /** False when another point has higher E[output] for no more CVaR. */
+  readonly efficient: boolean;
+  /** The lever-intensity inputs at this mix, as moves from the start point (the server saves them as a scenario when asked). */
+  readonly changes: readonly Change[];
 }
 
 /** 03 §3 `SolverResult`, typed by problem. */

@@ -12,6 +12,10 @@ export type {
   BreakevenParams,
   CellKey,
   Change,
+  CvarFrontierMethod,
+  CvarFrontierParams,
+  CvarFrontierPoint,
+  CvarRisk,
   DecisionSetId,
   GoalSeekParams,
   MinRiskMixParams,
@@ -54,6 +58,9 @@ export { runSolver, SolverRun } from './run';
 export type { ProblemSolver, ProblemTable, RunOptions } from './run';
 export { PROGRESS_INTERVAL_MS, ProgressThrottle, systemClock } from './progress';
 export type { Clock, ProgressFn } from './progress';
+// QNT-01: the solver trace protocol (iteration log).
+export { TRACE_EVERY, TRACE_LIMIT, TraceThrottle, cleanTrace } from './trace';
+export type { SolverTrace, TraceConstraint, TraceFn } from './trace';
 export { rankMoves } from './ranked';
 export type { RankOptions } from './ranked';
 export { SolverCancelled, SolverError } from './errors';
@@ -112,3 +119,12 @@ export type {
   ConsolidationParamRow,
   ConsolidationVendor,
 } from './sourcing/consolidation';
+// QNT-02: CVaR efficient frontier over lever intensities, and its linear core.
+export { CVAR_FRONTIER_DEFAULTS } from './quant/defaults';
+export type { CvarFrontierDefaults } from './quant/defaults';
+export { cvarFrontierProblem, efficientFlags, intensityValue, leverIntensities, savedValue } from './quant/frontier';
+export type { IntensityCell, LeverIntensity } from './quant/frontier';
+export { cutAt, cvarAt, gainAt, lossesAt, maxGainBox, maxGainLp, maxGainPg, minRiskLp, minRiskPg, tailRisk, tailWeights } from './quant/cvar';
+export type { Box, LinearScenarios, SubproblemResult, TailRisk } from './quant/cvar';
+export { solveLp } from './quant/lp';
+export type { LinearProgram, LpResult, LpRow } from './quant/lp';

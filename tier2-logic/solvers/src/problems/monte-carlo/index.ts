@@ -7,6 +7,7 @@
 import type { CellKey } from '@glidepath/engine';
 import { SolverError } from '../../errors';
 import type { ProblemSolver, SolverRun } from '../../run';
+import type { SolverTrace } from '../../trace';
 import type { MonteCarloParams, SolverDetailMap, SolverOutcome } from '../../types';
 import { MONTE_CARLO_DEFAULTS as DEFAULTS } from './defaults';
 import { drawMonteCarlo, splitCell, type MonteCarloDraws } from './draw';
@@ -122,6 +123,26 @@ function summarise(
   };
 }
 
+/**
+ * QNT-01 trace of a batch: P50 of the first output over the draws so far (`objective` and `bestSoFar`: a
+ * simulation has no incumbent, its estimate so far is the best), its P10 and P90 and the probabilities as
+ * reported quantities, `samples` the draws so far. Reads only the batch's summary.
+ */
+function traceOf(p: Plan, sofar: SolverOutcome<'monte_carlo'>, iter: number, done: number, total: number): SolverTrace {
+  const m = sofar.metrics ?? {};
+  const first = p.outputs[0];
+  const p50 = first === undefined ? Number.NaN : m[`${first}.p50`]!;
+  const quantities = first === undefined ? [] : [`${first}.p10`, `${first}.p90`];
+  return {
+    iter,
+    objective: p50,
+    bestSoFar: p50,
+    constraints: [...quantities, ...p.probabilities.map((pr) => pr.metric)].map((name) => ({ name, value: m[name]!, limit: null })),
+    samples: done,
+    note: `${done}/${total} draws`,
+  };
+}
+
 /** The `monte_carlo` problem: `monteCarlo(params, seed)` with the seed in `params.seed` (default: seeded). */
 export const monteCarlo: ProblemSolver<'monte_carlo'> = async (run, params) => {
   const seed = params.seed ?? DEFAULTS.seed;
@@ -150,7 +171,9 @@ export const monteCarlo: ProblemSolver<'monte_carlo'> = async (run, params) => {
     failed.set(res.failed, start);
     firstError ??= res.errors.values().next().value;
     run.progress(end / N, `${end}/${N}`);
-    run.partial(summarise(draws, p, lanes, failed, end));
+    const sofar = summarise(draws, p, lanes, failed, end);
+    run.partial(sofar);
+    run.trace(() => traceOf(p, sofar, Math.ceil(end / batchSize), end, N), end === N);
   }
 
   if (failed.every((f) => f === 1) && firstError !== undefined) throw firstError;

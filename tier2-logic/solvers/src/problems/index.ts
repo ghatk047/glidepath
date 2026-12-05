@@ -7,7 +7,7 @@ import type { ProblemId } from '../types';
 import { breakevenProblem, goalSeekProblem } from './goal-seek';
 import { monteCarlo } from './monte-carlo';
 
-/** Backlog item that implements each problem (docs/backlog/SOL.md, SRC.md). */
+/** Backlog item that implements each problem (docs/backlog/SOL.md, SRC.md, QNT.md). */
 export const PENDING_PROBLEMS: Readonly<Record<ProblemId, string>> = {
   goal_seek: 'SOL-02',
   breakeven: 'SOL-02',
@@ -19,6 +19,7 @@ export const PENDING_PROBLEMS: Readonly<Record<ProblemId, string>> = {
   stress_presets: 'SOL-08',
   pareto: 'SOL-09',
   wave_plan: 'SRC-14',
+  cvar_frontier: 'QNT-02',
 };
 
 export const PROBLEMS: ProblemTable = {
@@ -32,4 +33,5 @@ export const PROBLEMS: ProblemTable = {
   sensitivity: async (run, params) => (await import('./sensitivity')).sensitivity(run, params),
   stress_presets: async (run, params) => (await import('./stress')).stressPresetsProblem(run, params),
   wave_plan: async (run, params) => (await import('./wave-plan')).wavePlanProblem(run, params),
+  cvar_frontier: async (run, params) => (await import('../quant/frontier')).cvarFrontierProblem(run, params),
 };

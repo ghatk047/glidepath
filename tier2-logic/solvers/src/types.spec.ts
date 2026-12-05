@@ -46,6 +46,10 @@ const fixtures = {
     problem: 'wave_plan',
     params: { window: { from: 1, to: 9 }, quarterlyOneTimeCap: 8, maxLaunchesPerQuarter: 3, objective: 'net', levers: ['L03'] },
   },
+  cvar_frontier: {
+    problem: 'cvar_frontier',
+    params: { points: 8, scenarios: 1000, seed: 1, alpha: 0.95, levers: ['L01', 'L03'], output: 'res.net', method: 'lp' },
+  },
 } as const satisfies { [P in ProblemId]: Extract<SolverSpec, { problem: P }> };
 
 const result: SolverResult<'goal_seek'> = {
@@ -64,8 +68,8 @@ describe('SOL-01 types: SolverResult, Change and per-problem params for every so
     const spec = readRepoJson<{ problems: { id: string }[] }>('docs/spec/solvers.json');
     const ids = spec.problems.map((p) => p.id);
     expect([...ProblemIds]).toEqual(ids);
-    // solvers.json's problems, then the product's own (SRC-03: wave_plan), as in the contract's ProblemId.
-    expect([...EXTENSION_PROBLEMS]).toEqual(['wave_plan']);
+    // solvers.json's problems, then the product's own (SRC-03: wave_plan; QNT-02: cvar_frontier), as in the contract's ProblemId.
+    expect([...EXTENSION_PROBLEMS]).toEqual(['wave_plan', 'cvar_frontier']);
     expect([...PROBLEM_IDS]).toEqual([...ids, ...EXTENSION_PROBLEMS]);
     expect(Object.keys(fixtures)).toEqual([...ids, ...EXTENSION_PROBLEMS]);
     for (const [id, f] of Object.entries(fixtures)) expect(f.problem).toBe(id);
