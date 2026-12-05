@@ -29,7 +29,48 @@ export interface SolverJobInput {
   readonly model: SolverModel;
 }
 
-/** `{problem, params}` from `solver_run.spec` (extra fields such as JOB-02's `cache` are ignored). */
+/**
+ * Cell-valued parameters of each problem (`CellKey` in the contract's `SolverSpec`): single cells and lists. The
+ * stored spec keeps the wire form a client sent (`res.net[]`), which `toSolverRun` parses and the result cache hashes.
+ */
+const CELL_PARAMS: Readonly<Record<string, { readonly one?: readonly string[]; readonly many?: readonly string[] }>> = {
+  goal_seek: { one: ['var', 'output'] },
+  breakeven: { one: ['output'], many: ['inputs'] },
+  scenario_blend: { one: ['output'] },
+  monte_carlo: { many: ['outputs'] },
+  sensitivity: { many: ['outputs', 'inputs'] },
+  cvar_frontier: { one: ['output'] },
+  sobol: { one: ['output'], many: ['inputs'] },
+};
+
+const WIRE_SCALAR = /^[^[\]\s]+\[\]$/;
+
+/** The engine's key of a cell (03 section 1): a scalar the wire names `id[]` is `id`; any other key is the same in both. */
+export const engineCellKey = (cell: string): string => (WIRE_SCALAR.test(cell) ? cell.slice(0, -2) : cell);
+
+/**
+ * QNT-04: a stored problem's parameters as the solvers take them, every cell-valued parameter in the engine's form
+ * (as the server's `toEngineSpec` does for a quick run). Idempotent; everything else is passed as stored.
+ */
+export function toEngineParams(problem: string, params: { readonly [key: string]: JsonValue }): { readonly [key: string]: JsonValue } {
+  const cells = CELL_PARAMS[problem];
+  if (cells === undefined) return params;
+  const out: { [key: string]: JsonValue } = { ...params };
+  for (const k of cells.one ?? []) {
+    const v = params[k];
+    if (typeof v === 'string') out[k] = engineCellKey(v);
+  }
+  for (const k of cells.many ?? []) {
+    const v = params[k];
+    if (Array.isArray(v)) out[k] = v.map((c) => (typeof c === 'string' ? engineCellKey(c) : c));
+  }
+  return out;
+}
+
+/**
+ * `{problem, params}` from `solver_run.spec` (extra fields such as JOB-02's `cache` are ignored), with cell-valued
+ * parameters in the engine's form ({@link toEngineParams}).
+ */
 export function specOf(run: SolverRunRecord): SolverSpec {
   const raw = run.spec;
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -39,7 +80,10 @@ export function specOf(run: SolverRunRecord): SolverSpec {
   if (typeof problem !== 'string') throw new SolverJobError('bad_spec', `Solver run ${run.id} has no problem in its spec.`);
   return {
     problem,
-    params: params !== null && typeof params === 'object' && !Array.isArray(params) ? params : {},
+    params:
+      params !== null && typeof params === 'object' && !Array.isArray(params)
+        ? toEngineParams(problem, params as { readonly [key: string]: JsonValue })
+        : {},
   } as unknown as SolverSpec;
 }
 

@@ -28,6 +28,10 @@ export type {
   ScenarioBlendParams,
   SensitivityMethod,
   SensitivityParams,
+  SobolInterval,
+  SobolParams,
+  SobolRow,
+  SobolSampler,
   SolverConstraint,
   SolverDetailMap,
   SolverDiagnostics,
@@ -120,11 +124,16 @@ export type {
   ConsolidationVendor,
 } from './sourcing/consolidation';
 // QNT-02: CVaR efficient frontier over lever intensities, and its linear core.
-export { CVAR_FRONTIER_DEFAULTS } from './quant/defaults';
-export type { CvarFrontierDefaults } from './quant/defaults';
+export { CVAR_FRONTIER_DEFAULTS, SOBOL_DEFAULTS } from './quant/defaults';
+export type { CvarFrontierDefaults, SobolDefaults } from './quant/defaults';
 export { cvarFrontierProblem, efficientFlags, intensityValue, leverIntensities, savedValue } from './quant/frontier';
 export type { IntensityCell, LeverIntensity } from './quant/frontier';
 export { cutAt, cvarAt, gainAt, lossesAt, maxGainBox, maxGainLp, maxGainPg, minRiskLp, minRiskPg, tailRisk, tailWeights } from './quant/cvar';
 export type { Box, LinearScenarios, SubproblemResult, TailRisk } from './quant/cvar';
 export { solveLp } from './quant/lp';
 export type { LinearProgram, LpResult, LpRow } from './quant/lp';
+// QNT-03: Sobol indices (Saltelli design, Jansen estimators, bootstrap intervals) and its scrambled Halton sequence.
+export { bootstrapIntervals, inputLabel, jansen, sobolProblem } from './quant/sobol';
+export type { SaltelliOutputs, SobolEstimate, SobolInput } from './quant/sobol';
+export { ScrambledHalton, primes } from './quant/halton';
+export { cellQuantile } from './problems/monte-carlo/draw';

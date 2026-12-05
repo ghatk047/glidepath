@@ -6,10 +6,12 @@ import { runSolverJob } from './run';
 import type { SolverHandlerSpec } from './run';
 import {
   NO_FLAGS,
+  QUEUE_CVAR_FRONTIER,
   QUEUE_MIN_RISK_MIX,
   QUEUE_MONTE_CARLO,
   QUEUE_PARETO,
   QUEUE_SENSITIVITY,
+  QUEUE_SOBOL,
   QUEUE_VP_FEASIBLE,
   QUEUE_WAVE_PLAN,
   solverFlagsFromEnv,
@@ -42,6 +44,28 @@ const defsFor = (flags: SolverFlags): QueueDef[] => [
 export const solverQueues = (flags: SolverFlags = NO_FLAGS): string[] => defsFor(flags).map((q) => q.queue);
 
 /**
+ * QNT-04: the quant queues, `solver.cvar_frontier` and `solver.sobol`, which the server's `POST /solver-runs` sends
+ * those problems to (`solver.<problem>`). Always on (their solvers are in the build), registered by
+ * {@link registerQuantHandlers} beside the JOB-03 set.
+ */
+export const QUANT_QUEUES: readonly QueueDef[] = [
+  { queue: QUEUE_CVAR_FRONTIER, handler: { problem: 'cvar_frontier' } },
+  { queue: QUEUE_SOBOL, handler: { problem: 'sobol' } },
+];
+
+/** Queue names `registerQuantHandlers` registers. */
+export const quantQueues = (): string[] => QUANT_QUEUES.map((q) => q.queue);
+
+function register(registry: HandlerRegistry, defs: readonly QueueDef[], deps: () => SolverJobDeps): void {
+  for (const { queue, handler } of defs) {
+    registry.registerHandler<SolverJobPayload>(queue, async (ctx: JobContext<SolverJobPayload>) => {
+      const out = await runSolverJob(ctx, handler, deps());
+      return out.stored as JsonValue;
+    });
+  }
+}
+
+/**
  * Registers the solver handlers on `registry`: `solver.min_risk_mix`, `solver.vp_feasible`,
  * `solver.monte_carlo`, `solver.wave_plan` (SRC-15), and with the flags `solver.pareto` (SOL-09) and `solver.sensitivity` (SOL-10, Sobol
  * only). `deps` is resolved on the first job, so importing the module touches no spec files.
@@ -51,13 +75,15 @@ export function registerSolverHandlers(
   deps: () => SolverJobDeps,
   flags: SolverFlags = NO_FLAGS,
 ): void {
-  for (const { queue, handler } of defsFor(flags)) {
-    registry.registerHandler<SolverJobPayload>(queue, async (ctx: JobContext<SolverJobPayload>) => {
-      const out = await runSolverJob(ctx, handler, deps());
-      return out.stored as JsonValue;
-    });
-  }
+  register(registry, defsFor(flags), deps);
+}
+
+/** QNT-04: registers `solver.cvar_frontier` and `solver.sobol` on `registry` (the same handler as every solver job). */
+export function registerQuantHandlers(registry: HandlerRegistry, deps: () => SolverJobDeps): void {
+  register(registry, QUANT_QUEUES, deps);
 }
 
 let shared: SolverJobDeps | undefined;
-registerSolverHandlers(defaultRegistry, () => (shared ??= defaultSolverDeps()), solverFlagsFromEnv());
+const sharedDeps = (): SolverJobDeps => (shared ??= defaultSolverDeps());
+registerSolverHandlers(defaultRegistry, sharedDeps, solverFlagsFromEnv());
+registerQuantHandlers(defaultRegistry, sharedDeps);

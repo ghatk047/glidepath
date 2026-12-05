@@ -3,7 +3,7 @@ import { createSolverRun, getLatestCalcRun, updateSolverRun } from '@glidepath/d
 import type { SolverRunKind, SolverRunRecord, TenantTx } from '@glidepath/data-access';
 import type { Logger } from '../app/logger';
 import type { WithTenant } from '../app/tenant';
-import { cacheKeyOf, findCachedRun, withCacheKey } from './cache';
+import { cacheKeyOf, cachedResult, findCachedRun, withCacheKey } from './cache';
 import type { SpecLike } from './cache';
 
 /** Sends a job to pg-boss (the worker's `enqueueJob` bound to a started boss); returns the job id or null. */
@@ -58,7 +58,8 @@ export const solverQueue = (problem: string): string => `solver.${problem}`;
  * Starts a solver run with the result cache in front (03 section 4, JOB-02): when a finished run of the same
  * scenario has the same `(problem, params hash, inputHash)`, a new `done` run holding the same result is
  * written and nothing is enqueued. Otherwise the run is created `queued` with its key and sent to
- * `solver.<problem>` after the transaction committed (so the worker finds the row).
+ * `solver.<problem>` after the transaction committed (so the worker finds the row). The quant problems' key binds the
+ * tenant too (`cacheKeyOf`, QNT-04).
  *
  * A hit does not copy `result_scenario_id`: saving a result as a scenario is a separate step per run, so a request
  * with `save: true` skips the cache and always runs (the job saves; a cached run would save nothing). The job data
@@ -74,7 +75,7 @@ export function createSolverSubmitter(deps: SolverSubmitDeps): (request: SolverS
       if (inputHash === null) {
         return { hit: false as const, run: await createSolverRun(tx, { kind, scenario_id: scenarioId, spec: spec as never }) };
       }
-      const key = cacheKeyOf(spec, inputHash);
+      const key = cacheKeyOf(spec, inputHash, tenantId);
       const found = save ? null : await findCachedRun(tx, scenarioId, key);
       if (!found) {
         return { hit: false as const, run: await createSolverRun(tx, { kind, scenario_id: scenarioId, spec: withCacheKey(spec, key) }) };
@@ -84,7 +85,7 @@ export function createSolverSubmitter(deps: SolverSubmitDeps): (request: SolverS
         scenario_id: scenarioId,
         spec: withCacheKey(spec, key, found.id),
       });
-      const run = await updateSolverRun(tx, created.id, { status: 'done', progress: 1, result: found.result });
+      const run = await updateSolverRun(tx, created.id, { status: 'done', progress: 1, result: cachedResult(found.result) });
       return { hit: true as const, run: run ?? created };
     });
     if (staged.hit) {

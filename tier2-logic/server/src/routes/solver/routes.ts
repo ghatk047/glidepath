@@ -132,10 +132,10 @@ export function registerSolverRoutes(app: Hono<AppEnv>, deps: SolverRoutesDeps):
     });
 
   /** The spec to store: what was sent, the request's flags, and the cache key when the scenario's inputs are hashed. */
-  async function storedSpec(tx: TenantTx, scenarioId: string, spec: SolverSpec, meta: RunMeta): Promise<JsonValue> {
+  async function storedSpec(tx: TenantTx, tenantId: string, scenarioId: string, spec: SolverSpec, meta: RunMeta): Promise<JsonValue> {
     const withMeta = withRun(spec, meta);
     const hash = await inputHashOf(tx, scenarioId);
-    return hash === null ? (withMeta as unknown as JsonValue) : withCacheKey(withMeta, cacheKeyOf(withMeta, hash));
+    return hash === null ? (withMeta as unknown as JsonValue) : withCacheKey(withMeta, cacheKeyOf(withMeta, hash, tenantId));
   }
 
   /** The `save: true` of a quick run: a `solver` scenario below the start point with the result's moves, origin `solver`. */
@@ -208,7 +208,7 @@ export function registerSolverRoutes(app: Hono<AppEnv>, deps: SolverRoutesDeps):
       const run = await createSolverRun(t.tx, {
         kind: solverKind(spec.problem),
         scenario_id: req.scenarioId,
-        spec: await storedSpec(t.tx, req.scenarioId, spec, meta),
+        spec: await storedSpec(t.tx, t.tenantId, req.scenarioId, spec, meta),
       });
       let resultScenarioId: string | null = null;
       if (meta.save && (contract.status === 'optimal' || contract.status === 'feasible') && contract.changes.length > 0) {
@@ -268,7 +268,7 @@ export function registerSolverRoutes(app: Hono<AppEnv>, deps: SolverRoutesDeps):
       });
       // The defaults a start request gets (wave_plan), so `{}` finds the run filed with the tenant's caps.
       const spec = await withTenantDefaults(t.tx, asked);
-      const { run, current } = await findLatestRun(t.tx, query.scenarioId, spec, await inputHashOf(t.tx, query.scenarioId));
+      const { run, current } = await findLatestRun(t.tx, query.scenarioId, spec, await inputHashOf(t.tx, query.scenarioId), t.tenantId);
       const answer: SolverLookup = {
         run: run === null ? null : { ...toSolverRun(run), ...(current ? { scenarioVersion: scenario.version } : {}) },
         current,

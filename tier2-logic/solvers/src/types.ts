@@ -14,10 +14,10 @@ import type { ProblemId as SpecProblemId } from '@glidepath/spec/generated';
 
 /**
  * Problems the product adds beyond `solvers.json` (read-only), as in the contract's `extensionProblems`:
- * `wave_plan`, the SRC epic's wave planner (SRC-14), then the QNT epic's `cvar_frontier` (QNT-02). The
- * contract's `sobol` joins with QNT-03.
+ * `wave_plan`, the SRC epic's wave planner (SRC-14), then the QNT epic's `cvar_frontier` (QNT-02) and `sobol`
+ * (QNT-03).
  */
-export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier'] as const;
+export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol'] as const;
 
 /** `solvers.json` problem ids, then {@link EXTENSION_PROBLEMS}. */
 export type ProblemId = SpecProblemId | (typeof EXTENSION_PROBLEMS)[number];
@@ -243,6 +243,33 @@ export interface CvarFrontierParams {
   readonly method?: CvarFrontierMethod;
 }
 
+/** Where the Saltelli design's uniforms come from: a scrambled Halton sequence (default) or seeded uniforms. */
+export type SobolSampler = 'halton' | 'random';
+
+/**
+ * `sobol` (QNT-03; contract `SobolParams`): first-order and total Sobol indices of `output` for `inputs` (absent:
+ * the `top` uncertain inputs of the Monte Carlo set, ranked by their one-at-a-time swing), by Saltelli sampling
+ * with Jansen estimators and bootstrap confidence intervals. Absent fields take `SOBOL_DEFAULTS`.
+ */
+export interface SobolParams {
+  /** Cell analysed; absent = `res.net` (the wire form `res.net[]` is accepted too). */
+  readonly output?: CellKey;
+  /** Input cells; absent = the top `top` uncertain inputs. An input without a Monte Carlo distribution is uniform over its registry range. */
+  readonly inputs?: readonly CellKey[];
+  readonly top?: number;
+  /** Base sample size N (rows of A and B); the run costs N × (inputs + 2) evaluations. */
+  readonly samples?: number;
+  /** Bootstrap resamples of the confidence intervals. */
+  readonly bootstrap?: number;
+  /** Confidence level of the intervals, in (0, 1). */
+  readonly confidence?: number;
+  readonly seed?: number;
+  /** Solver setting, not in the contract: the source of the design's uniforms. */
+  readonly sampler?: SobolSampler;
+  /** Solver setting, not in the contract: lanes per engine batch (a cancel lands between batches). */
+  readonly batchSize?: number;
+}
+
 /** Parameters of each problem id. */
 export interface SolverParamsMap {
   readonly goal_seek: GoalSeekParams;
@@ -256,6 +283,7 @@ export interface SolverParamsMap {
   readonly stress_presets: StressPresetsParams;
   readonly wave_plan: WavePlanParams;
   readonly cvar_frontier: CvarFrontierParams;
+  readonly sobol: SobolParams;
 }
 
 /** One problem and its parameters (`solver_run.spec`). */
@@ -370,6 +398,35 @@ export interface SolverDetailMap {
     /** The start point's own position (every intensity 1). */
     readonly current: CvarRisk | null;
   };
+  readonly sobol: {
+    readonly output: CellKey;
+    /** Rows of the design the indices are estimated from (N less any row a lane of which the engine failed). */
+    readonly samples: number;
+    readonly bootstrap: number;
+    readonly confidence: number;
+    readonly seed: number;
+    /** Sorted by `total`, largest first (ties in input order). */
+    readonly rows: readonly SobolRow[];
+  };
+}
+
+/** A confidence interval. */
+export interface SobolInterval {
+  readonly lo: number;
+  readonly hi: number;
+}
+
+/** One input's Sobol indices. */
+export interface SobolRow {
+  readonly input: CellKey;
+  /** The input's member label(s) and registry label, one line. */
+  readonly label: string;
+  /** First-order index S_i (Jansen). */
+  readonly first: number;
+  /** Total index S_Ti (Jansen). */
+  readonly total: number;
+  readonly firstCi: SobolInterval;
+  readonly totalCi: SobolInterval;
 }
 
 /** Risk measures of one lever mix over the scenario set ($M; VaR and CVaR of the shortfall, larger = riskier). */

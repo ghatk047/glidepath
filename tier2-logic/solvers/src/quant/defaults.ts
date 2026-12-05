@@ -1,12 +1,12 @@
-/* eslint-disable no-magic-numbers -- solver defaults and numerical method settings of QNT-02, documented one by one */
+/* eslint-disable no-magic-numbers -- solver defaults and numerical method settings of QNT-02 and QNT-03, documented one by one */
 /**
- * `cvar_frontier` defaults (QNT-02). Every one is a default only: `CvarFrontierParams` overrides the first
- * group per run. The method settings tune the sequential linearisation (see `frontier.ts`) and are not
- * business numbers.
+ * `cvar_frontier` defaults (QNT-02) and `sobol` defaults (QNT-03). Every one is a default only: the problem's
+ * params override the first group per run. The method settings tune the numerics (see `frontier.ts`,
+ * `sobol.ts`) and are not business numbers.
  */
 import type { CellKey } from '@glidepath/engine';
 import { MONTE_CARLO_DEFAULTS } from '../problems/monte-carlo/defaults';
-import type { CvarFrontierMethod } from '../types';
+import type { CvarFrontierMethod, SobolSampler } from '../types';
 
 export interface CvarFrontierDefaults {
   /** Frontier points (risk budgets). */
@@ -50,4 +50,41 @@ export const CVAR_FRONTIER_DEFAULTS: CvarFrontierDefaults = {
   fdStep: 1e-3,
   convergeTol: 1e-6,
   lineSteps: 6,
+};
+
+export interface SobolDefaults {
+  /** Cell analysed. */
+  readonly output: CellKey;
+  /** Uncertain inputs analysed when the caller names none (the largest one-at-a-time swings). */
+  readonly top: number;
+  /** Base sample size N: the run costs N × (inputs + 2) engine lanes (49,152 for 10 inputs, under a second on the seed tenant). */
+  readonly samples: number;
+  /** Bootstrap resamples of the confidence intervals. */
+  readonly bootstrap: number;
+  /** Confidence level of the intervals. */
+  readonly confidence: number;
+  /** Seed of the design and the bootstrap when the caller gives none: the Monte Carlo default, so a run is reproducible. */
+  readonly seed: number;
+  readonly sampler: SobolSampler;
+  /** Engine lanes per batch (whole design rows of A, B and every A_B^i; a cancel lands between batches). */
+  readonly batchSize: number;
+  /** Quantiles of an input's distribution the screening swing is taken between (low, high). */
+  readonly screenLow: number;
+  readonly screenHigh: number;
+  /** Inputs whose running indices a trace event reports (the leading ones by total index). */
+  readonly traceInputs: number;
+}
+
+export const SOBOL_DEFAULTS: SobolDefaults = {
+  output: 'res.net',
+  top: 10,
+  samples: 4096,
+  bootstrap: 500,
+  confidence: 0.95,
+  seed: MONTE_CARLO_DEFAULTS.seed,
+  sampler: 'halton',
+  batchSize: 2000,
+  screenLow: 0.05,
+  screenHigh: 0.95,
+  traceInputs: 5,
 };

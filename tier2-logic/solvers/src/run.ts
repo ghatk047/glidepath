@@ -174,7 +174,7 @@ type MovePolicy<P extends ProblemId> = (
 /**
  * Per problem: optimisers (and the CVaR frontier) move decision-set cells only; goal seek moves the input it
  * was given; breakeven a decision cell or an input it was given; a blend or a stress preset sets inputs from
- * another scenario or a named shock (any input); Monte Carlo and sensitivity move nothing.
+ * another scenario or a named shock (any input); Monte Carlo, sensitivity and Sobol move nothing.
  */
 const MOVES: { readonly [P in ProblemId]: MovePolicy<P> } = {
   goal_seek: (cell, p) => cell === p.var,
@@ -190,6 +190,8 @@ const MOVES: { readonly [P in ProblemId]: MovePolicy<P> } = {
   wave_plan: (cell, _p, ctx) => cell.startsWith('lev.start[') && ctx.movable().has(cell),
   // QNT-02: the frontier's moves (per point, in its detail) are lever-intensity inputs; the result itself moves none.
   cvar_frontier: (cell, _p, ctx) => ctx.movable().has(cell),
+  // QNT-03: Sobol indices move nothing.
+  sobol: () => false,
 };
 
 /** Variable id of a cell key (`lev.start[L03]` → `lev.start`). */

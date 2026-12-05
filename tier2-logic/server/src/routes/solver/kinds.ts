@@ -17,7 +17,7 @@ export const KIND_OF_PROBLEM: Readonly<Record<ProblemId, SolverRunKind>> = {
   sensitivity: 'sensitivity',
   stress_presets: 'sensitivity',
   wave_plan: 'optimize',
-  // NXT-02: the quant problems (solvers land in QNT-02/QNT-03; until then the solvers package rejects them).
+  // NXT-02: the quant problems (QNT-02, QNT-03), worker jobs on `solver.cvar_frontier` and `solver.sobol` (QNT-04).
   cvar_frontier: 'optimize',
   sobol: 'sensitivity',
 };

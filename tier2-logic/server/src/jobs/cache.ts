@@ -19,9 +19,20 @@ export interface SpecLike {
   readonly params?: unknown;
 }
 
-export const cacheKeyOf = (spec: SpecLike, inputHash: string): CacheKey => ({
+/**
+ * QNT-04: problems whose params hash also binds the tenant: their results are cached by params hash including the
+ * tenant id (on top of the lookup itself, which only ever reads the tenant's own runs under RLS). The other problems
+ * keep the key the demo cache warmer files its runs under.
+ */
+export const TENANT_KEYED_PROBLEMS: readonly string[] = ['cvar_frontier', 'sobol'];
+
+/** The key of `spec` on inputs `inputHash`; `tenantId` is bound into the params hash of a {@link TENANT_KEYED_PROBLEMS} problem. */
+export const cacheKeyOf = (spec: SpecLike, inputHash: string, tenantId?: string): CacheKey => ({
   problem: spec.problem,
-  paramsHash: paramsHash(spec.params ?? null),
+  paramsHash:
+    tenantId !== undefined && TENANT_KEYED_PROBLEMS.includes(spec.problem)
+      ? paramsHash({ tenant: tenantId, params: spec.params ?? null })
+      : paramsHash(spec.params ?? null),
   inputHash,
 });
 
@@ -76,10 +87,16 @@ export interface FoundRun {
  * The newest finished run of the scenario for `(problem, params)`, read only (API-13): the newest one with the
  * present `inputHash` (`current`) when there is one, else the newest with any other hash (kept for display as
  * out of date), else none. `inputHash` null (no committed inputs hashed yet) finds only the out-of-date kind.
- * Writes nothing and enqueues nothing.
+ * `tenantId` as for {@link cacheKeyOf} (the request's tenant). Writes nothing and enqueues nothing.
  */
-export async function findLatestRun(tx: TenantTx, scenarioId: string, spec: SpecLike, inputHash: string | null): Promise<FoundRun> {
-  const wanted = cacheKeyOf(spec, inputHash ?? '');
+export async function findLatestRun(
+  tx: TenantTx,
+  scenarioId: string,
+  spec: SpecLike,
+  inputHash: string | null,
+  tenantId?: string,
+): Promise<FoundRun> {
+  const wanted = cacheKeyOf(spec, inputHash ?? '', tenantId);
   const runs = await listSolverRuns(tx, { scenarioId, status: 'done', limit: CACHE_SCAN_LIMIT });
   let older: SolverRunRecord | null = null;
   for (const r of runs) {
@@ -89,4 +106,13 @@ export async function findLatestRun(tx: TenantTx, scenarioId: string, spec: Spec
     older ??= r;
   }
   return { run: older, current: false };
+}
+
+/**
+ * A finished run's result as a cache hit stores it: without the trace snapshot of the run that computed it (QNT-04),
+ * which a new run never streamed.
+ */
+export function cachedResult(result: JsonValue): JsonValue {
+  if (result === null || typeof result !== 'object' || Array.isArray(result) || !('trace' in result)) return result;
+  return Object.fromEntries(Object.entries(result).filter(([key]) => key !== 'trace')) as JsonValue;
 }
