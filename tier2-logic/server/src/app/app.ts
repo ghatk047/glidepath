@@ -10,6 +10,7 @@ import { requestSecrets } from './logger';
 import type { Logger } from './logger';
 import { registerAiRoutes, registerMarketRoutes } from '../routes/ai';
 import type { AiRoutesDeps } from '../routes/ai';
+import { registerBenchmarkRoutes } from '../routes/benchmarks';
 import { registerBuilderRoutes } from '../routes/builder';
 import { registerExcelRoutes } from '../routes/excel';
 import type { ExcelRoutesDeps } from '../routes/excel';
@@ -162,6 +163,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   registerPlanRoutes(app, { specBundle });
   // SCN-02: scenario builder preview, save and compare.
   registerBuilderRoutes(app, { specBundle, ...(hub ? { hub } : {}) });
+  // BMK-03: the global market benchmarks merged with the tenant's overrides.
+  registerBenchmarkRoutes(app, { specBundle });
   if (deps.onboarding) {
     registerOnboardingRoutes(app, {
       ...deps.onboarding,

@@ -1,5 +1,5 @@
 import { Readable } from 'node:stream';
-import type { ChangesetTx } from '@glidepath/domain';
+import type { ApplyOptions, ChangesetTx, UserId } from '@glidepath/domain';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as dataAccess from '../../src/index';
@@ -8,7 +8,7 @@ import type { TenantTx, UserTx } from '../../src/tenant';
 import { ANA, BOB, CS, MV1, RUN, SCN, SLUG_A, SLUG_B, TENANT_A, TENANT_B, twinB } from '../../src/testing/minimal-seed';
 import { globalRows, leaves, tenantSnapshot, tenantTables } from './catalog';
 import type { TenantTable } from './catalog';
-import { CLIENT_REQUEST, DORA, GC_A, GC_B, IDS, INVITE_TOKENS, OBJECTS, openLeakDb } from './seed';
+import { BENCHMARKS, CLIENT_REQUEST, DORA, GC_A, GC_B, IDS, INVITE_TOKENS, OBJECTS, openLeakDb } from './seed';
 import type { LeakDb } from './seed';
 
 /**
@@ -169,6 +169,19 @@ const notHers = (token: string) => (tx: UserTx): Promise<unknown> =>
   });
 const FUTURE = new Date('2099-06-01T00:00:00Z');
 
+/**
+ * setBenchmarkOverride as tenant A (in its rolled-back transaction): through applyChangeset, whose input rules read
+ * the whole tenant state. The DATA-05 lines are deliberately thin (no domains), so they are switched off first in
+ * the same transaction (rolled back with it). With tenant B's id over A's connection the write is refused and the
+ * savepoint the call runs in (update included) is rolled back.
+ */
+const overrideAsA = async (tx: TenantTx): Promise<unknown> => {
+  await tx.execute(sql`update line_item set active = false`);
+  return dataAccess.setBenchmarkOverride(tx, {
+    id: BENCHMARKS[1].id, value: 70.25, actor: ANA as UserId, bundle: { variables: [], nodes: [], dimensions: [] } as unknown as ApplyOptions['bundle'],
+  });
+};
+
 // ---------------------------------------------------------------------------------- the exports
 
 /** Every repository data-access exports, with its leak case. */
@@ -224,10 +237,17 @@ const CASES: Record<string, Entry> = {
     ]),
   },
   getTenantLifecycle: tenant(read([])),
+  // ONB-03: the lifecycles of the caller's tenants, before a tenant is chosen (DORA: tenant A only)
+  listMyTenantLifecycles: { via: 'user', case: read([], [[SLUG_B]]) },
   setTenantLifecycle: tenant(write([{ status: 'brewing', steps: [{ key: 'profile', label: 'Profile' }], step: { key: 'profile', state: 'running' } }])),
   createInvite: tenant(write([{ email: 'leak-invitee@example.test', role: 'viewer', expiresAt: FUTURE }])),
   listInvites: tenant(read([])),
   acceptInvite: { via: 'user', case: write(undone((tx) => dataAccess.acceptInvite(tx, INVITE_TOKENS.A)), [notHers(INVITE_TOKENS.B)]) },
+  // BMK-02: global benchmarks merged with the tenant's bmk_override members. Benchmark ids are global (nothing of B to
+  // aim at); B's override of the same benchmark must never show, and a write with B's id over A's connection is refused.
+  listBenchmarks: tenant(read([])),
+  getBenchmark: tenant(read([BENCHMARKS[0].id])),
+  setBenchmarkOverride: tenant(write(overrideAsA)),
   // write repositories (DATA-06): the ChangesetStore port
   changesetTx: { via: 'port' },
   createChangesetStore: { via: 'port' },
@@ -240,6 +260,7 @@ const CASES: Record<string, Entry> = {
 const NOT_REPOSITORIES: Record<string, string> = {
   createDb: 'opens a pool; sets no tenant and reads nothing',
   migrate: 'migration runner (owner role, DDL)',
+  loadMarketBenchmarks: 'seed loader of the global market_benchmark table (owner role, BMK-02): no tenant rows',
   listMigrations: 'lists migration files',
   poolConfig: 'configuration',
   connectionConfig: 'configuration',

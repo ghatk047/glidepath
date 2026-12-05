@@ -6,6 +6,7 @@ import { SOURCING_DIMENSIONS, applyChangeset, ChangesetRejectedError } from '@gl
 import { start, stop, type PgLocalInstance } from '@glidepath/pg-local';
 import { seedToTenantData } from '@glidepath/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readMarketBenchmarks } from './benchmarks';
 import { cellsOf } from './drafts';
 import { findTier3Data, readSeedInputs, type SeedInputs } from './files';
 import { seedIds } from './ids';
@@ -264,6 +265,15 @@ describe('migrate entry on pg-local', () => {
         expect(resolved!.overrides, String(key)).toHaveLength(expected.overrides.size);
       }
     });
+  });
+
+  it('BMK-02: loads seed/benchmarks/market.json into the global market_benchmark, which the app role reads; --benchmarks alone changes nothing more', async () => {
+    const rows = readMarketBenchmarks(tier3Data)!;
+    expect(first.benchmarks).toEqual({ total: rows.length, inserted: rows.length, updated: 0 });
+    const read = await app.db.execute<{ n: number }>(sql`select count(*)::int as n from market_benchmark`);
+    expect(read.rows[0]!.n).toBe(rows.length);
+    const alone = await runMigrate({ databaseUrl: ownerUrl, benchmarks: true, tier3Data });
+    expect(alone).toMatchObject({ tenant: null, modelDefs: null, benchmarks: { total: rows.length, inserted: 0, updated: 0 }, changes: 0 });
   });
 
   it('is idempotent: a second run makes 0 changes', async () => {

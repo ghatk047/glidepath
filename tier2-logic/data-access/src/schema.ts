@@ -667,6 +667,29 @@ export const tenant_invite = pgTable(
   ],
 );
 
+// Manual migration manual/0009_market_benchmark.sql (ADR-023); declared in tools/gen-schema manual-overlay.ts.
+export const market_benchmark = pgTable(
+  'market_benchmark',
+  {
+    id: text('id').notNull(),
+    category: text('category').notNull(),
+    name: text('name').notNull(),
+    value: numeric('value').notNull(),
+    unit: text('unit').notNull(),
+    region: text('region').notNull(),
+    source_title: text('source_title').notNull(),
+    source_url: text('source_url').notNull(),
+    as_of: date('as_of', { mode: 'string' }).notNull(),
+    confidence: text('confidence').notNull(),
+    note: text('note'),
+    updated_at: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'market_benchmark_pkey', columns: [t.id] }),
+    index('market_benchmark_category_idx').on(t.category),
+  ],
+);
+
 /** Every table by name, in dependency order: schema.json tables, then tables of manual migrations. */
 export const tables = {
   model_version,
@@ -701,4 +724,5 @@ export const tables = {
   passkey,
   stored_object,
   tenant_invite,
+  market_benchmark,
 } as const;

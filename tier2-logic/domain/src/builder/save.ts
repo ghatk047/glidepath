@@ -18,7 +18,7 @@ import { ScenarioNotFoundError, ScenarioOperationError } from '../apply-errors';
 import { ChangesetDraftError, type JsonObject, type ScenarioId } from '../changeset';
 import type { ChangesetStore, ChangesetTx, ScenarioRow } from '../ports';
 import { scenarioName } from '../scenario';
-import { isSourcingDimension } from '../validation';
+import { isDataDimension } from '../validation';
 import {
   BUILDER_KIND,
   BUILDER_ORIGIN,
@@ -52,8 +52,8 @@ export class RecipeRejectedError extends Error {
 /** The members the rules and the engine see: without the sourcing dimensions (as the write path). */
 function modelMembers(members: TenantMembers): TenantMembers {
   const dims = Object.keys(members);
-  if (!dims.some(isSourcingDimension)) return members;
-  return Object.fromEntries(dims.filter((d) => !isSourcingDimension(d)).map((d) => [d, members[d]!]));
+  if (!dims.some(isDataDimension)) return members;
+  return Object.fromEntries(dims.filter((d) => !isDataDimension(d)).map((d) => [d, members[d]!]));
 }
 
 /**

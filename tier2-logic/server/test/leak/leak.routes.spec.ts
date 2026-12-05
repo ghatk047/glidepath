@@ -13,7 +13,7 @@ import { Markers, digest, globalRowsOf, leaves, rowsOfTenant, tenantTables } fro
 import type { Leaf, TenantTable } from './oracle';
 import { OTHERS, Probe, requestTokens } from './probe';
 import type { Other, World } from './probe';
-import { COPY_NAME, ORIGIN, SLUG, TENANT_ID, USERS, openLeakStack, presetOf } from './stack';
+import { BENCHMARK_ID, COPY_NAME, ORIGIN, SLUG, TENANT_ID, USERS, openLeakStack, presetOf } from './stack';
 import type { LeakStack, TenantName, UserName } from './stack';
 
 /**
@@ -46,6 +46,9 @@ const EDIT: Record<TenantName, { net: number; pct: number; pin: number; tmp: num
   B: { net: 104.32179, pct: 0.073109, pin: 77.123456, tmp: 0.061137, def: 101.23457, again: 103.98761 },
   C: { net: 96.873117, pct: 0.051713, pin: 81.543219, tmp: 0.044419, def: 98.765437, again: 97.13579 },
 };
+/** Each tenant's override of the benchmark BENCHMARK_ID (BMK-03), set in act(). */
+const BMK: Record<TenantName, number> = { A: 0.7319427, B: 0.6182739, C: 0.5294613 };
+
 /** Tenant A's own edits. */
 const OWN = { net: 117.25931, again: 116.41327, pct: 0.088813, def: 107.31337, preview: 111.11923 };
 
@@ -215,6 +218,8 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
     // TEN-02: an invite (manual migration 0008); the onboarding routes (ONB-03) will write these
     await createInvite(tx, { email: `${slug}-only-invitee@example.test`, role: 'viewer', expiresAt: new Date('2099-01-01T00:00:00Z') });
   });
+  // BMK-03: the tenant's own value for a global benchmark (a bmk_override member, after the import is applied)
+  okJson(await req('POST', `/benchmarks/${BENCHMARK_ID}/override`, json({ value: BMK[t] })), 200);
 
   return {
     presetC,
@@ -614,6 +619,22 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     const body = json({ source: 'manual', asOf: '2026-11-21', values: [{ var: 'corp.price_now', member: '', value: Number((price * 1.013717).toFixed(5)) }] });
     await p.own('market snapshot', 'ana', 'POST', own('/market/refresh'), body, [201]);
     await p.foreign('market snapshot', 'POST', (s) => at(s, '/market/refresh'), body);
+  },
+
+  // ----- market benchmarks (BMK-03): the global snapshot merged with the tenant's own override only
+  'GET /api/t/:tenant/benchmarks': async (p) => {
+    const r = await p.own('benchmarks', 'ana', 'GET', own('/benchmarks'));
+    const rows = (r.json as { benchmarks: { id: string; override: { value: number } | null }[] }).benchmarks;
+    expect(rows.filter((b) => b.override !== null).map((b) => [b.id, b.override!.value])).toEqual([[BENCHMARK_ID, BMK.A]]);
+    await p.own('benchmarks by a member of the copy too, filtered', 'max', 'GET', own('/benchmarks?category=compute&q=ec2'));
+    await p.foreign('benchmarks', 'GET', (s) => at(s, '/benchmarks'));
+  },
+  'POST /api/t/:tenant/benchmarks/:id/override': async (p) => {
+    const path = own(`/benchmarks/${BENCHMARK_ID}/override`);
+    const r = await p.own('benchmark override', 'ana', 'POST', path, json({ value: 0.8473921 }));
+    expect((r.json as { override: { value: number } }).override.value).toBe(0.8473921);
+    await p.own('benchmark override reset by a member of the copy too', 'max', 'POST', path, json({ value: null }));
+    await p.foreign('benchmark override', 'POST', (s) => at(s, `/benchmarks/${BENCHMARK_ID}/override`), json({ value: 0.9137 }));
   },
 
   // ----- AI reconfiguration (API-11): the tenant is named in the body, not in the path

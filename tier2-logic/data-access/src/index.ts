@@ -71,6 +71,16 @@ export type {
   TenantStepState,
   TenantSummaryRecord,
 } from './tenancy';
+// BMK-02: the global market benchmark snapshot (manual migration 0009) and tenant overrides (dimension bmk_override).
+export { BenchmarkNotFoundError, getBenchmark, listBenchmarks, loadMarketBenchmarks, setBenchmarkOverride } from './benchmarks';
+export type {
+  BenchmarkOverrideRecord,
+  MarketBenchmarkLoadReport,
+  MarketBenchmarkRecord,
+  MarketBenchmarkSeedRow,
+  SetBenchmarkOverrideInput,
+  SetBenchmarkOverrideResult,
+} from './benchmarks';
 // Write repositories (DATA-06): the domain's ChangesetStore over Postgres, and the job repositories.
 export * from './write';
 export * from './jobs';

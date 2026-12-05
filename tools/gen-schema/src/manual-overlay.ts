@@ -30,6 +30,8 @@ export const OVERLAY_TYPES = [
   'timestamptz',
   'text[]',
   'jsonb',
+  'numeric',
+  'date',
 ] as const;
 export type OverlayType = (typeof OVERLAY_TYPES)[number];
 
@@ -106,6 +108,7 @@ const M5 = 'manual/0005_scenario_sort_order.sql';
 const M6 = 'manual/0006_access_provision_user.sql';
 const M7 = 'manual/0007_scenario_is_default.sql';
 const M8 = 'manual/0008_tenant_lifecycle.sql';
+const M9 = 'manual/0009_market_benchmark.sql';
 
 /** Composite (tenant_id, column) -> target (tenant_id, id): a tenant row can only reference its own tenant's rows. */
 const sameTenant = (table: string, column: string, refTable: string): OverlayFk => ({
@@ -277,6 +280,27 @@ export const MANUAL_OVERLAY: ManualOverlay = {
         { name: 'tenant_invite_accepted_by_fkey', columns: ['accepted_by'], refTable: 'app_user', refColumns: ['id'] },
       ],
       indexes: [{ name: 'tenant_invite_tenant_id_created_at_idx', columns: ['tenant_id', 'created_at'], unique: false }],
+    },
+    {
+      name: 'market_benchmark',
+      source: M9,
+      scope: 'global',
+      columns: [
+        { name: 'id', type: 'text', notNull: true },
+        { name: 'category', type: 'text', notNull: true },
+        { name: 'name', type: 'text', notNull: true },
+        { name: 'value', type: 'numeric', notNull: true },
+        { name: 'unit', type: 'text', notNull: true },
+        { name: 'region', type: 'text', notNull: true },
+        { name: 'source_title', type: 'text', notNull: true },
+        { name: 'source_url', type: 'text', notNull: true },
+        { name: 'as_of', type: 'date', notNull: true },
+        { name: 'confidence', type: 'text', notNull: true },
+        { name: 'note', type: 'text', notNull: false },
+        { name: 'updated_at', type: 'timestamptz', notNull: true, default: 'now()' },
+      ],
+      primaryKey: ['id'],
+      indexes: [{ name: 'market_benchmark_category_idx', columns: ['category'], unique: false }],
     },
   ],
   addedKeys: [

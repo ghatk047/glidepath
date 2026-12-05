@@ -7,12 +7,13 @@
 import { createHash } from 'node:crypto';
 import { clientConfig, getTestDatabaseUrl } from '@glidepath/pg-local';
 import pg from 'pg';
+import { loadMarketBenchmarks } from '../../src/benchmarks';
 import { createDb } from '../../src/db';
 import type { Db, DbHandle } from '../../src/db';
 import { createAiReconfigJob, createExportJob, createImportJob, createSolverRun } from '../../src/jobs';
 import { migrate } from '../../src/migrate';
 import { sha256Hex } from '../../src/objects/port';
-import { app_user, audit_log, changeset, line_item_lever, market_snapshot, source, stored_object, tenant_invite, tenant_membership } from '../../src/schema';
+import { app_user, audit_log, changeset, dimension_member, line_item_lever, market_snapshot, source, stored_object, tenant_invite, tenant_membership } from '../../src/schema';
 import { withTenant } from '../../src/tenant';
 import { createAppRoleDb } from '../../src/testing/app-db';
 import { ANA, BOB, SCN, TENANT_A, TENANT_B, seedMinimal, twinB } from '../../src/testing/minimal-seed';
@@ -48,6 +49,16 @@ export const IDS = {
 export const INVITE_TOKENS = { A: 'leak-invite-token-of-tenant-a-0001', B: 'leak-invite-token-of-tenant-b-0001' } as const;
 export const INVITE_EMAILS = { A: 'dora@example.test', B: 'tenant-b-invitee@example.test' } as const;
 
+/**
+ * BMK-02: two global market benchmarks (owner-loaded, as the seed loader does) and one override of the first per tenant,
+ * a `bmk_override` member; B's value is a number tenant A never holds.
+ */
+export const BENCHMARKS = [
+  { id: 'leak-bmk-compute', category: 'compute', name: 'Leak compute benchmark', value: 0.25, unit: 'USD/hour', region: 'us-east-1', source: { title: 'Leak source', url: 'https://example.test/compute' }, asOf: '2026-12-01', confidence: 'H' },
+  { id: 'leak-bmk-labor', category: 'labor', name: 'Leak labor benchmark', value: 61.5, unit: 'USD/hour', region: 'US', source: { title: 'Leak source', url: 'https://example.test/labor' }, asOf: '2026-12-01', confidence: 'M' },
+] as const;
+export const BENCHMARK_OVERRIDES = { A: 0.375, B: 7654.321 } as const;
+
 /** stored_object rows per tenant: one live, one expired (purgeExpired). */
 export const OBJECTS = {
   A: { live: { bucket: 'exports', key: 'a/report.xlsx' }, expired: { bucket: 'ai', key: 'a/old.json' } },
@@ -67,6 +78,10 @@ async function seedTenant(owner: Db, t: 'A' | 'B'): Promise<void> {
     await tx.insert(source).values({ tenant_id: tenantId, id: ids.source, code: tag('source code'), kind: b ? 'filing' : 'user', title: tag('source'), url: null, as_of: null });
     await tx.insert(market_snapshot).values({
       tenant_id: tenantId, id: ids.market, as_of: b ? '2026-10-15' : '2026-10-14', payload: { feed: tag('feed') }, source_id: ids.source, applied_changeset_id: null,
+    });
+    await tx.insert(dimension_member).values({
+      tenant_id: tenantId, dim_key: 'bmk_override', member_key: BENCHMARKS[0].id, label: BENCHMARKS[0].name,
+      attrs: { value: BENCHMARK_OVERRIDES[t], by: user, at: b ? '2026-12-02T08:00:00.000Z' : '2026-12-01T08:00:00.000Z' }, sort: 0, active: true,
     });
     await tx.insert(changeset).values({
       tenant_id: tenantId, id: ids.changeset, origin: 'api', scenario_id: null, base_scenario_version: 0, status: 'applied',
@@ -101,6 +116,7 @@ async function seedTenant(owner: Db, t: 'A' | 'B'): Promise<void> {
 /** Rows of A and B in the tenant tables the minimal seed leaves empty for either tenant, and DORA. */
 export async function seedLeak(owner: Db): Promise<void> {
   await owner.insert(app_user).values({ id: DORA, email: 'dora@example.test', name: 'Dora' });
+  await loadMarketBenchmarks(owner, BENCHMARKS);
   await seedTenant(owner, 'A');
   await seedTenant(owner, 'B');
 }

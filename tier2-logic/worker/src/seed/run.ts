@@ -1,4 +1,5 @@
-import { createDb, migrate, type MigrateResult } from '@glidepath/data-access';
+import { createDb, migrate, type MarketBenchmarkLoadReport, type MigrateResult } from '@glidepath/data-access';
+import { seedMarketBenchmarks } from './benchmarks';
 import { findTier3Data, readSeedInputs } from './files';
 import { loadModelDefs, type ModelDefsReport } from './model-defs';
 import { seedTenant, type TenantSeedReport } from './tenant';
@@ -13,8 +14,10 @@ import { warmTenant, type WarmReport } from '../warm';
 export interface MigrateRunOptions {
   /** DATABASE_URL_MIGRATE: the owner role. */
   readonly databaseUrl: string;
-  /** Tenant seed folder to load (`aa`); none: migrations only. */
+  /** Tenant seed folder to load (`aa`); none: migrations only. The market benchmarks are loaded with it. */
   readonly seed?: string;
+  /** `--benchmarks` (BMK-02): load the global market benchmark snapshot, also without a tenant seed. */
+  readonly benchmarks?: boolean;
   /** `--ai-cache <dir>`: a rehearsal bundle (AI-06) imported as an ai_reconfig_job in review, after the seed. */
   readonly aiCache?: string;
   /** `--ai-cache-tenant`: slug of the tenant that owns the imported job; default the bundle's `homeTenant`. */
@@ -40,6 +43,8 @@ export interface MigrateRunReport {
   readonly migrations: MigrateResult;
   readonly modelDefs: ModelDefsReport | null;
   readonly tenant: TenantSeedReport | null;
+  /** The market benchmark snapshot (BMK-02), when a seed or `--benchmarks` was given and tier3-data holds one. */
+  readonly benchmarks: MarketBenchmarkLoadReport | null;
   /** The imported AI cache bundle, when `--ai-cache` was given. */
   readonly aiCache: ImportAiCacheReport | null;
   /** The recorded parity, when `--parity` was given (and a tenant seeded). */
@@ -50,17 +55,21 @@ export interface MigrateRunReport {
   readonly changes: number;
 }
 
+const benchmarkChanges = (r: MarketBenchmarkLoadReport | null): number => (r === null ? 0 : r.inserted + r.updated);
+
 /**
- * What `node dist/migrate.js --seed aa` does: data-access `migrate()`, the global model definitions,
- * then the tenant seed through applyChangeset (origin `seed`). Safe to run again.
+ * What `node dist/migrate.js --seed aa` does: data-access `migrate()`, the global market benchmarks (BMK-02), the
+ * global model definitions, then the tenant seed through applyChangeset (origin `seed`). Safe to run again.
  */
 export async function runMigrate(o: MigrateRunOptions): Promise<MigrateRunReport> {
   const log = o.log ?? (() => undefined);
   const tier3Data = o.tier3Data ?? findTier3Data();
   const migrations = await migrate(o.databaseUrl, { dir: join(tier3Data, 'migrations'), log });
   log(`migrate: migrations: ${migrations.applied.length} applied, ${migrations.skipped.length} already applied`);
+  const benchmarks = o.seed !== undefined || o.benchmarks === true ? await seedMarketBenchmarks(o.databaseUrl, tier3Data, log) : null;
+  const base = migrations.applied.length + benchmarkChanges(benchmarks);
   if (o.seed === undefined && o.aiCache === undefined && o.parity === undefined)
-    return { migrations, modelDefs: null, tenant: null, aiCache: null, changes: migrations.applied.length };
+    return { migrations, modelDefs: null, tenant: null, benchmarks, aiCache: null, changes: base };
   if (o.seed === undefined) {
     // Cache bundle without a seed: the home tenant must exist already.
     const handle = createDb(o.databaseUrl, { poolMax: 2 });
@@ -78,9 +87,10 @@ export async function runMigrate(o: MigrateRunOptions): Promise<MigrateRunReport
         migrations,
         modelDefs: null,
         tenant: null,
+        benchmarks,
         aiCache,
         ...(parity === undefined ? {} : { parity }),
-        changes: migrations.applied.length + (aiCache?.created ? 1 : 0),
+        changes: base + (aiCache?.created ? 1 : 0),
       };
     } finally {
       await handle.close();
@@ -123,10 +133,11 @@ export async function runMigrate(o: MigrateRunOptions): Promise<MigrateRunReport
       migrations,
       modelDefs,
       tenant,
+      benchmarks,
       aiCache,
       ...(parity === undefined ? {} : { parity }),
       ...(warm === undefined ? {} : { warm }),
-      changes: migrations.applied.length + modelDefs.total + tenant.total + (aiCache?.created ? 1 : 0),
+      changes: base + modelDefs.total + tenant.total + (aiCache?.created ? 1 : 0),
     };
   } finally {
     await handle.close();
