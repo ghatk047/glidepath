@@ -151,7 +151,7 @@ const brewing = [
   `.gp-brew-orb svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }`,
   `.gp-brew-orb .gp-orb-track { fill: none; stroke: var(--track); stroke-width: 1.2; }`,
   `.gp-brew-orb .gp-orb-ring { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 60 240; transform-origin: 50% 50%; animation: gp-orb-spin 2.8s linear infinite; }`,
-  `.gp-brew-orb .gp-orb-ring2 { fill: none; stroke: var(--accent-2); stroke-width: 1.2; stroke-linecap: round; stroke-dasharray: 20 160; transform-origin: 50% 50%; animation: gp-orb-spin 4.6s linear infinite reverse; opacity: .7; }`,
+  `.gp-brew-orb .gp-orb-ring2 { fill: none; stroke: var(--accent-2); stroke-width: 1.2; stroke-linecap: round; stroke-dasharray: 20 160; transform-origin: 50% 50%; animation: gp-orb-spin-back 4.6s linear infinite; opacity: .7; }`,
   `.gp-brew-orb .gp-orb-core { fill: var(--glass-3); stroke: var(--glass-line); }`,
   `.gp-brew-orb[data-state="ready"] .gp-orb-ring, .gp-brew-orb[data-state="ready"] .gp-orb-ring2 { animation: none; stroke-dasharray: none; stroke: var(--pos); }`,
   `.gp-brew-orb[data-state="failed"] .gp-orb-ring, .gp-brew-orb[data-state="failed"] .gp-orb-ring2 { animation: none; stroke: var(--warn); }`,
@@ -174,6 +174,9 @@ const brewing = [
   `.gp-brew-fail { display: flex; flex-direction: column; gap: ${rem(10)}; padding: ${rem(14)} ${rem(16)}; border-radius: var(--radius-control); border: ${rem(1)} solid color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 8%, transparent); }`,
   `.gp-brew-fail h2 { margin: 0; font: 500 var(--type-l-size)/1.2 ${ui}; color: var(--warn); }`,
   `@keyframes gp-orb-spin { to { transform: rotate(360deg); } }`,
+  // the second ring turns the other way (its own keyframes: the bare CSS word for that direction is also a tier 2
+  // export name, which tier-check flags in the bundle)
+  `@keyframes gp-orb-spin-back { to { transform: rotate(-360deg); } }`,
   `@keyframes gp-brew-pulse { from { transform: scale(1); } to { transform: scale(1.12); } }`,
 ];
 

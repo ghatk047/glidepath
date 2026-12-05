@@ -37,7 +37,9 @@ export const benchmarksCss = [
   `.gp-bm-control:focus-visible { ${focus} }`,
   `.gp-bm-search { width: ${rem(220)}; }`,
   // table
-  `.gp-bm-wrap { min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-small); }`,
+  // positioned, so the visually hidden `.gp-bm-sr` labels (position: absolute) stay inside the scroller instead of
+  // stretching the page below the fold (NXT-03: 1280×720 scrolled to 3,400 px)
+  `.gp-bm-wrap { position: relative; min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-small); }`,
   `.gp-bm-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--type-s-size); }`,
   `.gp-bm-table th, .gp-bm-table td { padding: ${rem(5)} ${rem(6)}; border-bottom: ${line}; text-align: left; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
   `.gp-bm-table thead th { position: sticky; top: 0; z-index: 1; background: color-mix(in srgb, var(--ground) 88%, transparent); font: var(--type-xs-weight) var(--type-xs-size)/1.2 ${mono}; text-transform: uppercase; letter-spacing: var(--type-xs-tracking); color: var(--ink-3); }`,

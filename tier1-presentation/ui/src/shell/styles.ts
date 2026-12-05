@@ -73,12 +73,14 @@ export const shellCss = [
   `.gp-menu button { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: ${rem(12)}; width: 100%; min-height: ${rem(36)}; padding: ${rem(6)} ${rem(10)}; border: 0; border-radius: ${v('radius.control')}; background: transparent; color: ${c('ink2')}; font: inherit; font-size: ${v('type.scale.s.size')}; text-align: left; cursor: pointer; }`,
   `.gp-menu button:hover { color: ${c('ink')}; background: ${c('glass2')}; }`,
   `.gp-menu button[aria-checked="true"] { color: ${c('ink')}; background: ${c('glass3')}; }`,
-  // ---- short desktop (a 1280x720 laptop): the rail's eleven modules fit the screen height, so
-  // the last one (Airlines) is not cut off at the bottom edge
+  // ---- short desktop (a 1280x720 laptop): the rail's fifteen modules (M6 added Builder, Quant,
+  // Benchmarks and Data) fit the screen height, so the last one (Data) is not cut off at the bottom edge
   `@media ${SHORT_DESKTOP_QUERY} {`,
-  `  .gp-rail { gap: ${rem(2)}; padding: ${rem(12)} 0; }`,
-  `  .gp-tenant-btn { margin-bottom: ${rem(10)}; }`,
-  `  .gp-rail-item { padding: ${rem(6)} 0 ${rem(4)}; }`,
+  `  .gp-rail { gap: ${rem(2)}; padding: ${rem(10)} 0; }`,
+  `  .gp-tenant-btn { margin-bottom: ${rem(8)}; }`,
+  `  .gp-rail-item { padding: ${rem(4)} 0 ${rem(3)}; gap: ${rem(2)}; line-height: 1.1; }`,
+  `  .gp-rail-icon { width: ${rem(18)}; height: ${rem(18)}; }`,
+  `  .gp-rail-sep { margin: ${rem(4)} 0; }`,
   `}`,
   // ---- phone: bottom bar scrolling inside itself; letters only; 44 touch targets
   `@media ${media.phone} {`,

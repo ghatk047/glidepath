@@ -14,6 +14,7 @@ import {
   MembersResponse,
   type SolverLookup,
   type SolverRunRequest,
+  type Tenant,
 } from '@glidepath/api-contract';
 import {
   coreRouteFixtures,
@@ -144,6 +145,8 @@ interface MountOptions {
   starts?: Partial<Record<string, SolverRunIn[]>>;
   /** `GET /solver-runs/:id` answers by id. */
   runs?: Record<string, SolverRunIn>;
+  /** The tenant's `/tenants` row (default: the fixture row on the spec tenant's slug). */
+  tenantRow?: typeof tenantRow & { clientType?: Tenant['clientType'] };
 }
 
 function serve(options: MountOptions = {}) {
@@ -209,7 +212,9 @@ function serve(options: MountOptions = {}) {
           );
     }),
     http.get(`${BASE}${apiRoutes.me.path}`, () => HttpResponse.json(fx.me.response)),
-    http.get(`${BASE}${apiRoutes.tenants.path}`, () => HttpResponse.json({ tenants: [tenantRow] })),
+    http.get(`${BASE}${apiRoutes.tenants.path}`, () =>
+      HttpResponse.json({ tenants: [options.tenantRow ?? tenantRow] }),
+    ),
     http.get(`${BASE}${apiRoutes.bundle.path}`, () => HttpResponse.json(bundle)),
     http.get(`${BASE}${apiRoutes.scenarios.path}`, () => HttpResponse.json({ scenarios: presets })),
     http.get(`${BASE}${apiRoutes.scenarioInputs.path}`, ({ params }) =>
@@ -831,6 +836,21 @@ describe('MOD-02 Cockpit tiles', () => {
     await t.until(() =>
       expect(t.router.state.location.pathname).toBe(`/${tenant}/${SCENARIO}/market`),
     );
+  });
+
+  it('NXT-03 shareholder: the jet-fuel line shows for an airline or an unknown client type, not for another kind of client', async () => {
+    const fuelText = 'off every gallon of jet fuel';
+    const other = await mount({ tenantRow: { ...tenantRow, clientType: 'other' } });
+    await loaded(other);
+    await other.until(() => expect(valueAt(panel('cockpit-shareholder'), SHAREHOLDER_NODES.eps, '')).toBe(cellAt(SHAREHOLDER_NODES.eps, '')));
+    await other.until(() => expect(panel('cockpit-shareholder').textContent).not.toContain(fuelText));
+    cleanup();
+    for (const clientType of ['airline', null] as const) {
+      const t = await mount({ tenantRow: { ...tenantRow, clientType } });
+      await loaded(t);
+      await t.until(() => expect(panel('cockpit-shareholder').textContent).toContain(fuelText));
+      cleanup();
+    }
   });
 
   it("AC3 odds: 'Run 2,000 trials' without a Monte Carlo result; then histogram, P10/P50/P90, bar and P(clear) from the solver_run (monte_carlo_C)", async () => {

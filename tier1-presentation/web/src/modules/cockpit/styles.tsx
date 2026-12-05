@@ -71,7 +71,9 @@ export const cockpitCss = [
   `.gp-cockpit-vp { display: flex; flex-direction: column; gap: ${rem(18)}; }`,
   `.gp-cockpit-vp-head { display: flex; align-items: baseline; justify-content: space-between; gap: ${rem(8)}; }`,
   `.gp-cockpit-vp-name { margin: 0; font: var(--type-m-weight) var(--type-m-size)/1.2 var(--font-ui), system-ui, sans-serif; color: var(--ink); min-width: 0; }`,
-  `.gp-cockpit-vp-name button { display: inline-flex; align-items: center; gap: ${rem(8)}; }`,
+  `.gp-cockpit-vp-name button { display: inline-flex; align-items: center; gap: ${rem(8)}; max-width: 100%; min-width: 0; }`,
+  // a tenant's own long VP name (NXT-03: BP's two-line names pushed the row past 720 px) stays on one line
+  `.gp-cockpit-vp-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
   `.gp-cockpit-vp-name button:hover { color: var(--accent); }`,
   `.gp-cockpit-swatch { display: inline-block; width: ${rem(10)}; height: ${rem(10)}; border-radius: var(--radius-small); background: var(--gp-vp-colour, var(--accent)); }`,
   `.gp-cockpit-vp-outlay { font-size: var(--type-xs-size); color: var(--ink-3); font-variant-numeric: var(--type-numerals); }`,

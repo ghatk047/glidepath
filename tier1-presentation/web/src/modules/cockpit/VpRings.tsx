@@ -52,7 +52,9 @@ function VpTile({ member, slot }: { member: Member; slot: number }) {
         <h2 className="gp-cockpit-vp-name">
           <button type="button" aria-label={COPY.openVps(name)} onClick={() => toModule('vps')}>
             <span className="gp-cockpit-swatch" style={colour} aria-hidden="true" />
-            {name}
+            <span className="gp-cockpit-vp-label" title={name}>
+              {name}
+            </span>
           </button>
         </h2>
         <VpValue node={VP_NODES.outlay} member={member.key} className="gp-cockpit-vp-outlay" />
