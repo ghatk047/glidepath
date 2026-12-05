@@ -153,7 +153,7 @@ afterAll(() => server.close());
 
 const fx = coreRouteFixtures;
 
-async function mount(search = '') {
+async function mount(search = '', families: unknown = familiesPayload) {
   const posts: ChangesetRequest[] = [];
   server.use(
     http.get(`${BASE}${apiRoutes.bundle.path}`, () => HttpResponse.json(specFixtures.bundle)),
@@ -172,7 +172,7 @@ async function mount(search = '') {
   );
   const mock = createMockSession({
     views: [
-      view('levers.families', familiesPayload),
+      view('levers.families', families),
       view('levers.scale', { max: SCALE }),
       view('levers.monthly', monthlyPayload),
     ] as never,
@@ -441,6 +441,41 @@ describe('AC5: values come from the session or API', () => {
     // Family totals are tier 2's view, not a sum of the rows.
     const tech = document.querySelector<HTMLElement>('[data-family-total="technology"]')!;
     expect(tech.dataset['value']).toBe(String(familyValue('technology')));
+  });
+});
+
+describe('UAT-9: broad lever groups from tier 2', () => {
+  // tier 2 splits labour into sub-families (tagged) under one Labour group; platforms is a one-lever group
+  const sub = (keys: string[], tag?: string) => ({ levers: keys, ...(tag ? { tag } : {}) });
+  const fams = [
+    { key: 'Labour (SI)', group: 'labour', ...sub(leverKeys.slice(0, 5), 'SI') },
+    { key: 'Labour (location)', group: 'labour', ...sub(leverKeys.slice(5, 8), 'location') },
+    { key: 'Technology', group: 'technology', ...sub(leverKeys.slice(8, 16)) },
+    { key: 'Mostly locked', group: 'locked', ...sub(leverKeys.slice(16)) },
+  ].map((f) => ({ ...f, label: f.key, value: f.levers.reduce((a, k) => a + iy(k), 0) }));
+  const grouped = {
+    total: cell('res.tot_iy'),
+    families: fams,
+    groups: [
+      { key: 'labour', label: 'Labour', families: ['Labour (SI)', 'Labour (location)'], levers: leverKeys.slice(0, 8), value: 101 },
+      { key: 'technology', label: 'Technology', families: ['Technology'], levers: leverKeys.slice(8, 16), value: 202 },
+      { key: 'locked', label: 'Core platforms (mostly locked)', families: ['Mostly locked'], levers: leverKeys.slice(16), value: 303 },
+    ],
+  };
+
+  it('one heading and one total per group (tier 2’s), none for a one-lever group; each lever shows its tag', async () => {
+    const t = await mount('', grouped);
+    await t.until(() => expect(row('L10').querySelector('[data-value]')).toBeTruthy());
+    const groups = screen.getAllByRole('group').filter((g) => g.classList.contains('gp-lv-group'));
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Labour', 'Technology', 'Core platforms (mostly locked)']);
+    expect(document.querySelector<HTMLElement>('[data-family-total="labour"]')!.dataset['value']).toBe('101');
+    expect(document.querySelector<HTMLElement>('[data-family-total="technology"]')!.textContent).toBe(fmt.money(202));
+    expect(document.querySelector('[data-family-total="locked"]')).toBeNull();
+    expect(row(leverKeys[0]!).querySelector('[data-lever-tag]')!.textContent).toBe('SI');
+    expect(row(leverKeys[6]!).querySelector('[data-lever-tag]')!.textContent).toBe('location');
+    expect(row('L10').querySelector('[data-lever-tag]')).toBeNull();
+    // no sub-family heading repeats a value: the only totals on the list are the groups'
+    expect(document.querySelectorAll('.gp-lv-list-wrap [data-family-total]')).toHaveLength(2);
   });
 });
 

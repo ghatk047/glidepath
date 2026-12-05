@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { GlassPanel } from '../../glass';
 import { prefersReducedMotion } from '../../motion/reduced';
 import { OverlayStyles } from './OverlayStyles';
@@ -26,7 +27,30 @@ export interface TraceContent {
   upstream?: readonly TraceItem[];
   /** Top drivers, in the order given. */
   drivers?: readonly TraceItem[];
+  /** The formula with its numbers (`$23.5M = run-rate $29.4M × 80% × 1.0`), formatted by web. */
+  calc?: ReactNode;
+  /**
+   * The upstream chain grouped (one group per node or variable, tier 2's order): shown instead of `upstream`, with
+   * the cell itself last. A group of more than `TRACE_GROUP_OPEN_MAX` rows starts collapsed.
+   */
+  upstreamGroups?: readonly TraceGroupItem[];
 }
+
+/** One group of the upstream chain: its name and id, how many cells it holds, their total, and the rows listed. */
+export interface TraceGroupItem {
+  id: string;
+  label: ReactNode;
+  /** "38 lines" or "12 of 38" when only some are listed. */
+  count: ReactNode;
+  /** The group's total, formatted; absent when its unit does not add up. */
+  total?: ReactNode;
+  items: readonly TraceItem[];
+  /** One cell in all: shown as one row (its label, the id under it), not as a group repeating the same number. */
+  single?: boolean;
+}
+
+/** Groups of at most this many rows start open; longer ones start collapsed (their total still shows). */
+export const TRACE_GROUP_OPEN_MAX = 6;
 
 export interface TraceDrawerProps {
   /** The node to trace. `null` closes the drawer. */
@@ -130,10 +154,12 @@ export function TraceDrawer({
   }, [active, ignoreOutside]);
 
   if (!present || shown === null) return null;
-  const { title, value, nodeId, formula, upstream, drivers } = shown;
+  const { title, value, nodeId, formula, upstream, drivers, calc, upstreamGroups } = shown;
   const current = upstream?.some((u) => u.id === nodeId) ? nodeId : upstream?.at(-1)?.id;
 
-  return (
+  // On the body, so the drawer opens above a full-screen panel (a portal itself) and outside any stacking context of
+  // the app shell (UAT-6).
+  const drawer = (
     <>
       <OverlayStyles />
       <div
@@ -169,7 +195,61 @@ export function TraceDrawer({
           <p className="gp-drawer-formula" data-slot="formula">
             {formula}
           </p>
-          {upstream && upstream.length > 0 && (
+          {calc ? (
+            <p className="gp-drawer-calc" data-slot="calc">
+              {calc}
+            </p>
+          ) : null}
+          {upstreamGroups && upstreamGroups.length > 0 ? (
+            <section data-slot="upstream" aria-labelledby={`${titleId}-up`}>
+              <h3 id={`${titleId}-up`} className="gp-drawer-h3">
+                Upstream
+              </h3>
+              <div className="gp-drawer-groups">
+                {upstreamGroups.map((g) =>
+                  g.single && g.items.length === 1 ? (
+                    <ol key={g.id} className="gp-drawer-list gp-drawer-chain" data-group={g.id}>
+                      <li className="gp-drawer-row" data-node-id={g.items[0]!.id}>
+                        <span className="gp-drawer-group-name">
+                          <span>{g.items[0]!.label}</span>
+                          <span className="gp-drawer-group-id">{g.id}</span>
+                        </span>
+                        <span>{g.items[0]!.value}</span>
+                      </li>
+                    </ol>
+                  ) : (
+                  <details key={g.id} className="gp-drawer-group" data-group={g.id} open={g.items.length <= TRACE_GROUP_OPEN_MAX}>
+                    <summary className="gp-drawer-group-h">
+                      <span className="gp-drawer-group-name">
+                        <span>{g.label}</span>
+                        <span className="gp-drawer-group-id">
+                          {g.id} · {g.count}
+                        </span>
+                      </span>
+                      {g.total !== undefined ? <span className="gp-drawer-group-total">{g.total}</span> : null}
+                    </summary>
+                    <ol className="gp-drawer-list gp-drawer-chain">
+                      {g.items.map((u) => (
+                        <li key={u.id} className="gp-drawer-row" data-node-id={u.id}>
+                          <span>{u.label}</span>
+                          <span>{u.value}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                  ),
+                )}
+                {upstream?.filter((u) => u.id === nodeId).map((u) => (
+                  <ol key={u.id} className="gp-drawer-list gp-drawer-chain">
+                    <li className="gp-drawer-row" data-node-id={u.id} aria-current="step">
+                      <span>{u.label}</span>
+                      <span>{u.value}</span>
+                    </li>
+                  </ol>
+                ))}
+              </div>
+            </section>
+          ) : upstream && upstream.length > 0 && (
             <section data-slot="upstream" aria-labelledby={`${titleId}-up`}>
               <h3 id={`${titleId}-up`} className="gp-drawer-h3">
                 Upstream
@@ -208,4 +288,5 @@ export function TraceDrawer({
       </div>
     </>
   );
+  return typeof document === 'undefined' ? drawer : createPortal(drawer, document.body);
 }

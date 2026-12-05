@@ -1,12 +1,13 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Link, Navigate } from '@tanstack/react-router';
-import type { Tenant } from '@glidepath/api-contract';
+import type { Tenant, TenantStatusResponse } from '@glidepath/api-contract';
 import { GlassPanel } from '@glidepath/ui/glass';
-import { useMe, useTenants } from '../data';
+import { useApiClient, useMe, useTenants } from '../data';
 import { FeedbackLink } from '../feedback/FeedbackLink';
 import type { SignInService } from '../onboarding/auth';
 import { PublicFrame } from '../onboarding/Frame';
 import { SignIn } from '../onboarding/SignIn';
+import { brewClock, useTicking } from '../onboarding/clock';
 import { LANDING } from './copy';
 import { GlideVisual } from './GlideVisual';
 import { landingCss } from './styles';
@@ -21,9 +22,66 @@ const arrow = (
   </svg>
 );
 
-/** A company card of the signed-in landing: monogram, name, industry, Brewing while its model data is drafted. */
+/** How often a brewing card asks tier 2 for its status (ms). A UI timing, not a business value. */
+export const CARD_STATUS_POLL_MS = 15_000;
+
+/** A brewing tenant's status (`GET /api/t/:tenant/status`), asked now and every `CARD_STATUS_POLL_MS` while it brews. */
+function useBrewStatus(slug: string, brewing: boolean): TenantStatusResponse | null {
+  const client = useApiClient();
+  const [status, setStatus] = useState<TenantStatusResponse | null>(null);
+  useEffect(() => {
+    if (!brewing) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => {
+      client
+        .tenantStatus({ params: { tenant: slug } })
+        .then((s) => {
+          if (!live) return;
+          setStatus(s);
+          if (s.status === 'brewing') timer = setTimeout(ask, CARD_STATUS_POLL_MS);
+        })
+        .catch(() => {
+          if (live) timer = setTimeout(ask, CARD_STATUS_POLL_MS);
+        });
+    };
+    ask();
+    return () => {
+      live = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [client, slug, brewing]);
+  return status;
+}
+
+/** The live timer of a brewing card: time left by tier 2's estimate, or how far past it; the elapsed time otherwise. */
+function BrewTimer({ status }: { status: TenantStatusResponse | null }) {
+  const now = useTicking(status !== null && status.status === 'brewing');
+  if (!status) return null;
+  const t = brewClock(status.startedAt, status.estimatedReadyAt, now);
+  const text =
+    t.state === 'left'
+      ? LANDING.brewLeft(t.main!)
+      : t.state === 'over'
+        ? LANDING.brewOver(t.main!)
+        : t.elapsed
+          ? LANDING.brewElapsed(t.elapsed)
+          : null;
+  return text ? (
+    <span className="gp-land-co-timer" data-brew-timer={t.state}>
+      {text}
+    </span>
+  ) : null;
+}
+
+/**
+ * A company card of the signed-in landing: monogram, name, industry. While its model data is drafted (UAT-5) the
+ * monogram turns in a "being built" ring, and a live timer counts down to tier 2's estimate (then up, running over);
+ * the card still opens the tenant, whose route shows its brewing screen.
+ */
 function CompanyCard({ tenant, i }: { tenant: Tenant; i: number }) {
   const brewing = tenant.lifecycle === 'brewing';
+  const status = useBrewStatus(tenant.slug, brewing);
   return (
     <li style={{ '--i': i } as CSSProperties}>
       <Link
@@ -34,11 +92,24 @@ function CompanyCard({ tenant, i }: { tenant: Tenant; i: number }) {
         data-lifecycle={tenant.lifecycle ?? 'ready'}
       >
         <span className="gp-land-mono" data-monogram="" aria-hidden="true">
+          {brewing ? (
+            <svg className="gp-land-build" viewBox="0 0 48 48" aria-hidden="true">
+              <circle className="gp-land-build-track" cx="24" cy="24" r="21" />
+              <circle className="gp-land-build-arc" cx="24" cy="24" r="21" pathLength="100" />
+            </svg>
+          ) : null}
           {tenant.monogram ?? tenant.slug.toUpperCase()}
         </span>
         <span className="gp-land-co-text">
           <span className="gp-land-co-name">{tenant.name}</span>
-          {tenant.industry ? <span className="gp-land-co-ind">{tenant.industry}</span> : null}
+          {brewing ? (
+            <span className="gp-land-co-ind gp-land-co-brew">
+              <span>{LANDING.beingBuilt}</span>
+              <BrewTimer status={status} />
+            </span>
+          ) : tenant.industry ? (
+            <span className="gp-land-co-ind">{tenant.industry}</span>
+          ) : null}
         </span>
         {brewing ? (
           <span className="gp-chip-x" data-tone="accent" data-brewing="">

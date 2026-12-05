@@ -33,6 +33,7 @@ import {
 } from './apply-errors';
 import {
   ChangesetDraftError,
+  LINE_ITEM_DIM,
   changeRowTarget,
   checkDraft,
   type Change,
@@ -53,7 +54,7 @@ import {
   type ValueChange,
 } from './changeset';
 import { splitMemberKey } from './member-key';
-import { memberOfRow } from './member-rows';
+import { LINE_ITEM_JOINED_ATTRIBUTES, memberOfRow } from './member-rows';
 import type {
   ChangesetStore,
   ChangesetTx,
@@ -500,7 +501,7 @@ async function applyIn<R>(
     tx,
     changeset,
     scenario: after,
-    state: plan.state,
+    state: plan.reloadLines.length > 0 ? await withJoinedLineAttributes(tx, plan.state, plan.reloadLines) : plan.state,
     overrides: plan.overrides,
   });
   return {
@@ -710,6 +711,12 @@ interface Plan {
   readonly clamped: readonly ClampedValue[];
   readonly state: ValidationState;
   readonly overrides: readonly NodeOverrideRow[];
+  /**
+   * Lines that came (back) into the members (an insert, or an undo of a soft delete): their joined attributes
+   * (`LINE_ITEM_JOINED_ATTRIBUTES`, from other tables such as the lever links) are only known once written, so the
+   * recompute takes them from the members as the store serves them after the writes.
+   */
+  readonly reloadLines: readonly MemberId[];
 }
 
 const STRUCTURAL_OPS: Readonly<Record<StructuralChange['op'], ChangeRowOp>> = {
@@ -803,6 +810,7 @@ async function planChanges<R>(
     (x): x is { change: StructuralChange; index: number } => x.change.target === 'structural',
   );
   const rowsOf = new Map<DimId, Map<MemberId, JsonObject>>();
+  const reloadLines: MemberId[] = [];
   for (const { change } of structural) {
     if (rowsOf.has(change.key) || !isWritableDim(dimensions, change.key)) continue;
     const keys = [
@@ -865,6 +873,7 @@ async function planChanges<R>(
     const at = list.findIndex((m) => m.id === c.member_key);
     const next =
       c.new_value === null ? null : memberOfRow(c.key, c.member_key, c.new_value, list[at]);
+    if (c.key === LINE_ITEM_DIM && at < 0 && next !== null) reloadLines.push(c.member_key);
     if (at >= 0 && next !== null) list[at] = next;
     else if (at >= 0) list.splice(at, 1);
     else if (next !== null) list.push(next);
@@ -1005,7 +1014,28 @@ async function planChanges<R>(
     clamped,
     state: { bundle, members: postMembers, values: resolved.values },
     overrides: resolved.overrides,
+    reloadLines,
   };
+}
+
+/**
+ * The post-change state with the joined attributes (`LINE_ITEM_JOINED_ATTRIBUTES`) of `lines` as the store serves them
+ * after the writes: a line inserted or brought back by an undo has no member before the change to keep them from.
+ */
+async function withJoinedLineAttributes(
+  tx: ChangesetTx,
+  state: ValidationState,
+  lines: readonly MemberId[],
+): Promise<ValidationState> {
+  const fresh = new Map(((await tx.loadMembers())[LINE_ITEM_DIM] ?? []).map((m) => [m.id, m]));
+  const wanted = new Set(lines);
+  const list = (state.members[LINE_ITEM_DIM] ?? []).map((m) => {
+    const served = wanted.has(m.id) ? fresh.get(m.id) : undefined;
+    if (served === undefined) return m;
+    const joined = LINE_ITEM_JOINED_ATTRIBUTES.flatMap((a) => (served[a] === undefined ? [] : [[a, served[a]] as const]));
+    return joined.length === 0 ? m : ({ ...m, ...Object.fromEntries(joined) } as Member);
+  });
+  return { ...state, members: { ...state.members, [LINE_ITEM_DIM]: list } };
 }
 
 /** The scenario's own rows: the last level of its chain. */

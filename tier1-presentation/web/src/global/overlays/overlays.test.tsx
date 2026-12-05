@@ -31,6 +31,7 @@ import { MAX_RESULTS } from '@glidepath/ui/overlays/palette';
 import { isModuleId, type ModuleId } from '../../app/modules';
 import { parseViewSearch } from '../../app/search';
 import { viewStore } from '../../app/view-store';
+import { fmt } from '@glidepath/ui/format';
 import { BoundEditable, Value, formatFor } from '../../bind';
 import { DataProvider, createDataClient, createServerState } from '../../data';
 import { createSessionClient } from '../../session';
@@ -577,6 +578,51 @@ describe('WEB-10: the edit popover shows and parses both percent scales', () => 
     );
     expect(content.value).toBe('3.0%');
     expect(content.upstream?.[0]?.value).toBe('10.0%');
+  });
+});
+
+describe('UAT-7: the trace drawer names every upstream row, groups them with tier 2’s totals and shows the numbers', () => {
+  it('formats the calc parts and the group totals; labels, order and grouping are tier 2’s', () => {
+    const content = traceContent({
+      ...explain,
+      node: 'lev.iy',
+      label: 'CY27 in-year saving',
+      unit: '$M',
+      value: 23.5,
+      calc: [
+        { kind: 'value', label: 'Run-rate annual saving', value: 29.375, unit: '$M', cell: 'lev.rr[L01]' },
+        { kind: 'text', text: ' × ' },
+        { kind: 'value', label: 'Ramp factor', value: 0.8, unit: 'x', cell: 'lev.ramp_factor[L01]' },
+        { kind: 'text', text: ' × ' },
+        { kind: 'value', label: '', value: 1, unit: '', cell: null },
+      ],
+      upstream: [
+        { cell: 'base.line_outlay[it_001]', kind: 'node', label: 'SI contractors · CY26 outlay', unit: '$M', value: 7.6, depth: 2, id: 'base.line_outlay', member: 'it_001', memberLabel: 'SI contractors', group: 'base.line_outlay' },
+        { cell: 'base.line_outlay[it_002]', kind: 'node', label: 'Managed services · CY26 outlay', unit: '$M', value: 6, depth: 2, id: 'base.line_outlay', member: 'it_002', memberLabel: 'Managed services', group: 'base.line_outlay' },
+        { cell: 'lev.rr[L01]', kind: 'node', label: 'Demand management · Run-rate', unit: '$M', value: 29.375, depth: 1, id: 'lev.rr', member: 'L01', memberLabel: 'Demand management', group: 'lev.rr' },
+      ],
+      upstreamGroups: [
+        { key: 'base.line_outlay', id: 'base.line_outlay', label: 'CY26 outlay', unit: '$M', count: 38, listed: 2, total: 101.9 },
+        { key: 'lev.rr', id: 'lev.rr', label: 'Run-rate annual saving', unit: '$M', count: 1, listed: 1, total: null },
+      ],
+      drivers: [],
+    } as never);
+    render(<>{content.calc}</>);
+    expect(document.body.textContent).toBe(
+      `${fmt.money(23.5)} = Run-rate annual saving ${fmt.money(29.375)} × Ramp factor ${formatFor(undefined, 'x')(0.8)} × 1`,
+    );
+    expect(content.upstreamGroups!.map((g) => [g.id, g.count, g.total, g.items.map((i) => i.label)])).toEqual([
+      ['base.line_outlay', '2 of 38', fmt.money(101.9), ['SI contractors', 'Managed services']],
+      ['lev.rr', '1', undefined, ['Demand management · Run-rate']],
+    ]);
+    // the cell itself still ends the chain, highlighted by the drawer
+    expect(content.upstream!.at(-1)!.id).toBe('lev.iy');
+  });
+
+  it('a server that predates the groups: the flat chain, as before, with no calc line', () => {
+    const content = traceContent(explain as never);
+    expect(content.upstreamGroups).toBeUndefined();
+    expect(content.calc).toBeUndefined();
   });
 });
 

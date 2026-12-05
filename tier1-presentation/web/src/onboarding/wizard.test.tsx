@@ -8,7 +8,7 @@ import axe from 'axe-core';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { apiRoutes, type OnboardingRequest } from '@glidepath/api-contract';
+import { CLIENT_TYPES, apiRoutes, type OnboardingRequest } from '@glidepath/api-contract';
 import { coreRouteFixtures, onboardingRouteFixtures as ofx } from '@glidepath/api-contract/testing';
 import { createAppRouter } from '../app/router';
 import { createDataClient, createServerState } from '../data';
@@ -88,7 +88,7 @@ describe('ONB-05 landing (/ and /welcome)', () => {
       expect(await screen.findByRole('heading', { level: 1, name: 'Glidepath' })).toBeTruthy();
       expect(router.state.location.pathname).toBe('/');
       expect(document.querySelector('[data-companies]')).toBeNull();
-      const start = screen.getByRole('link', { name: /start/i });
+      const start = screen.getByRole('link', { name: 'Click here to create your own company' });
       expect(start.getAttribute('href')).toBe('/start');
       expect(screen.getAllByRole('button', { name: 'Sign in' }).length).toBeGreaterThan(0);
       const tiles = screen.getByRole('list', { name: 'Features' });
@@ -129,7 +129,7 @@ describe('ONB-05 landing (/ and /welcome)', () => {
     const cards = within(companies).getAllByRole('link');
     expect(cards.map((a) => a.getAttribute('href'))).toEqual(['/start']);
     expect(cards[0]!.textContent).toMatch(/Create your own/);
-    expect(screen.getByRole('link', { name: /^Start/ }).getAttribute('href')).toBe('/start');
+    expect(screen.getByRole('link', { name: /^Click here to create your own company/ }).getAttribute('href')).toBe('/start');
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'Features' })).toBeNull();
     expect(router.state.location.pathname).toBe('/');
@@ -145,6 +145,10 @@ describe('ONB-05 landing (/ and /welcome)', () => {
         http.get(url(apiRoutes.tenants.path), () =>
           HttpResponse.json({ tenants: [{ ...zz, industry: 'Passenger transport' }, nb, { ...zz, slug: 'united-airlines', name: 'United Example', monogram: 'UE' }] }),
         ),
+        // UAT-5: a brewing card asks tier 2 for its status (its estimate is in the past by now: running over)
+        http.get(url(apiRoutes.tenantStatus.path), ({ params }) =>
+          params['tenant'] === nb.slug ? HttpResponse.json(ofx.tenantStatus.response) : HttpResponse.json({}, { status: 404 }),
+        ),
       );
       const router = mount('/');
       const companies = await screen.findByRole('region', { name: 'Your companies' });
@@ -154,10 +158,21 @@ describe('ONB-05 landing (/ and /welcome)', () => {
       expect(cards[0]!.querySelector('[data-monogram]')!.textContent).toBe('ZZ');
       expect(cards[0]!.textContent).toMatch(/Fixture Air.*Passenger transport/);
       expect(cards[1]!.querySelector('[data-brewing]')!.textContent).toBe('Brewing');
+      // UAT-5: a "being built" ring around the monogram and a live timer from tier 2's status
+      expect(cards[1]!.querySelector('.gp-land-build')).toBeTruthy();
+      expect(cards[0]!.querySelector('.gp-land-build')).toBeNull();
+      const timer = await waitFor(() => {
+        const t = cards[1]!.querySelector<HTMLElement>('[data-brew-timer]');
+        expect(t).toBeTruthy();
+        return t!;
+      });
+      expect(timer.dataset['brewTimer']).toBe('over');
+      expect(timer.textContent).toMatch(/^\+(\d+:)?\d+:\d\d over the estimate$/);
+      expect(cards[1]!.textContent).toMatch(/Being built/);
       expect(cards[0]!.querySelector('[data-brewing]')).toBeNull();
       expect(cards[2]!.querySelector('[data-monogram]')!.textContent).toBe('UE');
       // two ready companies: the primary button still starts the wizard
-      expect(screen.getByRole('link', { name: /^Start/ }).getAttribute('href')).toBe('/start');
+      expect(screen.getByRole('link', { name: /^Click here to create your own company/ }).getAttribute('href')).toBe('/start');
       // not an administrator: no access link
       expect(screen.queryByRole('link', { name: 'Access' })).toBeNull();
       expect(router.state.location.pathname).toBe('/');
@@ -172,6 +187,7 @@ describe('ONB-05 landing (/ and /welcome)', () => {
     server.use(
       http.get(url(apiRoutes.me.path), () => HttpResponse.json({ ...fx.me.response, admin: true })),
       http.get(url(apiRoutes.tenants.path), () => HttpResponse.json({ tenants: [zz, nb] })),
+      http.get(url(apiRoutes.tenantStatus.path), () => HttpResponse.json(ofx.tenantStatus.response)),
     );
     mount('/');
     const open = await screen.findByRole('link', { name: /^Open Fixture Air/ });
@@ -273,11 +289,20 @@ describe('ONB-06 wizard (/start)', () => {
       expect(
         screen.getByRole('button', { name: 'North America' }).getAttribute('aria-pressed'),
       ).toBe('true');
-      fireEvent.change(screen.getByLabelText(/^Annual IT spend/), { target: { value: 'lots' } });
+      fireEvent.change(screen.getByLabelText(/^Estimated annual IT spend/), { target: { value: 'lots' } });
       expect((screen.getByRole('button', { name: /^Next/ }) as HTMLButtonElement).disabled).toBe(
         true,
       );
-      fireEvent.change(screen.getByLabelText(/^Annual IT spend/), { target: { value: '450' } });
+      fireEvent.change(screen.getByLabelText(/^Estimated annual IT spend/), { target: { value: '450' } });
+      expect(screen.getByLabelText(/^Employees and contractors/)).toBeTruthy();
+      // UAT-3: Multinational stands for every region: it replaces the individual ones, and a region replaces it
+      fireEvent.click(screen.getByRole('button', { name: 'Multinational' }));
+      expect(screen.getByRole('button', { name: 'Multinational' }).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByRole('button', { name: 'North America' }).getAttribute('aria-pressed')).toBe('false');
+      fireEvent.click(screen.getByRole('button', { name: 'Europe' }));
+      expect(screen.getByRole('button', { name: 'Multinational' }).getAttribute('aria-pressed')).toBe('false');
+      fireEvent.click(screen.getByRole('button', { name: 'Europe' }));
+      fireEvent.click(screen.getByRole('button', { name: 'North America' }));
       fireEvent.click(screen.getByRole('button', { name: 'hybrid' }));
 
       next();
@@ -304,12 +329,15 @@ describe('ONB-06 wizard (/start)', () => {
         within(review).getByRole('button', { name: /Change Team: a@example.com, c@example.com/ }),
       ).toBeTruthy();
 
-      // NXT-06: tier 2's brew estimate, one compact line of chips (the contract fixture: 10-24 min, claude-cli)
+      // NXT-06 / UAT-4: tier 2's brew estimate, one prominent block right above Create (the contract fixture: 10-24
+      // min, claude-cli), with the note that the build needs no watching
       const estimate = (await screen.findByText('About 10–24 min')).closest('[data-estimate]') as HTMLElement;
       expect(estimate.getAttribute('data-estimate')).toBe('defaults');
       expect(estimate.textContent).toBe(
-        'EstimateAbout 10–24 min~255k–530k tokens≈ $1.55–$3.24 at API pricescovered by your Claude plan',
+        'Estimated buildAbout 10–24 min~255k–530k tokens≈ $1.55–$3.24 at API pricescovered by WaffleBot' +
+          'Building takes a while. You can leave and come back: we e-mail you when it is ready.',
       );
+      expect(estimate.nextElementSibling?.querySelector('[data-onboarding-create]')).toBeTruthy();
       expect(estimate.getAttribute('title')).toMatch(/API prices as of 2026-12-05/);
 
       // every answer is editable from the review: jump back, change, come back via the rail
@@ -439,6 +467,22 @@ describe('ONB-06 wizard (/start)', () => {
     await waitFor(() => expect(tab.state.location.pathname).toBe('/nb/brewing'));
   });
 
+  it('client types: every contract type as one compact tile on one pane, in the contract order (UAT-2)', async () => {
+    wizardHandlers();
+    mount('/start');
+    await screen.findByText('What kind of enterprise is this?');
+    const group = screen.getByRole('group', { name: 'What kind of enterprise is this?' });
+    const tiles = within(group).getAllByRole('button');
+    expect(tiles.map((t) => t.getAttribute('data-client-type'))).toEqual(CLIENT_TYPES.map((t) => t.id));
+    expect(tiles.map((t) => t.textContent)).toEqual(CLIENT_TYPES.map((t) => t.label));
+    expect(tiles.length).toBeGreaterThanOrEqual(50);
+    for (const label of ['Information services', 'Real estate', 'EPC / engineering & construction', 'Utilities', 'Energy (oil & gas)', 'Hotels', 'Cruise lines', 'Car rental', 'Casinos & gaming', 'Mining', 'Healthcare', 'Telecom', 'Manufacturing', 'Airline', 'Bank', 'Insurer', 'Retail', 'Public sector', 'Other']) {
+      expect(within(group).getByRole('button', { name: label })).toBeTruthy();
+    }
+    fireEvent.click(within(group).getByRole('button', { name: 'Cruise lines' }));
+    await waitFor(() => expect(question()).toBe('What is the company called?'));
+  });
+
   it('the estimate is informational: a fixture says no tokens; when it cannot be fetched nothing shows and Create still works', async () => {
     wizardHandlers();
     server.use(
@@ -460,7 +504,9 @@ describe('ONB-06 wizard (/start)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Review/ }));
     await waitFor(() => expect(question()).toBe('Ready to brew'));
     const line = (await screen.findByText('About a minute')).closest('[data-estimate]') as HTMLElement;
-    expect(line.textContent).toBe('EstimateAbout a minuterecorded draft, no tokens');
+    expect(line.textContent).toBe(
+      'Estimated buildAbout a minuterecorded draft, no tokensBuilding takes a while. You can leave and come back: we e-mail you when it is ready.',
+    );
 
     cleanup();
     sessionStorage.clear();

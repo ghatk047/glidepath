@@ -56,6 +56,6 @@ export type { BatchDiagnostics, BatchEvaluation } from './batch';
 
 // Explain (ENG-09): `explain(cell, at?)`, formula in words, drivers by local sensitivity (rerun);
 // `upstream`/`downstream` are read-only views over the CSR.
-export { FD_STEP, formulaInWords, localSensitivities } from './explain';
+export { CALC_LIST_TERMS, FD_STEP, cellLabelOf, formulaInWords, localSensitivities } from './explain';
 export type { LocalSensitivity } from './explain';
-export type { ExplainDriver, ExplainRef } from './types';
+export type { CalcPart, ExplainDriver, ExplainRef } from './types';

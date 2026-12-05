@@ -71,10 +71,20 @@ const cell = (id: string, member = '') => C.cells[`${id}[${member}]`] as number;
 const members = specFixtures.members.dimensions['lever']!;
 const memberLabel = (key: string) => members.find((m) => m.key === key)!.label;
 const leverKeys = members.map((m) => m.key as string);
+// Families as tier 2 sends them (UAT-9): each with its broad group and sub-family tag, and the groups with tier 2's
+// own totals (deliberately not the sum of the rows here, to prove the screen shows tier 2's number).
 const FAMILIES = [
-  { key: 'labour', label: 'Labour', levers: leverKeys.slice(0, 8) },
-  { key: 'technology', label: 'Technology', levers: leverKeys.slice(8, 14) },
-  { key: 'platforms', label: 'Platforms', levers: leverKeys.slice(14) },
+  { key: 'Labour (SI)', label: 'Labour (SI)', group: 'labour', tag: 'SI', levers: leverKeys.slice(0, 4) },
+  { key: 'Labour (location)', label: 'Labour (location)', group: 'labour', tag: 'location', levers: leverKeys.slice(4, 8) },
+  { key: 'Technology', label: 'Technology', group: 'technology', levers: leverKeys.slice(8, 14) },
+  { key: 'Mostly locked', label: 'Mostly locked', group: 'locked', levers: leverKeys.slice(14, 15) },
+  { key: 'Cross-cutting (avoidance)', label: 'Cross-cutting (avoidance)', group: 'cross_cutting', tag: 'avoidance', levers: leverKeys.slice(15) },
+];
+const GROUPS = [
+  { key: 'labour', label: 'Labour' },
+  { key: 'technology', label: 'Technology' },
+  { key: 'locked', label: 'Core platforms (mostly locked)' },
+  { key: 'cross_cutting', label: 'Cross-cutting' },
 ];
 const iy = (k: string) => cell('lev.iy', k);
 const familiesPayload = {
@@ -83,6 +93,11 @@ const familiesPayload = {
     ...f,
     value: f.levers.reduce((a, k) => a + iy(k), 0),
   })),
+  groups: GROUPS.map((g, i) => {
+    const fams = FAMILIES.filter((f) => f.group === g.key);
+    const levers = fams.flatMap((f) => f.levers);
+    return { ...g, families: fams.map((f) => f.key), levers, value: levers.reduce((a, k) => a + iy(k), 0) + i + 1 };
+  }),
 };
 const SCALE = Math.max(...leverKeys.map(iy));
 const view = (name: string, payload: unknown) => ({
@@ -316,13 +331,23 @@ describe('tape job', () => {
 });
 
 describe('step 1: levers', () => {
-  it('lists the levers by family with a lev.on toggle each; toggling commits 1/0', async () => {
+  it('lists the levers by broad group with a lev.on toggle and sub-family tag each; toggling commits 1/0', async () => {
     const t = await mount();
     await t.until(() => expect(row('L10').querySelector('[data-value]')).toBeTruthy());
     const groups = screen.getAllByRole('group').filter((g) => g.classList.contains('gp-wz-group'));
-    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(
-      FAMILIES.map((f) => f.label),
-    );
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(GROUPS.map((g) => g.label));
+    // UAT-9: one total per broad group (tier 2's), none for a one-lever group (it would repeat the lever's value)
+    for (const g of familiesPayload.groups) {
+      const total = document.querySelector<HTMLElement>(`[data-group-total="${g.key}"]`);
+      if (g.levers.length > 1) expect(total?.dataset['value']).toBe(String(g.value));
+      else expect(total).toBeNull();
+    }
+    // each lever carries its sub-family tag, as tier 2 names it; levers of an untagged family carry none
+    for (const f of FAMILIES) {
+      for (const k of f.levers) {
+        expect(row(k).querySelector('[data-lever-tag]')?.textContent ?? null).toBe(f.tag ?? null);
+      }
+    }
     for (const k of leverKeys) {
       const li = row(k);
       expect(within(li).getByRole('button', { name: memberLabel(k) })).toBeTruthy();
@@ -346,12 +371,16 @@ describe('step 1: levers', () => {
     ]);
   });
 
-  it('families panel shows each family value and the res.tot_iy total; a name click focuses and opens Tune', async () => {
+  it('families panel shows each broad group value and the res.tot_iy total; a name click focuses and opens Tune', async () => {
     const t = await mount();
     await t.until(() => expect(document.querySelector('[data-family-total]')).toBeTruthy());
-    for (const f of familiesPayload.families) {
-      const el = document.querySelector<HTMLElement>(`[data-family-total="${f.key}"]`)!;
-      expect(el.dataset['value']).toBe(String(f.value));
+    // UAT-9: the bars use the same broad groups, with tier 2's group totals
+    expect([...document.querySelectorAll<HTMLElement>('.gp-wz-fam-row')].map((r) => r.dataset['family'])).toEqual(
+      GROUPS.map((g) => g.key),
+    );
+    for (const g of familiesPayload.groups) {
+      const el = document.querySelector<HTMLElement>(`[data-family-total="${g.key}"]`)!;
+      expect(el.dataset['value']).toBe(String(g.value));
     }
     await t.until(() =>
       expect(shown(document.querySelector('.gp-wz-total')!)).toBe(String(cell('res.tot_iy'))),

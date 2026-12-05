@@ -10,6 +10,10 @@ inside `GlobalLayout` (BindProvider + CommitProvider); nothing is computed here.
   against `base.pool_outlay` (native `<meter>`), top 7 lines (tier 2's order) with editable `line.amount`.
 - Line table: members attrs (vendor, domain, addr, confidence), `line.capex_share`, editable
   `line.amount` (`LineAmount`: `line.amount` has no max/step in the registry, so the popover range is a
-  display affordance); "Edit in Excel" navigates to the Excel module.
+  display affordance); "Edit in Excel" (in the body, so also in the full-screen view) navigates to the Excel module.
+  UAT-8: a line's name is edited in place and a line can be deleted (confirm in place, then an Undo note): both are
+  structural changes with `merge: true` (`{ name }`, `{ active: false }`) committed through the commit queue, so tier 2
+  merges them onto the stored `line_item` row and `applyChangeset` validates and recomputes; undo is the queue's revert.
+  A line is the tenant's: a rename or delete applies to every scenario.
 - Mount `<Tooltip />` from `@glidepath/ui/overlays/drawer` once at the app root (treemap tips).
 - Tests: `baseline.test.tsx` (msw, the contract's mock session and generated spec fixtures, axe).

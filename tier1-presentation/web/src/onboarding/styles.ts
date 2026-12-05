@@ -92,13 +92,13 @@ const wizard = [
   `.gp-onb-foot { display: flex; align-items: center; justify-content: space-between; gap: ${rem(12)}; padding-top: ${rem(4)}; }`,
   `.gp-onb-foot-r { display: flex; align-items: center; gap: ${rem(12)}; }`,
   // client type tiles
-  `.gp-onb-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(${rem(8)}, 1.2vh, ${rem(12)}); }`,
-  `.gp-onb-tile { display: flex; align-items: center; gap: ${rem(12)}; min-height: clamp(${rem(52)}, 8vh, ${rem(72)}); padding: 0 ${rem(16)}; border-radius: var(--radius-card); border: ${line}; background: var(--glass); color: var(--ink); font: 500 var(--type-m-size)/1.1 ${ui}; text-align: left; cursor: pointer; transition: background ${ease}, transform var(--motion-value) var(--motion-spring), border-color ${ease}; }`,
-  `.gp-onb-tile:hover { background: var(--glass-2); transform: translateY(${rem(-2)}); }`,
+  // client type tiles: about fifty short labels in one dense grid, no scrolling at 1280x720 (UAT-2)
+  `.gp-panel.gp-onb-card[data-onboarding-step="client"] { width: min(100%, ${rem(1080)}); }`,
+  `.gp-onb-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(${rem(138)}, 1fr)); gap: clamp(${rem(4)}, 0.8vh, ${rem(8)}); }`,
+  `.gp-onb-tile { display: flex; align-items: center; min-width: 0; min-height: clamp(${rem(28)}, 4.4vh, ${rem(40)}); padding: ${rem(3)} ${rem(10)}; border-radius: var(--radius-small); border: ${line}; background: var(--glass); color: var(--ink); font: 500 var(--type-s-size)/1.15 ${ui}; text-align: left; cursor: pointer; transition: background ${ease}, transform var(--motion-value) var(--motion-spring), border-color ${ease}; }`,
+  `.gp-onb-tile:hover { background: var(--glass-2); transform: translateY(${rem(-1)}); }`,
   `.gp-onb-tile:focus-visible { ${focus} }`,
-  `.gp-onb-tile[aria-pressed="true"] { background: var(--glass-3); border-color: var(--accent); box-shadow: 0 0 0 ${rem(1)} var(--accent), 0 ${rem(14)} ${rem(30)} ${rem(-16)} var(--accent-glow); }`,
-  `.gp-onb-tile svg { flex: none; width: ${rem(22)}; height: ${rem(22)}; fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }`,
-  `.gp-onb-tile[aria-pressed="true"] svg { stroke: var(--accent); }`,
+  `.gp-onb-tile[aria-pressed="true"] { background: var(--glass-3); border-color: var(--accent); box-shadow: 0 0 0 ${rem(1)} var(--accent), 0 ${rem(10)} ${rem(24)} ${rem(-16)} var(--accent-glow); }`,
   // detect line
   `.gp-onb-detect { display: flex; align-items: center; gap: ${rem(10)}; min-height: ${rem(28)}; flex-wrap: wrap; }`,
   // size grid
@@ -126,8 +126,10 @@ const wizard = [
   `.gp-onb-review { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: ${rem(8)}; }`,
   `.gp-onb-review li.gp-span2 { grid-column: 1 / -1; }`,
   // the brew estimate under the review (NXT-06)
-  `.gp-onb-estimate { display: flex; flex-wrap: wrap; align-items: center; gap: ${rem(6)}; margin-top: clamp(${rem(8)}, 1.4vh, ${rem(14)}); }`,
-  `.gp-onb-estimate-k { ${eyebrow} margin-right: ${rem(4)}; }`,
+  `.gp-onb-estimate { display: grid; gap: ${rem(6)}; padding: clamp(${rem(10)}, 1.6vh, ${rem(16)}) ${rem(16)}; border-radius: var(--radius-card); border: ${line}; background: var(--glass-2); }`,
+  `.gp-onb-estimate-k { ${eyebrow} }`,
+  `.gp-onb-estimate-v { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: ${rem(6)} ${rem(18)}; font: var(--type-l-weight) var(--type-l-size)/1.2 ${ui}; color: var(--ink); font-variant-numeric: tabular-nums; }`,
+  `.gp-onb-estimate-v > span:not(.gp-chip-x) + span:not(.gp-chip-x)::before { content: '·'; margin-right: ${rem(18)}; color: var(--ink-3); }`,
   `.gp-onb-row { box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: ${rem(4)}; padding: clamp(${rem(8)}, 1.4vh, ${rem(12)}) ${rem(14)}; border-radius: var(--radius-control); border: ${line}; background: var(--glass); color: var(--ink); text-align: left; cursor: pointer; transition: background ${ease}, border-color ${ease}; }`,
   `.gp-onb-row:hover { background: var(--glass-2); border-color: var(--accent); }`,
   `.gp-onb-row:focus-visible { ${focus} }`,
@@ -162,6 +164,12 @@ const brewing = [
   `.gp-brew-orb-label { position: absolute; inset: 0; display: grid; place-items: center; font: 500 var(--type-l-size)/1 var(--font-num), ${ui}; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }`,
   `.gp-brew h1 { margin: 0; font: var(--type-xl-weight) var(--type-xl-size)/1.08 ${ui}; letter-spacing: var(--type-xl-tracking); }`,
   `.gp-brew-meta { display: flex; align-items: center; gap: ${rem(10)}; flex-wrap: wrap; }`,
+  // the brew timer (UAT-5): count-down to the estimate, count-up past it, clearly visible
+  `.gp-brew-timer { display: flex; align-items: baseline; flex-wrap: wrap; gap: ${rem(6)} ${rem(14)}; }`,
+  `.gp-brew-timer-main { font: 500 clamp(${rem(40)}, 7vh, ${rem(64)})/1 var(--font-num), ${ui}; font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--accent); }`,
+  `.gp-brew-timer[data-timer="over"] .gp-brew-timer-main { color: var(--warn); }`,
+  `.gp-brew-timer-k { font: 500 var(--type-m-size)/1.2 ${ui}; color: var(--ink-2); }`,
+  `.gp-brew-timer-sub { flex-basis: 100%; font: 400 var(--type-s-size)/1.2 ${ui}; color: var(--ink-3); font-variant-numeric: tabular-nums; }`,
   `.gp-panel.gp-brew-steps { min-width: 0; }`,
   `.gp-brew-steps ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: clamp(${rem(2)}, .8vh, ${rem(8)}); }`,
   `.gp-brew-step { display: grid; grid-template-columns: ${rem(28)} minmax(0, 1fr) auto; align-items: center; gap: ${rem(12)}; min-height: clamp(${rem(34)}, 5.4vh, ${rem(48)}); color: var(--ink-3); font: 400 var(--type-m-size)/1.2 ${ui}; transition: color ${ease}; }`,
@@ -197,7 +205,7 @@ const narrow = [
   `  .gp-onb-rail { grid-row: auto; flex-direction: row; overflow-x: auto; }`,
   `  .gp-onb-rail::before, .gp-onb-rail::after, .gp-onb-step-text { display: none; }`,
   `  .gp-panel.gp-onb-tape { grid-column: 1; }`,
-  `  .gp-onb-tiles, .gp-onb-grid, .gp-onb-review { grid-template-columns: minmax(0, 1fr); }`,
+  `  .gp-onb-grid, .gp-onb-review { grid-template-columns: minmax(0, 1fr); }`,
   `  .gp-brew { grid-template-columns: minmax(0, 1fr); }`,
   '}',
 ];

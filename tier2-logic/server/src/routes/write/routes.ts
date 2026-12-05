@@ -62,12 +62,13 @@ const bodyOf = (c: Context<AppEnv>): Promise<unknown> => c.req.json();
 async function toDraftChanges(store: ChangesetStore, changes: readonly ContractChange[]): Promise<Change[]> {
   const dims = new Map<string, Set<string>>();
   for (const ch of changes) if (ch.target === 'structural') (dims.get(ch.key) ?? dims.set(ch.key, new Set()).get(ch.key)!).add(ch.member);
-  const exists = new Set<string>();
+  /** The stored row of each structural member the request names (dim \0 member), as later changes of it will see it. */
+  const rows = new Map<string, JsonObject>();
   if (dims.size > 0) {
     await store.transaction(async (tx) => {
       for (const [dim, members] of dims) {
-        const rows = await tx.loadMemberRows(dim, [...members]);
-        for (const m of rows.keys()) exists.add(`${dim}\u0000${m}`);
+        const found = await tx.loadMemberRows(dim, [...members]);
+        for (const [m, row] of found) rows.set(`${dim}\u0000${m}`, row);
       }
     });
   }
@@ -83,15 +84,19 @@ async function toDraftChanges(store: ChangesetStore, changes: readonly ContractC
       };
     }
     const k = `${ch.key}\u0000${ch.member}`;
-    const op = ch.value === null ? 'delete' : exists.has(k) ? 'set' : 'insert';
-    if (op === 'delete') exists.delete(k);
-    else exists.add(k);
+    const current = rows.get(k);
+    // UAT-8: a merge names only the columns it changes; the domain sees (and history records) the whole row. A merge
+    // of a member that does not exist stays a `set`, which the domain refuses ("insert it first").
+    const merged = ch.merge === true && ch.value !== null ? { ...(current ?? {}), ...(ch.value as JsonObject) } : (ch.value as JsonObject | null);
+    const op = merged === null ? 'delete' : current !== undefined || ch.merge === true ? 'set' : 'insert';
+    if (merged === null) rows.delete(k);
+    else rows.set(k, merged);
     return {
       target: 'structural',
       key: ch.key,
       member_key: ch.member,
       op,
-      new_value: ch.value as JsonObject | null,
+      new_value: merged,
       ...(ch.note === undefined ? {} : { note: ch.note }),
     };
   });

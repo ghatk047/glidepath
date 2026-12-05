@@ -65,12 +65,17 @@ export const OverrideChange = z.object({
 /**
  * Insert or update a member of a tenant dimension (`key` = dim id such as `line`, `vendor`,
  * `domain`), with `value` its attributes; `null` deletes the member.
+ *
+ * UAT-8: with `merge: true` the value names only the columns to change, and tier 2 merges them onto the stored row
+ * (`{ name }` renames a line, `{ active: false }` removes it softly, so an undo brings it back with its lever links).
+ * The member must exist. History and the 409 body still show whole rows.
  */
 export const StructuralChange = z.object({
   target: z.literal('structural'),
   key: DimKey,
   member: MemberKey,
   value: z.record(z.string(), Json).nullable(),
+  merge: z.boolean().optional(),
   note: Note,
 });
 

@@ -149,7 +149,13 @@ describe('ONB-07 brewing screen', () => {
       'pending',
     );
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Brewing Northbank');
-    expect(document.querySelector('[data-elapsed]')?.textContent).toMatch(/^Elapsed \d+:\d\d$/);
+    expect(document.querySelector('[data-elapsed]')?.textContent).toMatch(/^Elapsed (\d+:)?\d+:\d\d$/);
+    // UAT-5: the big timer; the fixture's estimate is in the past by now, so it counts up, running over
+    const timer = document.querySelector<HTMLElement>('[data-timer]')!;
+    expect(timer.getAttribute('role')).toBe('timer');
+    expect(timer.dataset['timer']).toBe('over');
+    expect(timer.querySelector('[data-timer-main]')!.textContent).toMatch(/^\+(\d+:)?\d+:\d\d$/);
+    expect(timer.textContent).toContain('running over the estimate');
     // the fixture's estimate is in the past by now
     expect(document.querySelector('[data-eta]')?.textContent).toBe('Under a minute left');
     expect(document.querySelector('[data-mail-note]')?.textContent).toMatch(

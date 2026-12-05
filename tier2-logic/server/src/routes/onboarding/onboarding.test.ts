@@ -1,4 +1,4 @@
-import { IndustryDetectResponse } from '@glidepath/api-contract';
+import { ClientType, IndustryDetectResponse } from '@glidepath/api-contract';
 import type { TenantLifecycleRecord } from '@glidepath/data-access';
 import type { ModelClient, StepRun } from '@glidepath/ai';
 import { describe, expect, it } from 'vitest';
@@ -19,9 +19,32 @@ const table = (): KeywordTable => {
 describe('the keyword table in the seed folder', () => {
   it('parses, and names every contract client type once', () => {
     const t = KeywordTable.parse(table());
-    expect(t.industries.map((e) => e.clientType).sort()).toEqual(
-      ['airline', 'bank', 'healthcare', 'insurer', 'manufacturing', 'other', 'public_sector', 'retail', 'telecom'].sort(),
-    );
+    expect(t.industries.map((e) => e.clientType).sort()).toEqual([...ClientType.options].sort());
+  });
+
+  it('detects one typical company name per client type', () => {
+    const t = table();
+    const names: Readonly<Record<ClientType, string>> = {
+      aerospace_defence: 'Northwind Aerospace', agriculture: 'Prairie Agribusiness', airline: 'Oceanic Airlines',
+      airports: 'Capital Region Airport', asset_management: 'Harbor Asset Management', automotive: 'Rivera Motors',
+      bank: 'First Harbor Bank', capital_markets: 'Pacific Stock Exchange', car_rental: 'Sunset Car Rental',
+      casinos_gaming: 'Golden Casino Group', chemicals: 'Apex Chemicals', construction_materials: 'Granite Cement',
+      consumer_goods: 'Bright Consumer Products', cruise_lines: 'Azure Cruise Lines', education: 'Lakeside University',
+      electronics: 'Nova Electronics', oil_gas: 'Northsea Petroleum', entertainment: 'Starlight Studios',
+      engineering_construction: 'Summit Engineering & Construction', fintech: 'Swift Payments', food_beverage: 'Meadow Foods',
+      government: 'Office of the Treasurer', healthcare: 'Valley Healthcare', hospitals: 'Saint Mary Hospital',
+      hotels: 'Grand Plaza Hotels', information_services: 'Clearview Information Services', insurer: 'Shield Insurance',
+      life_sciences: 'Helix Biotech', logistics: 'Rapid Freight Logistics', manufacturing: 'Acme Manufacturing',
+      media: 'Daily Herald Publishing', mining: 'Ridge Mining', non_profit: 'Hope Foundation', payers: 'Keystone Health Plans',
+      pharma: 'Zenith Pharmaceuticals', professional_services: 'Baker Consulting', public_sector: 'Ministry of Transport',
+      pulp_paper: 'Cedar Pulp & Paper', rail: 'Northern Railways', real_estate: 'Crown Real Estate', renewables: 'Breeze Wind',
+      restaurants: 'Corner Restaurants', retail: 'Maple Supermarkets', semiconductors: 'Quantum Semiconductor',
+      shipping: 'Atlas Shipping', software: 'Bluebird Software', steel_metals: 'Ironbridge Steel', telecom: 'Skyline Telecom',
+      travel: 'Wander Travel', utilities: 'Riverbend Electric', waste: 'Clean Earth Recycling', water: 'Springfield Water',
+      other: 'Zzyzx',
+    };
+    const wrong = ClientType.options.filter((type) => matchKeywords(t, names[type]).clientType !== type);
+    expect(wrong.map((type) => `${names[type]} → ${matchKeywords(t, names[type]).clientType}`)).toEqual([]);
   });
 
   it('matches whole words and phrases only, the entry with most hits first', () => {
@@ -34,11 +57,11 @@ describe('the keyword table in the seed folder', () => {
     expect(matchKeywords(t, 'Delta Air Lines', 'bank')).toMatchObject({ clientType: 'bank', confidence: 0, matched: false });
   });
 
-  it('well-known companies named exactly: BP is energy, Delta an airline; suffixes aside; a chosen client type still wins', () => {
+  it('well-known companies named exactly: BP is oil and gas, Delta an airline; suffixes aside; a chosen client type still wins', () => {
     const t = table();
-    expect(matchKeywords(t, 'BP')).toMatchObject({ clientType: 'other', industry: expect.stringMatching(/energy/i), matched: true });
+    expect(matchKeywords(t, 'BP')).toMatchObject({ clientType: 'oil_gas', industry: expect.stringMatching(/energy/i), matched: true });
     expect(matchKeywords(t, 'bp p.l.c.').matched).toBe(false); // "p l c" is not a listed suffix word
-    expect(matchKeywords(t, 'BP plc')).toMatchObject({ clientType: 'other', matched: true });
+    expect(matchKeywords(t, 'BP plc')).toMatchObject({ clientType: 'oil_gas', matched: true });
     expect(matchKeywords(t, 'Delta')).toMatchObject({ clientType: 'airline', matched: true });
     expect(matchKeywords(t, 'United Airlines Holdings')).toMatchObject({ clientType: 'airline', matched: true });
     // only the whole name: a name that merely contains one is left to the keywords
