@@ -114,6 +114,7 @@ export async function startServer(
     inviteTtlDays: config.INVITE_TTL_DAYS,
     openSignup: config.AUTH_OPEN_SIGNUP,
     generateStaleMin: config.GENERATE_STALE_MIN,
+    createLimit: { max: config.ONBOARDING_CREATE_MAX, windowMs: config.ONBOARDING_CREATE_WINDOW_MIN * MS_PER_MIN },
   };
   // Job progress reaches the open sessions as WS `job` messages, by polling solver_run (ADR-024).
   const relay = createJobRelay({

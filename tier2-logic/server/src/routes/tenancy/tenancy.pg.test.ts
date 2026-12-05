@@ -264,7 +264,7 @@ describe('POST /api/t/:tenant/data/bundle', () => {
     expect(res.status).toBe(413);
   });
 
-  it('a brewing tenant answers 409 (the brewing guard applies)', async () => {
+  it('a brewing tenant answers 409 (the brewing guard applies) to every role but its owner, who may still export and import the bundle (TEN-04)', async () => {
     const { logger } = captureLogger();
     const brewing: MembershipResolver = async (userId, slug) => {
       const m = await env.membership(userId, slug);
@@ -274,7 +274,12 @@ describe('POST /api/t/:tenant/data/bundle', () => {
       logger, db: env.app, membership: brewing, specBundle: specBundleFromDir(),
       authenticate: (c) => (c.req.header('x-test-user') ? UserId.parse(c.req.header('x-test-user')) : null),
     });
-    expect((await exportAs(ANA, fresh.slug, guarded)).status).toBe(409);
-    expect((await importAs(ANA, fresh.slug, { bundle, dryRun: true }, guarded)).status).toBe(409);
+    // an editor: the guard applies to the bundle as to every other route
+    expect((await exportAs(EVE, 'aa', guarded)).status).toBe(409);
+    expect((await importAs(EVE, 'aa', { bundle, dryRun: true }, guarded)).status).toBe(409);
+    // the owner: TEN-04 lets the bundle through so a brewing tenant can be filled by import; other routes stay 409
+    expect((await exportAs(ANA, fresh.slug, guarded)).status).toBe(200);
+    expect((await importAs(ANA, fresh.slug, { bundle, dryRun: true }, guarded)).status).toBe(200);
+    expect((await guarded.request(`/api/t/${fresh.slug}/scenarios`, { headers: asUser(ANA).headers })).status).toBe(409);
   });
 });

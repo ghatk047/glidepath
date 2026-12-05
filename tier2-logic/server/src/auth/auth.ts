@@ -59,7 +59,7 @@ export function createAuth(deps: CreateAuthDeps): Auth {
   return {
     settings: deps.settings,
     mailer: deps.mailer,
-    routes: authRoutes(core, deps.db),
+    routes: authRoutes(core, deps.db, deps.settings.linkLimit),
     guard: core.guard,
     access,
     authenticate: async (c) => (await core.session(c))?.userId ?? null,
@@ -80,7 +80,7 @@ export function createAuth(deps: CreateAuthDeps): Auth {
  */
 export function authFromConfig(
   config: Pick<Config, 'AUTH_SECRET' | 'PUBLIC_BASE_URL' | 'AUTH_LINK_TTL_MIN' | 'SMTP_URL'> &
-    Partial<Pick<Config, 'AUTH_OPEN_SIGNUP'>> &
+    Partial<Pick<Config, 'AUTH_OPEN_SIGNUP' | 'AUTH_LINK_MAX_PER_IP' | 'AUTH_LINK_WINDOW_MIN'>> &
     Partial<AccessConfig> & { MAIL_PROVIDER?: MailProvider },
   deps: { db: Db; mailer?: Mailer | null; log?: (msg: string, fields: Record<string, unknown>) => void; now?: () => Date; accessCertsUrl?: string },
 ): Auth {

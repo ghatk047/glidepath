@@ -23,6 +23,12 @@ export interface SpecLike {
  * QNT-04: problems whose params hash also binds the tenant: their results are cached by params hash including the
  * tenant id (on top of the lookup itself, which only ever reads the tenant's own runs under RLS). The other problems
  * keep the key the demo cache warmer files its runs under.
+ *
+ * TEN-04: no cache entry is shared between tenants. The cache is the tenant's own finished `solver_run` rows: every
+ * lookup (`findCachedRun`, `findLatestRun`, the worker's warmer) goes through `listSolverRuns`, which filters on the
+ * transaction's tenant and the scenario (a tenant's own, by composite FK), with RLS on top. Two tenants with the same
+ * inputs and params (same inputHash and params hash) therefore never answer each other; the route leak test proves it
+ * on a copy of a tenant.
  */
 export const TENANT_KEYED_PROBLEMS: readonly string[] = ['cvar_frontier', 'sobol'];
 

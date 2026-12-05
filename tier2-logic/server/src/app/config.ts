@@ -35,6 +35,14 @@ export const MAX_INVITE_TTL_DAYS = 90;
 export const DEFAULT_GENERATE_STALE_MIN = 45;
 /** A sign-in link is a bearer credential in a mailbox: never valid for more than a day. */
 export const MAX_AUTH_LINK_TTL_MIN = 24 * 60;
+/**
+ * TEN-04 abuse limits, in-process (one window per server process): tenants one user may try to create per window
+ * (each starts an LLM brew), and sign-in links one client address may request per window (each sends a mail).
+ */
+export const DEFAULT_ONBOARDING_CREATE_MAX = 20;
+export const DEFAULT_ONBOARDING_CREATE_WINDOW_MIN = 24 * 60;
+export const DEFAULT_AUTH_LINK_MAX_PER_IP = 30;
+export const DEFAULT_AUTH_LINK_WINDOW_MIN = 10;
 
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error', 'silent'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -134,6 +142,12 @@ export const ConfigSchema = z.object({
   ),
   /** Minutes without progress after which a `brewing` tenant counts as stalled and its owner may retry the brew. */
   GENERATE_STALE_MIN: intFromEnv('GENERATE_STALE_MIN', DEFAULT_GENERATE_STALE_MIN),
+  /** Tenant creations (`POST /api/onboarding`) one user may attempt per ONBOARDING_CREATE_WINDOW_MIN; then 429. */
+  ONBOARDING_CREATE_MAX: intFromEnv('ONBOARDING_CREATE_MAX', DEFAULT_ONBOARDING_CREATE_MAX),
+  ONBOARDING_CREATE_WINDOW_MIN: intFromEnv('ONBOARDING_CREATE_WINDOW_MIN', DEFAULT_ONBOARDING_CREATE_WINDOW_MIN),
+  /** Sign-in links (`POST /api/auth/magic-link`) one client address may request per AUTH_LINK_WINDOW_MIN; then 429. */
+  AUTH_LINK_MAX_PER_IP: intFromEnv('AUTH_LINK_MAX_PER_IP', DEFAULT_AUTH_LINK_MAX_PER_IP),
+  AUTH_LINK_WINDOW_MIN: intFromEnv('AUTH_LINK_WINDOW_MIN', DEFAULT_AUTH_LINK_WINDOW_MIN),
   /**
    * Cloudflare Access team domain (`<team>.cloudflareaccess.com`): the JWT issuer, and where its signing keys are
    * (`https://<team>/cdn-cgi/access/certs`). Normalised to `https://<host>`. Unset: no Access sign-in.

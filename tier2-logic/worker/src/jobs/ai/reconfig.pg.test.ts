@@ -190,6 +190,12 @@ describe('AI-06 ai.reconfig on pg-local', { timeout: 120_000 }, () => {
     await expect(runApply(ctxFor(), { tenantId: home, userId: user, jobId: again, accept: ['seed'] }, d)).rejects.toThrow(/already exists/);
   });
 
+  it('TEN-04: the tenant the seed created records its creator (created_by), so ACCESS_AUTO_TENANTS never joins it (test)', async () => {
+    const zzId = seedIds.tenant(NEW_TENANT);
+    const rows = await withTenant(app.db, zzId, user, (tx) => tx.select({ createdBy: schema.tenant.created_by, lifecycle: schema.tenant.lifecycle }).from(schema.tenant));
+    expect(rows).toEqual([{ createdBy: user, lifecycle: 'ready' }]);
+  });
+
   it('tuning an existing tenant applies as its own changeset and sets ai_reconfig_job.changeset_id (test)', async () => {
     const id = jobUuid();
     const base = ReconfigReview.parse((await readJob(jobId)).plan.review);

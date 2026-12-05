@@ -2,8 +2,10 @@ import { MagicLinkAccepted, MagicLinkRequest } from '@glidepath/api-contract';
 import type { Db } from '@glidepath/data-access';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { ApiError } from '../app/problem';
+import { DEFAULT_AUTH_LINK_MAX_PER_IP, DEFAULT_AUTH_LINK_WINDOW_MIN } from '../app/config';
+import { ApiError, problemResponse } from '../app/problem';
 import type { AppEnv } from '../app/tenant';
+import { clientAddress, createRateLimiter } from '../routes/onboarding/rate-limit';
 import { loadMe, loadTenants } from './memberships';
 import { MAX_PASSKEY_LABEL, createPasskeyService } from './passkey';
 import type { AuthCore } from './service';
@@ -90,12 +92,31 @@ const notConfigured = (): ApiError =>
       'Sign-in by e-mail is not set up on this server (SMTP_URL and PUBLIC_BASE_URL). Tell an administrator.',
   });
 
-export function authRoutes(core: AuthCore, db: Db): Hono<AppEnv> {
+const MS_PER_MINUTE = 60_000;
+
+/**
+ * `linkLimit`: sign-in links per client address and window (TEN-04), counted before anything is looked up, so the
+ * 429 is the same for every address asked for (no account oracle). Default 30 per 10 minutes.
+ */
+export function authRoutes(core: AuthCore, db: Db, linkLimit?: { max: number; windowMs: number }): Hono<AppEnv> {
   const r = new Hono<AppEnv>();
+  const links = createRateLimiter({
+    max: linkLimit?.max ?? DEFAULT_AUTH_LINK_MAX_PER_IP,
+    windowMs: linkLimit?.windowMs ?? DEFAULT_AUTH_LINK_WINDOW_MIN * MS_PER_MINUTE,
+    now: () => core.now().getTime(),
+  });
 
   r.post('/api/auth/magic-link', async (c) => {
     const { email } = MagicLinkRequest.parse(await c.req.json());
     if (!core.canSendLinks) throw notConfigured();
+    const wait = links.take(clientAddress(c));
+    if (wait > 0) {
+      return problemResponse(
+        { status: 429, title: 'Too many requests', detail: 'Too many sign-in links were asked for from this address. Wait a few minutes and try again.' },
+        c.req.path,
+        { 'retry-after': String(wait) },
+      );
+    }
     core.requestLink(email, c.get('log'));
     return c.json({ status: 'accepted' } satisfies MagicLinkAccepted, 202);
   });

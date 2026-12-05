@@ -7,12 +7,13 @@ import {
   ReconfigRequest,
   UserId,
 } from '@glidepath/api-contract';
-import type { MembershipRole, ReconfigJob, TenantId, TenantParity } from '@glidepath/api-contract';
+import type { MembershipRole, ReconfigJob, TenantId, TenantLifecycle, TenantParity } from '@glidepath/api-contract';
 import { createAiReconfigJob, getAiReconfigJob, listAiReconfigJobs } from '@glidepath/data-access';
 import type { AiReconfigJobRecord } from '@glidepath/data-access';
 import type { Context, Hono } from 'hono';
 import { ApiError } from '../../app/problem';
 import type { AppEnv, Authenticator, WithTenant } from '../../app/tenant';
+import { brewingProblem } from '../onboarding/guard';
 import { checked } from '../read/mappers';
 import type { AiRoutesDeps, AiWho } from './jobs';
 import { PARITY_KEY, parityOf } from './parity';
@@ -25,7 +26,11 @@ export interface AiMembership {
   readonly slug: string;
   readonly currency: string;
   readonly role: MembershipRole;
+  /** The tenant's model-data lifecycle (ONB-03); absent means `ready`. A brewing or failed tenant hosts no AI work (TEN-04). */
+  readonly lifecycle?: TenantLifecycle;
 }
+
+const isReady = (m: AiMembership): boolean => brewingProblem(m.lifecycle) === null;
 
 /** What `createApp` hands the AI routes besides the job port: identity, tenant transactions and memberships. */
 export interface AiRoutesContext extends AiRoutesDeps {
@@ -102,24 +107,35 @@ export function registerAiRoutes(app: Hono<AppEnv>, deps: AiRoutesContext): void
   const readJob = (m: AiMembership, userId: UserId, id: string): Promise<AiReconfigJobRecord | null> =>
     deps.withTenant(m.tenantId, userId, (tx) => getAiReconfigJob(tx, id));
 
-  /** The tenant the request works in: the named existing tenant (owner), else the first tenant the caller owns. */
+  /**
+   * The tenant the request works in: the named existing tenant (owner; 409 `tenantBrewing` while it brews or after its
+   * brew failed, as its REST routes answer), else the first ready tenant the caller owns (a brewing one is skipped).
+   */
   const hostFor = (mine: readonly AiMembership[], slug: string | null): AiMembership => {
     if (slug !== null) {
       const m = mine.find((x) => x.slug === slug);
       if (m === undefined) throw ApiError.notFound('No such tenant, or you are not a member of it.');
       if (m.role !== 'owner') throw ApiError.forbidden('Only a tenant owner can start an AI reconfiguration. Ask a tenant owner.');
+      const brewing = brewingProblem(m.lifecycle);
+      if (brewing) throw brewing;
       return m;
     }
-    const owned = mine.filter((x) => x.role === 'owner').sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+    const owned = mine.filter((x) => x.role === 'owner' && isReady(x)).sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
     if (owned[0] === undefined) throw ApiError.forbidden('Only a tenant owner can set up a new tenant. Ask a tenant owner.');
     return owned[0];
   };
 
-  /** The job and the tenant that holds it, searched over the caller's tenants (a job id names no tenant). */
+  /**
+   * The job and the tenant that holds it, searched over the caller's tenants (a job id names no tenant). A job found in
+   * a tenant that is brewing or failed is a 409 `tenantBrewing`: nothing is read or applied in a half-built model.
+   */
   const locate = async (userId: UserId, id: string): Promise<{ host: AiMembership; row: AiReconfigJobRecord }> => {
     for (const m of await deps.memberships(userId)) {
       const row = await readJob(m, userId, id);
-      if (row !== null) return { host: m, row };
+      if (row === null) continue;
+      const brewing = brewingProblem(m.lifecycle);
+      if (brewing) throw brewing;
+      return { host: m, row };
     }
     throw notReadable();
   };
@@ -219,6 +235,8 @@ export function registerAiRoutes(app: Hono<AppEnv>, deps: AiRoutesContext): void
     const jobs: ReconfigJob[] = [];
     const parity: TenantParity[] = [];
     for (const m of await deps.memberships(userId)) {
+      // A tenant still brewing (or failed) hosts no AI work and is not read (TEN-04).
+      if (!isReady(m)) continue;
       // A dry run (`estimated`) only priced a request: nothing was queued, so it is not a job to continue.
       const rows = await deps.withTenant(m.tenantId, userId, (tx) => listAiReconfigJobs(tx));
       for (const row of rows) if (row.status !== 'estimated') jobs.push(await present(m, userId, row));

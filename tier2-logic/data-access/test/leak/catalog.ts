@@ -74,6 +74,20 @@ export async function tenantTables(q: Query, spec = specTables()): Promise<{ tab
   return { tables, missing };
 }
 
+/**
+ * Non-tenant tables of schema public that the app role may write: the auth tables of manual migration 0002 (sign-in
+ * tokens, sessions, passkeys; no tenant data). Every other non-tenant table (app_user, the model definitions,
+ * market_benchmark of manual 0009, any table added later) must be SELECT-only to the app (TEN-04).
+ */
+export const APP_WRITABLE_GLOBAL_TABLES: readonly string[] = ['auth_session', 'auth_token', 'passkey'];
+
+/**
+ * The SECURITY DEFINER functions of the migrations (manual 0006 access_provision_user, 0008 create_tenant and
+ * accept_invite), each reviewed for tenant isolation. A new definer function fails the check until it is reviewed and
+ * listed here (TEN-04).
+ */
+export const DEFINER_FUNCTIONS: readonly string[] = ['accept_invite', 'access_provision_user', 'create_tenant'];
+
 /** The global tables of schema.json (scope `global`): SELECT-only to the app role (04 §Tenancy). */
 export function globalSpecTables(spec = specTables()): string[] {
   return [...spec].filter(([name, scope]) => tenancyOf({ name, scope }) === 'global').map(([name]) => name);
@@ -129,7 +143,11 @@ function harmless(p: PolicyRow, key: string): boolean {
  * - glidepath_app exists, is not SUPERUSER, has no BYPASSRLS and is not a member of a role that has;
  * - every view or materialized view the app can read that (transitively) reads a tenant table is a
  *   view with security_invoker (a definer view, or a matview, would read as its owner, without RLS);
- * - the schema.json tenant tables exist, and its global tables are SELECT-only to the app.
+ * - the schema.json tenant tables exist, and its global tables are SELECT-only to the app;
+ * - every other non-tenant table of schema public is SELECT-only to the app, but APP_WRITABLE_GLOBAL_TABLES (TEN-04);
+ * - every SECURITY DEFINER function is one of DEFINER_FUNCTIONS, has a fixed search_path that starts with pg_catalog
+ *   and ends with pg_temp, in whose other schemas the app cannot create objects, no PUBLIC execute, and is not owned
+ *   by the app role (TEN-04).
  */
 export async function rlsViolations(q: Query): Promise<string[]> {
   const out: string[] = [];
@@ -265,6 +283,54 @@ export async function rlsViolations(q: Query): Promise<string[]> {
     if (!p) continue;
     for (const priv of ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) {
       if (p[priv]) out.push(`${name}: global table, but ${APP_ROLE} has ${priv} (global rows are shared by every tenant)`);
+    }
+  }
+
+  // ---- every other non-tenant table of public (manual migrations: market_benchmark, ...): SELECT-only (TEN-04)
+  const covered = new Set([...tables.filter((t) => t.schema === 'public').map((t) => t.name), ...globalSpecTables(spec), ...APP_WRITABLE_GLOBAL_TABLES]);
+  const others = await q(
+    `select c.relname as name, has_table_privilege($1, c.oid, 'INSERT') as "INSERT", has_table_privilege($1, c.oid, 'UPDATE') as "UPDATE",
+            has_table_privilege($1, c.oid, 'DELETE') as "DELETE", has_table_privilege($1, c.oid, 'TRUNCATE') as "TRUNCATE"
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r', 'p') order by 1`,
+    [APP_ROLE],
+  );
+  for (const g of others.rows) {
+    const name = String(g.name);
+    if (covered.has(name)) continue;
+    for (const priv of ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) {
+      if (g[priv]) out.push(`${name}: non-tenant table, but ${APP_ROLE} has ${priv} (only ${APP_WRITABLE_GLOBAL_TABLES.join(', ')} may be written by the app)`);
+    }
+  }
+
+  // ---- SECURITY DEFINER functions (TEN-04): reviewed, fixed search_path, no PUBLIC execute, not the app's own
+  const definers = await q(
+    `select p.oid::regprocedure::text as sig, p.proname as name, coalesce(p.proconfig, '{}') as config,
+            has_function_privilege('public', p.oid, 'EXECUTE') as public_exec, pg_has_role($1, p.proowner, 'MEMBER') as app_owns
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where p.prosecdef and ${SYSTEM_SCHEMAS}
+        and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+      order by 1`,
+    [APP_ROLE],
+  );
+  for (const f of definers.rows) {
+    const sig = String(f.sig);
+    if (!DEFINER_FUNCTIONS.includes(String(f.name))) {
+      out.push(`${sig}: SECURITY DEFINER function not reviewed for tenant isolation (list it in DEFINER_FUNCTIONS once it is)`);
+    }
+    if (f.public_exec) out.push(`${sig}: SECURITY DEFINER function PUBLIC may execute`);
+    if (f.app_owns) out.push(`${sig}: SECURITY DEFINER function owned by ${APP_ROLE}`);
+    const setting = (f.config as string[]).find((c) => c.startsWith('search_path='));
+    if (setting === undefined) {
+      out.push(`${sig}: SECURITY DEFINER function without a fixed search_path (SET search_path = pg_catalog, ..., pg_temp)`);
+      continue;
+    }
+    const path = setting.slice('search_path='.length).split(',').map((x) => x.trim().replace(/^"(.*)"$/, '$1'));
+    if (path[0] !== 'pg_catalog') out.push(`${sig}: search_path ${path.join(', ')} does not start with pg_catalog`);
+    if (path.at(-1) !== 'pg_temp') out.push(`${sig}: search_path ${path.join(', ')} does not end with pg_temp (unlisted, pg_temp is searched first)`);
+    for (const schema of path.filter((x) => x !== 'pg_catalog' && x !== 'pg_temp')) {
+      const c = await q(`select has_schema_privilege($1, n.oid, 'CREATE') as can from pg_namespace n where n.nspname = $2`, [APP_ROLE, schema]);
+      if (c.rows[0]?.can) out.push(`${sig}: ${APP_ROLE} may create objects in schema ${schema} on its search_path`);
     }
   }
   return out;

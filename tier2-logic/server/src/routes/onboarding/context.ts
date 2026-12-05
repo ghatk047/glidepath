@@ -24,6 +24,11 @@ export interface OnboardingDeps {
   openSignup?: boolean;
   /** Signed-out detect requests per address and window; default 20 a minute. */
   detectLimit?: { max: number; windowMs: number };
+  /**
+   * Tenant creations one user may attempt per window (TEN-04: each one brews through the LLM); beyond it 429 with
+   * Retry-After. Default ONBOARDING_CREATE_MAX per ONBOARDING_CREATE_WINDOW_MIN's defaults (20 a day).
+   */
+  createLimit?: { max: number; windowMs: number };
   /** The clock (tests). */
   now?: () => Date;
   /** Suffix of a derived slug after the numbered attempts are used up (tests). */

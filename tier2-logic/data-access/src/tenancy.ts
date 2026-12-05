@@ -379,10 +379,17 @@ export async function listMyTenantLifecycles(tx: UserTx, slug?: string): Promise
   return out;
 }
 
-/** The current tenant's lifecycle and step progress, or null (no such tenant visible). */
-export async function getTenantLifecycle(tx: TenantTx): Promise<TenantLifecycleRecord | null> {
+/**
+ * The current tenant's lifecycle and step progress, or null (no such tenant visible). `forUpdate` locks the tenant row
+ * until the transaction ends (TEN-04: a bundle import and the generate job each decide on the lifecycle they read under
+ * this lock, so one of them fills a brewing tenant and the other sees it ready). The lock is FOR NO KEY UPDATE: it
+ * serializes those decisions (and waits for setTenantLifecycle's and the generate apply's FOR UPDATE) without blocking
+ * the inserts of other transactions whose foreign keys reference the tenant (they take KEY SHARE).
+ */
+export async function getTenantLifecycle(tx: TenantTx, options: { readonly forUpdate?: boolean } = {}): Promise<TenantLifecycleRecord | null> {
   const { tenantId } = tenantScope(tx, 'getTenantLifecycle');
-  const [r] = await tx.select(lifecycleColumns).from(tenant).where(eq(tenant.id, tenantId));
+  const query = tx.select(lifecycleColumns).from(tenant).where(eq(tenant.id, tenantId));
+  const [r] = options.forUpdate === true ? await query.for('no key update') : await query;
   return r ? lifecycleRecord(r) : null;
 }
 

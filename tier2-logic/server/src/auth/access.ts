@@ -27,8 +27,10 @@ import { tenantIdForSlug } from './tenant-ids';
  *   cookie session). With the two variables unset this middleware is not mounted at all.
  * - A cookie session for the same address is kept; one for another address is replaced (Access switched user).
  * - An address with no app_user gets one (manual migration 0006), and a user with no membership joins the tenants
- *   of ACCESS_AUTO_TENANTS with ACCESS_AUTO_ROLE, through `withTenant` (RLS applies). ACCESS_ALLOWED_DOMAINS, when
- *   set, re-checks the address domain after Access.
+ *   of ACCESS_AUTO_TENANTS with ACCESS_AUTO_ROLE, through `withTenant` (RLS applies). Only a seeded tenant that is
+ *   `ready` is joined: never one still brewing or failed, nor one a user created (`created_by` set: onboarding, an
+ *   AI new-tenant seed), even when its slug is listed (TEN-04, `joinTenant`). ACCESS_ALLOWED_DOMAINS, when set,
+ *   re-checks the address domain after Access.
  * - Keys are fetched once and cached (`CERTS_CACHE_MAX_AGE_MS`); a token with an unknown key id triggers at most one
  *   refetch per `CERTS_COOLDOWN_MS`, so a flood of forged tokens cannot hammer Cloudflare.
  */
@@ -153,11 +155,13 @@ async function resolveAccessUser(deps: AccessSignInDeps, email: string, log: Log
   const existing = await withUser(db, userId, (tx) => listMyMemberships(tx));
   if (existing.length > 0) return userId;
   for (const slug of settings.autoTenants) {
-    const joined = await withTenant(db, tenantIdForSlug(slug), userId, (tx) =>
+    const outcome = await withTenant(db, tenantIdForSlug(slug), userId, (tx) =>
       joinTenant(tx, { slug, userId, role: settings.autoRole }),
     );
-    if (joined) log.info('access sign-in: membership added', { tenant: slug, role: settings.autoRole });
-    else log.warn('access sign-in: ACCESS_AUTO_TENANTS names a tenant that does not exist', { tenant: slug });
+    if (outcome === 'joined') log.info('access sign-in: membership added', { tenant: slug, role: settings.autoRole });
+    else if (outcome === 'missing') log.warn('access sign-in: ACCESS_AUTO_TENANTS names a tenant that does not exist', { tenant: slug });
+    else if (outcome === 'onboarded') log.warn('access sign-in: ACCESS_AUTO_TENANTS names a tenant a user created; not joined', { tenant: slug });
+    else log.warn('access sign-in: ACCESS_AUTO_TENANTS names a tenant that is not ready; not joined', { tenant: slug });
   }
   return userId;
 }

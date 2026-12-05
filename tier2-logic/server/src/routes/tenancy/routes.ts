@@ -6,7 +6,7 @@ import {
   problemTypes,
   tenancyRoutes,
 } from '@glidepath/api-contract';
-import { importTenantBundle, loadTenantBundleState } from '@glidepath/data-access';
+import { getTenantLifecycle, importTenantBundle, listScenarios, loadTenantBundleState, setTenantLifecycle } from '@glidepath/data-access';
 import {
   BundleInvalidError,
   buildTenantBundle,
@@ -75,6 +75,12 @@ async function readCapped(c: Context<AppEnv>, limit: number): Promise<string | n
  * - `POST`: `TenantBundleImportRequest`, at most `maxBundleBytes`: checks the bundle (format, version, digest, model
  *   version, references: 422 otherwise) and imports it as changesets with origin `api`, or with `dryRun` only
  *   counts. Answers `TenantBundleImportResult`.
+ *
+ * TEN-04: both answer an owner while the tenant is brewing or its brew failed (`tenantBrewingGuard`), so a fresh tenant
+ * can be filled from a bundle instead of the LLM. A real import into such a tenant that leaves it with scenarios makes
+ * it `ready` in the same transaction (no job id, no steps: nothing brews any more); the tenant row is locked first, so
+ * a `tenant.generate` job reaching its apply meanwhile waits, then finds the tenant ready and skips (the worker never
+ * applies over a ready tenant). A bundle that leaves it without a scenario keeps the lifecycle, with a warning.
  */
 export function registerTenancyRoutes(app: Hono<AppEnv>, deps: TenancyRoutesDeps): void {
   const maxBytes = deps.maxBundleBytes ?? DEFAULT_BUNDLE_MAX_BYTES;
@@ -115,6 +121,9 @@ export function registerTenancyRoutes(app: Hono<AppEnv>, deps: TenancyRoutesDeps
       }
       const req = TenantBundleImportRequest.parse(JSON.parse(text));
       const t = c.get('tenant');
+      const dryRun = req.dryRun === true;
+      // The lifecycle as of now, the row locked for a real import (see above); the membership's copy may be stale.
+      const before = dryRun ? null : await getTenantLifecycle(t.tx, { forUpdate: true });
       const pin = await pinnedModel(t.tx, t.tenantId);
       const spec = await deps.specBundle(pin.semver);
       if (!spec) throw new BundleError(`no spec bundle for model version ${pin.semver}`);
@@ -123,12 +132,20 @@ export function registerTenancyRoutes(app: Hono<AppEnv>, deps: TenancyRoutesDeps
           bundle: req.bundle as unknown as TenantBundleDoc,
           actor: t.userId,
           specBundle: spec,
-          dryRun: req.dryRun === true,
+          dryRun,
           recompute: recomputeHook({ tenantId: t.tenantId, modelVersionId: pin.id, bundle: spec, cache }),
           now,
         });
         if (out === null) throw ApiError.notFound('No such tenant, or you are not a member of it.');
-        return c.json(checked('bundle import', TenantBundleImportResult, out) as never, 200, { 'cache-control': 'no-store' });
+        let result = out;
+        if (before !== null && before.status !== 'ready') {
+          if ((await listScenarios(t.tx)).length > 0) {
+            await setTenantLifecycle(t.tx, { status: 'ready', steps: [], jobId: null, at: now() });
+          } else {
+            result = { ...out, warnings: [...out.warnings, `The tenant stays ${before.status}: the bundle gave it no scenario.`] };
+          }
+        }
+        return c.json(checked('bundle import', TenantBundleImportResult, result) as never, 200, { 'cache-control': 'no-store' });
       } catch (err) {
         if (err instanceof BundleInvalidError) {
           throw new ApiError({ status: 422, title: 'Validation failed', detail: err.message, type: problemTypes.validation });

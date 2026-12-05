@@ -9,6 +9,7 @@ import {
   getTenantLifecycle,
   PostgresObjectStore,
   schema,
+  setTenantLifecycle,
   sql,
   withTenant,
   withUser,
@@ -323,5 +324,73 @@ describe('ONB-02 tenant.generate on pg-local', { timeout: 180_000 }, () => {
 
   it('the seeded reference tenant is untouched: values, members, scenarios, changesets, calc runs and its engine results (test)', async () => {
     expect(await aaSnapshot()).toEqual(aaBefore);
+  });
+});
+
+/**
+ * TEN-04: an owner may fill a brewing tenant by importing a bundle (server routes/tenancy), which makes it ready with no
+ * job and no steps in one transaction, holding the tenant row lock. `importMadeReady` writes exactly that lifecycle.
+ * Whenever the import lands, the brew must not write over the ready tenant: no step, no failure, no apply.
+ */
+describe('TEN-04 tenant.generate after a bundle import made the tenant ready', { timeout: 180_000 }, () => {
+  const importMadeReady = (tenantId: string): Promise<unknown> =>
+    withTenant(app.db, tenantId, actor, async (tx) => {
+      expect((await getTenantLifecycle(tx, { forUpdate: true }))?.status).not.toBe('ready');
+      return setTenantLifecycle(tx, { status: 'ready', steps: [], jobId: null, at: new Date('2026-12-04T09:00:00.000Z') });
+    });
+  const untouched = async (tenantId: string): Promise<void> => {
+    const status = await lifecycleOf(tenantId);
+    expect(status).toMatchObject({ status: 'ready', steps: [], error: null, jobId: null, updatedAt: '2026-12-04T09:00:00.000Z' });
+    expect(await scenariosOf(tenantId)).toEqual([]);
+  };
+
+  it('the import before the job ran: the job is skipped and writes nothing (test)', async () => {
+    const id = await newTenant('ti-before', 'Import Before Co');
+    await importMadeReady(id);
+    const out = await runGenerate(ctxFor(id), { tenantId: id, userId: actor, request: request() }, deps({ GENERATE_FIXTURE: '1' }));
+    expect(out.status).toBe('skipped');
+    await untouched(id);
+  });
+
+  it('the import during a model step: the job stops at its next step, applies nothing and leaves the tenant ready (test)', async () => {
+    const id = await newTenant('ti-during', 'Import During Co');
+    let imported = false;
+    const d = deps(
+      { GENERATE_FIXTURE: '1', GENERATE_STEP_DELAY_MS: '1' },
+      {
+        sleep: async () => {
+          const running = (await lifecycleOf(id)).steps.find((x) => x.state === 'running')?.key;
+          if (running === 'baseline' && !imported) {
+            imported = true;
+            await importMadeReady(id);
+          }
+        },
+      },
+    );
+    const out = await runGenerate(ctxFor(id), { tenantId: id, userId: actor, request: request() }, d);
+    expect(imported).toBe(true);
+    expect(out.status).toBe('skipped');
+    await untouched(id);
+  });
+
+  it('the import while the job is at its apply step: the apply finds the tenant ready, writes nothing and the job is skipped (test)', async () => {
+    const id = await newTenant('ti-apply', 'Import Apply Co');
+    let imported = false;
+    const d = deps(
+      { GENERATE_FIXTURE: '1', GENERATE_STEP_DELAY_MS: '1' },
+      {
+        sleep: async () => {
+          const running = (await lifecycleOf(id)).steps.find((x) => x.state === 'running')?.key;
+          if (running === 'apply' && !imported) {
+            imported = true;
+            await importMadeReady(id);
+          }
+        },
+      },
+    );
+    const out = await runGenerate(ctxFor(id), { tenantId: id, userId: actor, request: request() }, d);
+    expect(imported).toBe(true);
+    expect(out).toMatchObject({ status: 'skipped', changesets: [] });
+    await untouched(id);
   });
 });

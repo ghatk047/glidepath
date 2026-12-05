@@ -11,6 +11,7 @@ import type { Logger } from '../app/logger';
 import { ApiError, problemResponse } from '../app/problem';
 import type { AppEnv, Authenticator, MembershipResolver } from '../app/tenant';
 import { crossSiteRefused, isSameOrigin } from '../auth/guard';
+import { brewingProblem } from '../routes/onboarding/guard';
 import type { SessionHub as CommitListener } from '../routes/write/hub';
 import { broadcastChange } from './broadcast';
 import { systemClock } from './clock';
@@ -26,8 +27,8 @@ import type { SessionMembership } from './session';
  * `GET /ws/session` checks, before any socket exists: same origin (`Origin` = PUBLIC_BASE_URL's origin, as
  * the `/api/*` guard; SameSite cookies do not stop cross-site sockets) → 403; the session cookie (the app's
  * authenticator, API-02) → 401; `tenant` and `scenario` in the query → 400; membership of the tenant →
- * 404; the scenario loaded through the loader (one `withTenant` transaction, compiled model from the
- * ModelCache) → 404 when it is not one of the tenant's. Only then is the connection upgraded and a
+ * 404; a tenant still brewing or failed → 409 `tenantBrewing` (TEN-04); the scenario loaded through the loader
+ * (one `withTenant` transaction, compiled model from the ModelCache) → 404 when it is not one of the tenant's. Only then is the connection upgraded and a
  * `Session(user, tenant, scenario)` attached; every refusal is the problem JSON answer over plain HTTP.
  * A non-upgrade `GET /ws/session` answers 426.
  *
@@ -242,6 +243,9 @@ export function createSessionHub(deps: SessionHubDeps): SessionHub {
         if (!query.success) throw ApiError.badRequest('Open /ws/session?tenant=<slug>&scenario=<id>.');
         const tenant = await deps.membership(userId, query.data.tenant);
         if (!tenant) throw ApiError.notFound('No such tenant, or you are not a member of it.');
+        // TEN-04: no session on a tenant still brewing (or failed), as on its REST routes; asked of members only.
+        const brewing = brewingProblem(tenant.lifecycle);
+        if (brewing) throw brewing;
         const state = await deps.loader.load({ tenantId: tenant.tenantId, userId }, query.data.scenario);
         if (!state) throw ApiError.notFound('No such scenario in this tenant. Check the scenario id.');
         slot.accepted = { userId, tenant, state };

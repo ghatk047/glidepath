@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BaselineGroupBy, WS_PROTOCOL_VERSION, viewNames } from '@glidepath/api-contract';
-import { createAiReconfigJob, createInvite, schema, sql, withTenant } from '@glidepath/data-access';
+import { createAiReconfigJob, createInvite, getTenantLifecycle, schema, sql, updateSolverRun, withTenant } from '@glidepath/data-access';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { VirtualAuthenticator } from '../../src/auth/testing/virtual-authenticator';
@@ -64,8 +64,16 @@ interface OtherIds {
   exportId: string;
   importId: string;
   aiJob: string;
+  /** QNT-04 jobs on the fork: a CVaR frontier and Sobol indices (queued; the leak stack only records solver jobs). */
+  quantRuns: string[];
+  /** The raw token of the tenant's own invite (TEN-02), for the accept case. */
+  inviteToken: string;
 }
 const other = {} as Record<Other, OtherIds>;
+
+/** QNT-04 problems with small parameters (the jobs are recorded, never run, in the leak stack). */
+const SOBOL = { problem: 'sobol', params: { output: 'res.net[]', top: 3, samples: 64, bootstrap: 50 } } as const;
+const CVAR = { problem: 'cvar_frontier', params: { output: 'res.net[]', points: 2, scenarios: 40, levers: ['L01', 'L03'] } } as const;
 
 /** Tenant A's ids, filled by its own calls in route order. */
 const A = {
@@ -191,6 +199,8 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
     200,
   );
   const queued = okJson<{ id: string }>(await req('POST', '/solver-runs', json({ scenarioId: fork, spec: { problem: 'min_risk_mix', params: {} } })), 201);
+  const quantRuns: string[] = [];
+  for (const spec of [CVAR, SOBOL]) quantRuns.push(okJson<{ id: string }>(await req('POST', '/solver-runs', json({ scenarioId: fork, spec })), 201).id);
   const exported = okJson<{ id: string; file: { id: string } }>(await req('POST', '/exports', json({ scenarioIds: [fork], sheets: ['Targets'] })), 201);
   const file = await req('GET', `/files/${exported.file.id}`);
   okJson(file, 200);
@@ -208,6 +218,7 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
   // Tables no route writes yet (AI reconfiguration, market snapshots, invites): rows of the tenant, as its own user.
   const user = { A: USERS.ana, B: USERS.bob, C: USERS.cleo }[t];
   let aiJob = '';
+  let inviteToken = '';
   await withTenant(stack.app.db, TENANT_ID[t], user.id, async (tx) => {
     aiJob = (await createAiReconfigJob(tx, { prompt: `${slug}-only prompt`, plan: { note: `${slug}-only plan` }, status: 'review' })).id;
     const source = randomUUID();
@@ -218,7 +229,7 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
       tenant_id: TENANT_ID[t], id: randomUUID(), as_of: '2026-11-20', payload: { feed: `${slug}-only feed`, px: EDIT[t].again }, source_id: source, applied_changeset_id: null,
     });
     // TEN-02: an invite (manual migration 0008); the onboarding routes (ONB-03) will write these
-    await createInvite(tx, { email: `${slug}-only-invitee@example.test`, role: 'viewer', expiresAt: new Date('2099-01-01T00:00:00Z') });
+    inviteToken = (await createInvite(tx, { email: `${slug}-only-invitee@example.test`, role: 'viewer', expiresAt: new Date('2099-01-01T00:00:00Z') })).token;
   });
   // BMK-03: the tenant's own value for a global benchmark (a bmk_override member, after the import is applied)
   okJson(await req('POST', `/benchmarks/${BENCHMARK_ID}/override`, json({ value: BMK[t] })), 200);
@@ -234,6 +245,8 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
     exportId: exported.id,
     importId: upload.id,
     aiJob,
+    quantRuns,
+    inviteToken,
   };
 }
 
@@ -549,14 +562,57 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
   'POST /api/t/:tenant/solver-runs': async (p) => {
     const r = await p.own('job', 'ana', 'POST', own('/solver-runs'), json({ scenarioId: A.fork, spec: { problem: 'min_risk_mix', params: {} } }), [201]);
     A.queuedRun = (r.json as { id: string }).id;
+    // QNT-04 (TEN-04): the quant problems through the same route, on tenant A's own scenarios (not the fork: the WS test
+    // below expects A.queuedRun to be the fork's only job) and aimed at B's and C's
+    for (const spec of [CVAR, SOBOL]) {
+      await p.own(`${spec.problem} job`, 'ana', 'POST', own('/solver-runs'), json({ scenarioId: A.created, spec }), [201]);
+      await p.own(`${spec.problem} job by a member of the copy too`, 'max', 'POST', own('/solver-runs'), json({ scenarioId: A.presetC, spec }), [201]);
+    }
     for (const t of OTHERS) {
       const o = other[t];
       await p.aimed('job on their scenario', 'POST', (s) => at(s, '/solver-runs'), json({ scenarioId: o.fork, spec: { problem: 'min_risk_mix', params: {} } }), t, [o.fork]);
+      for (const spec of [CVAR, SOBOL]) await p.aimed(`${spec.problem} job on their scenario`, 'POST', (s) => at(s, '/solver-runs'), json({ scenarioId: o.fork, spec }), t, [o.fork]);
+    }
+
+    // TEN-04, the result cache: the copy's preset D and tenant A's hold the same inputs (one seed), so the same inputHash
+    // and, for min_risk_mix, the same params hash. A finished run in the copy must never answer tenant A: its own
+    // request is queued (not a cache hit), and its lookup finds nothing.
+    const inputHash = async (t: TenantName): Promise<string | null> =>
+      (await stack.admin.pool.query<{ h: string }>(
+        `select input_hash as h from calc_run where tenant_id = $1 and scenario_id = $2 order by created_at desc limit 1`,
+        [TENANT_ID[t], presetOf(t, 'D')],
+      )).rows[0]?.h ?? null;
+    const hashA = await inputHash('A');
+    expect(hashA).not.toBeNull();
+    expect(await inputHash('C')).toBe(hashA);
+    const done: Record<string, string> = {};
+    for (const spec of [{ problem: 'min_risk_mix', params: {} }, SOBOL]) {
+      const theirs = okJson<{ id: string }>(await w.client.request(w.browsers.cleo, 'POST', at(SLUG.C, '/solver-runs'), json({ scenarioId: presetOf('C', 'D'), spec })), 201);
+      await withTenant(stack.app.db, TENANT_ID.C, USERS.cleo.id, (tx) =>
+        updateSolverRun(tx, theirs.id, { status: 'done', progress: 1, result: { problem: spec.problem, status: 'feasible', objective: 0.9137451, changes: [], diagnostics: { note: 'aa-copy-only cached result' } } }),
+      );
+      done[spec.problem] = theirs.id;
+    }
+    await rebaseline();
+    w.markers = (await buildMarkers()).others;
+    for (const spec of [{ problem: 'min_risk_mix', params: {} }, SOBOL]) {
+      const mine = await p.own(`${spec.problem} on its preset D, whose inputs the copy shares`, 'ana', 'POST', own('/solver-runs'), json({ scenarioId: A.presetD, spec }), [201]);
+      expect(mine.json).toMatchObject({ status: 'queued', cached: false });
+      expect(mine.text).not.toContain(done[spec.problem]!);
+      const look = await p.own(
+        `lookup of ${spec.problem} on its preset D`,
+        'ana',
+        'GET',
+        own(`/solver-runs/lookup?scenarioId=${A.presetD}&problem=${spec.problem}&params=${encodeURIComponent(JSON.stringify(spec.params))}`),
+      );
+      expect(look.json).toMatchObject({ run: null, current: false });
     }
   },
   'GET /api/t/:tenant/solver-runs/:id': async (p) => {
     await p.own('run status', 'ana', 'GET', own(`/solver-runs/${A.run}`));
-    for (const t of OTHERS) for (const id of [other[t].quickRun, other[t].saveRun, other[t].queuedRun]) await p.aimed('run status', 'GET', (s) => at(s, `/solver-runs/${id}`), undefined, t, [id]);
+    for (const t of OTHERS) {
+      for (const id of [other[t].quickRun, other[t].saveRun, other[t].queuedRun, ...other[t].quantRuns]) await p.aimed('run status', 'GET', (s) => at(s, `/solver-runs/${id}`), undefined, t, [id]);
+    }
   },
   'GET /api/t/:tenant/solver-runs/lookup': async (p) => {
     // The lookup of the run tenant A started itself (API-13), and of the other tenants' scenarios.
@@ -565,10 +621,18 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     await p.own('lookup of its own run', 'ana', 'GET', own(lookup(A.fork)));
     await p.own('lookup by a member of the copy too', 'max', 'GET', own(lookup(A.fork)));
     for (const t of OTHERS) for (const id of [other[t].fork, other[t].presetC]) await p.aimed('lookup', 'GET', (s) => at(s, lookup(id)), undefined, t, [id]);
+    // QNT-04: the quant lookups (the key binds the tenant), on tenant A's fork and aimed at B's and C's
+    for (const spec of [CVAR, SOBOL]) {
+      const quant = (scenario: string): string => `/solver-runs/lookup?scenarioId=${scenario}&problem=${spec.problem}&params=${encodeURIComponent(JSON.stringify(spec.params))}`;
+      await p.own(`${spec.problem} lookup`, 'ana', 'GET', own(quant(A.fork)));
+      for (const t of OTHERS) await p.aimed(`${spec.problem} lookup`, 'GET', (s) => at(s, quant(other[t].fork)), undefined, t, [other[t].fork]);
+    }
   },
   'DELETE /api/t/:tenant/solver-runs/:id': async (p) => {
     await p.own('cancel', 'ana', 'DELETE', own(`/solver-runs/${A.queuedRun}`));
-    for (const t of OTHERS) for (const id of [other[t].queuedRun, other[t].quickRun]) await p.aimed('cancel of their run', 'DELETE', (s) => at(s, `/solver-runs/${id}`), undefined, t, [id]);
+    for (const t of OTHERS) {
+      for (const id of [other[t].queuedRun, other[t].quickRun, ...other[t].quantRuns]) await p.aimed('cancel of their run', 'DELETE', (s) => at(s, `/solver-runs/${id}`), undefined, t, [id]);
+    }
   },
 
   // ----- Excel and files
@@ -715,7 +779,7 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     const wizard = (over: Record<string, unknown>) =>
       json({ clientType: 'airline', companyName: 'Leak Probe Airways', industry: 'Passenger airline', answers: { employees: 1000 }, invites: [], ...over });
     const r = await p.own('create a tenant', 'ana', 'POST', '/api/onboarding', wizard({ invites: ['leak-probe-invitee@example.test'] }), [201]);
-    const made = r.json as { tenant: { slug: string; lifecycle: string }; status: { status: string } };
+    const made = r.json as { tenant: { id: string; slug: string; lifecycle: string }; status: { status: string } };
     expect(made.tenant.lifecycle).toBe('brewing');
     A.onboarded = made.tenant.slug;
     expect(stack.solverJobs.some((j) => j.queue === 'tenant.generate')).toBe(true);
@@ -724,8 +788,36 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     await p.call('a tenant route of the brewing tenant', 'ana', 'GET', at(A.onboarded, '/members'), undefined, { expect: [409] });
     await p.call('its status', 'ana', 'GET', at(A.onboarded, '/status'), undefined, { expect: [200] });
     await p.call('its status, by a member of the copy', 'max', 'GET', at(A.onboarded, '/status'), undefined, { expect: [404] });
+    // TEN-04: the users of B and C reach none of it, not even the routes open while it brews: the 404 of an unknown
+    // tenant (never the 409 that would tell it exists and brews)
+    const brewingRoutes: [string, string, Body][] = [
+      ['GET', '/status', undefined],
+      ['POST', '/status/retry', json({})],
+      ['GET', '/invites', undefined],
+      ['POST', '/invites', json({ emails: ['leak-intruder@example.test'], role: 'owner' })],
+      ['GET', '/data/bundle', undefined],
+      ['POST', '/data/bundle', json({ bundle: A.bundle, dryRun: true })],
+      ['GET', '/members', undefined],
+    ];
+    for (const user of ['bob', 'cleo'] as const) {
+      for (const [method, route, body] of brewingRoutes) {
+        await p.refused(`${method} ${route} of tenant A's brewing tenant by a user of another tenant`, user, method, at(A.onboarded, route), body, [], A.onboarded);
+      }
+    }
     // a wanted address that another tenant holds is a plain 409 that names nothing of that tenant
     for (const t of OTHERS) await p.call(`create with the address of tenant ${t}`, 'ana', 'POST', '/api/onboarding', wizard({ slug: SLUG[t] }), { expect: [409], echoes: new Set([SLUG[t]]) });
+    // TEN-04: its owner fills it from tenant A's own bundle instead of the LLM: the bundle routes are open to the owner
+    // while it brews, a real import makes it ready, and it then holds tenant A's model data only
+    await p.call('export of the brewing tenant by its owner', 'ana', 'GET', at(A.onboarded, '/data/bundle'), undefined, { expect: [200] });
+    const filled = await p.call('import of its own bundle into the brewing tenant', 'ana', 'POST', at(A.onboarded, '/data/bundle'), json({ bundle: A.bundle }), { expect: [200] });
+    expect((filled.json as { added: { scenarios: number } }).added.scenarios).toBeGreaterThan(0);
+    const status = await p.call('its status after the import', 'ana', 'GET', at(A.onboarded, '/status'), undefined, { expect: [200] });
+    expect(status.json).toMatchObject({ status: 'ready', jobId: null, steps: [] });
+    await p.call('a tenant route of the filled tenant', 'ana', 'GET', at(A.onboarded, '/scenarios'), undefined, { expect: [200] });
+    expect(await withTenant(stack.app.db, made.tenant.id, USERS.ana.id, async (tx) => (await getTenantLifecycle(tx))?.status)).toBe('ready');
+    for (const user of ['bob', 'cleo'] as const) {
+      await p.refused("scenarios of tenant A's filled tenant by a user of another tenant", user, 'GET', at(A.onboarded, '/scenarios'), undefined, [], A.onboarded);
+    }
   },
   'GET /api/t/:tenant/status': async (p) => {
     const r = await p.own('status', 'ana', 'GET', own('/status'));
@@ -761,6 +853,15 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     await p.own('accept an invite for another address', 'ana', 'POST', '/api/invites/accept', json({ token: A.inviteToken }), [403]);
     await p.own('accept an unknown token', 'ana', 'POST', '/api/invites/accept', json({ token: 'x'.repeat(43) }), [404]);
     await p.call('accept without a session', new Browser(null), 'POST', '/api/invites/accept', json({ token: A.inviteToken }), { expect: [401] });
+    // TEN-04: B's and C's own invites (for addresses of theirs) by tenant A's users: refused like any invite for another
+    // address, naming nothing of their tenant, no membership made, the invite left unused (the digests of B and C)
+    for (const t of OTHERS) {
+      const body = json({ token: other[t].inviteToken });
+      await p.call(`accept tenant ${t}'s invite`, 'ana', 'POST', '/api/invites/accept', body, { expect: [403], echoes: new Set([other[t].inviteToken]) });
+      await p.call(`accept tenant ${t}'s invite, by a member of A and the copy`, 'max', 'POST', '/api/invites/accept', body, { expect: [403], echoes: new Set([other[t].inviteToken]) });
+    }
+    const me = await p.own('memberships after the refused accepts', 'ana', 'GET', '/api/me');
+    expect((me.json as { memberships: { tenantSlug: string }[] }).memberships.map((m) => m.tenantSlug).sort()).toEqual([SLUG.A, A.onboarded].sort());
   },
 };
 

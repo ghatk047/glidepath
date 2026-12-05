@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { listMyMemberships, withUser } from '@glidepath/data-access';
+import { listMyMemberships, listMyTenantLifecycles, withUser } from '@glidepath/data-access';
 import type { DbHandle } from '@glidepath/data-access';
 import type { TenantId } from '@glidepath/api-contract';
 import { Hono } from 'hono';
@@ -185,10 +185,18 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
       ...deps.ai,
       authenticate: deps.authenticate ?? deps.auth?.authenticate ?? noAuthentication,
       withTenant: deps.withTenant ?? bindWithTenant(db.db),
+      // With each tenant's lifecycle: a brewing or failed tenant hosts no AI work (TEN-04).
       memberships: (userId) =>
-        withUser(db.db, userId, async (tx) =>
-          (await listMyMemberships(tx)).map((m) => ({ tenantId: m.tenant.id as TenantId, slug: m.tenant.slug, currency: m.tenant.currency, role: m.role })),
-        ),
+        withUser(db.db, userId, async (tx) => {
+          const lives = await listMyTenantLifecycles(tx);
+          return (await listMyMemberships(tx)).map((m) => ({
+            tenantId: m.tenant.id as TenantId,
+            slug: m.tenant.slug,
+            currency: m.tenant.currency,
+            role: m.role,
+            lifecycle: lives.get(m.tenant.id)?.lifecycle ?? 'ready',
+          }));
+        }),
     });
   }
   if (deps.solver) registerSolverRoutes(app, { ...(hub ? { hub } : {}), ...deps.solver });

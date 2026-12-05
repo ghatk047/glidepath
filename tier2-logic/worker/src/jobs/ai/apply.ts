@@ -88,6 +88,8 @@ export function createApplyPort(o: ApplyPortOptions): ReconfigApplyPort {
           model_version_id: o.modelVersionId,
           status: 'active',
           created_at: now(),
+          // TEN-04: a tenant a user made, like one made through onboarding: ACCESS_AUTO_TENANTS never joins it.
+          created_by: o.actor,
         });
         await tx.insert(schema.tenant_membership).values({ tenant_id: tenantId, user_id: o.actor, role: 'owner' });
         return fn(open(tenantId, tx, o.modelVersionId));

@@ -82,28 +82,46 @@ function requestOf(row: TenantRow, kept: GenerateRequestPayload | null, payload:
  * A failure marks the tenant `failed` with the step and a one-line reason with no secrets, in a fresh transaction, and
  * is rethrown (scrubbed). Nothing of a failed brew is applied, so a retry starts clean. A tenant already `ready` is
  * left alone.
+ *
+ * TEN-04: an owner may fill a brewing (or failed) tenant by importing a bundle, which makes it `ready` while this job
+ * may be running. Every lifecycle write here reads the lifecycle first under the tenant row lock (the import takes the
+ * same lock) and leaves a ready tenant as it is: the job stops at its next step (`skipped`), and its apply (which locks
+ * the row and refuses a ready tenant) never writes over one.
  */
 export async function runGenerate(ctx: GenerateJobContext, payload: GeneratePayload, deps: GenerateDeps): Promise<GenerateJobResult> {
   const jobId = payload.jobId ?? deps.newId();
   const secrets = secretsOf(deps.env);
   const at = (): Date => deps.now();
   const lifecycle = (tx: TenantTx, update: Parameters<typeof setTenantLifecycle>[1]) => setTenantLifecycle(tx, { at: at(), ...update });
+  const skipped = (): GenerateJobResult => ({ jobId, tenantId: ctx.tenantId, status: 'skipped', changesets: [], flags: 0, mailed: false });
+  /** Writes `update` unless the tenant is ready meanwhile (read under the row lock): true when it was ready, nothing written. */
+  const progress = (update: Parameters<typeof setTenantLifecycle>[1]): Promise<boolean> =>
+    ctx.withTenant(async (tx) => {
+      const now = await getTenantLifecycle(tx, { forUpdate: true });
+      if (now?.status === 'ready') return true;
+      await lifecycle(tx, update);
+      return false;
+    });
+  const filledMeanwhile = (key: GenerateStepKey | null): GenerateJobError =>
+    new GenerateJobError('superseded', key, 'The tenant was made ready meanwhile (a bundle import): this brew stops.');
 
   const current = await ctx.withTenant((tx) => getTenantLifecycle(tx));
   if (current === null) throw new GenerateJobError('not_found', null, 'The tenant does not exist or is not visible to the job.');
-  if (current.status === 'ready') return { jobId, tenantId: ctx.tenantId, status: 'skipped', changesets: [], flags: 0, mailed: false };
+  if (current.status === 'ready') return skipped();
 
   let step: GenerateStepKey = 'profile';
   const enter = async (key: GenerateStepKey): Promise<void> => {
     if (ctx.signal.aborted) throw new GenerateJobError('cancelled', key, 'The job was cancelled.');
     step = key;
-    await ctx.withTenant((tx) => lifecycle(tx, { step: { key, state: 'running' } }));
+    if (await progress({ step: { key, state: 'running' } })) throw filledMeanwhile(key);
   };
-  const done = (key: GenerateStepKey): Promise<unknown> => ctx.withTenant((tx) => lifecycle(tx, { step: { key, state: 'done' } }));
+  const done = async (key: GenerateStepKey): Promise<void> => {
+    if (await progress({ step: { key, state: 'done' } })) throw filledMeanwhile(key);
+  };
 
   try {
     // A new brew: every step pending, the job id recorded (from `failed` this also clears the old error).
-    await ctx.withTenant((tx) => lifecycle(tx, { status: 'brewing', steps: generateStepPlan(), jobId }));
+    if (await progress({ status: 'brewing', steps: generateStepPlan(), jobId })) return skipped();
     const delay = stepDelayMs(deps.env);
 
     const objects = deps.objects({ tenantId: ctx.tenantId, userId: ctx.userId });
@@ -175,6 +193,8 @@ export async function runGenerate(ctx: GenerateJobContext, payload: GeneratePayl
     // apply + ready, one transaction
     await enter('apply');
     if (delay > 0) await deps.sleep(delay);
+    // applyGenerated locks the tenant row and refuses a ready tenant (TEN-04: one an import filled meanwhile; the catch
+    // below then answers `skipped`).
     const applied = await ctx.withTenant(async (tx) => {
       const result = await applyGenerated(tx, {
         tenantId: ctx.tenantId,
@@ -210,12 +230,12 @@ export async function runGenerate(ctx: GenerateJobContext, payload: GeneratePayl
     }
     return { jobId, tenantId: ctx.tenantId, status: 'ready', changesets: applied.changesets, flags: generated.flags.length, mailed };
   } catch (err) {
-    // An overlapping run may have made the tenant ready meanwhile: leave a ready tenant as it is.
+    // An overlapping run, or a bundle import (TEN-04), may have made the tenant ready meanwhile: leave it as it is.
     const now = await ctx.withTenant((tx) => getTenantLifecycle(tx)).catch(() => null);
-    if (now?.status === 'ready') return { jobId, tenantId: ctx.tenantId, status: 'skipped', changesets: [], flags: 0, mailed: false };
+    if (now?.status === 'ready') return skipped();
     const failedStep = err instanceof GenerateJobError && err.step !== null && (GENERATE_STEP_KEYS as readonly string[]).includes(err.step) ? (err.step as GenerateStepKey) : step;
     const { code, reason } = describe(err, secrets);
-    await ctx.withTenant((tx) => lifecycle(tx, { status: 'failed', step: { key: failedStep, state: 'failed' }, error: { step: failedStep, message: reason } }));
+    if (await progress({ status: 'failed', step: { key: failedStep, state: 'failed' }, error: { step: failedStep, message: reason } })) return skipped();
     // pg-boss records what is thrown: the scrubbed reason, never the original (it may carry a secret).
     throw new GenerateJobError(code, failedStep, reason);
   }

@@ -7,9 +7,10 @@ import type { CreatedInvite, TenantSummaryRecord } from '@glidepath/data-access'
 import type { Hono } from 'hono';
 import { provisionAccessUser } from '../../auth/store';
 import type { InviteMail } from '../../auth/mailer';
+import { DEFAULT_ONBOARDING_CREATE_MAX, DEFAULT_ONBOARDING_CREATE_WINDOW_MIN } from '../../app/config';
 import { ApiError, problemResponse } from '../../app/problem';
 import type { AppEnv } from '../../app/tenant';
-import { GENERATE_REQUEST_KEY, MS_PER_DAY, currentUser, dedupeEmails, mailNotConfigured, requireUser, tenancyProblem } from './context';
+import { GENERATE_REQUEST_KEY, MS_PER_DAY, MS_PER_MIN, currentUser, dedupeEmails, mailNotConfigured, requireUser, tenancyProblem } from './context';
 import type { OnboardingRoutesDeps } from './context';
 import { detectFromKeywords } from './detect';
 import { DEFAULT_INVITE_ROLE, inviteLink } from './invites';
@@ -25,7 +26,9 @@ const BREW_NOT_STARTED = 'The job queue did not take the setup. Retry it from th
 /**
  * `POST /api/onboarding` and `POST /api/onboarding/detect`. Detect needs a session, except with open sign-up
  * (`openSignup`): a signed-out visitor from the landing page then gets the keyword table's answer only (no model
- * call without a session), at most `detectLimit` per address and window (429 with Retry-After beyond).
+ * call without a session), at most `detectLimit` per address and window (429 with Retry-After beyond). Creating a
+ * tenant is limited per user (`createLimit`, TEN-04): every valid request counts, a refused one (slug taken) too, so
+ * neither unbounded tenants (each an LLM brew) nor unbounded probing of tenant addresses.
  */
 export function registerCreateRoutes(app: Hono<AppEnv>, deps: OnboardingRoutesDeps): void {
   const now = deps.now ?? (() => new Date());
@@ -57,9 +60,24 @@ export function registerCreateRoutes(app: Hono<AppEnv>, deps: OnboardingRoutesDe
     return c.json(deps.detector.detectKeywords?.(body) ?? detectFromKeywords(null, body));
   });
 
+  // Tenant creation (TEN-04): per user, in-process.
+  const creates = createRateLimiter({
+    max: deps.createLimit?.max ?? DEFAULT_ONBOARDING_CREATE_MAX,
+    windowMs: deps.createLimit?.windowMs ?? DEFAULT_ONBOARDING_CREATE_WINDOW_MIN * MS_PER_MIN,
+    now: () => now().getTime(),
+  });
+
   app.post('/api/onboarding', async (c) => {
     const userId = await requireUser(deps, c);
     const body = OnboardingRequest.parse(await c.req.json());
+    const wait = creates.take(userId);
+    if (wait > 0) {
+      return problemResponse(
+        { status: 429, title: 'Too many requests', detail: 'You have set up too many tenants for now. Try again later, or ask an administrator.' },
+        c.req.path,
+        { 'retry-after': String(wait) },
+      );
+    }
     const log = c.get('log');
     const me = await currentUser(deps.db, userId);
     // The custodian is the owner already: inviting oneself would only send a mail to a person who is in.
