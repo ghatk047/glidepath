@@ -6,7 +6,7 @@
 # Networks (physical tier separation, G13):
 #   edge   web <-> logic (and mail in the dev and demo profiles)
 #   data   internal: true; logic, worker, migrate <-> db. web is NOT on it.
-#   egress outbound internet for the worker (Claude API) and logic (Cloudflare Access signing keys, OPS-09)
+#   egress outbound internet for the worker (Claude API, through the Claude Code CLI) and logic (Cloudflare Access signing keys, OPS-09)
 #
 # Demo (docs/architecture/02_repo_and_conventions.md section 4): `docker compose --profile demo up -d` runs the
 # images tagged demo-2026-12-04, each pinned by digest, plus the local mail sink so magic links work offline.
@@ -38,10 +38,17 @@ x-logic-env: &logic-env
   LOG_LEVEL: ${LOG_LEVEL:-}
   OBJECT_STORE: ${OBJECT_STORE:-postgres}
 
-# Onboarding (ONB) and the tenant.generate job (ONB-02). Without OPENROUTER_API_KEY set GENERATE_FIXTURE=1 so a new
-# company is brewed from the recorded drafts in tier2-logic/ai/fixtures/generate (no network); see .env.example.
+# Onboarding (ONB) and the tenant.generate job (ONB-02). The default provider is the Claude Code CLI in the logic image
+# (AI_PROVIDER=claude-cli): the worker alone gets CLAUDE_CODE_OAUTH_TOKEN, the Claude sign-in token from
+# `claude setup-token` (uses your Claude plan; not an API key). Without it set GENERATE_FIXTURE=1 so a new company is
+# brewed from the recorded drafts in tier2-logic/ai/fixtures/generate (no network); see .env.example. logic reads the
+# non-secret names below for the brew estimate the wizard shows before Create.
 x-ai-env: &ai-env
   AI_PROVIDER: ${AI_PROVIDER:-}
+  CLAUDE_CLI_MODEL: ${CLAUDE_CLI_MODEL:-}
+  CLAUDE_CLI_MODEL_LIGHT: ${CLAUDE_CLI_MODEL_LIGHT:-}
+  CLAUDE_CLI_TIMEOUT_MS: ${CLAUDE_CLI_TIMEOUT_MS:-}
+  CLAUDE_CLI_MAX_TURNS: ${CLAUDE_CLI_MAX_TURNS:-}
   OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
   OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-}
   OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
@@ -136,6 +143,9 @@ services:
       ACCESS_AUTO_ROLE: ${ACCESS_AUTO_ROLE:-}
       ACCESS_ALLOWED_DOMAINS: ${ACCESS_ALLOWED_DOMAINS:-}
       PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
+      # Feedback button (NXT-05); empty = none.
+      FEEDBACK_FORM_URL: ${FEEDBACK_FORM_URL:-}
+      FEEDBACK_TENANT_LABELS: ${FEEDBACK_TENANT_LABELS:-}
       MAIL_PROVIDER: ${MAIL_PROVIDER:-}
       AUTH_OPEN_SIGNUP: ${AUTH_OPEN_SIGNUP:-}
       AUTH_LINK_MAX_PER_IP: ${AUTH_LINK_MAX_PER_IP:-}
@@ -172,6 +182,9 @@ services:
       JOB_CONCURRENCY: ${JOB_CONCURRENCY:-}
       JOB_SOLVER_PARETO: ${JOB_SOLVER_PARETO:-1}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # The Claude sign-in token from `claude setup-token` (uses your Claude plan; not an API key). Worker only; the CLI
+      # child gets it in its environment and nothing else does.
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
       AI_MAX_TOKENS_PER_JOB: ${AI_MAX_TOKENS_PER_JOB:-}
       # The worker is not on the edge network (G13), so the "company is ready" mail is logged, not sent.
       MAIL_PROVIDER: ${WORKER_MAIL_PROVIDER:-log}

@@ -28,7 +28,7 @@ export class ModelRefusalError extends ModelStepError {
 export class ModelIncompleteError extends ModelStepError {
   constructor(
     stepId: string,
-    readonly stopReason: BetaStopReason | 'pause_turn_limit' | null,
+    readonly stopReason: BetaStopReason | 'pause_turn_limit' | 'max_turns' | null,
   ) {
     super(stepId, `incomplete reply (${stopReason ?? 'no stop_reason'})`);
     this.name = 'ModelIncompleteError';
@@ -92,5 +92,54 @@ export class OpenRouterConnectionError extends Error {
   constructor() {
     super('OpenRouter connection failed');
     this.name = 'OpenRouterConnectionError';
+  }
+}
+
+/**
+ * Why a Claude Code CLI run (`claude -p`, provider claude-cli) failed, as far as it is not a model answer problem:
+ * - `not_signed_in`: no or a refused Claude sign-in token (CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`);
+ * - `usage_limit`: the Claude plan's usage limit is reached (it resets after hours, so retrying now is pointless);
+ * - `rate_limited` / `overloaded` / `server_error`: a transient API answer the CLI passed on (429, 529, 5xx);
+ * - `timeout`: the step ran past CLAUDE_CLI_TIMEOUT_MS and the child was killed;
+ * - `not_installed`: the `claude` executable is not on PATH;
+ * - `crashed`: the child exited without a result.
+ */
+export type ClaudeCliErrorKind =
+  | 'not_signed_in'
+  | 'usage_limit'
+  | 'rate_limited'
+  | 'overloaded'
+  | 'server_error'
+  | 'timeout'
+  | 'not_installed'
+  | 'crashed';
+
+const CLI_RETRYABLE: ReadonlySet<ClaudeCliErrorKind> = new Set(['rate_limited', 'overloaded', 'server_error', 'crashed']);
+
+const CLI_MESSAGE: Readonly<Record<ClaudeCliErrorKind, string>> = {
+  not_signed_in: 'Claude CLI is not signed in: run `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN',
+  usage_limit: 'Claude plan usage limit reached; try again after it resets',
+  rate_limited: 'Claude CLI was rate limited',
+  overloaded: 'Claude is overloaded',
+  server_error: 'Claude API error',
+  timeout: 'Claude CLI step timed out (CLAUDE_CLI_TIMEOUT_MS)',
+  not_installed: 'Claude CLI is not installed (no `claude` on PATH)',
+  crashed: 'Claude CLI exited without a result',
+};
+
+/**
+ * A failed `claude -p` run (provider claude-cli). The message is fixed per kind; `detail` keeps a short, scrubbed excerpt
+ * of what the CLI said (never the sign-in token). `retryable` is decided here, once, from the kind.
+ */
+export class ClaudeCliError extends Error {
+  readonly retryable: boolean;
+  constructor(
+    readonly kind: ClaudeCliErrorKind,
+    readonly stepId: string,
+    readonly detail: string | null = null,
+  ) {
+    super(`step ${stepId}: ${CLI_MESSAGE[kind]}`);
+    this.name = 'ClaudeCliError';
+    this.retryable = CLI_RETRYABLE.has(kind);
   }
 }

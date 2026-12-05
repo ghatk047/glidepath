@@ -1,4 +1,5 @@
 import { MagicLinkAccepted, MagicLinkRequest } from '@glidepath/api-contract';
+import type { UserId } from '@glidepath/api-contract';
 import type { Db } from '@glidepath/data-access';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -8,6 +9,7 @@ import type { AppEnv } from '../app/tenant';
 import { clientAddress, createRateLimiter } from '../routes/onboarding/rate-limit';
 import { isPlatformAdmin, platformAdminRoutes } from './admin';
 import { loadMe, loadTenants } from './memberships';
+import { createToucher, meExtras, saveProfile } from './people';
 import { MAX_PASSKEY_LABEL, createPasskeyService } from './passkey';
 import type { AuthCore } from './service';
 
@@ -17,7 +19,9 @@ import type { AuthCore } from './service';
  * `POST /api/auth/passkey/*`): `register/options`, `register/verify`, `login/options`, `login/verify`. `/api/me` and `/api/tenants` answer with the
  * contract's `MeResponse` / `TenantsResponse`; the magic-link route the contract's `MagicLinkRequest` /
  * `MagicLinkAccepted`. The callback is a 303 navigation, not a contract route. `GET|PUT|DELETE /api/admin/domain-access`
- * (contract `adminRoutes`) are in admin.ts.
+ * (contract `adminRoutes`) and `GET /api/admin/users` are in admin.ts. `PUT /api/me/profile` (contract `peopleRoutes`,
+ * NXT-05) registers the signed-in user under the name they give; `GET /api/me` touches their last-seen time
+ * (people.ts).
  */
 
 /** Body and 202 answer of `POST /api/auth/magic-link`: in the contract since TEN-03 (`authRoutes.authMagicLink`). */
@@ -168,13 +172,35 @@ export function authRoutes(core: AuthCore, db: Db, linkLimit?: { max: number; wi
     return c.body(null, 204);
   });
 
+  const touch = createToucher(db, () => core.now());
+
+  /** The `MeResponse` of a user: memberships, `admin` and the NXT-05 fields, each sent only when it says something. */
+  async function meAnswer(userId: UserId) {
+    const me = await loadMe(db, userId);
+    if (!me) return null;
+    // Sent only when true, so the answer of everyone else is unchanged.
+    const admin = isPlatformAdmin(core.settings, me.user.email) ? { admin: true } : {};
+    return { ...me, ...admin, ...(await meExtras(db, core.settings, userId, me.memberships.map((m) => m.tenantSlug))) };
+  }
+
   r.get('/api/me', async (c) => {
     const s = await core.session(c);
-    const me = s ? await loadMe(db, s.userId) : null;
+    const me = s ? await meAnswer(s.userId) : null;
+    if (!s || !me) throw ApiError.unauthenticated();
+    await touch(s.id, s.userId, c.get('log'));
+    c.header('cache-control', 'private, no-store');
+    return c.json(me);
+  });
+
+  // NXT-05: the register page's Continue (and any later rename). CSRF and same-origin like every mutation.
+  r.put('/api/me/profile', async (c) => {
+    const s = await core.session(c);
+    if (!s) throw ApiError.unauthenticated();
+    await saveProfile(db, s.userId, await c.req.json(), c.get('log'));
+    const me = await meAnswer(s.userId);
     if (!me) throw ApiError.unauthenticated();
     c.header('cache-control', 'private, no-store');
-    // Sent only when true, so the answer of everyone else is unchanged.
-    return c.json(isPlatformAdmin(core.settings, me.user.email) ? { ...me, admin: true } : me);
+    return c.json(me);
   });
 
   r.get('/api/tenants', async (c) => {

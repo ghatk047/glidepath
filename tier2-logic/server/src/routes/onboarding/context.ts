@@ -5,6 +5,7 @@ import type { Mailer } from '../../auth/mailer';
 import { ApiError } from '../../app/problem';
 import type { Authenticator, WithTenant } from '../../app/tenant';
 import type { IndustryDetector } from './detect';
+import type { BrewEstimator } from './estimate';
 
 /** What the onboarding routes (ONB-03) need besides the app's own database, sign-in and tenant transaction. */
 export interface OnboardingDeps {
@@ -20,8 +21,13 @@ export interface OnboardingDeps {
   inviteTtlDays: number;
   /** Minutes a `brewing` tenant may go without progress before its owner may retry (GENERATE_STALE_MIN). */
   generateStaleMin: number;
-  /** Minutes a brew is estimated to take before any of its steps is done (GENERATE_ETA_MIN); default 30. */
+  /**
+   * Minutes a brew is estimated to take before any of its steps is done, when GENERATE_ETA_MIN is set. Unset: the
+   * midpoint of `estimator`'s estimate (NXT-06), else 30.
+   */
   generateEtaMin?: number;
+  /** The brew estimate (NXT-06): `GET /api/onboarding/estimate` and the brewing ETA. Absent: the route answers 503. */
+  estimator?: BrewEstimator;
   /** AUTH_OPEN_SIGNUP: signed-out visitors may use detect (keyword table only, rate-limited per address). */
   openSignup?: boolean;
   /** Signed-out detect requests per address and window; default 20 a minute. */

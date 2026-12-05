@@ -21,4 +21,5 @@ export const stepCall = (step: string, run: StepRun<unknown>): StepCall => ({
   fallback: run.fallback,
   usage: run.usage,
   audit: run.audit,
+  ...(run.costUsd === undefined ? {} : { costUsd: run.costUsd }),
 });

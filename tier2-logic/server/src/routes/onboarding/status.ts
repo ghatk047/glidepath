@@ -9,12 +9,14 @@ import { DEFAULT_GENERATE_ETA_MIN } from '../../app/config';
 import { ApiError } from '../../app/problem';
 import type { AppEnv } from '../../app/tenant';
 import { MS_PER_MIN } from './context';
+import { brewEtaMinutes } from './estimate';
 import type { OnboardingRoutesDeps } from './context';
 
 /**
  * When the brew is expected to be ready (contract `estimatedReadyAt`): null unless `brewing` with a start time. Once
  * some steps are done, at their pace: start + (latest finish of a done step - start) / steps done x all steps. Before
- * any is done, start + `etaMin` minutes (GENERATE_ETA_MIN). An estimate for the brewing screen.
+ * any is done, start + `etaMin` minutes (GENERATE_ETA_MIN, else the brew estimate's midpoint). An estimate for the
+ * brewing screen.
  */
 export function estimateReadyAt(r: TenantLifecycleRecord, etaMin: number): string | null {
   if (r.status !== 'brewing' || r.startedAt === null) return null;
@@ -46,13 +48,13 @@ export function retryRefusal(r: TenantLifecycleRecord, now: Date, staleMin: numb
 /** `GET /api/t/:tenant/status` (any member) and `POST /api/t/:tenant/status/retry` (owner). */
 export function registerStatusRoutes(app: Hono<AppEnv>, deps: OnboardingRoutesDeps): void {
   const now = deps.now ?? (() => new Date());
-  const etaMin = deps.generateEtaMin ?? DEFAULT_GENERATE_ETA_MIN;
+  const etaMin = (): Promise<number> => brewEtaMinutes(deps, DEFAULT_GENERATE_ETA_MIN);
 
   app.get('/api/t/:tenant/status', async (c) => {
     const record = await getTenantLifecycle(c.get('tenant').tx);
     if (!record) throw ApiError.notFound('No such tenant, or you are not a member of it.');
     c.header('cache-control', 'private, no-store');
-    return c.json(statusOf(record, etaMin));
+    return c.json(statusOf(record, await etaMin()));
   });
 
   app.post('/api/t/:tenant/status/retry', requireRole('owner'), async (c) => {
@@ -73,6 +75,6 @@ export function registerStatusRoutes(app: Hono<AppEnv>, deps: OnboardingRoutesDe
       throw new ApiError({ status: 503, title: 'Service unavailable', detail: 'The job queue did not take the retry. Try again in a moment.' });
     }
     c.header('cache-control', 'private, no-store');
-    return c.json(statusOf(next, etaMin));
+    return c.json(statusOf(next, await etaMin()));
   });
 }

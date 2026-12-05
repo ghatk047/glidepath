@@ -32,6 +32,7 @@ import {
   type ServerMessageSource,
 } from '../../data';
 import type { SessionClient } from '../../session';
+import { FeedbackLink } from '../../feedback/FeedbackLink';
 import { TourButton, TourHost, tourStore } from '../tour';
 import { editChanges } from './changes';
 import { Icon, MODULE_COPY, TOOL_ICONS, railItems } from './modules';
@@ -350,6 +351,8 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
               >
                 <Icon paths={TOOL_ICONS.sun} />
               </button>
+              {/* NXT-05: the feedback form, prefilled; only when tier 2 names one. */}
+              <FeedbackLink variant="icon" tenant={{ slug: tenant, name: tenantRow?.name }} />
             </div>
           </header>
           <div className="gp-content">{children}</div>

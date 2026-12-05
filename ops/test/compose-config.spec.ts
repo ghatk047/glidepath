@@ -161,6 +161,8 @@ describe.each(SOURCES)('docker-compose.yml (%s)', (source) => {
     expect(holders('POSTGRES_PASSWORD')).toEqual(['db']);
     expect(holders('APP_DB_PASSWORD')).toEqual(['db']);
     expect(holders('ANTHROPIC_API_KEY')).toEqual(['worker']);
+    // the Claude sign-in token from `claude setup-token` (not an API key): the worker runs the CLI, nothing else holds it
+    expect(holders('CLAUDE_CODE_OAUTH_TOKEN')).toEqual(['worker']);
     expect(holders('AUTH_SECRET')).toEqual(['logic']);
     expect(holders('CF_ACCESS_AUD')).toEqual(['logic']);
     if (c.services.tunnel) expect(holders('TUNNEL_TOKEN')).toEqual(['tunnel']);

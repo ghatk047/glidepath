@@ -59,6 +59,7 @@ describe('m6.spec: NXT-02 routes (ONB, TEN, SCN, BMK)', () => {
       [
         'POST /api/onboarding',
         'POST /api/onboarding/detect',
+        'GET /api/onboarding/estimate',
         'GET /api/t/:tenant/status',
         'POST /api/t/:tenant/status/retry',
         'GET /api/t/:tenant/invites',

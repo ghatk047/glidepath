@@ -68,7 +68,7 @@ describe('review stack files', () => {
   it('forwards the review defaults and every M6 variable to logic and worker', () => {
     const env = read('docker-compose.next.yml');
     for (const [k, d] of [
-      ['AI_PROVIDER', 'openrouter'],
+      ['AI_PROVIDER', 'claude-cli'],
       ['GENERATE_FIXTURE', '1'],
       ['GENERATE_STEP_DELAY_MS', '4000'],
       ['MAIL_PROVIDER', 'smtp'],
@@ -80,8 +80,9 @@ describe('review stack files', () => {
     }
     for (const k of [
       'OPENROUTER_API_KEY', 'OPENROUTER_BASE_URL', 'OPENROUTER_MODEL', 'OPENROUTER_MODEL_LIGHT', 'OPENROUTER_APP_URL',
-      'OPENROUTER_APP_TITLE', 'INVITE_TTL_DAYS', 'GENERATE_STALE_MIN', 'GENERATE_ETA_MIN', 'PLATFORM_ADMIN_EMAILS', 'ONBOARDING_CREATE_MAX',
+      'OPENROUTER_APP_TITLE', 'INVITE_TTL_DAYS', 'GENERATE_STALE_MIN', 'GENERATE_ETA_MIN', 'PLATFORM_ADMIN_EMAILS', 'FEEDBACK_FORM_URL', 'FEEDBACK_TENANT_LABELS', 'ONBOARDING_CREATE_MAX',
       'ONBOARDING_CREATE_WINDOW_MIN', 'AUTH_LINK_MAX_PER_IP', 'AUTH_LINK_WINDOW_MIN', 'AUTH_LINK_TTL_MIN',
+      'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CLI_MODEL', 'CLAUDE_CLI_MODEL_LIGHT', 'CLAUDE_CLI_TIMEOUT_MS', 'CLAUDE_CLI_MAX_TURNS',
     ]) {
       expect(env, k).toMatch(new RegExp(`${k}: \\$\\{${k}:-\\}`));
     }
@@ -89,10 +90,11 @@ describe('review stack files', () => {
 
   it('has an env example with the review defaults and empty secrets, and .env.next is git-ignored', () => {
     const ex = read('.env.next.example');
-    for (const k of ['POSTGRES_PASSWORD', 'OWNER_DB_PASSWORD', 'APP_DB_PASSWORD', 'AUTH_SECRET', 'OPENROUTER_API_KEY']) {
+    for (const k of ['POSTGRES_PASSWORD', 'OWNER_DB_PASSWORD', 'APP_DB_PASSWORD', 'AUTH_SECRET', 'OPENROUTER_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN']) {
       expect(ex, k).toMatch(new RegExp(`^${k}=$`, 'm'));
     }
     expect(ex).toMatch(/^GENERATE_FIXTURE=1$/m);
+    expect(ex).toMatch(/^AI_PROVIDER=claude-cli$/m);
     expect(ex).toMatch(/^GENERATE_STEP_DELAY_MS=4000$/m);
     expect(ex).toMatch(/^PUBLIC_BASE_URL=https:\/\/localhost:8443$/m);
     expect(read('.gitignore').split(/\r?\n/)).toContain('.env.next');

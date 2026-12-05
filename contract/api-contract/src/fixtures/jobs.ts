@@ -11,6 +11,7 @@ import {
   benchmarkRouteFixtures,
   builderRouteFixtures,
   onboardingRouteFixtures,
+  peopleRouteFixtures,
   tenancyRouteFixtures,
 } from './m6';
 
@@ -749,6 +750,7 @@ export const apiRouteFixtures = {
   ...tenancyRouteFixtures,
   ...authRouteFixtures,
   ...adminRouteFixtures,
+  ...peopleRouteFixtures,
   ...builderRouteFixtures,
   ...benchmarkRouteFixtures,
 } satisfies ApiRouteFixtures;

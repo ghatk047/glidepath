@@ -13,6 +13,7 @@ import { DEFAULT_IMPORT_MAX_BYTES } from '../routes/excel/limits';
  * CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD (both or neither) turn on sign-in by Cloudflare Access JWT (OPS-09);
  * ACCESS_AUTO_TENANTS, ACCESS_AUTO_ROLE and ACCESS_ALLOWED_DOMAINS shape the accounts it creates (auth/access.ts).
  * PLATFORM_ADMIN_EMAILS names the users who may edit the e-mail domain access rules (auth/admin.ts).
+ * FEEDBACK_FORM_URL and FEEDBACK_TENANT_LABELS shape the Feedback link `GET /api/me` hands the SPA (NXT-05).
  */
 
 const intFromEnv = (name: string, def: number, min = 1) =>
@@ -78,6 +79,36 @@ const EMAIL_ADDRESS = /^[^@\s,]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:
 /** ACCESS_AUTO_TENANTS default: the first tenant (CLAUDE.md: AA is the first tenant). `none` turns auto-membership off. */
 export const DEFAULT_ACCESS_AUTO_TENANTS = 'aa';
 export const DEFAULT_ACCESS_AUTO_ROLE: MembershipRole = 'editor';
+
+/** A tenant slug, `*` (any other tenant) or `-` (no tenant): the keys of FEEDBACK_TENANT_LABELS. */
+const FEEDBACK_LABEL_KEY = /^(?:[a-z0-9][a-z0-9-]{0,62}|\*|-)$/;
+const FEEDBACK_LABEL_MAX = 200;
+
+/**
+ * FEEDBACK_TENANT_LABELS: `key=label` pairs, comma-separated (`aa=AA (American),*=Other,-=Landing page`). A label is
+ * the text after the first `=`, trimmed (no comma); keys are lower-cased. Empty: no labels (the tenant's name is sent).
+ */
+const feedbackLabels = z.preprocess(
+  (v) => (v === undefined || (typeof v === 'string' && v.trim() === '') ? '' : v),
+  z.string().transform((v, ctx) => {
+    const out: Record<string, string> = {};
+    for (const part of v.split(',')) {
+      if (part.trim() === '') continue;
+      const at = part.indexOf('=');
+      const key = (at < 0 ? '' : part.slice(0, at)).trim().toLowerCase();
+      const label = at < 0 ? '' : part.slice(at + 1).trim();
+      if (!FEEDBACK_LABEL_KEY.test(key) || label === '' || label.length > FEEDBACK_LABEL_MAX || key in out) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'FEEDBACK_TENANT_LABELS must be comma-separated key=label pairs (key: a tenant slug, * or -; each key once)',
+        });
+        return z.NEVER;
+      }
+      out[key] = label;
+    }
+    return out;
+  }),
+);
 
 const required = (name: string) => z.string({ error: `${name} is required` }).trim().min(1, `${name} is required`);
 
@@ -183,6 +214,24 @@ export const ConfigSchema = z.object({
    * (`/api/admin/domain-access`, `/admin/access`). Empty: nobody.
    */
   PLATFORM_ADMIN_EMAILS: csv('PLATFORM_ADMIN_EMAILS', EMAIL_ADDRESS, ''),
+  /**
+   * The feedback form (an https URL, e.g. a Tally form) the SPA's Feedback button opens with the viewer's name, address,
+   * tenant and page as query parameters (`GET /api/me` `feedbackUrl`). Empty: no Feedback button.
+   */
+  FEEDBACK_FORM_URL: optionalText.pipe(
+    z
+      .string()
+      .refine((v) => {
+        try {
+          return new URL(v).protocol === 'https:';
+        } catch {
+          return false;
+        }
+      }, 'FEEDBACK_FORM_URL must be an https:// URL')
+      .optional(),
+  ),
+  /** What the feedback form's `tenant` field says per tenant slug (`*` any other, `-` none); see `feedbackLabels`. */
+  FEEDBACK_TENANT_LABELS: feedbackLabels,
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { isUuid, iso } from './repos/rows';
 import { tenant, tenant_invite, tenant_membership, tenant_membership_role } from './schema';
 import { tenantScope, userScope } from './scope';
+import type { Db } from './db';
 import type { TenantTx, UserTx } from './tenant';
 
 /**
@@ -135,8 +136,38 @@ export interface TenantLifecycleUpdate {
   /** The failure reason, kept while the lifecycle is `failed` (cleared otherwise). */
   readonly error?: TenantLifecycleError | null;
   readonly jobId?: string | null;
+  /**
+   * What the brew took (NXT-06), kept in lifecycle_detail.run for the onboarding estimate (`generateRunActuals`); not
+   * part of the status answer. A new brew clears it; `null` clears it too.
+   */
+  readonly run?: GenerateRunRecord | null;
   /** The clock (default: now). */
   readonly at?: Date;
+}
+
+/** One finished tenant.generate run, as `generate_run_actuals` (manual migration 0012) reads it. */
+export interface GenerateRunRecord {
+  /** AI_PROVIDER of the run, e.g. `claude-cli`. */
+  readonly provider: string;
+  /** `provider`: real model calls; `fixture`: a recorded draft (never counted as an actual). */
+  readonly source: 'provider' | 'fixture';
+  readonly model: string | null;
+  readonly calls: number;
+  /** Every token of every call (input, output, cache reads and writes). */
+  readonly tokens: number;
+  /** API-equivalent USD (on a Claude plan it is not billed). */
+  readonly usd: number;
+  /** From the brew's start to ready. */
+  readonly durationMs: number;
+  readonly finishedAt: string;
+}
+
+/** `generate_run_actuals`: the recent real brews of one provider, as percentiles; `runs` 0 when there are none. */
+export interface GenerateRunActuals {
+  readonly runs: number;
+  readonly tokens: { readonly p25: number; readonly p50: number; readonly p75: number };
+  readonly usd: { readonly p25: number; readonly p50: number; readonly p75: number };
+  readonly durationMs: { readonly p25: number; readonly p50: number; readonly p75: number };
 }
 
 export type TenancyErrorReason =
@@ -404,6 +435,45 @@ function stamped(s: TenantStepRecord, state: TenantStepState, at: string): Tenan
   }
 }
 
+const finite = (v: unknown, what: string): number => {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw invalid(`the run's ${what} must be a number >= 0`);
+  return v;
+};
+
+function runRecord(r: GenerateRunRecord): GenerateRunRecord {
+  if (!isObject(r)) throw invalid('not a run record');
+  if (typeof r.provider !== 'string' || !/^[a-z][a-z-]{0,31}$/.test(r.provider)) throw invalid('not a provider');
+  if (r.source !== 'provider' && r.source !== 'fixture') throw invalid('not a run source');
+  const at = new Date(r.finishedAt);
+  if (Number.isNaN(at.getTime())) throw invalid('not a time');
+  return {
+    provider: r.provider,
+    source: r.source,
+    model: typeof r.model === 'string' && ONE_LINE.test(r.model) ? r.model : null,
+    calls: finite(r.calls, 'calls'),
+    tokens: finite(r.tokens, 'tokens'),
+    usd: finite(r.usd, 'usd'),
+    durationMs: finite(r.durationMs, 'duration'),
+    finishedAt: at.toISOString(),
+  };
+}
+
+/**
+ * The p_limit most recent real brews of `provider` across every tenant, as percentiles (SECURITY DEFINER
+ * `generate_run_actuals`, manual migration 0012: aggregates only, no tenant leaves it). Outside any tenant scope.
+ */
+export async function generateRunActuals(db: Db, provider: string, limit: number): Promise<GenerateRunActuals> {
+  const res = await db.execute<Record<string, number | null>>(sql`select * from generate_run_actuals(${provider}, ${limit}::integer)`);
+  const r = res.rows[0] ?? {};
+  const n = (k: string): number => Number(r[k] ?? 0) || 0;
+  return {
+    runs: n('runs'),
+    tokens: { p25: n('tokens_p25'), p50: n('tokens_p50'), p75: n('tokens_p75') },
+    usd: { p25: n('usd_p25'), p50: n('usd_p50'), p75: n('usd_p75') },
+    durationMs: { p25: n('duration_ms_p25'), p50: n('duration_ms_p50'), p75: n('duration_ms_p75') },
+  };
+}
+
 /**
  * Records lifecycle and step progress of the current tenant (the tenant.generate job writes it as it goes):
  * see TenantLifecycleUpdate. The row is locked for the read-modify-write. Returns the new state, or null
@@ -426,6 +496,7 @@ export async function setTenantLifecycle(tx: TenantTx, update: TenantLifecycleUp
     message: oneLine(u.error.message, 'the failure message'),
   };
   if (u.jobId !== undefined && u.jobId !== null && (typeof u.jobId !== 'string' || u.jobId === '')) throw invalid('not a job id');
+  const run = u.run === undefined || u.run === null ? u.run : runRecord(u.run);
   const atDate = u.at ?? new Date();
   if (!(atDate instanceof Date) || Number.isNaN(atDate.getTime())) throw invalid('not a time');
   const at = atDate.toISOString();
@@ -455,6 +526,7 @@ export async function setTenantLifecycle(tx: TenantTx, update: TenantLifecycleUp
     // a new brew restarts the clock; the first brew (create_tenant inserts `brewing`) starts it at its first write
     startedAt: newBrew ? at : (cur.startedAt ?? (lifecycle === 'brewing' ? at : null)),
     updatedAt: at,
+    ...(run === null || (run === undefined && (newBrew || !isObject(raw.run))) ? {} : { run: run ?? raw.run }),
   };
   const [saved] = await tx
     .update(tenant)

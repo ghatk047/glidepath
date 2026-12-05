@@ -104,14 +104,15 @@ export function loadAiConfig(env: Readonly<Record<string, string | undefined>>):
 }
 
 /* ------------------------------------------------------------------------------------------------------------ *
- * Provider selection (ONB-01). `AI_PROVIDER=openrouter|anthropic`, default openrouter. The Anthropic loader above
+ * Provider selection (ONB-01). `AI_PROVIDER=claude-cli|openrouter|anthropic`, default claude-cli. The Anthropic loader above
  * stays as it was; `resolveAiSetup` picks a provider and never throws for a missing key, so the app can start and
  * show "AI not configured". Malformed values still throw `AiConfigError` (variable names only).
  * ------------------------------------------------------------------------------------------------------------ */
 
-export const AI_PROVIDERS = ['openrouter', 'anthropic'] as const;
+export const AI_PROVIDERS = ['claude-cli', 'openrouter', 'anthropic'] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
-export const DEFAULT_AI_PROVIDER: AiProvider = 'openrouter';
+/** The Claude Code CLI on the owner's Claude plan (CLAUDE_CODE_OAUTH_TOKEN), not an API key. */
+export const DEFAULT_AI_PROVIDER: AiProvider = 'claude-cli';
 
 export const DEFAULT_OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 /**
@@ -142,7 +143,7 @@ const providerFromEnv = z.preprocess(
     const b = blankToUndefined(v);
     return typeof b === 'string' ? b.trim().toLowerCase() : b;
   },
-  z.enum(AI_PROVIDERS, { error: 'AI_PROVIDER must be openrouter or anthropic' }).default(DEFAULT_AI_PROVIDER),
+  z.enum(AI_PROVIDERS, { error: 'AI_PROVIDER must be claude-cli, openrouter or anthropic' }).default(DEFAULT_AI_PROVIDER),
 );
 
 /** Settings of the OpenRouter provider. OPENROUTER_API_KEY is optional here: its absence means "not configured". */
@@ -186,17 +187,59 @@ export interface OpenRouterConfig {
 /** `loadAiConfig` output tagged with its provider. */
 export type AnthropicConfig = AiConfig & { readonly provider: 'anthropic' };
 
-/** A configured provider: what `createModelClient` takes. */
-export type ModelConfig = AnthropicConfig | OpenRouterConfig;
+/* ------------------------------------------------------------------------------------------------------------ *
+ * Claude Code CLI provider: `claude -p` headless, signed in with CLAUDE_CODE_OAUTH_TOKEN, the Claude sign-in token from
+ * `claude setup-token` (uses your Claude plan; not an API key).
+ * ------------------------------------------------------------------------------------------------------------ */
 
-/** The env variable that holds each provider's key. */
+/** Full model ids (the CLI also takes aliases such as `opus`); the same ids key the estimate's price table. */
+export const DEFAULT_CLAUDE_CLI_MODEL = 'claude-opus-5-5';
+export const DEFAULT_CLAUDE_CLI_LIGHT_MODEL = 'claude-sonnet-5-5';
+/** One step's wall clock; the child is killed when it is reached (15 min: a research step searches and fetches). */
+export const DEFAULT_CLAUDE_CLI_TIMEOUT_MS = 15 * 60 * 1000;
+/** Agent turns per step: 10 searches + 10 fetches + the structured answer of the research step, with room. */
+export const DEFAULT_CLAUDE_CLI_MAX_TURNS = 30;
+/**
+ * Attempts per step when AI_RETRY_ATTEMPTS is not set. Lower than the API providers' 4: one CLI step can take minutes,
+ * and a brew that goes GENERATE_STALE_MIN (45) without progress may be restarted by its owner.
+ */
+export const DEFAULT_CLAUDE_CLI_RETRY_ATTEMPTS = 2;
+/** The message a job shows when the CLI has no token (missing, or refused by the CLI). */
+export const CLAUDE_CLI_NOT_SIGNED_IN = 'Claude CLI is not signed in: run `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN';
+
+export const ClaudeCliEnvSchema = z.object({
+  CLAUDE_CODE_OAUTH_TOKEN: z.preprocess(blankToUndefined, z.string().trim().optional()),
+  CLAUDE_CLI_MODEL: modelFromEnv('CLAUDE_CLI_MODEL', DEFAULT_CLAUDE_CLI_MODEL),
+  CLAUDE_CLI_MODEL_LIGHT: modelFromEnv('CLAUDE_CLI_MODEL_LIGHT', DEFAULT_CLAUDE_CLI_LIGHT_MODEL),
+  CLAUDE_CLI_TIMEOUT_MS: intFromEnv('CLAUDE_CLI_TIMEOUT_MS', DEFAULT_CLAUDE_CLI_TIMEOUT_MS, 1000),
+  CLAUDE_CLI_MAX_TURNS: intFromEnv('CLAUDE_CLI_MAX_TURNS', DEFAULT_CLAUDE_CLI_MAX_TURNS, 2),
+  AI_RETRY_ATTEMPTS: intFromEnv('AI_RETRY_ATTEMPTS', DEFAULT_CLAUDE_CLI_RETRY_ATTEMPTS, 1),
+  AI_RETRY_BASE_MS: AiEnvSchema.shape.AI_RETRY_BASE_MS,
+  AI_RETRY_MAX_MS: AiEnvSchema.shape.AI_RETRY_MAX_MS,
+});
+
+export interface ClaudeCliConfig {
+  readonly provider: 'claude-cli';
+  /** The Claude sign-in token from `claude setup-token` (uses your Claude plan; not an API key). Secret: the CLI child's environment only; never in argv, a log, an audit object or an error. */
+  oauthToken: string;
+  models: { primary: string; light: string };
+  timeoutMs: number;
+  maxTurns: number;
+  retry: RetryPolicy;
+}
+
+/** A configured provider: what `createModelClient` takes. */
+export type ModelConfig = AnthropicConfig | OpenRouterConfig | ClaudeCliConfig;
+
+/** The env variable each provider needs: an API key, or for claude-cli the Claude sign-in token (not an API key). */
 export const PROVIDER_KEY_ENV: Readonly<Record<AiProvider, string>> = {
+  'claude-cli': 'CLAUDE_CODE_OAUTH_TOKEN',
   openrouter: 'OPENROUTER_API_KEY',
   anthropic: 'ANTHROPIC_API_KEY',
 };
 
 /** Env variables whose values are secrets (for callers that scrub logs and stored errors). */
-export const AI_SECRET_ENV = ['OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY'] as const;
+export const AI_SECRET_ENV = ['OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'] as const;
 
 export type AiSetup =
   | { readonly aiConfigured: true; readonly provider: AiProvider; readonly config: ModelConfig }
@@ -214,8 +257,15 @@ export class AiNotConfiguredError extends AiConfigError {
     readonly provider: AiProvider,
     readonly variable: string,
   ) {
-    super([`AI is not configured: ${variable} is not set (AI_PROVIDER=${provider})`]);
+    super([
+      provider === 'claude-cli' ? CLAUDE_CLI_NOT_SIGNED_IN : `AI is not configured: ${variable} is not set (AI_PROVIDER=${provider})`,
+    ]);
     this.name = 'AiNotConfiguredError';
+  }
+
+  /** What the user should do, one line: the claude-cli sign-in, or the variable to set. */
+  get hint(): string {
+    return this.provider === 'claude-cli' ? CLAUDE_CLI_NOT_SIGNED_IN : `set ${this.variable}`;
   }
 }
 
@@ -237,6 +287,22 @@ function parseOrThrow<S extends z.ZodObject>(
 export function resolveAiSetup(env: Readonly<Record<string, string | undefined>>): AiSetup {
   const e = parseOrThrow(OpenRouterEnvSchema, env);
   const provider = e.AI_PROVIDER;
+  if (provider === 'claude-cli') {
+    const c = parseOrThrow(ClaudeCliEnvSchema, env);
+    if (c.CLAUDE_CODE_OAUTH_TOKEN === undefined) return { aiConfigured: false, provider, missing: PROVIDER_KEY_ENV['claude-cli'] };
+    return {
+      aiConfigured: true,
+      provider,
+      config: {
+        provider,
+        oauthToken: c.CLAUDE_CODE_OAUTH_TOKEN,
+        models: { primary: c.CLAUDE_CLI_MODEL, light: c.CLAUDE_CLI_MODEL_LIGHT },
+        timeoutMs: c.CLAUDE_CLI_TIMEOUT_MS,
+        maxTurns: c.CLAUDE_CLI_MAX_TURNS,
+        retry: { attempts: c.AI_RETRY_ATTEMPTS, baseMs: c.AI_RETRY_BASE_MS, maxMs: c.AI_RETRY_MAX_MS },
+      },
+    };
+  }
   if (provider === 'anthropic') {
     if (blankToUndefined(env.ANTHROPIC_API_KEY) === undefined)
       return { aiConfigured: false, provider, missing: PROVIDER_KEY_ENV.anthropic };

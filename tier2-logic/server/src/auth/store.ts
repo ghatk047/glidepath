@@ -318,3 +318,72 @@ export async function syncAccessDomain(ex: Executor, userId: string): Promise<nu
   const r = await ex.execute<{ n: number }>(sql`select access_domain_sync(${userId}::uuid) as n`);
   return r.rows[0]?.n ?? 0;
 }
+
+// ---- registration and the people list (manual migration 0011, NXT-05) ----------------------------------------
+
+/** What tier 2 reads to decide whether a user has registered (people.ts `isRegistered`). */
+export interface RegistrationRow {
+  readonly email: string;
+  readonly name: string;
+  readonly registeredAt: Date | null;
+}
+
+/** The user's address, name and registration time; null when there is no such user. */
+export async function findRegistration(ex: Executor, userId: string): Promise<RegistrationRow | null> {
+  const r = await ex.execute<{ email: string; name: string; registered_at: Date | null }>(
+    sql`select email::text as email, name, registered_at from app_user where id = ${userId}`,
+  );
+  const row = r.rows[0];
+  return row ? { email: row.email, name: row.name, registeredAt: row.registered_at ? new Date(row.registered_at) : null } : null;
+}
+
+/**
+ * Gives the user a name (SECURITY DEFINER register_user: the app role cannot write app_user). True on the first
+ * registration (registered_at set), false for a later rename. Postgres 22023 for a bad name, 23503 for no such user.
+ */
+export async function registerUser(ex: Executor, userId: string, name: string): Promise<boolean> {
+  const r = await ex.execute<{ first: boolean }>(sql`select register_user(${userId}::uuid, ${name}) as first`);
+  return r.rows[0]?.first === true;
+}
+
+const MS_PER_SECOND = 1_000;
+
+/** Sets last_seen_at unless it is newer than `minIntervalMs` (SECURITY DEFINER touch_user). True when it wrote. */
+export async function touchUser(ex: Executor, userId: string, minIntervalMs: number): Promise<boolean> {
+  const r = await ex.execute<{ touched: boolean }>(
+    sql`select touch_user(${userId}::uuid, make_interval(secs => ${minIntervalMs / MS_PER_SECOND})) as touched`,
+  );
+  return r.rows[0]?.touched === true;
+}
+
+/** A person as list_users_for_admin returns them. */
+export interface AdminUserRow {
+  readonly email: string;
+  readonly name: string;
+  readonly registeredAt: Date | null;
+  readonly lastSeenAt: Date | null;
+  readonly createdAt: Date | null;
+  readonly memberships: number;
+}
+
+const dateOrNull = (v: Date | string | null): Date | null => (v === null ? null : new Date(v));
+
+/** Every user with their membership count, most recently seen first (SECURITY DEFINER list_users_for_admin). */
+export async function listUsersForAdmin(ex: Executor): Promise<AdminUserRow[]> {
+  const r = await ex.execute<{
+    email: string;
+    name: string;
+    registered_at: Date | null;
+    last_seen_at: Date | null;
+    created_at: Date | null;
+    memberships: number;
+  }>(sql`select email, name, registered_at, last_seen_at, created_at, memberships from list_users_for_admin()`);
+  return r.rows.map((x) => ({
+    email: x.email,
+    name: x.name,
+    registeredAt: dateOrNull(x.registered_at),
+    lastSeenAt: dateOrNull(x.last_seen_at),
+    createdAt: dateOrNull(x.created_at),
+    memberships: Number(x.memberships),
+  }));
+}

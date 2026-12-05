@@ -389,6 +389,20 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
   'DELETE /api/admin/domain-access': async (p) => {
     await p.own('remove a domain access rule (not an administrator)', 'ana', 'DELETE', '/api/admin/domain-access?domain=leak.example&tenant=*', undefined, [403]);
   },
+  // NXT-05: a user names only themselves (the session's user; no id in the request), and the people list is for the
+  // platform administrators only (none in the leak stack).
+  'PUT /api/me/profile': async (p) => {
+    const r = await p.own('register under own name', 'ana', 'PUT', '/api/me/profile', json({ name: USERS.ana.name }), [200]);
+    expect((r.json as { user: { id: string }; memberships: { tenantSlug: string }[] }).user.id).toBe(USERS.ana.id);
+    expect((r.json as { memberships: { tenantSlug: string }[] }).memberships.map((m) => m.tenantSlug)).toEqual([SLUG.A]);
+    await p.own('register with a bad name', 'ana', 'PUT', '/api/me/profile', json({ name: 'two\nlines' }), [422]);
+    await p.call('register without a session', new Browser(null), 'PUT', '/api/me/profile', json({ name: 'Eve' }), { expect: [401, 403] });
+  },
+  'GET /api/admin/users': async (p) => {
+    await p.own('people list (not an administrator)', 'ana', 'GET', '/api/admin/users', undefined, [403]);
+    await p.own('people list (not an administrator, a member of A and the copy)', 'max', 'GET', '/api/admin/users', undefined, [403]);
+    await p.call('people list without a session', new Browser(null), 'GET', '/api/admin/users', undefined, { expect: [401] });
+  },
   'GET /ws/session': async (p) => {
     // The handshake without an upgrade; the session itself is the WS test below.
     await p.own('session handshake without upgrade', 'ana', 'GET', `/ws/session?tenant=${SLUG.A}&scenario=${A.presetC}`, undefined, [426]);
@@ -788,6 +802,11 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
   'POST /api/onboarding/detect': async (p) => {
     const r = await p.own('detect', 'ana', 'POST', '/api/onboarding/detect', json({ companyName: 'Leak Probe Air Lines' }));
     expect(r.json).toMatchObject({ clientType: 'airline', source: 'keywords' });
+  },
+  // NXT-06: the brew estimate, read through the real estimator and generate_run_actuals (aggregates across tenants)
+  'GET /api/onboarding/estimate': async (p) => {
+    const r = await p.own('brew estimate', 'ana', 'GET', '/api/onboarding/estimate');
+    expect(Object.keys(r.json as object).sort()).toEqual(['basis', 'coveredByPlan', 'minutes', 'model', 'prices', 'provider', 'runs', 'tokens', 'usd']);
   },
   'POST /api/onboarding': async (p) => {
     const wizard = (over: Record<string, unknown>) =>

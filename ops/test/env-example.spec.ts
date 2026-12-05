@@ -24,6 +24,7 @@ const REQUIRED = [
   'PUBLIC_BASE_URL',
   'SMTP_URL',
   'ANTHROPIC_API_KEY',
+  'CLAUDE_CODE_OAUTH_TOKEN',
   'LOG_LEVEL',
   'SESSION_IDLE_MIN',
   'JOB_CONCURRENCY',
@@ -67,6 +68,7 @@ describe('.env.example', () => {
       'APP_DB_PASSWORD',
       'AUTH_SECRET',
       'ANTHROPIC_API_KEY',
+      'CLAUDE_CODE_OAUTH_TOKEN',
     ])
       expect(env.get(k), k).toBe('');
   });

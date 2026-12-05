@@ -13,6 +13,7 @@ import { GlassPanel } from '@glidepath/ui/glass';
 import { dataKeys, useApiClient, useServerState } from '../data';
 import { isSignedOut, signedIn, type SignInService } from './auth';
 import { COPY, STEP_HINT, STEP_IDS, STEP_LABEL, STEP_QUESTION, type StepId } from './copy';
+import { ReviewEstimate } from './Estimate';
 import { PublicFrame } from './Frame';
 import { SignIn } from './SignIn';
 import {
@@ -273,6 +274,7 @@ export default function Wizard({
                 />
               ) : null}
               {step === 'review' ? <StepReview store={store} /> : null}
+              {step === 'review' ? <ReviewEstimate /> : null}
             </div>
             {error ? (
               <p className="gp-alert-x" role="alert">

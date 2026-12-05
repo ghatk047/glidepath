@@ -268,14 +268,14 @@ describe('ONB-02 tenant.generate on pg-local', { timeout: 180_000 }, () => {
     expect((await scenariosOf(id)).length).toBe(spec.reference.scenarios.scenarios.length);
   });
 
-  it('no key and no fixture: fails fast with ai_not_configured on the first step; a retry with the fixture re-runs it from the kept request (test)', async () => {
+  it('no sign-in token and no fixture: fails fast with ai_not_configured on the first step, naming `claude setup-token`; a retry with the fixture re-runs it from the kept request (test)', async () => {
     const id = await newTenant('ex', 'Example Retry Co');
     const err = await runGenerate(ctxFor(id), { tenantId: id, userId: actor, request: request() }, deps({})).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(GenerateJobError);
     expect((err as GenerateJobError).code).toBe('ai_not_configured');
     const failed = await lifecycleOf(id);
     expect(failed.status).toBe('failed');
-    expect(failed.error).toEqual({ step: 'profile', message: expect.stringMatching(/^ai_not_configured: set OPENROUTER_API_KEY/) });
+    expect(failed.error).toEqual({ step: 'profile', message: 'Claude CLI is not signed in: run `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN' });
     expect(failed.steps.find((s) => s.key === 'profile')!.state).toBe('failed');
     expect(failed.steps.filter((s) => s.key !== 'profile').every((s) => s.state === 'pending')).toBe(true);
     expect(await scenariosOf(id)).toEqual([]);
@@ -288,6 +288,10 @@ describe('ONB-02 tenant.generate on pg-local', { timeout: 180_000 }, () => {
     expect(ok.error).toBeNull();
     expect(ok.steps.every((s) => s.state === 'done')).toBe(true);
     expect((await scenariosOf(id)).length).toBe(spec.reference.scenarios.scenarios.length);
+    // NXT-06: the run record of the brew (a fixture: never counted as an actual by generate_run_actuals)
+    const [row] = await withTenant(app.db, id, actor, (tx) => tx.select({ d: schema.tenant.lifecycle_detail }).from(schema.tenant));
+    expect((row!.d as { run?: unknown }).run).toMatchObject({ provider: 'claude-cli', source: 'fixture', tokens: expect.any(Number), durationMs: expect.any(Number) });
+    expect(ok).not.toHaveProperty('run');
   });
 
   it('a draft that fails validation marks the tenant failed at validate and writes nothing (test)', async () => {

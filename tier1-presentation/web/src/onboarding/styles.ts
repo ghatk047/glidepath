@@ -125,6 +125,9 @@ const wizard = [
   // review
   `.gp-onb-review { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: ${rem(8)}; }`,
   `.gp-onb-review li.gp-span2 { grid-column: 1 / -1; }`,
+  // the brew estimate under the review (NXT-06)
+  `.gp-onb-estimate { display: flex; flex-wrap: wrap; align-items: center; gap: ${rem(6)}; margin-top: clamp(${rem(8)}, 1.4vh, ${rem(14)}); }`,
+  `.gp-onb-estimate-k { ${eyebrow} margin-right: ${rem(4)}; }`,
   `.gp-onb-row { box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: ${rem(4)}; padding: clamp(${rem(8)}, 1.4vh, ${rem(12)}) ${rem(14)}; border-radius: var(--radius-control); border: ${line}; background: var(--glass); color: var(--ink); text-align: left; cursor: pointer; transition: background ${ease}, border-color ${ease}; }`,
   `.gp-onb-row:hover { background: var(--glass-2); border-color: var(--accent); }`,
   `.gp-onb-row:focus-visible { ${focus} }`,

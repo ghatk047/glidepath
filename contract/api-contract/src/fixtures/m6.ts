@@ -9,6 +9,8 @@ import type {
   BuilderRouteId,
   onboardingRoutes,
   OnboardingRouteId,
+  peopleRoutes,
+  PeopleRouteId,
   tenancyRoutes,
   TenancyRouteId,
 } from '../routes';
@@ -33,6 +35,9 @@ export type AuthRouteFixtures = {
 };
 export type AdminRouteFixtures = {
   [Id in AdminRouteId]: RouteFixture<(typeof adminRoutes)[Id]>;
+};
+export type PeopleRouteFixtures = {
+  [Id in PeopleRouteId]: RouteFixture<(typeof peopleRoutes)[Id]>;
 };
 export type BuilderRouteFixtures = {
   [Id in BuilderRouteId]: RouteFixture<(typeof builderRoutes)[Id]>;
@@ -124,6 +129,19 @@ export const onboardingRouteFixtures = {
       confidence: 0.8,
       source: 'keywords',
       suggested: { sizeBand: 'large', regions: ['North America'] },
+    },
+  },
+  onboardingEstimate: {
+    response: {
+      minutes: { low: 10, high: 24 },
+      tokens: { low: 255_000, high: 530_000 },
+      usd: { low: 1.55, high: 3.24 },
+      provider: 'claude-cli',
+      coveredByPlan: true,
+      basis: 'defaults',
+      runs: 0,
+      model: 'claude-opus-5-5',
+      prices: { source: 'https://platform.claude.com/docs/en/about-claude/pricing', asOf: '2026-12-05' },
     },
   },
   tenantStatus: {
@@ -320,6 +338,43 @@ export const adminRouteFixtures = {
     response: { rules: [domainRules[1]] },
   },
 } satisfies AdminRouteFixtures;
+
+/** NXT-05: a user gives their name (registration); the administrators' people list. Fictional people only. */
+export const peopleRouteFixtures = {
+  meProfile: {
+    body: { name: 'Pat Owner' },
+    response: {
+      user: { id: 'u-1', email: 'owner@example.com', name: 'Pat Owner' },
+      memberships: [{ tenantId: 't-zz', tenantSlug: tenant, tenantName: 'Fixture Air', role: 'owner' }],
+      feedbackUrl: 'https://forms.example.org/r/feedback',
+      feedbackTenantLabels: { zz: 'Fixture Air', '*': 'Another company', '-': 'Landing page' },
+    },
+  },
+  adminUsersList: {
+    response: {
+      users: [
+        {
+          email: 'owner@example.com',
+          name: 'Pat Owner',
+          registered: true,
+          registeredAt: at,
+          lastSeenAt: later,
+          createdAt: at,
+          companies: 1,
+        },
+        {
+          email: 'new.visitor@example.test',
+          name: 'new.visitor@example.test',
+          registered: false,
+          registeredAt: null,
+          lastSeenAt: null,
+          createdAt: null,
+          companies: 0,
+        },
+      ],
+    },
+  },
+} satisfies PeopleRouteFixtures;
 
 export const builderRouteFixtures = {
   builderPreview: {

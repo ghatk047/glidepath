@@ -75,13 +75,23 @@ export function createAuth(deps: CreateAuthDeps): Auth {
 }
 
 /**
- * Auth from the app config: AUTH_SECRET, PUBLIC_BASE_URL, AUTH_LINK_TTL_MIN, SMTP_URL, AUTH_OPEN_SIGNUP, PLATFORM_ADMIN_EMAILS, and the CF_ACCESS_* /
+ * Auth from the app config: AUTH_SECRET, PUBLIC_BASE_URL, AUTH_LINK_TTL_MIN, SMTP_URL, AUTH_OPEN_SIGNUP, PLATFORM_ADMIN_EMAILS, FEEDBACK_*, and the CF_ACCESS_* /
  * ACCESS_* settings of OPS-09. `mailer` overrides the SMTP transport (tests); without SMTP_URL there is none and
  * link requests answer 503. `accessCertsUrl` replaces `https://<team>/cdn-cgi/access/certs` (tests only).
  */
 export function authFromConfig(
   config: Pick<Config, 'AUTH_SECRET' | 'PUBLIC_BASE_URL' | 'AUTH_LINK_TTL_MIN' | 'SMTP_URL'> &
-    Partial<Pick<Config, 'AUTH_OPEN_SIGNUP' | 'AUTH_LINK_MAX_PER_IP' | 'AUTH_LINK_WINDOW_MIN' | 'PLATFORM_ADMIN_EMAILS'>> &
+    Partial<
+      Pick<
+        Config,
+        | 'AUTH_OPEN_SIGNUP'
+        | 'AUTH_LINK_MAX_PER_IP'
+        | 'AUTH_LINK_WINDOW_MIN'
+        | 'PLATFORM_ADMIN_EMAILS'
+        | 'FEEDBACK_FORM_URL'
+        | 'FEEDBACK_TENANT_LABELS'
+      >
+    > &
     Partial<AccessConfig> & { MAIL_PROVIDER?: MailProvider },
   deps: { db: Db; mailer?: Mailer | null; log?: (msg: string, fields: Record<string, unknown>) => void; now?: () => Date; accessCertsUrl?: string },
 ): Auth {

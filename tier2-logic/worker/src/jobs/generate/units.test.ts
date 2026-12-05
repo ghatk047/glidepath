@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AiNotConfiguredError, FIXTURE_MODEL, generateModelStep, GenerateFixture, MemoryAuditSink } from '@glidepath/ai';
+import { AiNotConfiguredError, ClaudeCliError, FIXTURE_MODEL, generateModelStep, GenerateFixture, MemoryAuditSink, resolveAiSetup } from '@glidepath/ai';
+import { TokenBudget } from '../ai/budget';
 import { describe, expect, it } from 'vitest';
 import { defaultRegistry } from '../../runtime';
 import { asModelConfig } from '../ai/deps';
@@ -17,7 +18,7 @@ import {
   MAX_STEP_DELAY_MS,
   stepDelayMs,
 } from './deps';
-import { safeReason } from './run';
+import { describeFailure, generateRunRecord, safeReason } from './run';
 import { GENERATE_QUEUE_SETTINGS, QUEUE_GENERATE } from './types';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -44,10 +45,13 @@ describe('ONB-02 tenant.generate wiring', () => {
     const run = await fixture.client.run(generateModelStep('profile'), {} as never);
     expect(run.model).toBe(FIXTURE_MODEL);
 
-    expect(generateModelFromEnv({ OPENROUTER_API_KEY: OR_KEY }, job).source).toBe('provider');
+    expect(generateModelFromEnv({ CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat01-test' }, job).source).toBe('provider');
+    expect(generateModelFromEnv({ AI_PROVIDER: 'openrouter', OPENROUTER_API_KEY: OR_KEY }, job).source).toBe('provider');
     expect(generateModelFromEnv({ AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant-test-0000' }, job).source).toBe('provider');
-    expect(() => generateModelFromEnv({}, job)).toThrow(AiNotConfiguredError);
-    expect(() => generateModelFromEnv({}, job)).toThrow(/OPENROUTER_API_KEY/);
+    // claude-cli is the default: an API key alone does not configure it
+    expect(() => generateModelFromEnv({ OPENROUTER_API_KEY: OR_KEY }, job)).toThrow(AiNotConfiguredError);
+    expect(() => generateModelFromEnv({}, job)).toThrow(/Claude CLI is not signed in: run `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN/);
+    expect(() => generateModelFromEnv({ AI_PROVIDER: 'openrouter' }, job)).toThrow(/OPENROUTER_API_KEY/);
     expect(() => generateModelFromEnv({ AI_PROVIDER: 'anthropic' }, job)).toThrow(/ANTHROPIC_API_KEY/);
   });
 
@@ -116,5 +120,55 @@ describe('ONB-02 tenant.generate wiring', () => {
       if (/console\.(log|info|warn|error|debug)/.test(src)) offenders.push(`${name}: prints`);
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('claude-cli in the brew (NXT-06)', () => {
+  const TOKEN = 'sk-ant-oat01-never-in-a-reason';
+
+  it('the Claude sign-in token is a secret: scrubbed from every reason', () => {
+    const secrets = secretsOf({ CLAUDE_CODE_OAUTH_TOKEN: TOKEN });
+    expect(secrets).toEqual([TOKEN]);
+    expect(safeReason(`bad token ${TOKEN}`, secrets)).toBe('bad token [redacted]');
+  });
+
+  it('failures: not signed in names `claude setup-token`; CLI kinds keep their fixed message and a claude_cli_* code', () => {
+    const setup = resolveAiSetup({});
+    expect(setup.aiConfigured).toBe(false);
+    if (setup.aiConfigured) return;
+    expect(describeFailure(new AiNotConfiguredError(setup.provider, setup.missing), [])).toEqual({
+      code: 'ai_not_configured',
+      reason: 'Claude CLI is not signed in: run `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN',
+    });
+    expect(describeFailure(new AiNotConfiguredError('openrouter', 'OPENROUTER_API_KEY'), [])).toEqual({
+      code: 'ai_not_configured',
+      reason: 'ai_not_configured: set OPENROUTER_API_KEY or GENERATE_FIXTURE=1',
+    });
+    expect(describeFailure(new ClaudeCliError('usage_limit', 'generate-profile', `detail ${TOKEN}`), [TOKEN])).toEqual({
+      code: 'claude_cli_usage_limit',
+      reason: 'Claude plan usage limit reached; try again after it resets',
+    });
+    expect(describeFailure(new ClaudeCliError('not_signed_in', 'generate-org'), []).reason).toBe(
+      'Claude CLI is not signed in: run `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN',
+    );
+  });
+
+  it("a finished brew's run record: every token, the CLI's own cost when reported, the duration", () => {
+    const usage = { inputTokens: 100_000, outputTokens: 10_000, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 };
+    const call = { step: 'generate-profile', sources: [], fallback: false, audit: [], model: 'claude-opus-5-5', usage };
+    const r = generateRunRecord(
+      { calls: [{ ...call, costUsd: 1.25 }, { ...call, costUsd: 0.75 }] },
+      { provider: 'claude-cli', source: 'provider', startedAt: new Date('2026-12-05T10:00:00Z'), finishedAt: new Date('2026-12-05T10:14:30Z') },
+    );
+    expect(r).toEqual({
+      provider: 'claude-cli', source: 'provider', model: 'claude-opus-5-5', calls: 2, tokens: 220_000, usd: 2,
+      durationMs: 14.5 * 60_000, finishedAt: '2026-12-05T10:14:30.000Z',
+    });
+  });
+
+  it("the token budget takes the provider's own cost when given", () => {
+    const b = new TokenBudget(1_000_000);
+    b.record('claude-opus-5-5', { inputTokens: 10, outputTokens: 10, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 }, 0.5);
+    expect(b.usage.usd).toBe(0.5);
   });
 });

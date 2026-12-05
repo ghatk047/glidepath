@@ -57,7 +57,10 @@ describe('createDb on pg-local --ssl', () => {
       const id = '00000000-0000-4000-8000-000000000001';
       await h.db.insert(app_user).values({ id, email: 'Pilot@Example.com', name: 'P' });
       const rows = await h.db.select().from(app_user);
-      expect(rows).toEqual([{ id, email: 'Pilot@Example.com', name: 'P' }]);
+      // manual 0011: registered_at and last_seen_at start null, created_at defaults to now()
+      expect(rows).toEqual([
+        { id, email: 'Pilot@Example.com', name: 'P', registered_at: null, last_seen_at: null, created_at: expect.any(Date) },
+      ]);
       // citext: case-insensitive lookup
       const hit = await h.db.select().from(app_user).where(sql`${app_user.email} = 'pilot@example.com'`);
       expect(hit).toHaveLength(1);

@@ -8,7 +8,8 @@ import type { Logger } from '../app/logger';
 import type { AppEnv } from '../app/tenant';
 import { isSafeMethod } from './guard';
 import type { AuthCore } from './service';
-import { domainHasRule, findUserById, joinTenant, provisionAccessUser, syncAccessDomain } from './store';
+import { TOUCH_INTERVAL_MS } from './people';
+import { domainHasRule, findUserById, joinTenant, provisionAccessUser, syncAccessDomain, touchUser } from './store';
 import { tenantIdForSlug } from './tenant-ids';
 
 /**
@@ -36,6 +37,7 @@ import { tenantIdForSlug } from './tenant-ids';
  *   so a tenant created, imported or made ready later appears without signing out.
  * - ACCESS_ALLOWED_DOMAINS, when set, re-checks the address domain after Access; a domain with at least one rule
  *   passes too.
+ * - A new session touches the user's last-seen time (NXT-05, people.ts); a signed-in `GET /api/me` does so after.
  * - Keys are fetched once and cached (`CERTS_CACHE_MAX_AGE_MS`); a token with an unknown key id triggers at most one
  *   refetch per `CERTS_COOLDOWN_MS`, so a flood of forged tokens cannot hammer Cloudflare.
  */
@@ -240,7 +242,11 @@ export function accessSignIn(deps: AccessSignInDeps): MiddlewareHandler<AppEnv> 
     }
     const userId = await resolveAccessUser(deps, email, log);
     const ok = await core.startSession(c, async () => userId);
-    if (ok) log.info('access sign-in: session started');
+    if (ok) {
+      log.info('access sign-in: session started');
+      // NXT-05: who comes in (the SQL skips the write inside the interval); never fails the sign-in.
+      await touchUser(db, userId, TOUCH_INTERVAL_MS).catch((err: unknown) => log.warn('last-seen update failed', { err }));
+    }
   }
 
   return async (c, next) => {

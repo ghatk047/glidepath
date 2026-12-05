@@ -14,8 +14,8 @@
 #   http://localhost:8026    mailpit UI (magic links and "tenant ready" mails land here)
 #
 # Always run it through ops/next.sh, which pins `-p glidepath-next`, `-f docker-compose.next.yml` and
-# `--env-file .env.next` (so the live stack's .env is never read). Review defaults (.env.next.example): OpenRouter
-# provider with no key and a recorded draft (GENERATE_FIXTURE=1; BP, United Airlines or Example Energy by company name) paced by GENERATE_STEP_DELAY_MS so the brewing
+# `--env-file .env.next` (so the live stack's .env is never read). Review defaults (.env.next.example): the Claude Code
+# CLI provider (claude-cli) with no sign-in token and a recorded draft (GENERATE_FIXTURE=1; BP, United Airlines or Example Energy by company name) paced by GENERATE_STEP_DELAY_MS so the brewing
 # screen can be watched, SMTP to the local mailpit, open sign-up on.
 
 name: glidepath-next
@@ -41,7 +41,11 @@ x-mail-env: &mail-env
 
 # AI settings, shared by logic and worker (the worker reads the provider and key; logic reads the same names for status).
 x-ai-env: &ai-env
-  AI_PROVIDER: ${AI_PROVIDER:-openrouter}
+  AI_PROVIDER: ${AI_PROVIDER:-claude-cli}
+  CLAUDE_CLI_MODEL: ${CLAUDE_CLI_MODEL:-}
+  CLAUDE_CLI_MODEL_LIGHT: ${CLAUDE_CLI_MODEL_LIGHT:-}
+  CLAUDE_CLI_TIMEOUT_MS: ${CLAUDE_CLI_TIMEOUT_MS:-}
+  CLAUDE_CLI_MAX_TURNS: ${CLAUDE_CLI_MAX_TURNS:-}
   OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
   OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-}
   OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
@@ -134,6 +138,8 @@ services:
       GENERATE_STALE_MIN: ${GENERATE_STALE_MIN:-}
       GENERATE_ETA_MIN: ${GENERATE_ETA_MIN:-}
       PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
+      FEEDBACK_FORM_URL: ${FEEDBACK_FORM_URL:-}
+      FEEDBACK_TENANT_LABELS: ${FEEDBACK_TENANT_LABELS:-}
       ONBOARDING_CREATE_MAX: ${ONBOARDING_CREATE_MAX:-}
       ONBOARDING_CREATE_WINDOW_MIN: ${ONBOARDING_CREATE_WINDOW_MIN:-}
       IMPORT_MAX_BYTES: ${IMPORT_MAX_BYTES:-}
@@ -165,7 +171,9 @@ services:
       JOB_SOLVER_PARETO: ${JOB_SOLVER_PARETO:-1}
       JOB_QUEUE_SCHEMA: ${JOB_QUEUE_SCHEMA:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-    # edge: the ready mail goes to mailpit; egress: OpenRouter when a key is set.
+      # The Claude sign-in token from `claude setup-token` (uses your Claude plan; not an API key). Worker only.
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+    # edge: the ready mail goes to mailpit; egress: the Claude CLI (or OpenRouter) when a token or key is set.
     networks: [edge, data, egress]
     depends_on:
       migrate: { condition: service_completed_successfully }

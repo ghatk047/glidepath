@@ -299,6 +299,8 @@ const NOT_REPOSITORIES: Record<string, string> = {
   clearMembersCache: 'process-local cache bookkeeping (DATA-13): reads no data',
   invalidateMembersCache: 'process-local cache bookkeeping (DATA-13): reads no data',
   membersCacheStats: 'process-local cache counters (DATA-13): reads no data',
+  generateRunActuals:
+    'percentiles of recent brews across tenants through SECURITY DEFINER generate_run_actuals (manual 0012, NXT-06): no tenant row, id or name leaves it; its definer flag and owner-only policy are checked in rls-catalog.spec.ts',
 };
 
 /** Does `fn`'s source call a scope guard or open a scope (other than in its own name)? */

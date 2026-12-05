@@ -37,14 +37,17 @@ export class TokenBudget {
     if (this.used >= this.max) throw new BudgetExceededError(this.used, this.max);
   }
 
-  /** After a call: add its usage; throws when that took the job past the budget. */
-  record(model: string, u: StepUsage): void {
+  /**
+   * After a call: add its usage; throws when that took the job past the budget. `costUsd` is the provider's own figure
+   * when it reports one (the Claude Code CLI's API-equivalent cost); otherwise the usage is priced by `usdOf`.
+   */
+  record(model: string, u: StepUsage, costUsd?: number): void {
     this.totals.calls += 1;
     this.totals.inputTokens += u.inputTokens;
     this.totals.outputTokens += u.outputTokens;
     this.totals.cacheCreationInputTokens += u.cacheCreationInputTokens;
     this.totals.cacheReadInputTokens += u.cacheReadInputTokens;
-    this.totals.usd += usdOf(model, u);
+    this.totals.usd += costUsd ?? usdOf(model, u);
     if (this.used > this.max) throw new BudgetExceededError(this.used, this.max);
   }
 }
@@ -58,7 +61,7 @@ export function budgetedClient(inner: ModelClient, budget: TokenBudget): ModelCl
     async run<I, O>(step: Step<I, O>, input: I): Promise<StepRun<O>> {
       budget.assertRoom();
       const run = await inner.run(step, input);
-      budget.record(run.model, run.usage);
+      budget.record(run.model, run.usage, run.costUsd);
       return run;
     },
   };

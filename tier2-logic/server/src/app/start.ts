@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { serve } from '@hono/node-server';
 import type { ServerType } from '@hono/node-server';
 import type { Hono } from 'hono';
-import { PostgresObjectStore, createDb, dbOptionsFromEnv } from '@glidepath/data-access';
+import { PostgresObjectStore, createDb, dbOptionsFromEnv, generateRunActuals } from '@glidepath/data-access';
 import { authFromConfig } from '../auth/auth';
 import { allowedOrigin } from '../auth/guard';
 import type { Mailer } from '../auth/mailer';
@@ -15,7 +15,7 @@ import { tenantJobsOverQueue } from '../compose/tenant-jobs';
 import type { JobQueue } from '../compose/queue';
 import { createJobRelay, createSolverSubmitter, dbJobSource, jobRelayPollMs } from '../jobs';
 import { importMaxBytes } from '../routes/excel';
-import { createIndustryDetector, loadKeywordTable } from '../routes/onboarding';
+import { createBrewEstimator, createIndustryDetector, loadKeywordTable } from '../routes/onboarding';
 import type { KeywordTable } from '../routes/onboarding';
 import { specBundleFromDir } from '../routes/read/spec-source';
 import { createSessionHub, dbScenarioLoader } from '../session';
@@ -115,7 +115,13 @@ export async function startServer(
     inviteTtlDays: config.INVITE_TTL_DAYS,
     openSignup: config.AUTH_OPEN_SIGNUP,
     generateStaleMin: config.GENERATE_STALE_MIN,
-    generateEtaMin: config.GENERATE_ETA_MIN,
+    // GENERATE_ETA_MIN only when it is set; otherwise the brewing ETA is the brew estimate's midpoint (NXT-06).
+    ...((env.GENERATE_ETA_MIN ?? '').trim() === '' ? {} : { generateEtaMin: config.GENERATE_ETA_MIN }),
+    estimator: createBrewEstimator({
+      env,
+      actuals: (provider, limit) => generateRunActuals(db.db, provider, limit),
+      log: (msg, fields) => logger.warn(msg, fields),
+    }),
     createLimit: { max: config.ONBOARDING_CREATE_MAX, windowMs: config.ONBOARDING_CREATE_WINDOW_MIN * MS_PER_MIN },
   };
   // Job progress reaches the open sessions as WS `job` messages, by polling solver_run (ADR-024).

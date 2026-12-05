@@ -48,6 +48,7 @@ export {
   acceptInvite,
   createInvite,
   createTenant,
+  generateRunActuals,
   getTenantLifecycle,
   listInvites,
   listMyTenantLifecycles,
@@ -55,6 +56,8 @@ export {
 } from './tenancy';
 export type {
   CreatedInvite,
+  GenerateRunActuals,
+  GenerateRunRecord,
   InviteAcceptRecord,
   InviteRecord,
   InviteState,

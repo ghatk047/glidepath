@@ -16,6 +16,10 @@
 # file runs those scripts, collects the three entry files into /app/dist (paths are build
 # args below) and installs the production dependencies of server + worker with `pnpm deploy`.
 # Configuration is environment only; no setting and no secret is baked into the image.
+#
+# The runtime stage also carries the Claude Code CLI (`claude`, pinned by CLAUDE_CODE_VERSION): the worker's default AI
+# provider (AI_PROVIDER=claude-cli) runs `claude -p` with CLAUDE_CODE_OAUTH_TOKEN, the Claude sign-in token from
+# `claude setup-token` (uses your Claude plan; not an API key), passed at run time through the environment only.
 
 ARG NODE_IMAGE=node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee
 
@@ -66,6 +70,15 @@ RUN SERVER_ENTRY="${SERVER_ENTRY}" WORKER_ENTRY="${WORKER_ENTRY}" MIGRATE_ENTRY=
 # ------------------------------------------------------------------------- runtime
 # hadolint ignore=DL3006
 FROM ${NODE_IMAGE} AS runtime
+# Claude Code CLI version (npm @anthropic-ai/claude-code, the `stable` dist-tag on 2026-12-05). The npm package pulls
+# the native linux-arm64 / linux-x64 binary for the build platform; no credential is involved at build time.
+ARG CLAUDE_CODE_VERSION=2.1.332
+RUN --mount=type=secret,id=extra-ca,required=false \
+    if [ -f /run/secrets/extra-ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra-ca; fi \
+ && npm install --global --no-fund --no-audit --no-update-notifier "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+ && npm cache clean --force \
+ && rm -rf /root/.npm /root/.claude /root/.claude.json \
+ && test "$(claude --version)" = "${CLAUDE_CODE_VERSION} (Claude Code)"
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /out/node_modules ./node_modules
@@ -82,7 +95,8 @@ RUN ln -s /app/tier3-data /tier3-data
 LABEL org.opencontainers.image.title="glidepath/logic" \
       org.opencontainers.image.description="Glidepath tier 2: server, worker and migrate" \
       org.opencontainers.image.source="https://github.com/glidepath/glidepath"
-# Non-root: the node image's `node` user (uid 1000). Nothing in /app needs to be writable.
+# Non-root: the node image's `node` user (uid 1000). Nothing in /app needs to be writable; the Claude CLI keeps its
+# config under the user's HOME (/home/node, writable) and works in a fresh temp directory per model call.
 USER node
 EXPOSE 8080
 # docker-compose.yml overrides the command per service.

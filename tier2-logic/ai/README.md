@@ -120,9 +120,9 @@ checklist step its flags belong to, the impact nodes (`base.total`, `res.net`, `
 `loadAiConfig(env)`: `ANTHROPIC_API_KEY` (required, secret: never logged or persisted), optional
 `ANTHROPIC_BASE_URL`, and the `AI_*` settings above. Errors name variables, never values.
 
-Provider selection (ONB-01): `resolveAiSetup(env)` reads `AI_PROVIDER=openrouter|anthropic` (default `openrouter`)
-and never throws for a missing key: it returns `{ aiConfigured: false, missing: 'OPENROUTER_API_KEY' }` so callers
-can show "AI not configured". Malformed values still throw `AiConfigError`. `requireModelConfig` / `loadModelConfig`
+Provider selection (ONB-01): `resolveAiSetup(env)` reads `AI_PROVIDER=claude-cli|openrouter|anthropic` (default
+`claude-cli`) and never throws for a missing key or token: it returns `{ aiConfigured: false, missing: 'CLAUDE_CODE_OAUTH_TOKEN' }`
+(or the provider's key) so callers can show "AI not configured". Malformed values still throw `AiConfigError`. `requireModelConfig` / `loadModelConfig`
 throw `AiNotConfiguredError` (variable name only). OpenRouter settings: `OPENROUTER_API_KEY` (secret),
 `OPENROUTER_BASE_URL` (default `https://openrouter.ai/api/v1`), `OPENROUTER_MODEL` / `OPENROUTER_MODEL_LIGHT`
 (default `anthropic/claude-sonnet-5.5` / `anthropic/claude-haiku-5.5`), optional `OPENROUTER_APP_URL` /
@@ -131,6 +131,28 @@ throw `AiNotConfiguredError` (variable name only). OpenRouter settings: `OPENROU
 chat completions with `response_format: json_schema` (strict, from the step's zod schema),
 `provider.require_parameters`, `reasoning.effort` from the step, and the `web` plugin for web-search steps
 (`url_citation` annotations become sources). Fixtures for it live in `fixtures/openrouter/`.
+
+Claude Code CLI (`AI_PROVIDER=claude-cli`, the default; `src/claude-cli.ts`): each step is one headless run of the
+`claude` executable in the logic image, signed in with `CLAUDE_CODE_OAUTH_TOKEN`, the Claude sign-in token from
+`claude setup-token` (uses your Claude plan; not an API key). The run gets `-p --output-format stream-json --verbose`,
+`--model` (`CLAUDE_CLI_MODEL` / `CLAUDE_CLI_MODEL_LIGHT`, default `claude-opus-5-5` / `claude-sonnet-5-5`), `--effort`
+from the step, `--system-prompt-file` (the step's system blocks), `--json-schema` (from the step's zod schema), the
+per-job prompt on stdin, no tools except `WebSearch` / `WebFetch` for a research step (`--tools`, `--allowedTools`,
+`--permission-mode dontAsk`, file and shell tools denied by name), no settings, MCP servers, slash commands or session
+file, `--max-turns` (`CLAUDE_CLI_MAX_TURNS`, default 30), an empty temporary working directory and a wall clock
+(`CLAUDE_CLI_TIMEOUT_MS`, default 15 min, the child is killed). The child's environment is an allowlist (PATH, HOME,
+proxy and CA settings, the token, updater and telemetry off): an `ANTHROPIC_API_KEY` in the worker never reaches it.
+The final `result` event gives the structured output, every model's tokens (`modelUsage`) and `total_cost_usd`
+(API-equivalent; `StepRun.costUsd`); WebSearch and WebFetch events give the sources. Failures are `ClaudeCliError`
+kinds (`not_signed_in`, `usage_limit`, `timeout` and `not_installed` are not retried; overload, rate limits, API errors
+and crashes are), refusals, incomplete and invalid replies the usual `Model*Error`s. `AI_RETRY_ATTEMPTS` defaults to 2
+here. The one real run recorded for the tests is `fixtures/claude-cli/websearch-smoke.jsonl` (CLI 2.1.207).
+
+Brew estimate (NXT-06, `src/generate/estimate.ts`, data in `estimate.json`): minutes, tokens and API-list dollars of
+one `tenant.generate`, low to high, for the wizard's review step: zero tokens with `GENERATE_FIXTURE`, the 25th to 75th
+percentile of the recent real brews of the same provider once there are `actuals.minRuns` of them
+(`generate_run_actuals`, manual migration 0012), else the per-step defaults priced with the table in `estimate.json`
+(source URL and as-of date in the file). `coveredByPlan` is true on claude-cli.
 
 ## tenant.generate (ONB-02)
 

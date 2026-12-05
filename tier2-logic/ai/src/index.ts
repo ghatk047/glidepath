@@ -8,7 +8,30 @@ export {
   type AiConfig,
   type RetryPolicy,
 } from './config';
-// ONB-01: provider selection (OpenRouter by default), key optional at start.
+// ONB-01: provider selection (the Claude Code CLI by default), key or sign-in token optional at start.
+export {
+  CLAUDE_CLI_NOT_SIGNED_IN,
+  ClaudeCliEnvSchema,
+  DEFAULT_CLAUDE_CLI_LIGHT_MODEL,
+  DEFAULT_CLAUDE_CLI_MAX_TURNS,
+  DEFAULT_CLAUDE_CLI_MODEL,
+  DEFAULT_CLAUDE_CLI_RETRY_ATTEMPTS,
+  DEFAULT_CLAUDE_CLI_TIMEOUT_MS,
+  type ClaudeCliConfig,
+} from './config';
+export {
+  buildCliArgs,
+  classifyCliFailure,
+  cliEnv,
+  cliTools,
+  createClaudeCliModelClient,
+  parseCliStream,
+  spawnCliRunner,
+  type ClaudeCliModelClientOptions,
+  type CliRunner,
+  type CliRunRequest,
+  type CliRunResult,
+} from './claude-cli';
 export {
   AI_PROVIDERS,
   AI_SECRET_ENV,
@@ -53,6 +76,8 @@ export {
 } from './client';
 export { AUDIT_BUCKET, MemoryAuditSink, type AuditBucket, type AuditSink } from './audit';
 export {
+  ClaudeCliError,
+  type ClaudeCliErrorKind,
   ModelIncompleteError,
   ModelOutputError,
   ModelProtocolError,
@@ -251,6 +276,25 @@ export {
   type GenerateStepDef,
   type ModelStepKey,
 } from './generate/catalog';
+// NXT-06: the brew estimate shown before Create.
+export {
+  ESTIMATE_CONFIG,
+  estimateGenerate,
+  estimateMidpointMinutes,
+  generateFixtureEnabled,
+  generateModelSetting,
+  generateRunTotals,
+  generateStepDelayMs,
+  parseEstimateConfig,
+  priceKey,
+  usdOfUsage,
+  type EstimateBasis,
+  type EstimateConfig,
+  type EstimateInput,
+  type GenerateActuals,
+  type GenerateEstimate,
+  type GenerateModelSetting,
+} from './generate/estimate';
 export {
   ContractDraft,
   GenerateBaselineDraft,

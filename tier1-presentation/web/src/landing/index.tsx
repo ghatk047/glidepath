@@ -1,8 +1,9 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, Navigate } from '@tanstack/react-router';
 import type { Tenant } from '@glidepath/api-contract';
 import { GlassPanel } from '@glidepath/ui/glass';
 import { useMe, useTenants } from '../data';
+import { FeedbackLink } from '../feedback/FeedbackLink';
 import type { SignInService } from '../onboarding/auth';
 import { PublicFrame } from '../onboarding/Frame';
 import { SignIn } from '../onboarding/SignIn';
@@ -89,6 +90,8 @@ export default function Landing({ signIn }: LandingProps) {
   const me = useMe();
   const [signingIn, setSigningIn] = useState(false);
   const signedIn = me.isSuccess;
+  // NXT-05: a signed-in viewer who has not given a name yet registers first (Continue comes back here).
+  if (signedIn && me.data?.registered === false) return <Navigate to="/register" replace />;
   return signedIn ? (
     <SignedInLanding admin={me.data?.admin === true} />
   ) : (
@@ -187,11 +190,14 @@ function SignedInLanding({ admin }: { admin: boolean }) {
       label={LANDING.label}
       className="gp-land gp-land-in"
       actions={
-        admin ? (
-          <Link to="/admin/access" className="gp-btn" data-variant="ghost" data-admin-link="">
-            {LANDING.admin}
-          </Link>
-        ) : undefined
+        <>
+          <FeedbackLink />
+          {admin ? (
+            <Link to="/admin/access" className="gp-btn" data-variant="ghost" data-admin-link="">
+              {LANDING.admin}
+            </Link>
+          ) : null}
+        </>
       }
     >
       <style href="glidepath-landing" precedence="glidepath">

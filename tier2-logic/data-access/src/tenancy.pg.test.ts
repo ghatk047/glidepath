@@ -9,7 +9,7 @@ import { listMyMemberships, listTenantMembers } from './repos/memberships';
 import { tenant_invite } from './schema';
 import { TenantScopeError } from './scope';
 import {
-  TenancyError, acceptInvite, createInvite, createTenant, getTenantLifecycle, listInvites, setTenantLifecycle,
+  TenancyError, acceptInvite, createInvite, createTenant, generateRunActuals, getTenantLifecycle, listInvites, setTenantLifecycle,
 } from './tenancy';
 import { withTenant, withUser } from './tenant';
 import type { TenantTx, UserTx } from './tenant';
@@ -182,6 +182,54 @@ describe('getTenantLifecycle / setTenantLifecycle', () => {
     const ready = await asNew((tx) => setTenantLifecycle(tx, { status: 'ready', step: { key: 'apply', state: 'done' }, at: t(12) }));
     expect(ready).toMatchObject({ status: 'ready', error: null, startedAt: T(10), updatedAt: T(12) });
     expect(await admin(`select status::text as s, lifecycle from tenant where id = $1`, [id])).toEqual([{ s: 'active', lifecycle: 'ready' }]);
+  });
+
+  it('NXT-06: a finished brew keeps its run (not in the status answer); generate_run_actuals gives percentiles of real runs only, per provider, across tenants', async () => {
+    const t = (m: number): Date => new Date(Date.UTC(2026, 11, 5, 9, m));
+    // a user of its own, so the other tests' membership lists stay as they are
+    const DAN = '00000000-0000-4000-8000-0000000000d1';
+    await admin(`insert into app_user (id, email, name) values ($1, 'dan@example.test', 'Dan') on conflict do nothing`, [DAN]);
+    const brew = async (slug: string, run: Parameters<typeof setTenantLifecycle>[1]['run']) => {
+      const id = await asUser(DAN, async (tx) => (await createTenant(tx, { slug, name: slug })).id);
+      const as = <T>(fn: (tx: TenantTx) => Promise<T>): Promise<T> => withTenant(app.db, id, DAN, fn);
+      await as((tx) => setTenantLifecycle(tx, { status: 'brewing', steps: [{ key: 'apply', label: 'Apply' }], at: t(0) }));
+      const ready = await as((tx) => setTenantLifecycle(tx, { status: 'ready', step: { key: 'apply', state: 'done' }, run, at: t(20) }));
+      return { id, as, ready };
+    };
+    const run = (tokens: number, usd: number, minutes: number, extra: object = {}) => ({
+      provider: 'claude-cli', source: 'provider' as const, model: 'claude-opus-5-5', calls: 6, tokens, usd, durationMs: minutes * 60_000,
+      finishedAt: t(minutes).toISOString(), ...extra,
+    });
+    expect(await generateRunActuals(app.db, 'claude-cli', 10)).toMatchObject({ runs: 0 });
+
+    const first = await brew('run-one', run(300_000, 2, 10));
+    expect(first.ready).not.toHaveProperty('run');
+    expect(Object.keys(first.ready ?? {})).not.toContain('run');
+    expect((await admin<{ r: unknown }>(`select lifecycle_detail->'run' as r from tenant where id = $1`, [first.id]))[0]?.r).toMatchObject({ tokens: 300_000, source: 'provider' });
+    // a later write without `run` keeps it
+    await first.as((tx) => setTenantLifecycle(tx, { jobId: 'x', at: t(21) }));
+    expect((await admin<{ r: unknown }>(`select lifecycle_detail->'run' as r from tenant where id = $1`, [first.id]))[0]?.r).toMatchObject({ tokens: 300_000 });
+    await brew('run-two', run(500_000, 4, 20));
+    await brew('run-three', run(400_000, 3, 15));
+    await brew('run-fixture', run(1, 0, 0, { source: 'fixture' }));
+    await brew('run-openrouter', run(9_000_000, 90, 90, { provider: 'openrouter' }));
+
+    const a = await asUser(BOB, (tx) => generateRunActuals(tx as never, 'claude-cli', 10));
+    expect(a).toEqual({
+      runs: 3,
+      tokens: { p25: 350_000, p50: 400_000, p75: 450_000 },
+      usd: { p25: 2.5, p50: 3, p75: 3.5 },
+      durationMs: { p25: 12.5 * 60_000, p50: 15 * 60_000, p75: 17.5 * 60_000 },
+    });
+    expect((await generateRunActuals(app.db, 'openrouter', 10)).runs).toBe(1);
+    expect((await generateRunActuals(app.db, 'claude-cli', 1)).runs).toBe(1);
+
+    // a new brew clears the run
+    await first.as((tx) => setTenantLifecycle(tx, { status: 'brewing', at: t(30) }));
+    expect((await admin<{ r: unknown }>(`select lifecycle_detail->'run' as r from tenant where id = $1`, [first.id]))[0]?.r).toBeNull();
+    // a bad run record is refused before any SQL
+    expect((await refused(first.as((tx) => setTenantLifecycle(tx, { run: { ...run(1, 1, 1), tokens: -1 } })))).reason).toBe('invalid');
+    expect((await refused(first.as((tx) => setTenantLifecycle(tx, { run: { ...run(1, 1, 1), provider: 'Bad Provider' } })))).reason).toBe('invalid');
   });
 
   it('refuses a bad update before any SQL, and needs withTenant', async () => {

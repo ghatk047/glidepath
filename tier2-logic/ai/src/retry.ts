@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { RetryPolicy } from './config';
-import { OpenRouterApiError, OpenRouterConnectionError } from './errors';
+import { ClaudeCliError, OpenRouterApiError, OpenRouterConnectionError } from './errors';
 
 /**
  * Retries for model calls (06 §2: typed SDK errors, retried in the job runner, never string-matched).
@@ -14,6 +14,8 @@ export function isRetryable(error: unknown): boolean {
   // OpenRouter (ONB-01): typed by status, same policy.
   if (error instanceof OpenRouterApiError) return error.retryable;
   if (error instanceof OpenRouterConnectionError) return true;
+  // Claude Code CLI (claude-cli): the kind decides, classified once where the run fails.
+  if (error instanceof ClaudeCliError) return error.retryable;
   if (error instanceof Anthropic.NotImplementedError) return false;
   return (
     error instanceof Anthropic.RateLimitError ||

@@ -15,6 +15,7 @@ import {
  *
  * - `POST /api/onboarding`                   `OnboardingRequest` → `OnboardingResult` (201)
  * - `POST /api/onboarding/detect`            `IndustryDetectRequest` → `IndustryDetectResponse`
+ * - `GET  /api/onboarding/estimate`          `GenerateEstimate`: time, tokens and dollars of a brew, before Create
  * - `GET  /api/t/:tenant/status`             `TenantStatusResponse` (the one tenant route open while brewing)
  * - `POST /api/t/:tenant/status/retry`       restart a `failed` brew → `TenantStatusResponse`
  * - `GET  /api/t/:tenant/invites`            `InvitesResponse`
@@ -87,6 +88,39 @@ export const IndustryDetectResponse = z.object({
 export type IndustryDetectResponse = z.infer<typeof IndustryDetectResponse>;
 
 // ---------------------------------------------------------------------------
+// Brew estimate (before Create)
+// ---------------------------------------------------------------------------
+
+/** A low-high range; `low <= high`. */
+export const EstimateRange = z
+  .object({ low: z.number().nonnegative(), high: z.number().nonnegative() })
+  .refine((r) => r.low <= r.high, { message: 'low must not exceed high' });
+export type EstimateRange = z.infer<typeof EstimateRange>;
+
+/** The AI provider of the worker's brews: the Claude Code CLI on a Claude plan, OpenRouter, or the Anthropic API. */
+export const AiProviderName = z.enum(['claude-cli', 'openrouter', 'anthropic']);
+export type AiProviderName = z.infer<typeof AiProviderName>;
+
+/**
+ * `GET /api/onboarding/estimate` (NXT-06): what one brew is expected to take, computed in tier 2, shown on the wizard's
+ * review step. Informational: it never blocks Create. `usd` is at Claude API list prices (`prices`); `coveredByPlan`
+ * says the brew runs on the owner's Claude plan instead (provider `claude-cli`). `basis`: `fixture` (a recorded draft:
+ * no tokens), `recent` (the last real brews, `runs` of them) or `defaults` (planning figures).
+ */
+export const GenerateEstimate = z.object({
+  minutes: EstimateRange,
+  tokens: EstimateRange,
+  usd: EstimateRange,
+  provider: AiProviderName,
+  coveredByPlan: z.boolean(),
+  basis: z.enum(['fixture', 'recent', 'defaults']),
+  runs: z.number().int().nonnegative(),
+  model: z.string().min(1).nullable(),
+  prices: z.object({ source: z.url(), asOf: z.iso.date() }),
+});
+export type GenerateEstimate = z.infer<typeof GenerateEstimate>;
+
+// ---------------------------------------------------------------------------
 // Tenant status (brewing progress)
 // ---------------------------------------------------------------------------
 
@@ -124,7 +158,8 @@ export const TenantStatusResponse = z.object({
   /**
    * When tier 2 expects the brew to be ready: null unless `brewing` with a start time. From the pace of the steps done
    * so far (start + elapsed to the latest finished step / steps done × all steps), or, before any step is done,
-   * start + GENERATE_ETA_MIN. An estimate for the brewing screen, never a promise.
+   * start + GENERATE_ETA_MIN when set, else + the midpoint of the brew estimate (`GenerateEstimate`). An estimate for
+   * the brewing screen, never a promise.
    */
   estimatedReadyAt: Timestamp.nullable(),
 });
