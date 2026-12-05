@@ -82,6 +82,18 @@ export const MeResponse = z.object({
   memberships: z.array(Membership),
   /** The user is a platform administrator (PLATFORM_ADMIN_EMAILS): sent only when true; absent means not. */
   admin: z.boolean().optional(),
+  /**
+   * NXT-05: `false` only when the user has not registered yet (signed in with a one-time PIN or link, no name given):
+   * the SPA asks for their name first (`PUT /api/me/profile`). Absent means registered.
+   */
+  registered: z.boolean().optional(),
+  /** NXT-05: the feedback form (FEEDBACK_FORM_URL); absent when none is set up. */
+  feedbackUrl: z.url({ protocol: /^https?$/ }).optional(),
+  /**
+   * NXT-05: what the feedback form's `tenant` field says for a tenant (FEEDBACK_TENANT_LABELS): by slug, `*` for any
+   * other tenant, `-` for a page outside any tenant. Absent: the tenant's name (empty outside a tenant).
+   */
+  feedbackTenantLabels: z.record(z.string().max(64), z.string().max(200)).optional(),
 });
 export type MeResponse = z.infer<typeof MeResponse>;
 

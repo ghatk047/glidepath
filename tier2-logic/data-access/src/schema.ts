@@ -163,6 +163,9 @@ export const app_user = pgTable(
     id: uuid('id').notNull(),
     email: citext('email').notNull(),
     name: text('name').notNull(),
+    registered_at: timestamp('registered_at', { withTimezone: true, mode: 'date' }), // manual/0011_user_registration.sql
+    last_seen_at: timestamp('last_seen_at', { withTimezone: true, mode: 'date' }), // manual/0011_user_registration.sql
+    created_at: timestamp('created_at', { withTimezone: true, mode: 'date' }).defaultNow(), // manual/0011_user_registration.sql
   },
   (t) => [
     primaryKey({ name: 'app_user_pkey', columns: [t.id] }),

@@ -15,6 +15,7 @@ import type { Config } from '../app/config';
  * - `SMTP_URL`: where links are mailed (mailpit locally, ADR-014).
  * - `AUTH_OPEN_SIGNUP`: a link may be requested for an address with no account; following it creates the account.
  * - `PLATFORM_ADMIN_EMAILS`: the platform administrators (the e-mail domain access rules, auth/admin.ts).
+ * - `FEEDBACK_FORM_URL`, `FEEDBACK_TENANT_LABELS`: the Feedback link `GET /api/me` hands the SPA (NXT-05).
  */
 export interface AuthSettings {
   readonly secret: string;
@@ -36,6 +37,10 @@ export interface AuthSettings {
   readonly linkLimit?: { readonly max: number; readonly windowMs: number };
   /** PLATFORM_ADMIN_EMAILS, lower case: the users who may edit the e-mail domain access rules. Empty: nobody. */
   readonly adminEmails: readonly string[];
+  /** FEEDBACK_FORM_URL: the feedback form, or null (no Feedback button). */
+  readonly feedbackUrl: string | null;
+  /** FEEDBACK_TENANT_LABELS: the form's tenant label per slug, `*` and `-`; empty: none. */
+  readonly feedbackTenantLabels: Readonly<Record<string, string>>;
 }
 
 /**
@@ -48,7 +53,17 @@ const MINUTES_PER_HOUR = 60;
 
 export function authSettingsFrom(
   config: Pick<Config, 'AUTH_SECRET' | 'PUBLIC_BASE_URL' | 'AUTH_LINK_TTL_MIN' | 'SMTP_URL'> &
-    Partial<Pick<Config, 'AUTH_OPEN_SIGNUP' | 'AUTH_LINK_MAX_PER_IP' | 'AUTH_LINK_WINDOW_MIN' | 'PLATFORM_ADMIN_EMAILS'>>,
+    Partial<
+      Pick<
+        Config,
+        | 'AUTH_OPEN_SIGNUP'
+        | 'AUTH_LINK_MAX_PER_IP'
+        | 'AUTH_LINK_WINDOW_MIN'
+        | 'PLATFORM_ADMIN_EMAILS'
+        | 'FEEDBACK_FORM_URL'
+        | 'FEEDBACK_TENANT_LABELS'
+      >
+    >,
 ): AuthSettings {
   const base = config.PUBLIC_BASE_URL ? new URL(config.PUBLIC_BASE_URL) : null;
   return {
@@ -65,6 +80,8 @@ export function authSettingsFrom(
       windowMs: (config.AUTH_LINK_WINDOW_MIN ?? DEFAULT_AUTH_LINK_WINDOW_MIN) * MS_PER_MINUTE,
     },
     adminEmails: (config.PLATFORM_ADMIN_EMAILS ?? []).map((e) => e.toLowerCase()),
+    feedbackUrl: config.FEEDBACK_FORM_URL ?? null,
+    feedbackTenantLabels: config.FEEDBACK_TENANT_LABELS ?? {},
   };
 }
 

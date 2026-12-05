@@ -118,6 +118,7 @@ const M7 = 'manual/0007_scenario_is_default.sql';
 const M8 = 'manual/0008_tenant_lifecycle.sql';
 const M9 = 'manual/0009_market_benchmark.sql';
 const M10 = 'manual/0010_access_domain_rule.sql';
+const M11 = 'manual/0011_user_registration.sql';
 
 /** Composite (tenant_id, column) -> target (tenant_id, id): a tenant row can only reference its own tenant's rows. */
 const sameTenant = (table: string, column: string, refTable: string): OverlayFk => ({
@@ -163,6 +164,15 @@ export const MANUAL_OVERLAY: ManualOverlay = {
         { name: 'client_type', type: 'text', notNull: false },
         { name: 'industry', type: 'text', notNull: false },
         { name: 'created_by', type: 'uuid', notNull: false },
+      ],
+    },
+    {
+      table: 'app_user',
+      source: M11,
+      columns: [
+        { name: 'registered_at', type: 'timestamptz', notNull: false },
+        { name: 'last_seen_at', type: 'timestamptz', notNull: false },
+        { name: 'created_at', type: 'timestamptz', notNull: false, default: 'now()' },
       ],
     },
   ],

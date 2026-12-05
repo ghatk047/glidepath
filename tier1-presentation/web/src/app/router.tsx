@@ -12,13 +12,16 @@ import {
   ScenarioId,
   TenantSlug,
   type ApiClient,
+  type MeResponse,
   type Tenant,
 } from '@glidepath/api-contract';
 import { Tooltip } from '@glidepath/ui/overlays/drawer';
 import {
   DataProvider,
+  STALE_TIME_MS,
   createDataClient,
   createServerState,
+  dataKeys,
   useTenants,
   type ServerState,
 } from '../data';
@@ -44,6 +47,7 @@ const LazyWizard = lazy(() => import('../onboarding/Wizard'));
 const LazyBrewing = lazy(() => import('../onboarding/Brewing'));
 const LazyInvite = lazy(() => import('../onboarding/Invite'));
 const LazyAdminAccess = lazy(() => import('../admin/Access'));
+const LazyRegister = lazy(() => import('../register'));
 
 const lazyModules = Object.fromEntries(
   MODULE_IDS.map((id) => [id, lazy(() => loadModule(id))]),
@@ -227,6 +231,14 @@ function AdminAccessScreen() {
   );
 }
 
+function RegisterScreen() {
+  return (
+    <Suspense fallback={publicLoading}>
+      <LazyRegister />
+    </Suspense>
+  );
+}
+
 function NotFound() {
   return <p role="alert">Page not found.</p>;
 }
@@ -249,18 +261,38 @@ function resumeTarget() {
 }
 
 /**
+ * NXT-05: true when the viewer is signed in and tier 2 says they have not registered (`registered: false`). Reads
+ * `GET /api/me` through the server-state cache (the landing reuses the answer); signed out or unreachable: false.
+ */
+async function mustRegister(services: AppServices): Promise<boolean> {
+  const key = dataKeys.me();
+  await services.serverState.fetch(key, () => services.client.me(), { staleTime: STALE_TIME_MS.me });
+  return services.serverState.entry<MeResponse>(key)?.data?.registered === false;
+}
+
+/**
  * `/` is the landing for every viewer (signed in or not): signed in, it lists their companies under the hero and acts
  * as the company switcher (each card opens `/:tenant`). Only an invite or a wizard draft waiting for a sign-in link
- * sends it elsewhere.
+ * sends it elsewhere, and (NXT-05) a viewer who has not registered goes to `/register` first; its Continue comes
+ * back to `/`, which then resumes the invite or draft. The landing itself sends an unregistered viewer there too.
  */
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  beforeLoad: () => {
+  beforeLoad: async ({ context }) => {
     const resume = resumeTarget();
-    if (resume) throw resume;
+    if (!resume) return;
+    if (await mustRegister(context.services)) throw redirect({ to: '/register', replace: true });
+    throw resume;
   },
   component: WelcomeScreen,
+});
+
+/** NXT-05: passwordless self-registration (name only; the address comes from the sign-in). */
+const registerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'register',
+  component: RegisterScreen,
 });
 
 /**
@@ -359,6 +391,7 @@ const brewingRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  registerRoute,
   welcomeRoute,
   startRoute,
   inviteRoute,

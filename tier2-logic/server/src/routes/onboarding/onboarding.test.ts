@@ -209,6 +209,24 @@ describe('configuration', () => {
     expect(() => loadConfig({ ...env, PLATFORM_ADMIN_EMAILS: 'not-an-address' })).toThrow(/PLATFORM_ADMIN_EMAILS/);
   });
 
+  it('FEEDBACK_FORM_URL: an https URL or unset; FEEDBACK_TENANT_LABELS: key=label pairs (slug, * or -), empty by default', () => {
+    const c = loadConfig(env);
+    expect(c.FEEDBACK_FORM_URL).toBeUndefined();
+    expect(c.FEEDBACK_TENANT_LABELS).toEqual({});
+    expect(loadConfig({ ...env, FEEDBACK_FORM_URL: ' https://forms.example.org/r/abc ' }).FEEDBACK_FORM_URL).toBe('https://forms.example.org/r/abc');
+    for (const bad of ['http://forms.example.org/r/abc', 'javascript:alert(1)', 'not a url']) {
+      expect(() => loadConfig({ ...env, FEEDBACK_FORM_URL: bad }), bad).toThrow(/FEEDBACK_FORM_URL/);
+    }
+    expect(
+      loadConfig({ ...env, FEEDBACK_TENANT_LABELS: 'ZZ=ZZ (Fixture), nb=NB ,north-bank=Northbank,*=A new tenant,-=Landing page / picker' })
+        .FEEDBACK_TENANT_LABELS,
+    ).toEqual({ zz: 'ZZ (Fixture)', nb: 'NB', 'north-bank': 'Northbank', '*': 'A new tenant', '-': 'Landing page / picker' });
+    expect(loadConfig({ ...env, FEEDBACK_TENANT_LABELS: 'x=a=b' }).FEEDBACK_TENANT_LABELS).toEqual({ x: 'a=b' });
+    for (const bad of ['no-equals', '=label', 'aa=', 'Bad Slug=x', 'aa=1,aa=2', `aa=${'x'.repeat(201)}`]) {
+      expect(() => loadConfig({ ...env, FEEDBACK_TENANT_LABELS: bad }), bad).toThrow(/FEEDBACK_TENANT_LABELS/);
+    }
+  });
+
   it('INVITE_TTL_DAYS and GENERATE_STALE_MIN have defaults and are validated', () => {
     const c = loadConfig(env);
     expect([c.INVITE_TTL_DAYS, c.GENERATE_STALE_MIN]).toEqual([DEFAULT_INVITE_TTL_DAYS, DEFAULT_GENERATE_STALE_MIN]);

@@ -43,11 +43,13 @@ export {
   benchmarkRouteFixtures,
   builderRouteFixtures,
   onboardingRouteFixtures,
+  peopleRouteFixtures,
   tenancyRouteFixtures,
   type AdminRouteFixtures,
   type AuthRouteFixtures,
   type BenchmarkRouteFixtures,
   type BuilderRouteFixtures,
+  type PeopleRouteFixtures,
   type OnboardingRouteFixtures,
   type TenancyRouteFixtures,
 } from '../fixtures/m6';

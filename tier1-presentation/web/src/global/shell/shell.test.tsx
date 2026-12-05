@@ -114,6 +114,8 @@ interface ServeOptions {
   apply?: (n: number, body: ChangesetRequest) => Response;
   /** Delay the first answers (loading state). */
   hold?: Promise<void>;
+  /** Extra fields of the `GET /api/me` answer (NXT-05 feedback form). */
+  me?: Record<string, unknown>;
 }
 
 function serve(opts: ServeOptions = {}) {
@@ -125,7 +127,7 @@ function serve(opts: ServeOptions = {}) {
     if (opts.hold) await opts.hold;
   };
   server.use(
-    http.get(`${BASE}${apiRoutes.me.path}`, () => HttpResponse.json(fx.me.response)),
+    http.get(`${BASE}${apiRoutes.me.path}`, () => HttpResponse.json({ ...fx.me.response, ...opts.me })),
     http.get(`${BASE}${apiRoutes.tenants.path}`, async () => {
       await hold();
       return HttpResponse.json({ tenants: [tenantRow] });
@@ -349,6 +351,35 @@ describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', 
     await waitFor(() => expect(tourStore.getState().open).toBe(true));
     expect(tourStore.getState().index).toBe(0);
     act(() => tourStore.getState().close('skip'));
+  });
+
+  it('NXT-05: no Feedback button without a form; with one, an icon link after the theme toggle opens it in a new tab, prefilled', async () => {
+    const t = await mount(`/${tenant}/${PRESET_C}/levers`);
+    await screen.findByRole('navigation', { name: 'Modules' });
+    await t.settle();
+    expect(document.querySelector('[data-feedback]')).toBeNull();
+    cleanup();
+
+    await mount(`/${tenant}/${PRESET_C}/levers`, {
+      me: { feedbackUrl: 'https://forms.example.org/r/abc', feedbackTenantLabels: { [tenant]: 'Fixture label', '*': 'Other' } },
+    });
+    const link = await waitFor(() => {
+      const a = document.querySelector<HTMLAnchorElement>('.gp-tools a[data-feedback]');
+      expect(a).not.toBeNull();
+      return a!;
+    });
+    expect(link.className).toBe('gp-iconbtn');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link.getAttribute('aria-label')).toMatch(/feedback/i);
+    const theme = document.querySelector<HTMLElement>('[data-theme-toggle]')!;
+    expect(theme.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const href = new URL(link.href);
+    expect(`${href.origin}${href.pathname}`).toBe('https://forms.example.org/r/abc');
+    expect(href.searchParams.get('name')).toBe(fx.me.response.user.name);
+    expect(href.searchParams.get('email')).toBe(fx.me.response.user.email);
+    expect(href.searchParams.get('tenant')).toBe('Fixture label');
+    expect(new URL(href.searchParams.get('page')!).pathname).toBe(`/${tenant}/${PRESET_C}/levers`);
   });
 
   it('?tour=wizard deep link starts the walkthrough at that chapter once', async () => {

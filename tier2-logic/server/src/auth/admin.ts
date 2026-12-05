@@ -7,6 +7,7 @@ import { ApiError } from '../app/problem';
 import type { AppEnv } from '../app/tenant';
 import type { AuthCore } from './service';
 import type { AuthSettings } from './settings';
+import { listPeople } from './people';
 import { deleteDomainRule, findUserById, listDomainRules, putDomainRule } from './store';
 
 /**
@@ -14,7 +15,8 @@ import { deleteDomainRule, findUserById, listDomainRules, putDomainRule } from '
  * which the Cloudflare Access sign-in applies (auth/access.ts). Only a signed-in user whose address is in
  * PLATFORM_ADMIN_EMAILS may list or change them: 401 without a session, 403 for anyone else. Writes go through the
  * SECURITY DEFINER functions (the app role cannot write the table) and the CSRF guard like every other mutation.
- * Removing a rule does not remove memberships it already granted.
+ * Removing a rule does not remove memberships it already granted. `GET /api/admin/users` (NXT-05) lists everyone who
+ * has an account: name, address, registered, last seen, number of companies (manual migration 0011).
  */
 
 /** True when `email` is one of the platform administrators (case-insensitive). */
@@ -61,6 +63,11 @@ export function platformAdminRoutes(core: AuthCore, db: Db): Hono<AppEnv> {
     const removed = await deleteDomainRule(db, key);
     if (removed) c.get('log').info('admin: domain access rule removed', { domain: key.domain, tenant: key.tenant });
     return c.json(await listAnswer(db));
+  });
+
+  r.get('/api/admin/users', async (c) => {
+    await admin(c);
+    return c.json(await listPeople(db));
   });
 
   return r;

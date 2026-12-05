@@ -523,13 +523,15 @@ describe('jobs.spec: files and storage (04 §5, ADR-025)', () => {
 
   /**
    * The only URLs in the contract: the public web page an AI research source cites, and (NXT-02, BMK) the public
-   * page a market benchmark cites (`MarketBenchmark.source.url`).
+   * page a market benchmark cites (`MarketBenchmark.source.url`), and (NXT-05) the public feedback form `GET /api/me`
+   * links to (`MeResponse.feedbackUrl`).
    */
   const allowedUrlPaths = [
     /^ReconfigSource\.url$/,
     /\.sources\[\]\.url$/,
     /^BenchmarkSource\.url$/,
     /(^MarketBenchmark|benchmarks\[\]|^benchmarkOverride\.response)\.source\.url$/,
+    /^(MeResponse|me\.response|meProfile\.response)\.feedbackUrl$/,
   ];
   const storageName =
     /bucket|storage|presign|signed_?url|object_?key|file_?ur[il]|s3|minio|^ur[il]$|ur[il]$/i;

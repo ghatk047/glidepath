@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DomainAccessKey, DomainAccessResponse, DomainAccessRule } from './admin';
+import { AdminUsersResponse, ProfileRequest } from './people';
 import { MagicLinkAccepted, MagicLinkRequest } from './auth';
 import { ChangesetId, TenantSlug } from './ids';
 import {
@@ -558,6 +559,28 @@ export const adminRoutes = {
 
 export type AdminRouteId = keyof typeof adminRoutes;
 
+/**
+ * NXT-05 people routes: a signed-in user gives their name (registration, CSRF like every mutation, 422 for a bad
+ * name), and the platform administrators list everyone (403 for anyone else).
+ */
+export const peopleRoutes = {
+  meProfile: {
+    method: 'PUT',
+    path: '/api/me/profile',
+    status: 200,
+    body: ProfileRequest,
+    response: MeResponse,
+  },
+  adminUsersList: {
+    method: 'GET',
+    path: '/api/admin/users',
+    status: 200,
+    response: AdminUsersResponse,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type PeopleRouteId = keyof typeof peopleRoutes;
+
 /** Scenario builder routes (NXT-02 for SCN-02): preview (no write), save (one changeset), compare 2–4. */
 export const builderRoutes = {
   builderPreview: {
@@ -624,6 +647,7 @@ export const apiRoutes = {
   ...tenancyRoutes,
   ...authRoutes,
   ...adminRoutes,
+  ...peopleRoutes,
   ...builderRoutes,
   ...benchmarkRoutes,
 } as const satisfies Record<

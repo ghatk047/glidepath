@@ -9,8 +9,10 @@ import {
 } from '@glidepath/api-contract';
 import { GlassPanel } from '@glidepath/ui/glass';
 import { useApiClient, useTenants } from '../data';
+import { FeedbackLink } from '../feedback/FeedbackLink';
 import { PublicFrame } from '../onboarding/Frame';
-import { ACCESS } from './copy';
+import { ACCESS, PEOPLE } from './copy';
+import People from './People';
 import { accessCss } from './styles';
 
 type Load =
@@ -35,6 +37,7 @@ const companyOf = (tenant: string, tenants: readonly Tenant[]): string =>
  * `/admin/access` (platform administrators, PLATFORM_ADMIN_EMAILS): the e-mail domain → company rules tier 2 applies
  * when someone signs in through Cloudflare Access. Lists them, adds one (domain, a company of the admin's or All
  * companies, role) and removes one. Tier 2 validates and answers 403 to anyone else; this page only shows its answers.
+ * NXT-05: a People tab lists everyone with an account (name, address, registered, last seen, companies).
  */
 export default function Access() {
   const client = useApiClient();
@@ -46,6 +49,7 @@ export default function Access() {
   const [role, setRole] = useState<DomainAccessRule['role']>('editor');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<'rules' | 'people'>('rules');
 
   const refresh = useCallback(() => {
     client.adminDomainAccessList().then(
@@ -85,19 +89,41 @@ export default function Access() {
       label={ACCESS.label}
       className="gp-acc"
       actions={
-        <Link to="/" className="gp-btn" data-variant="ghost">
-          {ACCESS.back}
-        </Link>
+        <>
+          <FeedbackLink />
+          <Link to="/" className="gp-btn" data-variant="ghost">
+            {ACCESS.back}
+          </Link>
+        </>
       }
     >
       <style href="glidepath-admin-access" precedence="glidepath">
         {accessCss}
       </style>
       <header className="gp-acc-head">
-        <h1>{ACCESS.title}</h1>
-        <p className="gp-note-x">{ACCESS.hint}</p>
+        <div className="gp-acc-head-row">
+          <h1>{tab === 'rules' ? ACCESS.title : PEOPLE.title(null)}</h1>
+          <div className="gp-acc-tabs" role="tablist" aria-label={ACCESS.tabs}>
+            {(['rules', 'people'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                className="gp-acc-tab"
+                aria-selected={tab === t}
+                data-tab={t}
+                onClick={() => setTab(t)}
+              >
+                {t === 'rules' ? ACCESS.rulesTab : ACCESS.peopleTab}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="gp-note-x">{tab === 'rules' ? ACCESS.hint : PEOPLE.hint}</p>
       </header>
-      {load.kind === 'refused' ? (
+      {tab === 'people' ? (
+        <People />
+      ) : load.kind === 'refused' ? (
         <GlassPanel level={1} as="section" data-access="refused">
           <p className="gp-alert-x" role="alert">
             {load.detail}
