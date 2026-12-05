@@ -26,9 +26,21 @@ export const DEFAULT_OBJECTIVE: SolverObjective = 'min_risk_exposure';
 /** solvers.json `methods`: `explainable` is the default in the UI (an ordered list of moves). */
 export const METHOD = 'explainable' as const;
 
-/** Goal: the bar (`res.bar`) is shown; editing it sets the net target, as on the Cockpit. */
+/**
+ * Goal: the bar (`res.bar`) is shown; editing it sets the target. UAT-07: the target moved here from Build, beside the
+ * solver (the Cockpit gauge shows it read only; the Cockpit's "Your inputs" still lists it as a registry hero input): `g.target_net`, or `g.target_pct` when `g.target_mode`
+ * says the target is a percentage, plus `g.absorb_growth` (whether savings must also cover cost growth).
+ */
 export const GOAL_NODE = 'res.bar';
 export const TARGET_VARIABLE = 'g.target_net';
+export const TARGET_PCT_VARIABLE = 'g.target_pct';
+export const TARGET_MODE_VARIABLE = 'g.target_mode';
+export const ABSORB_VARIABLE = 'g.absorb_growth';
+/** `g.target_mode` value for "target as a percentage" (registry enum). */
+export const TARGET_MODE_PCT = 2;
+/** The bar's parts: target and cost growth (`res.bar = res.target + base.headwinds` when growth is absorbed). */
+export const TARGET_NODE = 'res.target';
+export const GROWTH_NODE = 'base.headwinds';
 
 /** Nodes the optional constraints act on (solvers.json `us_floor`, `one_time_cap`). */
 export const FLOOR_NODE = 'res.fte_us';
@@ -107,6 +119,9 @@ export const COPY = {
   goal: 'Goal',
   goalNote: (year: string | null) => (year ? `net, ${year}` : 'net'),
   editGoal: 'Edit the net target',
+  target: 'Target',
+  growth: 'growth',
+  absorbGrowth: 'Absorb growth',
   optimiseFor: 'Optimise for',
   holdTo: 'Hold to',
   perVp: 'Every VP clears its own bar',

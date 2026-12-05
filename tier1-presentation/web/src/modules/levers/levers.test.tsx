@@ -86,14 +86,23 @@ const familyKeys = [...new Set(leverKeys.map((k) => FAMILY_OF[k]!.key))];
 const iy = (k: string) => cell('lev.iy', k);
 const familyValue = (fk: string) =>
   leverKeys.filter((k) => FAMILY_OF[k]!.key === fk).reduce((a, k) => a + iy(k), 0);
+const families = familyKeys.map((fk) => ({
+  key: fk,
+  label: FAMILY_OF[leverKeys.find((k) => FAMILY_OF[k]!.key === fk)!]!.label,
+  value: familyValue(fk),
+  levers: leverKeys.filter((k) => FAMILY_OF[k]!.key === fk),
+}));
+// UAT-05: tier 2's annualised view per broad category (Σ lev.rr and its share of res.tot_rr), as the fixture builds it.
+const rr = (k: string) => cell('lev.rr', k);
+const RR_TOTAL = cell('res.tot_rr');
 const familiesPayload = {
   total: cell('res.tot_iy'),
-  families: familyKeys.map((fk) => ({
-    key: fk,
-    label: FAMILY_OF[leverKeys.find((k) => FAMILY_OF[k]!.key === fk)!]!.label,
-    value: familyValue(fk),
-    levers: leverKeys.filter((k) => FAMILY_OF[k]!.key === fk),
-  })),
+  families,
+  groups: families.map((f) => {
+    const runRate = f.levers.reduce((a, k) => a + rr(k), 0);
+    return { ...f, families: [f.key], runRate, runRateShare: runRate / RR_TOTAL };
+  }),
+  runRateTotal: RR_TOTAL,
 };
 const SCALE = Math.max(...leverKeys.map(iy));
 const monthlyOf = (k: string) => Array.from({ length: 12 }, (_, i) => (iy(k) * (i + 1)) / 78);
@@ -245,35 +254,41 @@ const shown = (el: Element) => el.querySelector<HTMLElement>('[data-value]')?.da
 
 // ---------------------------------------------------------------------------------------------
 
-describe('AC1: lever list', () => {
-  it('shows three families with totals from levers.families, rows with toggle, name, bar and lev.iy', async () => {
+describe('AC1: categories and the category\'s levers (UAT-05)', () => {
+  it('lists the broad categories with tier 2\'s totals; the middle card shows the selected category\'s levers', async () => {
     const t = await mount();
-    await t.until(() => expect(row('L10').querySelector('[data-value]')).toBeTruthy());
+    await t.until(() => expect(row('L01').querySelector('[data-value]')).toBeTruthy());
 
-    const groups = screen.getAllByRole('group').filter((g) => g.classList.contains('gp-lv-group'));
-    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(
-      familiesPayload.families.map((f) => f.label),
-    );
-    expect(groups).toHaveLength(3);
-    for (const f of familiesPayload.families) {
-      const total = document.querySelector<HTMLElement>(`[data-family-total="${f.key}"]`)!;
-      expect(total.dataset['value']).toBe(String(f.value));
-      expect(total.textContent).toBe(fmt.money(f.value));
-      for (const k of f.levers) {
-        const li = row(k);
-        expect(within(li).getByRole('button', { name: memberLabel(k) })).toBeTruthy();
-        expect(within(li).getByRole('switch', { name: `${memberLabel(k)} on` })).toHaveProperty(
-          'checked',
-          cell('lev.on', k) === 1,
-        );
-        expect(shown(li)).toBe(String(iy(k)));
-        expect(li.textContent).toContain(fmt.money(iy(k)));
-        // Bar: scaled by the levers.scale view (CSS draws value / max).
-        const bar = li.querySelector<HTMLElement>('.gp-lv-bar > i')!;
-        expect(bar.style.getPropertyValue('--max')).toBe(String(SCALE));
-        expect(bar.style.getPropertyValue('--value')).toBe(String(iy(k)));
-      }
+    const cats = screen.getByRole('list', { name: 'Categories' });
+    const buttons = within(cats).getAllByRole('button');
+    expect(buttons.map((b) => b.getAttribute('data-lever-group'))).toEqual(familiesPayload.groups.map((g) => g.key));
+    for (const g of familiesPayload.groups) {
+      const total = document.querySelector<HTMLElement>(`[data-family-total="${g.key}"]`)!;
+      expect(total.dataset['value']).toBe(String(g.value));
+      expect(total.textContent).toBe(fmt.money(g.value));
     }
+    // the first lever's category is selected; only its levers are listed, beside the detail
+    expect(within(cats).getByRole('button', { pressed: true }).getAttribute('data-lever-group')).toBe('labour');
+    expect(screen.getByRole('heading', { name: 'Levers · Labour' })).toBeTruthy();
+    const listed = [...document.querySelectorAll<HTMLElement>('.gp-lv-list [data-lever]')].map((e) => e.dataset['lever']);
+    expect(listed).toEqual(families.find((f) => f.key === 'labour')!.levers);
+    for (const k of listed) {
+      const li = row(k!);
+      expect(within(li).getByRole('button', { name: memberLabel(k!) })).toBeTruthy();
+      expect(within(li).getByRole('switch', { name: `${memberLabel(k!)} on` })).toHaveProperty(
+        'checked',
+        cell('lev.on', k!) === 1,
+      );
+      expect(shown(li)).toBe(String(iy(k!)));
+      const bar = li.querySelector<HTMLElement>('.gp-lv-bar > i')!;
+      expect(bar.style.getPropertyValue('--max')).toBe(String(SCALE));
+      expect(bar.style.getPropertyValue('--value')).toBe(String(iy(k!)));
+    }
+    // a category opens on its first lever (?lever=)
+    fireEvent.click(within(cats).getByRole('button', { name: /Technology/ }));
+    await t.until(() => expect(t.router.state.location.search).toEqual({ lever: 'L09' }));
+    await t.until(() => expect(screen.getByRole('heading', { name: 'Levers · Technology' })).toBeTruthy());
+    expect(document.querySelector('.gp-lv-list [data-lever="L01"]')).toBeNull();
   });
 
   it('the lev.on toggle commits the opposite value for that lever', async () => {
@@ -290,7 +305,7 @@ describe('AC1: lever list', () => {
 });
 
 describe('AC2: lever detail (L10)', () => {
-  it('shows chips, in-year / run-rate / one-time, sliders with ghosts, timing, dial and the hypothesis', async () => {
+  it('shows chips, in-year / run-rate / one-time, sliders with ghosts, start and ramp, dial and the hypothesis', async () => {
     const t = await mount('?lever=L10');
     await t.until(() => expect(shown(detail().querySelector('.gp-lv-kpi')!)).toBeDefined());
     const d = detail();
@@ -331,7 +346,7 @@ describe('AC2: lever detail (L10)', () => {
       ).toBeTruthy(),
     );
 
-    // Timing strip: start select, ramp, 12 monthly cells from levers.monthly.
+    // Timing: start select and ramp (UAT-05: the month-by-month cells moved to Build's Tune step).
     const start = within(d).getByRole('combobox', { name: 'Start' });
     await t.until(() =>
       expect((start as HTMLSelectElement).value).toBe(String(cell('lev.start', 'L10'))),
@@ -344,9 +359,7 @@ describe('AC2: lever detail (L10)', () => {
         bundleVar('lev.ramp').step!,
       ),
     );
-    const cells = d.querySelectorAll<HTMLElement>('.gp-lv-cells li');
-    expect(cells).toHaveLength(12);
-    cells.forEach((li, i) => expect(li.dataset['monthValue']).toBe(String(monthlyOf('L10')[i])));
+    expect(d.querySelectorAll('.gp-lv-cells li')).toHaveLength(0);
 
     // Confidence is a dial; the hypothesis line is the library text.
     const dial = within(d).getByRole('slider', { name: 'Confidence' });
@@ -365,62 +378,68 @@ describe('AC2: lever detail (L10)', () => {
       { target: 'variable', key: 'lev.start', member: 'L10', value: 4 },
     ]);
   });
+
+  it('the confidence dial edits lev.conf: a click at an angle and the keyboard both commit through tier 2 (UAT-06)', async () => {
+    const t = await mount('?lever=L10');
+    await t.until(() => expect(within(detail()).getByRole('slider', { name: 'Confidence' })).toBeTruthy());
+    const dial = within(detail()).getByRole('slider', { name: 'Confidence' });
+    const def = bundleVar('lev.conf');
+    dial.getBoundingClientRect = () => ({ left: 0, top: 0, width: 96, height: 96, right: 96, bottom: 96, x: 0, y: 0, toJSON: () => ({}) });
+    // the top of the dial is the middle of the range
+    fireEvent.pointerDown(dial, { clientX: 48, clientY: 0, pointerId: 1 });
+    fireEvent.pointerUp(dial, { pointerId: 1 });
+    const mid = def.min! + (def.max! - def.min!) / 2;
+    if (Math.abs(mid - cell('lev.conf', 'L10')) > def.step! / 2) {
+      await waitFor(() => expect(t.posts).toHaveLength(1));
+      const change = t.posts[0]!.changes[0]!;
+      expect(change).toMatchObject({ target: 'variable', key: 'lev.conf', member: 'L10' });
+      expect(Math.abs((change.value as number) - mid)).toBeLessThanOrEqual(def.step!);
+    }
+    const before = t.posts.length;
+    fireEvent.keyDown(dial, { key: 'End' });
+    await waitFor(() => expect(t.posts).toHaveLength(before + 1));
+    expect(t.posts.at(-1)!.changes).toEqual([{ target: 'variable', key: 'lev.conf', member: 'L10', value: def.max }]);
+  });
 });
 
-describe('AC3: All levers and 2027 by month', () => {
-  it('shows res.tot_iy, res.tot_ot_it, res.net, res.bar and the monthly chart with the selected line', async () => {
+describe('AC3: savings by category, annualised (UAT-05)', () => {
+  it('a pie of tier 2\'s run-rate per category and its share, the run-rate total in the hole; no all-levers card, no month chart', async () => {
     const t = await mount('?lever=L10');
-    await t.until(() => expect(document.querySelector('[data-cell="res.net[]"]')).toBeDefined());
-    const all = screen.getByRole('heading', { name: 'All levers · in-year' }).closest('section')!;
-    await t.until(() => expect(all.querySelectorAll('[data-value]')).toHaveLength(4));
-    const vals = Array.from(all.querySelectorAll<HTMLElement>('[data-value]')).map(
-      (e) => e.dataset['value'],
-    );
-    expect(vals).toEqual(
-      ['res.tot_iy', 'res.tot_ot_it', 'res.net', 'res.bar'].map((id) => String(cell(id))),
-    );
-    expect(all.textContent).toContain(fmt.money(cell('res.tot_iy')));
-
-    const chart = await screen.findByRole('group', {
-      name: 'Monthly savings in 2027 by lever family',
-    });
-    // One area per family from levers.monthly (values as tier 2 sent), the selected lever as a line.
-    for (const f of monthlyPayload.families) {
-      const last = f.values[11]!;
-      expect(
-        within(chart).getByRole('img', {
-          name: new RegExp(`Dec ${fmt.money(last).replace(/[$]/g, '\\$')}/mo`),
-        }),
-      ).toBeTruthy();
+    const pie = await screen.findByRole('heading', { name: 'Savings by category · annualised' });
+    const panel = pie.closest('section')!;
+    await t.until(() => expect(within(panel).getByRole('img', { name: 'Run-rate savings by lever category' })).toBeTruthy());
+    const rows = [...panel.querySelectorAll<HTMLElement>('[data-legend]')];
+    expect(rows.map((r) => r.dataset['legend'])).toEqual(familiesPayload.groups.map((g) => g.key));
+    for (const [i, g] of familiesPayload.groups.entries()) {
+      expect(rows[i]!.textContent).toBe(`${g.label}${fmt.money(g.runRate)}${fmt.pct(g.runRateShare, { digits: 0 })}`);
     }
-    const line = monthlyPayload.levers.find((l) => l.key === 'L10')!.values[11]!;
-    expect(
-      within(chart).getAllByRole('img', {
-        name: new RegExp(`${fmt.money(line).replace(/[$]/g, '\\$')}/mo`),
-      }).length,
-    ).toBeGreaterThan(0);
-    expect(screen.getByText('Line: L10')).toBeTruthy();
+    expect(panel.querySelector('.gp-pie-centre')!.textContent).toBe(fmt.money(RR_TOTAL));
+    expect(panel.querySelectorAll('.gp-pie-slice')).toHaveLength(familiesPayload.groups.length);
+    // expandable like every card
+    expect(within(panel).getByRole('button', { name: /^Expand Savings by category/ })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'All levers · in-year' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Monthly savings in 2027 by lever family' })).toBeNull();
   });
 });
 
 describe('AC4: deep link', () => {
-  it('?lever=L10 selects the lever; a click moves ?lever=', async () => {
+  it('?lever=L10 selects the lever and its category; a click moves ?lever=', async () => {
     const t = await mount('?lever=L10');
     await t.until(() => expect(row('L10').getAttribute('aria-current')).toBe('true'));
-    expect(row('L01').getAttribute('aria-current')).toBeNull();
+    expect(row('L09').getAttribute('aria-current')).toBeNull();
     expect(within(detail()).getByRole('heading', { name: memberLabel('L10') })).toBeTruthy();
 
-    fireEvent.click(within(row('L01')).getByRole('button', { name: memberLabel('L01') }));
-    await t.until(() => expect(t.router.state.location.search).toEqual({ lever: 'L01' }));
-    await t.until(() => expect(row('L01').getAttribute('aria-current')).toBe('true'));
-    expect(within(detail()).getByRole('heading', { name: memberLabel('L01') })).toBeTruthy();
+    fireEvent.click(within(row('L09')).getByRole('button', { name: memberLabel('L09') }));
+    await t.until(() => expect(t.router.state.location.search).toEqual({ lever: 'L09' }));
+    await t.until(() => expect(row('L09').getAttribute('aria-current')).toBe('true'));
+    expect(within(detail()).getByRole('heading', { name: memberLabel('L09') })).toBeTruthy();
   });
 
-  it('without ?lever the first listed lever is shown; every lever row carries data-lever for the palette', async () => {
+  it('without ?lever the first listed lever is shown; each listed lever row carries data-lever for the palette', async () => {
     const t = await mount();
     await t.until(() => expect(row('L01').getAttribute('aria-current')).toBe('true'));
-    expect(document.querySelectorAll('[data-lever]').length).toBeGreaterThanOrEqual(
-      leverKeys.length,
+    expect(document.querySelectorAll('.gp-lv-list [data-lever]').length).toBe(
+      families.find((f) => f.key === 'labour')!.levers.length,
     );
   });
 });
@@ -438,7 +457,7 @@ describe('AC5: values come from the session or API', () => {
       });
     });
     await t.until(() => expect(shown(row('L10'))).toBe('12.5'));
-    // Family totals are tier 2's view, not a sum of the rows.
+    // Category totals are tier 2's view, not a sum of the rows.
     const tech = document.querySelector<HTMLElement>('[data-family-total="technology"]')!;
     expect(tech.dataset['value']).toBe(String(familyValue('technology')));
   });
@@ -463,19 +482,24 @@ describe('UAT-9: broad lever groups from tier 2', () => {
     ],
   };
 
-  it('one heading and one total per group (tier 2’s), none for a one-lever group; each lever shows its tag', async () => {
+  it('one category per group with tier 2\'s total and lever count; each listed lever shows its tag', async () => {
     const t = await mount('', grouped);
-    await t.until(() => expect(row('L10').querySelector('[data-value]')).toBeTruthy());
-    const groups = screen.getAllByRole('group').filter((g) => g.classList.contains('gp-lv-group'));
-    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Labour', 'Technology', 'Core platforms (mostly locked)']);
+    await t.until(() => expect(row(leverKeys[0]!).querySelector('[data-value]')).toBeTruthy());
+    const cats = screen.getByRole('list', { name: 'Categories' });
+    expect(within(cats).getAllByRole('button').map((b) => b.querySelector('.gp-lv-cat-name')!.textContent)).toEqual([
+      'Labour',
+      'Technology',
+      'Core platforms (mostly locked)',
+    ]);
     expect(document.querySelector<HTMLElement>('[data-family-total="labour"]')!.dataset['value']).toBe('101');
     expect(document.querySelector<HTMLElement>('[data-family-total="technology"]')!.textContent).toBe(fmt.money(202));
-    expect(document.querySelector('[data-family-total="locked"]')).toBeNull();
+    expect(within(cats).getByRole('button', { name: /Core platforms/ }).textContent).toContain('1 lever');
     expect(row(leverKeys[0]!).querySelector('[data-lever-tag]')!.textContent).toBe('SI');
     expect(row(leverKeys[6]!).querySelector('[data-lever-tag]')!.textContent).toBe('location');
-    expect(row('L10').querySelector('[data-lever-tag]')).toBeNull();
-    // no sub-family heading repeats a value: the only totals on the list are the groups'
-    expect(document.querySelectorAll('.gp-lv-list-wrap [data-family-total]')).toHaveLength(2);
+    // the lever list itself repeats no total: totals sit on the categories only
+    expect(document.querySelectorAll('.gp-lv-list-wrap [data-family-total]')).toHaveLength(0);
+    // a server that predates the annualised view: the pie draws no slice rather than guessing
+    expect(document.querySelectorAll('[data-testid="levers-pie"] .gp-pie-slice')).toHaveLength(0);
   });
 });
 

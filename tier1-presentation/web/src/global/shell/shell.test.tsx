@@ -311,14 +311,16 @@ const commit = async (change: Change) => {
 // ---------------------------------------------------------------------------------------------
 
 describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', () => {
-  it('rail lists the 15 modules (Build second) and the tenant monogram opens Airlines', async () => {
+  it('rail lists the 14 modules (Baseline second, Build third) and the tenant monogram opens the landing', async () => {
     const t = await mount(`/${tenant}/${PRESET_C}/levers`);
     const nav = await screen.findByRole('navigation', { name: 'Modules' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((a) => a.textContent)).toEqual(MODULE_IDS.map((id) => MODULE_COPY[id].label));
     expect(links).toHaveLength(MODULE_IDS.length);
-    expect(links).toHaveLength(15);
-    expect(links[1]!.textContent).toBe(MODULE_COPY.wizard.label);
+    expect(links).toHaveLength(14);
+    expect(links[1]!.textContent).toBe(MODULE_COPY.baseline.label);
+    expect(links[2]!.textContent).toBe(MODULE_COPY.wizard.label);
+    expect(links.some((a) => a.getAttribute('href')?.endsWith('/airlines'))).toBe(false);
     expect(within(nav).getByRole('link', { current: 'page' }).textContent).toBe(
       MODULE_COPY.levers.label,
     );
@@ -329,9 +331,13 @@ describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', 
 
     fireEvent.click(mono);
     await t.until(() =>
-      expect(t.router.state.location.pathname).toBe(`/${tenant}/${PRESET_C}/airlines`),
+      expect(t.router.state.location.pathname).toBe('/'),
     );
-    fireEvent.click(within(nav).getByRole('link', { name: MODULE_COPY.vps.label }));
+    await act(async () => {
+      await t.router.navigate({ to: `/${tenant}/${PRESET_C}/levers` } as never);
+    });
+    const back = await screen.findByRole('navigation', { name: 'Modules' });
+    fireEvent.click(within(back).getByRole('link', { name: MODULE_COPY.vps.label }));
     await t.until(() =>
       expect(t.router.state.location.pathname).toBe(`/${tenant}/${PRESET_C}/vps`),
     );
@@ -390,7 +396,7 @@ describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', 
   });
 
   it('scenario bar shows R/A/B/C/D from /scenarios, customs and paths in the menu', async () => {
-    const t = await mount(`/${tenant}/${PRESET_C}/levers`);
+    const t = await mount(`/${tenant}/${PRESET_C}/cockpit`);
     const group = await screen.findByRole('group', { name: 'Scenario' });
     const expected = scenarioBarModel(
       ScenariosResponse.parse({ scenarios: scenarioList }).scenarios,
@@ -432,7 +438,7 @@ describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', 
   });
 
   it('switching updates the URL, opens the scenario on the session and every bound number rolls', async () => {
-    const t = await mount(`/${tenant}/${PRESET_C}/levers?lever=L10`);
+    const t = await mount(`/${tenant}/${PRESET_C}/cockpit?lever=L10`);
     await t.until(() => {
       expect(moduleNet()).toBe(String(C.cells[NET]));
       expect(hudValue('net')).toBe(String(C.cells[NET]));
@@ -441,7 +447,7 @@ describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', 
     fireEvent.click(group.querySelector<HTMLElement>(`[data-scenario="${PRESET_B}"]`)!);
 
     await t.until(() => {
-      expect(t.router.state.location.pathname).toBe(`/${tenant}/${PRESET_B}/levers`);
+      expect(t.router.state.location.pathname).toBe(`/${tenant}/${PRESET_B}/cockpit`);
       expect(t.router.state.location.search).toMatchObject({ lever: 'L10' });
       expect(t.mock.sentOf('open').map((m) => m.scenarioId)).toEqual([PRESET_B]);
       // Every bound number has the new scenario's value: the module's and the strip's.
@@ -456,6 +462,25 @@ describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', 
     act(() => t.router.history.back());
     await t.until(() => expect(moduleNet()).toBe(String(C.cells[NET])));
     expect(t.mock.sentOf('open').map((m) => m.scenarioId)).toEqual([PRESET_B, PRESET_C]);
+  });
+
+  it('the scenario chips (money headline) show only on the Cockpit and on a final summary (UAT-03)', async () => {
+    const t = await mount(`/${tenant}/${PRESET_C}/levers`);
+    await t.until(() => expect(moduleNet()).toBe(String(C.cells[NET])));
+    expect(screen.queryByRole('group', { name: 'Scenario' })).toBeNull();
+    expect(screen.queryByLabelText('Scenarios')).toBeNull();
+    await act(async () => {
+      await t.router.navigate({ to: `/${tenant}/${PRESET_C}/wizard` } as never);
+    });
+    await t.until(() => expect(document.querySelector('.gp-app')?.getAttribute('data-module')).toBe('wizard'));
+    expect(screen.queryByRole('group', { name: 'Scenario' })).toBeNull();
+    // Build's Result step marks its summary: the chips come back there
+    act(() => viewStore.getState().setSummary(true));
+    await t.until(() => expect(screen.getByRole('group', { name: 'Scenario' })).toBeTruthy());
+    act(() => viewStore.getState().setSummary(false));
+    await t.until(() => expect(screen.queryByRole('group', { name: 'Scenario' })).toBeNull());
+    fireEvent.click(screen.getByRole('link', { name: MODULE_COPY.cockpit.label }));
+    await t.until(() => expect(screen.getByRole('group', { name: 'Scenario' })).toBeTruthy());
   });
 });
 
@@ -571,7 +596,7 @@ describe('AC4: theme, toast after commit, screen states', () => {
   it('loading: skeletons rest in the bar and the strip until tier 2 answers', async () => {
     let release!: () => void;
     const hold = new Promise<void>((r) => (release = r));
-    const t = await mount(`/${tenant}/${PRESET_C}/levers`, { hold });
+    const t = await mount(`/${tenant}/${PRESET_C}/cockpit`, { hold });
     await waitFor(() =>
       expect(screen.getByLabelText('Scenarios').getAttribute('aria-busy')).toBe('true'),
     );
@@ -614,7 +639,8 @@ describe('AC4: theme, toast after commit, screen states', () => {
 
 describe('G12: accessibility', () => {
   it('has no serious or critical axe violations', async () => {
-    const t = await mount(`/${tenant}/${CUSTOM}/levers`);
+    // the Cockpit carries every shell part: rail, scenario chips, edits tray, tools
+    const t = await mount(`/${tenant}/${CUSTOM}/cockpit`);
     await t.until(() => expect(hud()).not.toBeNull());
     await screen.findByRole('group', { name: 'Scenario' });
     const result = await axe.run(t.view.container, {

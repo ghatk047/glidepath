@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from 'react';
 import {
   ApiError,
+  Confidence,
   DimKey,
   MemberKey,
   type BaselineGroupBy,
@@ -9,7 +10,7 @@ import {
 } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
 import { GlassPanel } from '@glidepath/ui/glass';
-import { useBindContext, useVariable } from '../../bind';
+import { BoundEditable, useBindContext } from '../../bind';
 import { useCommit } from '../../commit';
 import { dataKeys, useServerState } from '../../data';
 import { LineAmount } from './LineAmount';
@@ -17,23 +18,63 @@ import { GROUP_NOUN, type BaselineMembers } from './model';
 
 type Group = BaselineGroupsView['groups'][number];
 
-/** `line.capex_share[line]` as tier 2 holds it (read-only here, like the prototype). */
-function CapexShare({ line }: { line: string }) {
-  const v = useVariable('line.capex_share', line);
+/** `line.capex_share[line]`, edited in place (UAT-02): the registry's bounds feed the popover; tier 2 validates (VR04). */
+function CapexShare({ line, name }: { line: string; name: string }) {
   return (
-    <span data-stale={v.stale || undefined} data-cell="capex">
-      {typeof v.value === 'number' ? fmt.pct(v.value, { digits: 0 }) : '—'}
+    <span data-cell="capex" aria-label={`Capex share of ${name}`}>
+      <BoundEditable variable="line.capex_share" member={line} format={(v) => fmt.pct(v, { digits: 0 })} />
     </span>
   );
 }
+
+/** A line's own column change: addressability (`addr_tag`) or confidence, one select each (UAT-02). */
+function LineSelect({
+  label,
+  value,
+  options,
+  column,
+  onPick,
+}: {
+  label: string;
+  value: string;
+  options: readonly { key: string; label: string }[];
+  column: 'addr_tag' | 'confidence';
+  onPick(value: string): void;
+}) {
+  const known = options.some((o) => o.key === value);
+  return (
+    <select
+      className="gp-bl-select"
+      aria-label={label}
+      data-line-column={column}
+      data-addr={column === 'addr_tag' ? value : undefined}
+      value={value}
+      onChange={(e) => {
+        if (e.target.value !== value) onPick(e.target.value);
+      }}
+    >
+      {!known && <option value={value}>{value}</option>}
+      {options.map((o) => (
+        <option key={o.key} value={o.key}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** Confidence grades as the contract lists them (H, M, L); tier 2 checks the value again. */
+const CONFIDENCE_OPTIONS = Confidence.options.map((c) => ({ key: c, label: c }));
 
 const LINE_DIM = DimKey.parse('line');
 
 /**
  * A line's structural edit (UAT-8): only the columns named, merged by tier 2 onto the stored row and checked by
- * `applyChangeset`. `{ name }` renames, `{ active: false }` removes the line softly (undo brings it back).
+ * `applyChangeset`. `{ name }` renames, `{ active: false }` removes the line softly (undo brings it back); UAT-02:
+ * `{ addr_tag }` and `{ confidence }` change those columns (tier 2 refuses a value it does not know).
  */
-const lineChange = (line: string, value: { name: string } | { active: false }): Change => ({
+type LineColumns = { name: string } | { active: false } | { addr_tag: string } | { confidence: string };
+const lineChange = (line: string, value: LineColumns): Change => ({
   target: 'structural',
   key: LINE_DIM,
   member: MemberKey.parse(line),
@@ -106,8 +147,9 @@ function LineDelete({ name, onDelete }: { name: string; onDelete(): void }) {
 }
 
 /**
- * Line table of the selected group: line, vendor, domain, addressability, confidence, capex share
- * and the editable CY26 $M (`line.amount`). Rows follow tier 2's value order. UAT-8: each line's name is edited in
+ * Line table of the selected group: line, category, vendor, domain, addressability, confidence, capex share
+ * and the editable CY26 $M (`line.amount`). UAT-02: addressability and confidence are selects (a merged structural
+ * change of the line, tenant-wide), capex share an in-place number (`line.capex_share`, this scenario). Rows follow tier 2's value order. UAT-8: each line's name is edited in
  * place and each line can be deleted (with a confirm, and an undo), both through `applyChangeset` (tier 2 merges and
  * validates); "Edit in Excel" sits in the body, so it is there in the full-screen view too. A line is the tenant's,
  * so a rename or delete applies to every scenario.
@@ -158,7 +200,7 @@ export function LineTable({
       loading={!group}
     >
       <div className="gp-bl-tools">
-        <span className="gp-bl-hint">Click a name or an amount to edit</span>
+        <span className="gp-bl-hint">Click a name, addressability, confidence, capex or amount to edit</span>
         {deleted !== null ? (
           <span className="gp-bl-undo" role="status" data-line-deleted="">
             {`Deleted ${deleted}.`}
@@ -181,6 +223,7 @@ export function LineTable({
           <thead>
             <tr>
               <th scope="col">Line</th>
+              <th scope="col">Category</th>
               <th scope="col">Vendor</th>
               <th scope="col">Domain</th>
               <th scope="col">Addressability</th>
@@ -203,20 +246,35 @@ export function LineTable({
                   <th scope="row">
                     <LineName line={l.key} name={name} onRename={(next) => send(lineChange(l.key, { name: next }))} />
                   </th>
-                  <td title={info?.vendor}>{info?.vendor}</td>
+                  <td title={info?.category} data-line-category="">{info?.category}</td>
+                  <td title={info?.vendor || undefined} data-line-vendor="">{info?.vendor}</td>
                   <td title={info ? members.domainLabel(info.domain) : undefined}>
                     {info ? members.domainLabel(info.domain) : ''}
                   </td>
                   <td>
                     {info && (
-                      <span className="gp-bl-addr" data-addr={info.addr}>
-                        {members.addrLabel(info.addr)}
-                      </span>
+                      <LineSelect
+                        label={`Addressability of ${name}`}
+                        column="addr_tag"
+                        value={info.addr}
+                        options={members.addrCategories}
+                        onPick={(addr) => send(lineChange(l.key, { addr_tag: addr }))}
+                      />
                     )}
                   </td>
-                  <td>{info?.confidence}</td>
+                  <td>
+                    {info && (
+                      <LineSelect
+                        label={`Confidence of ${name}`}
+                        column="confidence"
+                        value={info.confidence}
+                        options={CONFIDENCE_OPTIONS}
+                        onPick={(confidence) => send(lineChange(l.key, { confidence }))}
+                      />
+                    )}
+                  </td>
                   <td data-num>
-                    <CapexShare line={l.key} />
+                    <CapexShare line={l.key} name={name} />
                   </td>
                   <td data-num>
                     <LineAmount line={l.key} name={info?.name} />

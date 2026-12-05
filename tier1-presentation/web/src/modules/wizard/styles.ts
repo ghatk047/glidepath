@@ -54,9 +54,6 @@ export const wizardCss = [
   `.gp-wz-op { font-family: ${num}; color: var(--ink-3); font-size: var(--type-l-size); align-self: flex-end; padding-bottom: ${rem(2)}; }`,
   `.gp-wz-meter { flex: 1 1 ${rem(120)}; min-width: ${rem(80)}; height: ${rem(6)}; border-radius: var(--radius-pill); background: var(--track); overflow: hidden; }`,
   `.gp-wz-meter > i { display: block; height: 100%; width: calc(100% * var(--value, 0) / var(--max, 1)); max-width: 100%; border-radius: inherit; background: var(--accent); transition: width ${ease}; }`,
-  `.gp-wz-tape-act { display: flex; align-items: center; gap: ${rem(10)}; margin-left: auto; min-width: 0; }`,
-  `.gp-wz-tape-act .gp-wz-btn { min-width: ${rem(120)}; }`,
-  `.gp-wz-tape[data-busy="true"] .gp-wz-btn[data-wizard-optimize] { opacity: .75; }`,
   // ---- step stage
   `.gp-wz-stage { min-width: 0; }`,
   `.gp-wz-stage > [data-wizard-step] { animation: gp-wz-in var(--motion-value) var(--motion-ease) both; }`,
@@ -110,9 +107,6 @@ export const wizardCss = [
   `.gp-wz-kpi .gp-value, .gp-wz-kpi [data-value] { font-family: ${num}; font-variant-numeric: tabular-nums; font-size: var(--type-l-size); color: var(--ink); }`,
   `.gp-wz-kpi[data-hero="true"] .gp-value, .gp-wz-kpi[data-hero="true"] [data-value] { font-size: var(--type-xl-size); }`,
   `.gp-wz-sliders { display: flex; flex-direction: column; gap: ${rem(14)}; margin-bottom: ${rem(16)}; }`,
-  `.gp-wz-slide { position: relative; }`,
-  `.gp-wz-slide[data-moved] { padding-left: ${rem(14)}; }`,
-  `.gp-wz-slide[data-moved]::before { content: ""; position: absolute; left: 0; top: ${rem(8)}; width: ${rem(8)}; height: ${rem(8)}; border-radius: var(--radius-pill); background: var(--accent); box-shadow: 0 0 ${rem(10)} var(--accent-glow); }`,
   `.gp-wz-details { border-top: ${line}; padding-top: ${rem(12)}; }`,
   `.gp-wz-details > summary { ${eyebrow} cursor: pointer; list-style: none; display: flex; align-items: center; gap: ${rem(8)}; min-height: ${rem(28)}; }`,
   `.gp-wz-details > summary::-webkit-details-marker { display: none; }`,
@@ -120,8 +114,15 @@ export const wizardCss = [
   `.gp-wz-details[open] > summary::before { transform: rotate(90deg); }`,
   `.gp-wz-details > summary:focus-visible { ${focus} }`,
   `.gp-wz-details .gp-wz-sliders { margin-top: ${rem(12)}; margin-bottom: 0; }`,
-  `.gp-wz-dial { display: flex; align-items: center; gap: ${rem(12)}; margin-top: ${rem(12)}; }`,
-  `.gp-wz-off { display: flex; align-items: center; gap: ${rem(12)}; color: var(--ink-2); margin-bottom: ${rem(16)}; }`,
+  // UAT-07: the focused lever's settings, read only, and the way to the Lever studio
+  `.gp-wz-settings { margin: ${rem(8)} 0 ${rem(14)}; display: grid; grid-template-columns: 1fr; gap: ${rem(2)}; }`,
+  `.gp-wz-setting { display: flex; justify-content: space-between; align-items: baseline; gap: ${rem(12)}; padding: ${rem(5)} 0; border-bottom: ${line}; min-width: 0; }`,
+  `.gp-wz-setting dt { color: var(--ink-2); font-size: var(--type-s-size); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
+  `.gp-wz-setting dd { margin: 0; font-family: ${num}; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }`,
+  `.gp-wz-studio { display: flex; align-items: center; justify-content: space-between; gap: ${rem(12)}; margin-top: auto; padding-top: ${rem(10)}; }`,
+  `.gp-wz-studio .gp-wz-empty { font-size: var(--type-s-size); }`,
+  `a.gp-wz-btn { text-decoration: none; white-space: nowrap; }`,
+  `.gp-wz-month .gp-monthly { min-height: ${rem(220)}; }`,
   // ---- phone
   `@media ${media.phone} {`,
   `  .gp-wz-stepper { gap: ${rem(8)}; }`,
@@ -132,8 +133,6 @@ export const wizardCss = [
   `  .gp-wz-btn { min-height: ${TOUCH_TARGET}; }`,
   `  .gp-panel.gp-wz-tape[data-pad] { padding: ${rem(10)} ${rem(14)}; }`,
   `  .gp-wz-tape > .gp-body { gap: ${rem(10)}; }`,
-  `  .gp-wz-tape-act { margin-left: 0; width: 100%; }`,
-  `  .gp-wz-tape-act .gp-wz-btn { flex: 1; }`,
   `  .gp-wz-term[data-term="inyear"], .gp-wz-term[data-term="onetime"], .gp-wz-op[data-op="minus"] { order: 2; }`,
   `  .gp-wz-meter { order: 3; flex-basis: 100%; }`,
   `  .gp-wz-kpis { grid-template-columns: 1fr 1fr 1fr; gap: ${rem(8)}; }`,
@@ -145,9 +144,9 @@ export const wizardCss = [
   // desktop (UIX-01): every step fits the viewport with no page scroll. Stepper and tape keep their
   // height and the step fills the rest; panels are flex columns whose lists scroll inside. Step 1:
   // the 20 levers sit in two columns, family by family, and scroll inside their panel. Step 3:
-  // target, funding and outlay stack on the left, timing in the middle, VP ownership on the right.
-  // Step 4: net against the bar and the VP split on top, risk and odds under them, the optimizer
-  // down the right; the gauge is sized from its panel's height.
+  // funding and head start on the left, VP outlays in the middle, VP ownership on the right.
+  // Step 4: net against the bar and the VP split on top, risk and odds under them (the solver is on
+  // Path); the gauge is sized from its panel's height.
   `@media ${DESKTOP_QUERY} {`,
   `  .gp-wz-stage { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }`,
   `  .gp-wz-stage > [data-wizard-step] { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }`,
@@ -161,14 +160,18 @@ export const wizardCss = [
   `  .gp-wz-family { margin: ${rem(8)} 0 ${rem(2)}; }`,
   `  .gp-wz-row { padding: ${rem(3)} ${rem(6)}; column-gap: ${rem(10)}; }`,
   `  .gp-wz-fam-row { padding: ${rem(5)} 0; gap: ${rem(4)}; }`,
+  // step 2: the month chart fills its panel
+  `  .gp-wz-month > .gp-body { overflow: hidden; }`,
+  `  .gp-wz-month .gp-monthly { flex: 1 1 0; min-height: 0; height: 100%; }`,
   // step 3
   `  .gp-wz-stage > [data-wizard-step="3"] { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto auto auto minmax(0, 1fr); gap: var(--space-gap); }`,
   `  [data-wizard-step="3"] > .gp-grid, [data-wizard-step="3"] .gp-wzr-own, [data-wizard-step="3"] .gp-wzr-own > .gp-grid { display: contents; }`,
-  // four rows: the first is the ownership controls' height, so the ownership panel starts under them
-  `  [data-wizard-step="3"] [data-testid="wizard-target"] { grid-column: 1 / 5; grid-row: 1 / 3; }`,
-  `  [data-wizard-step="3"] [data-testid="wizard-funding"] { grid-column: 1 / 5; grid-row: 3; }`,
-  `  [data-wizard-step="3"] .gp-wzr-own > .gp-grid > .gp-panel:not(.gp-vps-own) { grid-column: 1 / 5; grid-row: 4; }`,
-  `  [data-wizard-step="3"] [data-testid="wizard-timing"] { grid-column: 5 / 9; grid-row: 1 / 5; }`,
+  // four rows: the first is the ownership controls' height, so the ownership panel starts under them. UAT-07: the
+  // target moved to Path and each lever's timing to the Lever studio: funding and head start on the left, VP
+  // outlays in the middle, ownership on the right.
+  `  [data-wizard-step="3"] [data-testid="wizard-funding"] { grid-column: 1 / 5; grid-row: 1 / 3; }`,
+  `  [data-wizard-step="3"] [data-testid="wizard-timing"] { grid-column: 1 / 5; grid-row: 3 / 5; }`,
+  `  [data-wizard-step="3"] .gp-wzr-own > .gp-grid > .gp-panel:not(.gp-vps-own) { grid-column: 5 / 9; grid-row: 1 / 5; }`,
   `  [data-wizard-step="3"] .gp-wzr-own > .gp-vps-controls { grid-column: 9 / 13; grid-row: 1; align-self: start; gap: ${rem(8)} ${rem(14)}; }`,
   `  [data-wizard-step="3"] .gp-wzr-own .gp-vps-own { grid-column: 9 / 13; grid-row: 2 / 5; }`,
   `  [data-wizard-step="3"] .gp-vps-note { margin-left: 0; }`,
@@ -177,10 +180,9 @@ export const wizardCss = [
   // step 4
   `  .gp-wz-stage > [data-wizard-step="4"] > .gp-grid { grid-template-rows: minmax(0, 1fr) auto; }`,
   `  [data-wizard-step="4"] [data-testid="wizard-net"] { grid-column: 1 / 5; grid-row: 1; container-type: size; }`,
-  `  [data-wizard-step="4"] [data-testid="wizard-vps"] { grid-column: 5 / 10; grid-row: 1; }`,
-  `  [data-wizard-step="4"] [data-testid="wizard-optimizer"] { grid-column: 10 / 13; grid-row: 1 / 3; }`,
+  `  [data-wizard-step="4"] [data-testid="wizard-vps"] { grid-column: 5 / 13; grid-row: 1; }`,
   `  [data-wizard-step="4"] [data-testid="wizard-risk"] { grid-column: 1 / 5; grid-row: 2; }`,
-  `  [data-wizard-step="4"] [data-testid="wizard-odds"] { grid-column: 5 / 10; grid-row: 2; }`,
+  `  [data-wizard-step="4"] [data-testid="wizard-odds"] { grid-column: 5 / 13; grid-row: 2; }`,
   `  [data-wizard-step="4"] [data-testid="wizard-net"] > .gp-body { overflow: hidden; justify-content: center; }`,
   // the arc leaves room on its right for the Bar label (it is drawn just outside the arc)
   `  [data-wizard-step="4"] [data-testid="wizard-net"] .gp-gauge { width: ${netGauge}; }`,
@@ -191,7 +193,6 @@ export const wizardCss = [
   `  .gp-module.gp-wizard { gap: ${rem(10)}; }`,
   `  .gp-wz-step, .gp-wz-btn { min-height: ${rem(34)}; }`,
   `  .gp-panel.gp-wz-tape[data-pad] { padding: ${rem(8)} ${rem(16)}; }`,
-  `  .gp-wz-tape-act .gp-wz-btn { min-height: ${rem(34)}; }`,
   `  .gp-wz-pick { min-height: ${rem(32)}; padding: ${rem(4)} ${rem(10)}; }`,
   `  .gp-wz-kpis { margin-bottom: ${rem(12)}; }`,
   `  .gp-wz-kpi { padding: ${rem(8)} ${rem(12)}; }`,
@@ -211,5 +212,6 @@ export const wizardCss = [
   `.gp-expand.gp-wzr-net > .gp-body { display: flex; flex-direction: column; justify-content: center; overflow: hidden; }`,
   `.gp-expand.gp-wzr-net .gp-gauge { width: ${netGauge}; }`,
   `.gp-expand.gp-wzr-net .gp-gauge-hero { font-size: clamp(${rem(24)}, calc(${netGauge} * 0.15), ${rem(72)}); }`,
-  `.gp-expand .gp-wzr-timing { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }`,
+  `.gp-expand.gp-wz-month > .gp-body { display: flex; flex-direction: column; }`,
+  `.gp-expand.gp-wz-month .gp-monthly { flex: 1 1 0; min-height: 0; height: 100%; }`,
 ].join('\n');

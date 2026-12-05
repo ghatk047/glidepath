@@ -84,6 +84,9 @@ export {
   benchmarkOverrideRowEntries,
   dataRowEntries,
   isDataDimension,
+  // UAT-02: a baseline line's addressability and confidence, checked when a change moves them.
+  LINE_CONFIDENCE_GRADES,
+  lineRowEntries,
   // DOM-05: output rules on an evaluation, and the preview of a what-if session.
   MANAGED_SERVICES_NODE,
   OUTPUT_RULES,
@@ -207,6 +210,7 @@ export {
   engineCell,
   leverGroupOf,
   leversFamilies,
+  lineVendorName,
   leversMonthly,
   leversScale,
   rampWeights,

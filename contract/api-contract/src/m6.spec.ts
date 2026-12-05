@@ -216,8 +216,10 @@ describe('m6.spec: benchmarks and modules', () => {
   });
 
   it("AppModule gains 'builder', 'quant', 'benchmarks', 'data' after every old module", () => {
-    const old = ['cockpit', 'wizard', 'baseline', 'levers', 'vps', 'path', 'sourcing', 'plan', 'market', 'excel', 'airlines'];
+    const old = ['cockpit', 'baseline', 'wizard', 'levers', 'vps', 'path', 'sourcing', 'plan', 'market', 'excel'];
     for (const m of old) expect(ok(AppModule, m)).toBe(true);
     expect([...AppModule.options]).toEqual([...old, 'builder', 'quant', 'benchmarks', 'data']);
+    // UAT-02: the in-tenant Airlines module is gone
+    expect(ok(AppModule, 'airlines')).toBe(false);
   });
 });

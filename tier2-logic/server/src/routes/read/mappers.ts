@@ -27,11 +27,22 @@ export function checked<T>(what: string, schema: ZodType<T>, value: unknown): T 
 
 // ----------------------------------------------------------------------------- members
 
-/** `GET members`: every member of the pinned model's dimensions, active or not, in member order. */
-export function toMembersResponse(snapshot: MembersSnapshot): MembersResponse {
+/**
+ * UAT-02: the line attribute `GET members` adds for display, from a line_item column the members view does not
+ * expose. The engine never reads it, so it is not part of `membersHash`.
+ */
+export const LINE_VENDOR_NAME_ATTR = 'vendor_name';
+
+/**
+ * `GET members`: every member of the pinned model's dimensions, active or not, in member order. UAT-02: `vendorNames`
+ * (line key -> vendor name) adds each named line's `vendor_name` attribute.
+ */
+export function toMembersResponse(snapshot: MembersSnapshot, vendorNames?: ReadonlyMap<string, string>): MembersResponse {
   const dimensions: Record<string, object[]> = {};
   for (const r of snapshot.rows) {
-    (dimensions[r.dim_key] ??= []).push({ key: r.member_key, label: r.label, attrs: { ...r.attrs }, sort: r.sort, active: r.active });
+    const vendor = r.dim_key === 'line' ? vendorNames?.get(r.member_key) : undefined;
+    const attrs = vendor === undefined ? { ...r.attrs } : { ...r.attrs, [LINE_VENDOR_NAME_ATTR]: vendor };
+    (dimensions[r.dim_key] ??= []).push({ key: r.member_key, label: r.label, attrs, sort: r.sort, active: r.active });
   }
   return checked('members', MembersResponse, { membersHash: snapshot.membersHash, dimensions });
 }

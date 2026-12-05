@@ -93,7 +93,12 @@ export interface LeversFamiliesView {
     readonly value: number;
     readonly levers: readonly MemberId[];
     readonly families: readonly string[];
+    /** UAT-05: the annualised view, Σ `lev.rr` of the group's levers, and its share of `runRateTotal` (0..1). */
+    readonly runRate: number;
+    readonly runRateShare: number;
   }[];
+  /** UAT-05: `res.tot_rr`. */
+  readonly runRateTotal: number;
 }
 
 /** "2027 by month" (contract `LeversMonthlyView`): every series has `MONTHS_IN_YEAR` values. */

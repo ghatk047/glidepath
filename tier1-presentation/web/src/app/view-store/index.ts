@@ -28,6 +28,11 @@ export interface ViewState {
   theme: ThemeName;
   /** Count of changes in the current Custom scenario, exactly as tier 2 last reported it. */
   editsCount: number;
+  /**
+   * UAT-03: a module's own final summary is on screen (Build's Result step), so the shell shows the money headline
+   * (the scenario chips) there as on the Cockpit. Every other screen leaves it false.
+   */
+  summary: boolean;
 
   setSelection(patch: ViewSearch | Partial<Selection>): void;
   /** Replaces the whole selection from the URL's search params. */
@@ -44,6 +49,7 @@ export interface ViewState {
   toggleTheme(): void;
   /** Stores `editsCount` from a changeset result or a session message. Invalid counts are ignored. */
   reportEdits(count: number): void;
+  setSummary(on: boolean): void;
 }
 
 export interface ViewStoreOptions {
@@ -72,6 +78,7 @@ export function createViewStore(options: ViewStoreOptions = {}) {
     drag: null,
     theme: initialTheme,
     editsCount: 0,
+    summary: false,
 
     setSelection: (patch) =>
       set((s) => {
@@ -115,6 +122,7 @@ export function createViewStore(options: ViewStoreOptions = {}) {
     reportEdits: (count) => {
       if (Number.isInteger(count) && count >= 0) set({ editsCount: count });
     },
+    setSummary: (on) => set((s) => (s.summary === on ? s : { summary: on })),
   }));
 }
 

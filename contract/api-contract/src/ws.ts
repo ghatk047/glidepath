@@ -189,9 +189,15 @@ export const LeversFamiliesView = z.object({
         value: z.number(),
         levers: z.array(MemberKey),
         families: z.array(z.string().min(1)),
+        /** UAT-05: the annualised view, Σ `lev.rr` (run-rate) of the group's levers; absent from older servers. */
+        runRate: z.number().optional(),
+        /** UAT-05: the group's share of the run-rate total (0..1, tier 2's division; 0 when the total is 0). */
+        runRateShare: z.number().min(0).max(1).optional(),
       }),
     )
     .optional(),
+  /** UAT-05: `res.tot_rr`, the run-rate total the groups' `runRate` add up to; absent from older servers. */
+  runRateTotal: z.number().optional(),
 });
 export type LeversFamiliesView = z.infer<typeof LeversFamiliesView>;
 

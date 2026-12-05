@@ -2,7 +2,7 @@ import type { TourPlacement } from '@glidepath/ui/overlays/tour';
 import type { ModuleId } from '../../app/modules';
 
 /** Bump to show the Tour button's dot again after the copy changes. */
-export const TOUR_VERSION = '4';
+export const TOUR_VERSION = '5';
 
 export interface TourStepDef {
   /** Narrative id (`06_walkthrough_narrative.md` is keyed by it). */
@@ -27,7 +27,10 @@ export interface TourStepDef {
   offersFullTour?: true;
 }
 
-/** The 24 steps (07 §4.2 plus SRC-20). Steps follow storyline beats; Sourcing and Plan sit after Path. */
+/**
+ * The 22 steps (07 §4.2 plus SRC-20; UAT-07/08 drop Airlines and Build's Optimize, and move Solve for this to Path
+ * with the target). Steps follow storyline beats; Sourcing and Plan sit after Path.
+ */
 export const TOUR_STEPS: readonly TourStepDef[] = [
   {
     id: 'bar',
@@ -66,7 +69,7 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
     placement: 'left',
     title: 'Levers',
     about:
-      'Lever studio holds every savings idea with its own size, confidence and timing. Pick one on the left to tune it.',
+      'Lever studio holds every savings idea by category. Pick a category, then a lever: this is where it is tuned.',
     body: 'Each lever has its own timing and confidence. Watch the strip below.',
   },
   {
@@ -211,13 +214,13 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
   },
   {
     id: 'solve',
-    module: 'cockpit',
-    anchor: '.gp-cockpit-bar',
-    placement: 'bottom',
+    module: 'path',
+    anchor: '.gp-path-goal-value',
+    placement: 'right',
     title: 'Solve for this',
     about:
       'Any editable number can be solved backwards: tell the app the goal and it finds the input value.',
-    body: 'Click the bar, then choose Solve for this to find the target that closes the gap.',
+    body: 'Click the goal, then choose Solve for this to find the target that closes the gap.',
   },
   {
     id: 'excel',
@@ -230,34 +233,14 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
     body: 'Export, work offline, import. The app shows exactly what changed.',
   },
   {
-    id: 'airlines',
-    module: 'airlines',
-    anchor: '[data-testid="airlines-grid"]',
-    placement: 'top',
-    title: 'Airlines',
-    about:
-      'Airlines: the same model runs for any carrier, each with its own data and its own access.',
-    body: '{tenant} is the first airline on it, not the only one.',
-  },
-  {
     id: 'wizard',
     module: 'wizard',
     anchor: '[data-wizard-stepper]',
     placement: 'bottom',
     title: 'Build a plan',
     about:
-      'Build is a guided way to assemble a plan in four steps, with a running total along the top.',
-    body: 'Pick levers, tune them, set policy, see the result.',
-  },
-  {
-    id: 'optimize',
-    module: 'wizard',
-    anchor: '[data-wizard-optimize]',
-    placement: 'bottom',
-    title: 'Optimize',
-    about:
-      'Optimize hands the plan to the solver, which proposes the least risky set of moves.',
-    body: 'From any step, let the solver find the least risky path.',
+      'Build is a guided way to assemble a plan in four steps, ending in a summary of where it stands.',
+    body: 'Pick levers, check how each is tuned, set policy, see the result.',
   },
   {
     id: 'restart',
@@ -352,12 +335,12 @@ export const QUICK_STEPS: readonly TourStepDef[] = [
   {
     id: 'q-yours',
     module: 'wizard',
-    anchor: '[data-wizard-tape]',
+    anchor: '[data-wizard-stepper]',
     placement: 'bottom',
     title: 'Your turn',
     about:
-      'Switch savings ideas on and off below, tune them, and watch this running total. Presets stay untouched; any change can be undone.',
-    body: 'Get net from {res.net} to {res.bar}. Stuck? Press Find a path.',
+      'Switch savings ideas on and off, tune them, see the result. Presets stay untouched; any change can be undone.',
+    body: 'Get net from {res.net} to {res.bar}. Stuck? Path finds the least risky way.',
     offersFullTour: true,
   },
 ];

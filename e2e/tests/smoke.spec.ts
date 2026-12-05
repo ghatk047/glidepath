@@ -140,9 +140,11 @@ test.describe('G9 smoke on the compose stack (QA-04)', () => {
   });
 
   test('edit_input_via_popover_then_undo', async () => {
-    // "of $X bar" opens the edit popover of the net target; one registry step up commits an edit
-    // (preset A is locked, so tier 2 forks "Custom (from A)")
-    const bar = page.locator('[data-node="res.bar"]');
+    // UAT-07: the target is set on Path: its goal opens the edit popover of the net target; one registry step up
+    // commits an edit (preset A is locked, so tier 2 forks "Custom (from A)")
+    await page.goto(`/${config.tenant}/${presetA}/path`);
+    const bar = page.locator('.gp-path-goal-value[data-node="res.bar"]');
+    await expect(bar).toHaveAttribute('data-value', /\d/);
     const barBefore = Number(await bar.getAttribute('data-value'));
     await bar.click();
     const popover = page.locator('.gp-pop[role="dialog"]');
@@ -163,6 +165,7 @@ test.describe('G9 smoke on the compose stack (QA-04)', () => {
       .click();
     await expect(edits(page)).toHaveAccessibleName('0 edits: open changeset');
     await expect.poll(async () => Number(await bar.getAttribute('data-value'))).toBe(barBefore);
+    await page.goto(`/${config.tenant}/${presetA}/cockpit`);
     for (const cell of HEADLINE) await expectHeadline(page, cell, 'A');
   });
 

@@ -543,14 +543,16 @@ export type ExplainResponse = z.infer<typeof ExplainResponse>;
 // ---------------------------------------------------------------------------
 
 /**
- * The app modules a result can jump to (07 §1, SRC-03 adds `sourcing` and `plan` after `path`); `wizard` is
- * second, so the rail reads Cockpit, Build, ... NXT-02 appends the M6 modules: `builder` (scenario builder,
- * SCN-03), `quant` (Quant lab, QNT-05), `benchmarks` (BMK-04) and `data` (tenant data export/import, TEN-05).
+ * The app modules a result can jump to (07 §1, SRC-03 adds `sourcing` and `plan` after `path`), in rail order.
+ * UAT-02: Baseline comes right after Cockpit, then Build (`wizard`), so the rail reads Cockpit, Baseline, Build, ...;
+ * the in-tenant Airlines module is gone (the landing at `/` is the company switcher). NXT-02 appends the M6 modules:
+ * `builder` (scenario builder, SCN-03), `quant` (Quant lab, QNT-05), `benchmarks` (BMK-04) and `data` (tenant data
+ * export/import, TEN-05).
  */
 export const AppModule = z.enum([
   'cockpit',
-  'wizard',
   'baseline',
+  'wizard',
   'levers',
   'vps',
   'path',
@@ -558,7 +560,6 @@ export const AppModule = z.enum([
   'plan',
   'market',
   'excel',
-  'airlines',
   'builder',
   'quant',
   'benchmarks',

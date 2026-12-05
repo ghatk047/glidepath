@@ -1,11 +1,8 @@
 import type { CSSProperties } from 'react';
-import { ComputeFlow } from '@glidepath/ui/compute';
 import { GlassPanel } from '@glidepath/ui/glass';
 import { StatusChip } from '@glidepath/ui/hud';
 import { Value, useNode } from '../../bind';
-import { JobHeader } from '../../jobs';
 import { COPY } from './copy';
-import { useWizardOptimizer } from './optimizer';
 
 const T = COPY.tape;
 
@@ -25,17 +22,16 @@ const Op = ({ id, children }: { id: string; children: string }) => (
 );
 
 /**
- * The running total, a calculator tape that stays on every step: In-year − One-time = Net vs Bar,
- * the gap chip and a meter. All three terms and the gap are tier 2's nodes (no arithmetic here);
- * `Value` rolls and flashes each one as it is recalculated, so a slider drag shows on the tape.
+ * The running total, a calculator tape on the Result step (UAT-03: the money headline shows only on the plan's
+ * summary): In-year − One-time = Net vs Bar, the gap chip and a meter. All three terms and the gap are tier 2's
+ * nodes (no arithmetic here); `Value` rolls and flashes each one as it is recalculated. The solver ("Find a path")
+ * lives on Path (UAT-07).
  */
 export function Tape() {
-  const opt = useWizardOptimizer();
   const net = useNode('res.net');
   const bar = useNode('res.bar');
   const gap = useNode('res.gap');
   const meter = { '--value': net.value ?? 0, '--max': bar.value ?? 1 } as CSSProperties;
-  const starting = opt.busy && opt.jobId === null;
 
   return (
     <GlassPanel
@@ -44,7 +40,6 @@ export function Tape() {
       padding="none"
       className="gp-wz-tape"
       data-wizard-tape
-      data-busy={opt.busy || undefined}
       aria-label={T.label}
     >
       <Term id="inyear" label={T.inYear} node="res.tot_iy" />
@@ -59,21 +54,6 @@ export function Tape() {
       </span>
       <span className="gp-wz-meter" aria-hidden="true">
         <i style={meter} />
-      </span>
-      <span className="gp-wz-tape-act">
-        {opt.jobId !== null ? <JobHeader id={opt.jobId} /> : null}
-        {starting && <ComputeFlow active variant="inline" />}
-        <button
-          type="button"
-          className="gp-wz-btn"
-          data-variant="primary"
-          data-wizard-optimize
-          disabled={opt.busy}
-          aria-busy={opt.busy || undefined}
-          onClick={() => opt.find()}
-        >
-          {starting ? T.starting : T.find}
-        </button>
       </span>
     </GlassPanel>
   );

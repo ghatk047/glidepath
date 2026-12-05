@@ -1,6 +1,7 @@
 import { ChangesetHistoryQuery, ScenarioParams, TenantParams } from '@glidepath/api-contract';
 import {
   InvalidCursorError,
+  changesetTx,
   getScenario,
   listChangesetHistory,
   listScenarios,
@@ -9,6 +10,7 @@ import {
   loadModelDefs,
   loadResolvedInputs,
 } from '@glidepath/data-access';
+import { lineVendorName } from '@glidepath/domain';
 import type { Context, Hono } from 'hono';
 import { ApiError } from '../../app/problem';
 import type { AppEnv } from '../../app/tenant';
@@ -59,7 +61,19 @@ export function registerReadRoutes(app: Hono<AppEnv>, deps: ReadRoutesDeps): voi
 
   app.get('/api/t/:tenant/members', async (c) => {
     TenantParams.parse(c.req.param());
-    return json(c, toMembersResponse(await loadMembers(c.get('tenant').tx)));
+    const { tx } = c.get('tenant');
+    const snapshot = await loadMembers(tx);
+    // UAT-02: each line's vendor as the line carries it (line_item.vendor_text, or its vendor member's label), a
+    // column the members view does not expose; sent as the line's `vendor_name` attribute, absent when unknown.
+    const lineKeys = snapshot.rows.filter((r) => r.dim_key === 'line').map((r) => r.member_key);
+    const vendorLabels = new Map(snapshot.rows.filter((r) => r.dim_key === 'vendor').map((r) => [r.member_key, r.label]));
+    const rows = lineKeys.length > 0 ? await changesetTx(tx).loadMemberRows('line', lineKeys) : new Map();
+    const vendorNames = new Map<string, string>();
+    for (const [key, row] of rows) {
+      const name = lineVendorName(row['vendor_key'], row['vendor_text'], vendorLabels);
+      if (name !== null) vendorNames.set(key, name);
+    }
+    return json(c, toMembersResponse(snapshot, vendorNames));
   });
 
   app.get('/api/t/:tenant/scenarios', async (c) => {

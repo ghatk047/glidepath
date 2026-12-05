@@ -203,10 +203,7 @@ test.describe('Walkthrough tour (WIZ-11)', () => {
     await expect(page.locator('[data-tour-spotlight]')).toBeVisible();
     await expect(tour(page)).not.toHaveAttribute('data-tour-missing', '');
     expect(where(page)).toBe('wizard');
-    // the wizard is still usable under the tour: Next reaches the Optimize step on the tape
-    await page.keyboard.press('ArrowRight');
-    await stepIs(page, 'optimize');
-    await expect(page.locator(WZ.tapeFind)).toBeVisible();
+    // the wizard is still usable under the tour (UAT-07: no Optimize step any more; the solver is on Path)
     await page.keyboard.press('ArrowRight');
     await stepIs(page, 'restart'); // any screen: stays on the wizard
     expect(where(page)).toBe('wizard');

@@ -66,6 +66,7 @@ import type {
 import { resolveInputs, type InputValueRow, type NodeOverrideRow } from './resolve';
 import {
   dataRowEntries,
+  lineRowEntries,
   isDataDimension,
   toCellKey,
   validateInputs,
@@ -867,6 +868,10 @@ async function planChanges<R>(
         rejected.push(...dataRowEntries(c.key, c.member_key, { ...current, ...c.new_value }));
       }
       continue;
+    }
+    if (c.key === LINE_ITEM_DIM && c.new_value !== null) {
+      // UAT-02: an addressability or confidence a change moves must be one the model knows.
+      rejected.push(...lineRowEntries(c.member_key, c.new_value, current, members.get('addr_tag')));
     }
     const list = members.get(c.key) ?? [];
     members.set(c.key, list);

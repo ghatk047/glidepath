@@ -5,10 +5,13 @@ import type { ModuleId } from '../../app/modules';
 /**
  * URL moves of the global layer (IA §1, §5): tenant, scenario and module live only in the URL.
  * - `toModule(id)`: rail; same tenant and scenario, the module's selection is dropped.
+ * - `toLanding()`: the tenant monogram; the landing at `/` (company switcher).
  * - `toScenario(id)`: scenario bar; same module and selection, a new history entry.
  */
 export interface ShellNavigation {
   toModule(module: ModuleId): void;
+  /** UAT-08: the landing (`/`), the company switcher with "Create your own". */
+  toLanding(): void;
   toScenario(scenarioId: string, options?: { replace?: boolean }): void;
 }
 
@@ -45,5 +48,7 @@ export function useShellNavigation(): ShellNavigation {
     [router, params],
   );
 
-  return useMemo(() => ({ toModule, toScenario }), [toModule, toScenario]);
+  const toLanding = useCallback(() => void router.navigate({ to: '/' } as never), [router]);
+
+  return useMemo(() => ({ toModule, toLanding, toScenario }), [toModule, toLanding, toScenario]);
 }

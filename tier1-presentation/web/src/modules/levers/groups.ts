@@ -6,6 +6,9 @@ export interface LeverGroup {
   readonly label: string;
   readonly value: number;
   readonly levers: readonly string[];
+  /** UAT-05: the annualised view (Σ `lev.rr`) and its share of the run-rate total, when tier 2 sends them. */
+  readonly runRate?: number | undefined;
+  readonly runRateShare?: number | undefined;
 }
 
 /**

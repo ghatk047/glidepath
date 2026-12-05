@@ -5,8 +5,8 @@ MOD-02 the VP rings, Shareholder, Odds and Fastest path tiles. Renders inside `G
 (the app router wires it), so every number is a session cell or view pushed by tier 2.
 
 - **Net savings** (5 cols, `NetSavingsPanel`): `Gauge` with `res.net` (fill), `res.bar` (solid
-  notch), `res.target` (dotted notch); hero `res.net`; "of `res.bar` bar", which opens the
-  `g.target_net` popover (prototype `data-ed="target"`); gap chip `res.gap`; stats `res.risk`,
+  notch), `res.target` (dotted notch); hero `res.net`; "of `res.bar` bar", read only (UAT-07: the target is
+  set on Path, with Solve for this); gap chip `res.gap`; stats `res.risk`,
   `res.tot_rr`, `res.tot_ot_it`. Header: target year from the tenant row, preset chip.
 - **CY26 → CY27 outlay** (7 cols, `OutlayBridgePanel`): the tier 2 `bridge` view (`useView`), whose
   steps carry `base.total`, `base.headwinds`, `res.tot_iy`, `res.tot_ot_it`, `res.cy27_outlay`,

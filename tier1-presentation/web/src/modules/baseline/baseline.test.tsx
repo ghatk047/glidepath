@@ -32,7 +32,6 @@ import { DataProvider, createDataClient, createServerState } from '../../data';
 import { GlobalLayout } from '../../global/shell';
 import { createSessionClient } from '../../session';
 import Baseline from './index';
-import { TOP_LINES } from './GroupDetail';
 import { showAmount } from './LineAmount';
 
 // ---------------------------------------------------------------------------------------------
@@ -51,6 +50,15 @@ const dims = specFixtures.members.dimensions;
 const lineMembers = dims['line']!;
 const attr = (l: (typeof lineMembers)[number], k: string) => String(l.attrs[k]);
 const lineOf = (key: string) => lineMembers.find((l) => l.key === key)!;
+/** UAT-02: tier 2 names each line's vendor (`vendor_name`, from line_item.vendor_text); here the seed's text. */
+const vendorOf = (l: (typeof lineMembers)[number]) => attr(l, 'vendor');
+const membersBody = {
+  ...specFixtures.members,
+  dimensions: {
+    ...dims,
+    line: lineMembers.map((l) => ({ ...l, attrs: { ...l.attrs, vendor_name: vendorOf(l) } })),
+  },
+};
 
 /** `baseline.groups` as tier 2 would send it, grouped by a line attribute (fixture builder). */
 const groupsBy = (by: 'pool' | 'domain') => {
@@ -125,7 +133,7 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-async function mount(search = '') {
+async function mount(search = '', members: unknown = membersBody) {
   const posts: ChangesetRequest[] = [];
   server.use(
     http.get(`${BASE}${apiRoutes.me.path}`, () => HttpResponse.json(fx.me.response)),
@@ -133,7 +141,7 @@ async function mount(search = '') {
       HttpResponse.json({ tenants: [{ ...fx.tenants.response.tenants[0]!, slug: tenant }] }),
     ),
     http.get(`${BASE}${apiRoutes.bundle.path}`, () => HttpResponse.json(specFixtures.bundle)),
-    http.get(`${BASE}${apiRoutes.members.path}`, () => HttpResponse.json(specFixtures.members)),
+    http.get(`${BASE}${apiRoutes.members.path}`, () => HttpResponse.json(members as never)),
     http.get(`${BASE}${apiRoutes.scenarios.path}`, () =>
       HttpResponse.json(specFixtures.scenarios),
     ),
@@ -299,65 +307,18 @@ describe('AC2: treemap from baseline.groups', () => {
   });
 });
 
-describe('AC3: group detail', () => {
-  it('shows name, total, editable pool.growth, addressable split and the top 7 lines', async () => {
+describe('UAT-04: no group detail card beside the treemap', () => {
+  it('shows the treemap and the line table only: the pool card that repeated the lines is gone', async () => {
     const t = await mount(`?group=pool&key=${first.key}`);
-    await t.until(() => expect(document.querySelector('.gp-bl-detail')).not.toBeNull());
-    const panel = document.querySelector<HTMLElement>('.gp-bl-detail')!;
-    await t.until(() => {
-      expect(within(panel).getByRole('heading', { name: first.label })).toBeTruthy();
-      expect(within(panel).getByTestId('group-total').textContent).toBe(fmt.money(first.value));
-      // pool.growth: an Editable number showing tier 2's value, opening the Edit popover
-      const growth = panel.querySelector<HTMLElement>('[data-id="pool.growth"]')!;
-      expect(growth.textContent).toBe(fmt.pct(cell('pool.growth', first.key)));
-      // addressable split: base.pool_addressable of base.pool_outlay
-      const meter = panel.querySelector<HTMLMeterElement>('meter')!;
-      expect(meter.value).toBe(POOL_ADDRESSABLE[first.key]);
-      expect(meter.max).toBe(POOL_OUTLAY[first.key]);
-      expect(panel.textContent).toContain(fmt.money(POOL_ADDRESSABLE[first.key]!));
-      expect(panel.textContent).toContain(fmt.money(POOL_OUTLAY[first.key]!));
-    });
-    const rows = within(panel).getAllByRole('listitem');
-    expect(rows).toHaveLength(Math.min(TOP_LINES, first.lines.length));
-    const expected = [...first.lines].sort((a, b) => b.value - a.value).slice(0, TOP_LINES);
-    expect(rows.map((r) => r.dataset['line'])).toEqual(expected.map((l) => l.key));
-    await t.until(() => {
-      for (const [i, l] of expected.entries()) {
-        expect(rows[i]!.textContent).toContain(fmt.money(cell('line.amount', l.key)));
-        expect(rows[i]!.textContent).toContain(String(attr(lineOf(l.key), 'vendor')));
-      }
-    });
-  });
-
-  it('editing a top-line amount commits line.amount for that line', async () => {
-    const t = await mount(`?group=pool&key=${first.key}`);
-    await t.until(() => expect(document.querySelector('.gp-bl-detail')).not.toBeNull());
-    const panel = document.querySelector<HTMLElement>('.gp-bl-detail')!;
-    const top = [...first.lines].sort((a, b) => b.value - a.value)[0]!;
-    const li = panel.querySelector<HTMLElement>(`li[data-line="${top.key}"]`)!;
-    await t.until(() =>
-      expect(li.querySelector('[data-id="line.amount"]')?.textContent).toBe(
-        fmt.money(cell('line.amount', top.key)),
-      ),
-    );
-    fireEvent.click(li.querySelector('[data-id="line.amount"]')!);
-    const field = await screen.findByRole('textbox', { name: /CY26 \$M$/ });
-    fireEvent.change(field, { target: { value: '12.5' } });
-    fireEvent.keyDown(field, { key: 'Enter' });
-    await waitFor(() => expect(t.posts).toHaveLength(1), { timeout: 3000 });
-    expect(t.posts[0]!.changes).toEqual([
-      expect.objectContaining({
-        target: 'variable',
-        key: 'line.amount',
-        member: top.key,
-        value: 12.5,
-      }),
-    ]);
+    await t.until(() => expect(screen.getByRole('table')).toBeTruthy());
+    expect(document.querySelector('.gp-bl-detail')).toBeNull();
+    expect(document.querySelector('[data-testid="group-total"]')).toBeNull();
+    expect(document.querySelector('.gp-bl-map .gp-treemap')).not.toBeNull();
   });
 });
 
 describe('AC4: line table', () => {
-  it('lists the group lines with vendor, domain, addressability, confidence, capex and amount', async () => {
+  it('lists the group lines with category, vendor, domain, addressability, confidence, capex and amount (UAT-02)', async () => {
     const t = await mount(`?group=pool&key=${first.key}`);
     await t.until(() => expect(screen.getByRole('table')).toBeTruthy());
     const table = screen.getByRole('table');
@@ -366,6 +327,7 @@ describe('AC4: line table', () => {
       .map((h) => h.textContent);
     expect(heads).toEqual([
       'Line',
+      'Category',
       'Vendor',
       'Domain',
       'Addressability',
@@ -379,21 +341,95 @@ describe('AC4: line table', () => {
     expect(rows).toHaveLength(first.lines.length);
     const l0 = lineOf(sorted[0]!.key);
     const domainLabel = dims['domain']!.find((d) => d.key === attr(l0, 'domain'))!.label;
-    const addrLabel = dims['addr_tag']!.find((d) => d.key === attr(l0, 'addr'))!.label;
     await t.until(() => {
       const r = rows[0]!;
-      const tds = within(r).getAllByRole('cell').map((c) => c.textContent);
+      const tds = within(r).getAllByRole('cell');
       expect(within(r).getByRole('rowheader').textContent).toBe(l0.label);
-      expect(tds).toEqual([
-        attr(l0, 'vendor'),
-        domainLabel,
-        addrLabel,
-        attr(l0, 'confidence'),
-        fmt.pct(cell('line.capex_share', l0.key), { digits: 0 }),
-        showAmount(cell('line.amount', l0.key)),
-        '',
-      ]);
+      expect(tds[0]!.textContent).toBe(attr(l0, 'l2'));
+      expect(tds[1]!.textContent).toBe(vendorOf(l0));
+      expect(tds[2]!.textContent).toBe(domainLabel);
+      // addressability and confidence: selects showing the line's own values, options from tier 2 and the contract
+      const addr = within(tds[3]!).getByRole('combobox', { name: `Addressability of ${l0.label}` }) as HTMLSelectElement;
+      expect(addr.value).toBe(attr(l0, 'addr'));
+      expect([...addr.options].map((o) => o.textContent)).toEqual(dims['addr_tag']!.map((d) => d.label));
+      const conf = within(tds[4]!).getByRole('combobox', { name: `Confidence of ${l0.label}` }) as HTMLSelectElement;
+      expect(conf.value).toBe(attr(l0, 'confidence'));
+      expect([...conf.options].map((o) => o.value)).toEqual(['H', 'M', 'L']);
+      expect(tds[5]!.textContent).toBe(fmt.pct(cell('line.capex_share', l0.key), { digits: 0 }));
+      expect(tds[6]!.textContent).toBe(showAmount(cell('line.amount', l0.key)));
     });
+  });
+
+  it('a line with no vendor name shows nothing in the vendor cell (UAT-02)', async () => {
+    const sorted = [...first.lines].sort((a, b) => b.value - a.value);
+    const key = sorted[0]!.key;
+    const t = await mount(`?group=pool&key=${first.key}`, {
+      ...membersBody,
+      dimensions: {
+        ...membersBody.dimensions,
+        line: lineMembers.map((l) => (l.key === key ? l : { ...l, attrs: { ...l.attrs, vendor_name: vendorOf(l) } })),
+      },
+    });
+    await t.until(() => expect(document.querySelector(`tr[data-line="${key}"] th`)?.textContent).toBe(lineOf(key).label));
+    // the seed's own `vendor` attribute is a key column in tier 2, never shown as a name
+    expect(document.querySelector(`tr[data-line="${key}"] [data-line-vendor]`)!.textContent).toBe('');
+  });
+
+  it('addressability and confidence edits commit merged structural changes of that column only (UAT-02)', async () => {
+    const t = await mount(`?group=pool&key=${first.key}`);
+    await t.until(() => expect(screen.getByRole('table')).toBeTruthy());
+    const sorted = [...first.lines].sort((a, b) => b.value - a.value);
+    const l0 = lineOf(sorted[0]!.key);
+    const addr = await screen.findByRole('combobox', { name: `Addressability of ${l0.label}` });
+    const other = dims['addr_tag']!.find((d) => d.key !== attr(l0, 'addr'))!.key;
+    fireEvent.change(addr, { target: { value: other } });
+    await waitFor(() => expect(t.posts).toHaveLength(1), { timeout: 3000 });
+    expect(t.posts[0]!.changes).toEqual([
+      { target: 'structural', key: 'line', member: l0.key, value: { addr_tag: other }, merge: true },
+    ]);
+    const conf = screen.getByRole('combobox', { name: `Confidence of ${l0.label}` });
+    const grade = attr(l0, 'confidence') === 'H' ? 'L' : 'H';
+    fireEvent.change(conf, { target: { value: grade } });
+    await waitFor(() => expect(t.posts).toHaveLength(2), { timeout: 3000 });
+    expect(t.posts[1]!.changes).toEqual([
+      { target: 'structural', key: 'line', member: l0.key, value: { confidence: grade }, merge: true },
+    ]);
+  });
+
+  it('capex share is edited in place and commits line.capex_share for that line (UAT-02)', async () => {
+    const t = await mount(`?group=pool&key=${first.key}`);
+    await t.until(() => expect(screen.getByRole('table')).toBeTruthy());
+    const sorted = [...first.lines].sort((a, b) => b.value - a.value);
+    const key = sorted[0]!.key;
+    const row = document.querySelector<HTMLElement>(`tr[data-line="${key}"]`)!;
+    const capex = () => row.querySelector<HTMLElement>('[data-cell="capex"] [data-id="line.capex_share"]');
+    await t.until(() => expect(capex()).not.toBeNull());
+    fireEvent.click(capex()!);
+    const field = await screen.findByRole('textbox', { name: /Capex share/ });
+    fireEvent.change(field, { target: { value: '40%' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(t.posts).toHaveLength(1), { timeout: 3000 });
+    expect(t.posts[0]!.changes).toEqual([
+      expect.objectContaining({ target: 'variable', key: 'line.capex_share', member: key }),
+    ]);
+  });
+
+  it('editing a line amount commits line.amount for that line', async () => {
+    const t = await mount(`?group=pool&key=${first.key}`);
+    await t.until(() => expect(screen.getByRole('table')).toBeTruthy());
+    const top = [...first.lines].sort((a, b) => b.value - a.value)[0]!;
+    const row = document.querySelector<HTMLElement>(`tr[data-line="${top.key}"]`)!;
+    await t.until(() =>
+      expect(row.querySelector('[data-id="line.amount"]')?.textContent).toBe(showAmount(cell('line.amount', top.key))),
+    );
+    fireEvent.click(row.querySelector('[data-id="line.amount"]')!);
+    const field = await screen.findByRole('textbox', { name: /CY26 \$M$/ });
+    fireEvent.change(field, { target: { value: '12.5' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(t.posts).toHaveLength(1), { timeout: 3000 });
+    expect(t.posts[0]!.changes).toEqual([
+      expect.objectContaining({ target: 'variable', key: 'line.amount', member: top.key, value: 12.5 }),
+    ]);
   });
 
   it('"Edit in Excel" goes to the Excel module', async () => {
@@ -493,7 +529,7 @@ describe('UAT-8: line items renamed and deleted in place, through applyChangeset
 });
 
 describe('AC5: values come from the session, never computed in tier 1', () => {
-  it('a pushed change shows in the strip and detail without any local arithmetic', async () => {
+  it('a pushed change shows in the strip without any local arithmetic', async () => {
     const t = await mount(`?group=pool&key=${first.key}`);
     await t.until(() =>
       expect(kpi('base.total').textContent).toBe(fmt.money(cell('base.total'), { digits: 0 })),

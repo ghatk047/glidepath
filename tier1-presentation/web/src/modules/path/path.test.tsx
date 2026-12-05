@@ -768,6 +768,52 @@ describe('WIZ-08: the compute indicator while a path is found', () => {
   });
 });
 
+describe('UAT-07: the target moved from Build to Path, with Solve for this', () => {
+  it('the goal popover offers Solve for this on the target; Apply commits it', async () => {
+    const value = defOf(TARGET_VARIABLE).max!;
+    const seek = {
+      ...solverRunFixtures.goal_seek,
+      result: {
+        ...solverRunFixtures.goal_seek.result!,
+        status: 'feasible',
+        detail: { problem: 'goal_seek', value, output: 0, reachable: true },
+      },
+    };
+    const t = await mount(undefined, undefined, { analysis: { goal_seek: seek } });
+    fireEvent.click(within(goal()).getByRole('button', { name: /^Goal / }));
+    await screen.findByRole('dialog');
+    const strip = () => document.querySelector<HTMLElement>('[data-tour="solve-for-this"]')!;
+    fireEvent.click(within(strip()).getByRole('button', { name: 'Solve for this' }));
+    await t.until(() => {
+      expect(t.quicks.some((q) => q.spec.problem === 'goal_seek')).toBe(true);
+      expect(within(strip()).getByTestId('solve-result').textContent).toContain('Value found');
+    });
+    expect(t.quicks.find((q) => q.spec.problem === 'goal_seek')).toMatchObject({
+      spec: { problem: 'goal_seek', params: { var: `${TARGET_VARIABLE}[]`, output: 'res.gap[]', target: 0 } },
+    });
+    fireEvent.click(within(strip()).getByRole('button', { name: 'Apply' }));
+    await t.debounce();
+    await t.until(() => expect(t.posts.at(-1)?.changes[0]).toMatchObject({ key: TARGET_VARIABLE, value }));
+  });
+
+  it('shows the bar\'s parts (target + growth) and the absorb-growth switch commits g.absorb_growth', async () => {
+    const t = await mount();
+    const parts = within(goal()).getByTestId('path-target');
+    await t.until(() => {
+      expect(parts.querySelector<HTMLElement>('[data-node="res.target"] [data-value]')?.dataset['value']).toBe(String(cell('res.target')));
+      expect(parts.querySelector<HTMLElement>('[data-node="base.headwinds"] [data-value]')?.dataset['value']).toBe(String(cell('base.headwinds')));
+    });
+    const sw = within(parts).getByRole('switch', { name: 'Absorb growth' }) as HTMLInputElement;
+    await t.until(() => expect(sw.disabled).toBe(false));
+    const was = sw.checked;
+    fireEvent.click(sw);
+    await t.debounce();
+    await t.until(() =>
+      expect(t.posts.at(-1)?.changes[0]).toMatchObject({ key: 'g.absorb_growth', value: was ? 0 : 1 }),
+    );
+  });
+});
+
 describe('AC3: Blend C → D', () => {
   it("'Blend C → D' runs quick scenario_blend and shows the result", async () => {
     const t = await mount();

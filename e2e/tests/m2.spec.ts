@@ -33,8 +33,8 @@ const STRIP: Readonly<Record<string, string>> = {
 /** The eleven modules of the rail (contract ids), as the shell lists them. */
 const MODULES = [
   'cockpit',
-  'wizard',
   'baseline',
+  'wizard',
   'levers',
   'vps',
   'path',
@@ -42,7 +42,6 @@ const MODULES = [
   'plan',
   'market',
   'excel',
-  'airlines',
 ] as const;
 
 interface RegistryVariable {
@@ -121,17 +120,12 @@ test.describe('M2 walking skeleton on the compose stack (INT-03)', () => {
 
   test('edits_persist_across_reload', async () => {
     const before = await numberOf(barNode(page));
-    // "of $143.0M bar" opens the net target's popover; one registry step up commits an edit.
-    // C is locked, so tier 2 forks "Custom (from C)" and the URL follows the fork.
-    await barNode(page).click();
-    await expect(popover(page)).toBeVisible();
-    await expect(popover(page)).toHaveAttribute('aria-label', targetDef!.label);
+    // UAT-07: the Cockpit's bar is read only; the net target's slider in "Your inputs" moves one registry step up and
+    // commits an edit. C is locked, so tier 2 forks "Custom (from C)" and the URL follows the fork.
     const t0 = Date.now();
-    await popover(page).getByRole('slider').press('ArrowRight');
+    await page.locator(`[data-variable-id="${TARGET}"] input[type="range"]`).first().press('ArrowRight');
     await expect(edits(page)).toHaveAccessibleName('1 edit: open changeset');
     timings.commitFromPopover = Date.now() - t0;
-    await page.keyboard.press('Escape');
-    await expect(popover(page)).toBeHidden();
     await expect(page).not.toHaveURL(new RegExp(presetC));
     await expect.poll(() => numberOf(barNode(page))).toBeGreaterThan(before);
 
@@ -246,8 +240,10 @@ test.describe('M2 walking skeleton on the compose stack (INT-03)', () => {
     timings.scenarioSwitch = Date.now() - t0;
     seen.specA = Object.fromEntries(HEADLINE.map((c) => [c, specA[c]]));
 
-    // edit popover: the registry definition of the net target, closed again without an edit
-    await barNode(page).click();
+    // edit popover (UAT-07: on Path, the target's one home): the registry definition of the net target, closed again
+    // without an edit
+    await page.goto(`/${config.tenant}/${presetA}/path`);
+    await page.locator('.gp-path-goal-value').click();
     await expect(popover(page)).toBeVisible();
     const slider = popover(page).getByRole('slider');
     await expect(slider).toHaveAttribute('min', String(targetDef!.min));
@@ -256,6 +252,7 @@ test.describe('M2 walking skeleton on the compose stack (INT-03)', () => {
     await page.keyboard.press('Escape');
     await expect(popover(page)).toBeHidden();
     await expect(edits(page)).toHaveAccessibleName('0 edits: open changeset');
+    await page.goto(`/${config.tenant}/${presetA}/cockpit`);
 
     // trace drawer: the hero net opens tier 2's explanation of res.net
     const t1 = Date.now();

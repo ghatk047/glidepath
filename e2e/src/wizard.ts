@@ -10,13 +10,12 @@ import { readRepoJson } from '@glidepath/int';
 export const WZ = {
   module: 'main[data-module="wizard"]',
   stepper: '[data-wizard-stepper]',
+  /** UAT-03: on the Result step only. UAT-07: no solver in Build (Path has it). */
   tape: '[data-wizard-tape]',
-  tapeFind: '[data-wizard-optimize]',
   next: '[data-wizard-next]',
   back: '[data-wizard-back]',
-  optimizer: '[data-wizard-optimizer]',
-  find: '[data-wizard-find]',
-  use: '[data-wizard-use]',
+  /** UAT-07: Tune's link to the one editor of a lever, the Lever studio. */
+  studio: '[data-wizard-studio]',
   step: (n: number) => `[data-wizard-step="${n}"]`,
   stepButton: (n: number) => `.gp-wz-step[data-step="${n}"]`,
   lever: (lever: string) => `button[data-lever="${lever}"]`,
@@ -25,9 +24,6 @@ export const WZ = {
   /** The value inside a tape term (`inyear`, `onetime`, `net`, `bar`). */
   tapeValue: (term: string) => `[data-wizard-tape] [data-term="${term}"] [data-value]`,
   compute: '[data-compute]',
-  flow: '[data-testid="wizard-flow"]',
-  found: '[data-testid="wizard-found"]',
-  moves: 'ol.gp-wzr-moves',
   variable: (id: string) => `[data-variable-id="${id}"]`,
 } as const;
 
@@ -62,11 +58,9 @@ export const TOUR_STEP_SPECS: readonly TourStepSpec[] = [
   { id: 'waves', module: 'plan', anchor: '[data-tour="plan-wave"]' },
   { id: 'market', module: 'market', anchor: '[data-testid="market-trace"]' },
   { id: 'handover', module: 'cockpit', anchor: '[data-testid="cockpit-inputs"]' },
-  { id: 'solve', module: 'cockpit', anchor: '.gp-cockpit-bar' },
+  { id: 'solve', module: 'path', anchor: '.gp-path-goal-value' },
   { id: 'excel', module: 'excel', anchor: '[data-module="excel"] .gp-xl-chips' },
-  { id: 'airlines', module: 'airlines', anchor: '[data-testid="airlines-grid"]' },
   { id: 'wizard', module: 'wizard', anchor: '[data-wizard-stepper]' },
-  { id: 'optimize', module: 'wizard', anchor: '[data-wizard-optimize]' },
   { id: 'restart', module: null, anchor: '[data-tour-button]' },
 ];
 

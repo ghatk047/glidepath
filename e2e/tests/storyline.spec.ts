@@ -14,7 +14,7 @@ import {
   specProse,
 } from '../src/storyline';
 import { writeCell } from '../src/xlsx';
-import { cockpitCell, edits, expectCockpitValue, quoted, quotedCells, scenarioButton } from './cockpit';
+import { cockpitCell, edits, expectCockpitValue, pickLever, quoted, quotedCells, scenarioButton, studioLeverCount } from './cockpit';
 import { expect, goldenOf, HEADLINE, test } from './fixtures';
 
 /**
@@ -161,14 +161,9 @@ test.describe('Demo storyline: run of show (QA-05, G10)', () => {
     ] as const) {
       await page.locator(`[data-group="${group}"][role="button"]`).click();
       await expect(page).toHaveURL(new RegExp(`key=${group}`));
-      const detail = page.locator(`.gp-bl-detail[data-group="${group}"]`);
-      await expect(detail).toBeVisible();
-      await expect(detail.getByRole('heading', { name })).toBeVisible();
-      // the detail's total is the treemap tile's value, both tier 2's
-      const tile = await page.locator(`[data-group="${group}"][role="button"]`).getAttribute('aria-label');
-      expect(tile, `treemap tile of ${name}`).toContain(
-        (await detail.getByTestId('group-total').innerText()).trim(),
-      );
+      // UAT-04: no group detail card; the line table names the selected group
+      await expect(page.locator('.gp-bl-detail')).toHaveCount(0);
+      await expect(page.locator('.gp-bl-lines').getByRole('heading', { name: `Line items · ${name}` })).toBeVisible();
       await expect(page.getByRole('table')).toContainText('Line');
     }
   });
@@ -193,11 +188,11 @@ test.describe('Demo storyline: run of show (QA-05, G10)', () => {
     const shelf = variable('lev.L10.shelf');
     await open(page, presetC, 'levers');
     // "Seventeen levers, each with its own timing and confidence."
-    await expect(page.locator('button[data-lever]')).toHaveCount(17);
+    await expect.poll(() => studioLeverCount(page)).toBe(17);
     await expect(strip(page, 'net')).toContainText(fmt.money(spec['res.net']));
 
     // Software (L10): drag shelfware up
-    await page.locator('button[data-lever="L10"]').click();
+    await pickLever(page, 'L10');
     const detail = page.locator('[data-lever-detail="L10"]');
     await expect(detail).toBeVisible();
     const range = detail.getByRole('slider', { name: shelf.label });
@@ -524,24 +519,20 @@ test.describe('Demo storyline: run of show (QA-05, G10)', () => {
     await expect(page.getByRole('status').filter({ hasText: /^Applied as changeset/ })).toBeVisible();
   });
 
-  // 19:30 Airlines: show the UA and AS tiles. Close.
-  test('beat_11_airlines_american_is_the_first_airline_on_it', async () => {
-    await open(page, presetC, 'airlines');
+  // 19:30 Companies (UAT-08: the in-tenant Airlines screen is gone): the tenant monogram opens the landing, the
+  // company switcher. Close.
+  test('beat_11_companies_american_is_the_first_company_on_it', async () => {
+    await open(page, presetC, 'cockpit');
+    await page.getByRole('navigation', { name: 'Modules' }).getByRole('button', { name: /switch airline/ }).click();
+    await expect(page).toHaveURL(/\/$/);
     // "American is the first airline on it, not the only one."
-    const aa = page.locator('[data-tile="aa"]');
-    await expect(aa).toHaveAttribute('data-kind', 'live');
+    const aa = page.locator(`[data-company="${config.tenant}"]`);
     await expect(aa.locator('[data-monogram]')).toHaveText(config.tenant.toUpperCase());
-    await expect(page.getByTestId('facts-aa')).toHaveText(/^\d+ lines · \d+ VPs · \d+ scenarios/);
-    await expect(page.locator('[data-kind="add"]')).toBeVisible(); // "Add an airline"
+    await expect(page.locator('[data-create]')).toBeVisible(); // "Create your own"
     await expect(page.getByRole('img', { name: /logo/i })).toHaveCount(0); // monograms, never logos
-  });
-
-  // AI-07: the UA rehearsal bundle. UA is a Draft tile from the cached bundle, AS is Not started.
-  test.fixme('beat_11_ua_and_as_tiles [AI-07]', async () => {
-    await open(page, presetC, 'airlines');
-    await expect(page.locator('[data-tile="ua"]')).toHaveAttribute('data-kind', 'draft');
-    await expect(page.locator('[data-tile="ua"] progress')).toBeVisible();
-    await expect(page.locator('[data-tile="as"]')).toContainText('Not started');
+    // an old in-tenant Airlines link opens the Cockpit
+    await page.goto(`/${config.tenant}/${presetC}/airlines`);
+    await expect(page).toHaveURL(new RegExp(`/${presetC}/cockpit`));
   });
 });
 
@@ -582,7 +573,7 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
     const spec = quoted('C');
     await open(page, presetC, 'levers');
     await expect(strip(page, 'net')).toContainText(fmt.money(spec['res.net']));
-    await page.locator('button[data-lever="L17"]').click();
+    await pickLever(page, 'L17');
     const range = page
       .locator('[data-lever-detail="L17"]')
       .getByRole('slider', { name: cola.label });
@@ -665,7 +656,7 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
     expect(start.min).toBeLessThanOrEqual(Number(april));
     await open(page, presetC, 'levers');
     for (const lever of PEOPLE_LEVERS) {
-      await page.locator(`button[data-lever="${lever}"]`).click();
+      await pickLever(page, lever);
       const select = page.locator(`[data-lever-detail="${lever}"] select[data-variable-id="lev.start"]`);
       await expect(select).toBeVisible();
       const was = await select.inputValue();

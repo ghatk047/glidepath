@@ -21,9 +21,9 @@ async function open(url: string) {
 const leaf = (router: Awaited<ReturnType<typeof open>>) => router.state.matches.at(-1)!;
 
 describe('route parsing', () => {
-  it('has exactly the 15 modules of the contract, in IA order', () => {
+  it('has exactly the 14 modules of the contract, in IA order (UAT-02: no Airlines)', () => {
     expect(MODULE_IDS).toEqual(AppModule.options);
-    expect(MODULE_IDS).toHaveLength(15);
+    expect(MODULE_IDS).toHaveLength(14);
   });
 
   it.each([

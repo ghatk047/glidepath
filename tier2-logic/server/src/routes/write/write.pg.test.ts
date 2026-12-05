@@ -272,6 +272,40 @@ describe('baseline line items: rename and delete through a merged structural cha
     expect(undo.outputs).toEqual(before.outputs);
   });
 
+  it('edits a line\'s addressability and confidence in place (UAT-02); an unknown tag or grade is a 422 and writes nothing', async () => {
+    type Line = { key: string; attrs: Record<string, unknown> };
+    const lineOf = async (key: string) =>
+      ((((await (await get('/api/t/aa/members')).json()) as { dimensions: Record<string, Line[]> }).dimensions['line'] ?? []).find((l) => l.key === key))!;
+    const s = await freshCopy();
+    const [first] = await lines();
+    const before = await lineOf(first!.key);
+    const addr = before.attrs['addr'] === 'locked' ? 'addressable' : 'locked';
+    const conf = before.attrs['confidence'] === 'H' ? 'L' : 'H';
+    const ok = await applyTo(s, [lineChange(first!.key, { addr_tag: addr, confidence: conf })]);
+    expect(ok.status).toBe(200);
+    const body = await assertContract('changesetApply', ok);
+    expect((await lineOf(first!.key)).attrs).toMatchObject({ addr, confidence: conf });
+    for (const bad of [{ addr_tag: 'maybe' }, { confidence: 'X' }]) {
+      const res = await applyTo({ id: s.id, version: body.version }, [lineChange(first!.key, bad)]);
+      expect(res.status).toBe(422);
+      expect(res.headers.get('content-type')).toContain(PROBLEM_CONTENT_TYPE);
+    }
+    expect((await lineOf(first!.key)).attrs).toMatchObject({ addr, confidence: conf });
+  });
+
+  it('GET members names each line\'s vendor as the line carries it (`vendor_name`, UAT-02)', async () => {
+    type Line = { key: string; attrs: Record<string, unknown> };
+    const all = (((await (await get('/api/t/aa/members')).json()) as { dimensions: Record<string, Line[]> }).dimensions['line'] ?? []);
+    const texts = await asTenant(async (c) => (await c.query<{ member_key: string; vendor_text: string }>('select member_key, vendor_text from line_item')).rows);
+    expect(all.length).toBeGreaterThan(0);
+    for (const t of texts) {
+      const line = all.find((l) => l.key === t.member_key);
+      if (!line) continue;
+      if (t.vendor_text.trim() === '') expect(line.attrs['vendor_name']).toBeUndefined();
+      else expect(line.attrs['vendor_name']).toBe(t.vendor_text.trim());
+    }
+  });
+
   it('refuses a merge on a line that does not exist (422), and a bad column (no row written)', async () => {
     const s = await freshCopy();
     const res = await applyTo(s, [lineChange('it_does_not_exist', { name: 'x' })]);

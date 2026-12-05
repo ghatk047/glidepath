@@ -28,6 +28,9 @@ export interface AddrCategory {
 export interface LineInfo {
   key: string;
   name: string;
+  /** UAT-02: the line's category (`l2`, e.g. Base salaries, Software licences). */
+  category: string;
+  /** UAT-02: the vendor as the line names it (tier 2's `vendor_name`); empty when unknown. */
   vendor: string;
   domain: string;
   addr: string;
@@ -60,7 +63,8 @@ export function useBaselineMembers(tenant: TenantSlug): BaselineMembers {
         {
           key: m.key,
           name: m.label,
-          vendor: text(m.attrs['vendor']),
+          category: text(m.attrs['l2']),
+          vendor: text(m.attrs['vendor_name']),
           domain: text(m.attrs['domain']),
           addr: text(m.attrs['addr']),
           confidence: text(m.attrs['confidence']),

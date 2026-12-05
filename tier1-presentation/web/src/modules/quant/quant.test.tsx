@@ -103,10 +103,12 @@ interface Served {
   starts: SolverRunRequest[];
   cancels: string[];
   saves: BuilderSaveRequest[];
+  /** Labels of each `GET /scenarios` answer, in order (what the shell's list holds). */
+  scenarioReads: string[][];
 }
 
 function serve(opts: ServeOpts = {}): Served {
-  const served: Served = { lookups: [], starts: [], cancels: [], saves: [] };
+  const served: Served = { lookups: [], starts: [], cancels: [], saves: [], scenarioReads: [] };
   let list: Scenario[] = [...presets];
   let n = 0;
   server.use(
@@ -116,7 +118,10 @@ function serve(opts: ServeOpts = {}): Served {
     ),
     http.get(`${BASE}${apiRoutes.bundle.path}`, () => HttpResponse.json(specFixtures.bundle)),
     http.get(`${BASE}${apiRoutes.members.path}`, () => HttpResponse.json(specFixtures.members)),
-    http.get(`${BASE}${apiRoutes.scenarios.path}`, () => HttpResponse.json({ scenarios: list })),
+    http.get(`${BASE}${apiRoutes.scenarios.path}`, () => {
+      served.scenarioReads.push(list.map((x) => x.label));
+      return HttpResponse.json({ scenarios: list });
+    }),
     http.get(`${BASE}${apiRoutes.scenarioInputs.path}`, ({ params }) =>
       HttpResponse.json({ scenarioId: String(params['id']), version: 0, inputs: [], overrides: [] }),
     ),
@@ -448,7 +453,7 @@ describe('QNT-05: frontier', () => {
     expect(t.panel('quant-frontier').textContent).toContain('Select a point');
   });
 
-  it('a point opens its lever mix; Save as scenario posts builder/save with that mix, toasts and lists it in Custom', async () => {
+  it('a point opens its lever mix; Save as scenario posts builder/save with that mix, toasts it and the scenario list is read again with it', async () => {
     const t = await mount(withResults);
     await t.until(() => expect(t.points()).toHaveLength(FRONTIER.points.length));
     const p = FRONTIER.points[1]!;
@@ -485,11 +490,10 @@ describe('QNT-05: frontier', () => {
       expect(screen.getAllByRole('status').map((el) => el.textContent).join(' ')).toContain('Saved Tail-safe mix');
       expect(card.textContent).toContain('Saved as Tail-safe mix');
     });
-    await t.until(() => {
-      fireEvent.click(screen.getByRole('button', { name: /More scenarios/ }));
-      const menu = screen.getByRole('menu', { name: 'More scenarios' });
-      expect(within(menu).getByRole('group', { name: 'Custom' }).textContent).toContain('Tail-safe mix');
-    });
+    // the tenant's scenario list is read again and now holds it (UAT-03: the chips themselves show only on the
+    // Cockpit and Build's Result)
+    await t.until(() => expect(t.served.scenarioReads.at(-1)).toContain('Tail-safe mix'));
+    expect(screen.queryByRole('button', { name: /More scenarios/ })).toBeNull();
     // the run itself never saved anything
     expect(t.served.starts).toHaveLength(0);
   });

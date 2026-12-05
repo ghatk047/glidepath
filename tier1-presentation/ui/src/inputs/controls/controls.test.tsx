@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Dial, PromptBar, PROMPT_NOTE, RadioCard, Segmented, Stepper, Toggle, controlsCss } from './index';
+import { Dial, dialFraction, PromptBar, PROMPT_NOTE, RadioCard, Segmented, Stepper, Toggle, controlsCss } from './index';
 
 afterEach(cleanup);
 
@@ -28,17 +28,43 @@ describe('UI-10 Dial', () => {
     expect(s.querySelector('.gp-dial-track')!.getAttribute('d')).toMatch(/A37 37 0 1 1/);
   });
 
-  it('clamps at the ends and drags up/down', () => {
+  it('clamps at the ends; a click sets the value at its angle and a drag follows the pointer (UAT-06)', () => {
     const onChange = vi.fn();
-    const { rerender } = render(<Dial {...props} value={10} onChange={onChange} />);
+    const onCommit = vi.fn();
+    const { rerender } = render(<Dial {...props} value={10} onChange={onChange} onCommit={onCommit} />);
     const s = screen.getByRole('slider');
     fireEvent.keyDown(s, { key: 'ArrowUp' });
     expect(onChange).not.toHaveBeenCalled();
-    rerender(<Dial {...props} onChange={onChange} />);
-    fireEvent.pointerDown(s, { clientY: 200, pointerId: 1 });
-    fireEvent.pointerMove(s, { clientY: 120, pointerId: 1 });
+    rerender(<Dial {...props} onChange={onChange} onCommit={onCommit} />);
+    onCommit.mockClear();
+    // a 96 px dial at the origin: centre (48, 48)
+    s.getBoundingClientRect = () => ({ left: 0, top: 0, width: 96, height: 96, right: 96, bottom: 96, x: 0, y: 0, toJSON: () => ({}) });
+    // straight up is the middle of the 270° sweep
+    fireEvent.pointerDown(s, { clientX: 48, clientY: 0, pointerId: 1 });
+    fireEvent.pointerUp(s, { pointerId: 1 });
+    expect(onCommit).not.toHaveBeenCalled(); // already 5: nothing to write
+    // straight right is three quarters of the sweep; the dial shows it at once
+    fireEvent.pointerDown(s, { clientX: 96, clientY: 48, pointerId: 1 });
+    expect(onChange).toHaveBeenLastCalledWith(8);
+    expect(s.getAttribute('aria-valuenow')).toBe('8');
+    // dragging round to the bottom-left start of the arc
+    fireEvent.pointerMove(s, { clientX: 0, clientY: 96, pointerId: 1 });
+    expect(onChange).toHaveBeenLastCalledWith(0);
+    fireEvent.pointerUp(s, { pointerId: 1 });
+    expect(onCommit).toHaveBeenLastCalledWith(0);
+    // the gap at the bottom snaps to the nearer end
+    fireEvent.pointerDown(s, { clientX: 60, clientY: 96, pointerId: 1 });
     expect(onChange).toHaveBeenLastCalledWith(10);
     fireEvent.pointerUp(s, { pointerId: 1 });
+    expect(onCommit).toHaveBeenLastCalledWith(10);
+  });
+
+  it('dialFraction maps an angle onto the sweep', () => {
+    expect(dialFraction(0, -1)).toBeCloseTo(0.5);
+    expect(dialFraction(-1, 1)).toBeCloseTo(0);
+    expect(dialFraction(1, 1)).toBeCloseTo(1);
+    expect(dialFraction(-0.1, 1)).toBe(0);
+    expect(dialFraction(0.1, 1)).toBe(1);
   });
 
   it('has no axe violations', async () => {

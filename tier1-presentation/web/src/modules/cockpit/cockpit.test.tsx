@@ -361,59 +361,13 @@ describe('MOD-01 Cockpit hero', () => {
     expect(net.textContent).toContain('Net savings · CY27');
     expect(net.querySelector('[data-scenario="C"]')).not.toBeNull();
 
-    // res.target is editable: the bar opens the g.target_net popover, edits preview and commit
-    fireEvent.click(within(net).getByRole('button', { name: /Edit the net target/ }));
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain(defOf(TARGET_VARIABLE).label);
-    const field = within(dialog).getByRole('textbox');
-    const next = defOf(TARGET_VARIABLE).max!;
-    fireEvent.change(field, { target: { value: String(next) } });
-    fireEvent.keyDown(field, { key: 'Enter' });
-    await t.debounce();
-    await t.until(() => {
-      expect(t.posts.at(-1)?.changes[0]).toMatchObject({ key: TARGET_VARIABLE, value: next });
-    });
-  });
-
-  it('SRC-19 the Cockpit bar popover offers Solve for this on g.target_net; Apply commits through the popover', async () => {
-    const t = await mount();
-    await loaded(t);
-    const value = defOf(TARGET_VARIABLE).max!;
-    server.use(
-      http.post(`${BASE}${apiRoutes.solverRunQuick.path}`, async ({ request }) => {
-        t.quicks.push(await request.json());
-        return HttpResponse.json({
-          ...solverRunFixtures.goal_seek,
-          result: {
-            ...solverRunFixtures.goal_seek.result!,
-            status: 'feasible',
-            detail: { problem: 'goal_seek', value, output: 0, reachable: true },
-          },
-        });
-      }),
-    );
-    fireEvent.click(
-      within(panel('cockpit-net')).getByRole('button', { name: /Edit the net target/ }),
-    );
-    await screen.findByRole('dialog');
-    const strip = () => document.querySelector<HTMLElement>('[data-tour="solve-for-this"]')!;
-    fireEvent.click(within(strip()).getByRole('button', { name: 'Solve for this' }));
-    await t.until(() => {
-      expect(t.quicks).toHaveLength(1);
-      expect(within(strip()).getByTestId('solve-result').textContent).toContain('Value found');
-    });
-    expect(t.quicks[0]).toMatchObject({
-      spec: {
-        problem: 'goal_seek',
-        params: { var: `${TARGET_VARIABLE}[]`, output: 'res.gap[]', target: 0 },
-      },
-    });
+    // UAT-07: the bar is read only here (the target is set on Path): no button, no popover
+    expect(within(net).queryByRole('button', { name: /Edit the net target/ })).toBeNull();
+    const bar = net.querySelector<HTMLElement>('.gp-cockpit-bar')!;
+    expect(bar.tagName).toBe('SPAN');
+    expect(bar.dataset['node']).toBe('res.bar');
+    await t.until(() => expect(bar.dataset['value']).toBe(String(cell('res.bar'))));
     expect(t.posts).toHaveLength(0);
-    fireEvent.click(within(strip()).getByRole('button', { name: 'Apply' }));
-    await t.debounce();
-    await t.until(() => {
-      expect(t.posts.at(-1)?.changes[0]).toMatchObject({ key: TARGET_VARIABLE, value });
-    });
   });
 
   it('AC2 bridge binds base.total, base.headwinds, res.tot_iy, res.tot_ot_it, res.cy27_outlay and the bridge view', async () => {
