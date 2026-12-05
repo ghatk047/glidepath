@@ -1,0 +1,72 @@
+import type { Confidence, MarketBenchmarkCategory } from '@glidepath/api-contract';
+
+/** Benchmarks screen copy: short, one line each. */
+export const CATEGORY_LABEL: Readonly<Record<MarketBenchmarkCategory, string>> = {
+  compute: 'Compute',
+  storage: 'Storage',
+  network: 'Network',
+  labor: 'Labor',
+  offshore: 'Offshore',
+  software: 'Software',
+  spend_ratio: 'Spend ratio',
+  other: 'Other',
+};
+
+/** What each confidence level means (seed README: official, reputable secondary, indicative). */
+export const CONFIDENCE: Readonly<Record<Confidence, { word: string; meaning: string }>> = {
+  H: { word: 'high', meaning: 'official price list or statistics agency' },
+  M: { word: 'medium', meaning: 'reputable publisher or aggregator of an official price' },
+  L: { word: 'low', meaning: 'vendor blog, aggregator, dated survey or range midpoint' },
+};
+
+export const COPY = {
+  screen: 'Market benchmarks',
+  strip: 'Snapshot',
+  table: 'Benchmarks',
+  side: 'Selected benchmark',
+  snapshot: 'Snapshot',
+  showing: 'Showing',
+  overridden: 'Your overrides',
+  categories: 'Categories',
+  of: 'of',
+  none: '—',
+  filters: 'Benchmark filters',
+  category: 'Category',
+  all: 'All',
+  region: 'Region',
+  allRegions: 'All regions',
+  search: 'Search benchmarks',
+  searchPlaceholder: 'Search name, unit, source',
+  columns: {
+    name: 'Benchmark',
+    value: 'Value',
+    unit: 'Unit',
+    region: 'Region',
+    asOf: 'As of',
+    source: 'Source',
+    confidence: 'Conf.',
+    actions: 'Your value',
+  },
+  tableName: 'Market benchmarks',
+  empty: 'No benchmarks match.',
+  loadFailed: 'Could not load the benchmarks.',
+  legend: 'Confidence',
+  readOnly: 'Read-only: your role can see benchmarks and overrides but not change them.',
+  yours: 'Yours',
+  market: (text: string) => `market ${text}`,
+  setBy: (by: string, date: string) => `Set by ${by}, ${date}`,
+  edit: (name: string) => `Edit ${name}`,
+  reset: (name: string) => `Reset ${name} to the market value`,
+  save: (name: string) => `Save ${name}`,
+  cancel: (name: string) => `Cancel editing ${name}`,
+  valueFor: (name: string) => `Your value for ${name}`,
+  select: (name: string) => `Show ${name}`,
+  source: (host: string, name: string) => `${host}, source of ${name} (opens in a new tab)`,
+  confidenceOf: (word: string) => `Confidence ${word}`,
+  saving: 'Saving',
+  loading: 'Loading',
+  pickOne: 'Pick a benchmark to see its detail.',
+  detail: { market: 'Market', yours: 'Yours', inUse: 'In use', region: 'Region', asOf: 'As of', source: 'Source', confidence: 'Confidence' },
+  sameUnit: (unit: string) => `Same unit, ${unit}`,
+  sameUnitNone: 'No other benchmark uses this unit.',
+} as const;
