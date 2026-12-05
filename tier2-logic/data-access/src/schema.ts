@@ -686,6 +686,9 @@ export const market_benchmark = pgTable(
     confidence: text('confidence').notNull(),
     note: text('note'),
     updated_at: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    facets: jsonb('facets').notNull().default({}), // manual/0013_market_benchmark_taxonomy.sql
+    method: text('method').notNull().default('published'), // manual/0013_market_benchmark_taxonomy.sql
+    derivation: text('derivation'), // manual/0013_market_benchmark_taxonomy.sql
   },
   (t) => [
     primaryKey({ name: 'market_benchmark_pkey', columns: [t.id] }),

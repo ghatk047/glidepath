@@ -7,6 +7,7 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   BenchmarkId,
+  MarketBenchmarkCategory,
   ScenarioId,
   TenantSlug,
   apiRoutes,
@@ -54,7 +55,7 @@ const VCPU_B = row({ id: 'cloud.vcpu_hour.general.eu', name: 'General-purpose vC
 const HOURLY = row({
   id: 'labor.contractor.hourly',
   name: 'Contract engineer, hourly rate',
-  category: 'labor',
+  category: 'labor_contingent',
   value: 94.5,
   unit: 'USD/hour',
   region: 'US',
@@ -72,7 +73,7 @@ const RATIO = row({
   source: { title: 'Example survey', url: 'https://example.org/survey' },
 });
 const SEED: MarketBenchmark[] = [VCPU!, VCPU_B, { ...WAGE!, override: null, effective: WAGE!.value }, HOURLY, RATIO];
-const ORDER = ['compute', 'storage', 'network', 'labor', 'offshore', 'software', 'spend_ratio', 'other'];
+const ORDER = MarketBenchmarkCategory.options as readonly string[];
 const OVERRIDE_BY = 'Pat Owner';
 const OVERRIDE_AT = '2026-12-04T10:04:00.000Z';
 const NEW_VALUE = 0.041;
@@ -259,7 +260,7 @@ describe('BMK-04: screen', () => {
     // chips: All plus the categories the response lists, in its order
     const chips = within(t.main()).getByRole('list', { name: 'Category' });
     const names = within(chips).getAllByRole('button').map((b) => b.textContent);
-    expect(names).toEqual(['All', 'Compute', 'Labor', 'Spend ratio']);
+    expect(names).toEqual(['All', 'Cloud compute', 'FTE cost', 'Rate card', 'Spend ratio']);
     expect(within(chips).getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
 
     // region options from the snapshot
@@ -318,16 +319,16 @@ describe('BMK-04: filters go to tier 2', () => {
     const t = await mount();
     await ready(t);
 
-    fireEvent.click(within(t.main()).getByRole('button', { name: 'Labor' }));
+    fireEvent.click(within(t.main()).getByRole('button', { name: 'Rate card' }));
     await t.until(() => {
-      expect(last(t).get('category')).toBe('labor');
-      expect(t.table().querySelectorAll('tbody tr')).toHaveLength(SEED.filter((r) => r.category === 'labor').length);
+      expect(last(t).get('category')).toBe('labor_contingent');
+      expect(t.table().querySelectorAll('tbody tr')).toHaveLength(SEED.filter((r) => r.category === 'labor_contingent').length);
     });
     expect(last(t).has('q')).toBe(false);
     expect(last(t).has('region')).toBe(false);
     // chips and regions still list the whole snapshot while one category is on
-    expect(within(t.main()).getByRole('button', { name: 'Compute' })).toBeTruthy();
-    expect(within(t.main()).getByRole('button', { name: 'Labor' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(t.main()).getByRole('button', { name: 'Cloud compute' })).toBeTruthy();
+    expect(within(t.main()).getByRole('button', { name: 'Rate card' }).getAttribute('aria-pressed')).toBe('true');
     expect(within(within(t.main()).getByRole('combobox', { name: 'Region' })).getAllByRole('option').length).toBeGreaterThan(2);
 
     // back to All
