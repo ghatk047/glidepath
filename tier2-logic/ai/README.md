@@ -155,8 +155,11 @@ values of the airline-only corporate drivers (NXT Assumptions 1), which sourcing
 - Prompts (`prompts.ts`): any-industry system prompt with the trust rules; the onboarding answers are quoted user input
   (`<onboarding>`, escaped); the worked example (`generateWorkedExample`) is a small shape excerpt built from the reference
   seed at run time, never numbers in code.
-- `createFixtureModelClient(fixture)`: replays a recorded draft (`fixtures/generate/example-energy.json`, a fictional
-  energy company) step by step through each step's schema; the worker uses it when `GENERATE_FIXTURE=1`.
+- `createFixtureModelClient(fixture)`: replays a recorded draft step by step through each step's schema (and returns
+  the draft's `sources` on the research step); the worker uses it when `GENERATE_FIXTURE=1`. `fixtures/generate/` holds
+  `example-energy.json` (fictional, the fallback) and two sample tenant drafts authored from public sources, not
+  company-provided data: `bp.json` and `united-airlines.json`. `selectGenerateFixture` picks the one whose `match` list
+  names the company (`fixtureKey`: exact normalised name, then slug).
 - `parseOutput` (both clients) accepts a reply with prose around the JSON object (`extractJsonObject`: the first
   balanced, parseable object), as web search with a JSON schema may add narration.
 

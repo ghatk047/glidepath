@@ -256,6 +256,7 @@ export {
   GenerateBaselineDraft,
   GenerateDriversDraft,
   GenerateFixture,
+  GenerateFixtureSource,
   GenerateFlag,
   GenerateFlagKind,
   GenerateLeversDraft,
@@ -289,3 +290,4 @@ export {
   type ReferenceSourcing,
 } from './generate/pipeline';
 export { createFixtureModelClient, FIXTURE_MODEL, type FixtureModelClient } from './generate/fixture-client';
+export { fixtureKey, selectGenerateFixture, type MatchableFixture } from './generate/fixture-select';

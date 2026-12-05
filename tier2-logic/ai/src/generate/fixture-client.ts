@@ -2,7 +2,8 @@ import { ModelStepError } from '../errors';
 import type { ModelClient, Step, StepRun } from '../step';
 import { MODEL_STEP_KEYS, type ModelStepKey } from './catalog';
 import { generateStepId } from './pipeline';
-import { GenerateFixture, type GenerateFixtureInput } from './schemas';
+import type { Source } from '../sources';
+import { GenerateFixture, type GenerateFixtureInput, type GenerateFixtureSource } from './schemas';
 
 /**
  * A ModelClient that replays a recorded `tenant.generate` draft (GENERATE_FIXTURE=1, ONB-02): each generate step gets
@@ -12,6 +13,8 @@ import { GenerateFixture, type GenerateFixtureInput } from './schemas';
 
 /** The model name a fixture run reports. */
 export const FIXTURE_MODEL = 'fixture';
+
+const fixtureSource = (s: GenerateFixtureSource): Source => ({ url: s.url, title: s.title, via: ['fetch'], pageAge: null, retrievedAt: null, citedText: [] });
 
 const byStepId = new Map<string, ModelStepKey>(MODEL_STEP_KEYS.map((k) => [generateStepId(k), k]));
 
@@ -31,7 +34,8 @@ export function createFixtureModelClient(fixture: GenerateFixture | GenerateFixt
       if (key === undefined) return Promise.reject(new ModelStepError(step.id, `the generate fixture has no answer for step ${step.id}`));
       return Promise.resolve({
         output: step.output.parse(recorded.steps[key]),
-        sources: [],
+        // The research step reports the pages the draft's author opened, so cited facts keep their confidence.
+        sources: key === 'profile' ? recorded.sources.map(fixtureSource) : [],
         model: FIXTURE_MODEL,
         fallback: false,
         usage: { inputTokens: 0, outputTokens: 0, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 },

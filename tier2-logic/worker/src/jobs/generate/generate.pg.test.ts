@@ -23,7 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findTier3Data, readSeedInputs } from '../../seed/files';
 import { SEED_ACTOR_EMAIL, seedIds } from '../../seed/ids';
 import { runMigrate } from '../../seed/run';
-import { GENERATE_FIXTURE, generateModelFromEnv, type GenerateDeps, type GenerateSpec, type TenantReadyMailer } from './deps';
+import { GENERATE_FIXTURE, generateFixtureFor, generateModelFromEnv, type GenerateDeps, type GenerateSpec, type TenantReadyMailer } from './deps';
 import { generateReviewKey, REQUEST_KEY, runGenerate } from './run';
 import { GenerateJobError, type GenerateJobContext } from './types';
 
@@ -75,8 +75,8 @@ function deps(env: Record<string, string>, over: Partial<GenerateDeps> = {}): Ge
   };
 }
 
-async function newTenant(slug: string, name: string): Promise<string> {
-  const t = await withUser(app.db, actor, (tx) => createTenant(tx, { slug, name, clientType: 'other', industry: 'Integrated energy and utilities' }));
+async function newTenant(slug: string, name: string, clientType = 'other', industry = 'Integrated energy and utilities'): Promise<string> {
+  const t = await withUser(app.db, actor, (tx) => createTenant(tx, { slug, name, clientType, industry }));
   expect(t.lifecycle).toBe('brewing');
   return t.id;
 }
@@ -320,6 +320,44 @@ describe('ONB-02 tenant.generate on pg-local', { timeout: 180_000 }, () => {
     const status = await lifecycleOf(id);
     expect(status.error).toEqual({ step: 'org', message: 'Error: 401 invalid key [redacted] retry later' });
     expect(JSON.stringify(status)).not.toContain(OPENROUTER_TEST_KEY);
+  });
+
+  // The sample tenant drafts authored from public sources: fixture mode picks each by the company name of the request.
+  it.each([
+    { slug: 'bp', name: 'BP', clientType: 'other', industry: 'Integrated energy (oil, gas and low carbon)', neutral: true },
+    { slug: 'united-airlines', name: 'United Airlines', clientType: 'airline', industry: 'Passenger airline', neutral: false },
+  ])('sample draft $name: brewed in fixture mode, ready, every preset evaluates with no engine errors (test)', async ({ slug, name, clientType, industry, neutral }) => {
+    const id = await newTenant(slug, name, clientType, industry);
+    const sample = GenerateFixture.parse(generateFixtureFor({ tenant: { slug, name } }));
+    expect(sample.request.tenant.name).toBe(name);
+    const out = await runGenerate(ctxFor(id), { tenantId: id, userId: actor, jobId: randomUUID(), request: { companyName: name, clientType, industry, answers: sample.request.answers } }, deps({ GENERATE_FIXTURE: '1' }));
+    expect(out.status).toBe('ready');
+    const status = await lifecycleOf(id);
+    expect(status.status).toBe('ready');
+    expect(status.steps.every((s) => s.state === 'done')).toBe(true);
+
+    const [t] = await withTenant(app.db, id, actor, (tx) => tx.select().from(schema.tenant));
+    expect(t).toMatchObject({ slug, name, status: 'active', lifecycle: 'ready', currency: 'USD', base_year: 2026, target_year: 2027 });
+    const counts = await withTenant(app.db, id, actor, async (tx) => ({
+      lines: (await tx.execute(sql`select count(*)::int as n from line_item`)).rows[0],
+      contracts: (await tx.execute(sql`select count(*)::int as n from dimension_member where dim_key = 'contract'`)).rows[0],
+    }));
+    expect(counts.lines).toEqual({ n: sample.steps.baseline.baseline.dimensions.find((x) => x.dim === 'line')!.members.length });
+    expect(counts.contracts).toEqual({ n: sample.steps.vendors.contracts.length });
+
+    // The validation ran the engine on the defaults and every preset with no error; the engine agrees from the database.
+    const objects = new PostgresObjectStore(app.db, id, actor);
+    const review = JSON.parse(new TextDecoder().decode((await objects.get('ai', generateReviewKey(out.jobId)))!.bytes));
+    expect(review).toMatchObject({ source: 'fixture', validation: { ok: true }, request: { tenant: { slug, name }, clientType } });
+    expect(review.validation.entries.filter((e: { severity: string }) => e.severity === 'error')).toEqual([]);
+    expect(review.flags.some((x: { kind: string }) => x.kind === 'neutral_driver')).toBe(neutral);
+    const scenarios = await scenariosOf(id);
+    expect(scenarios.length).toBe(spec.reference.scenarios.scenarios.length);
+    const results = await evaluateTenant(id);
+    expect(Object.keys(results).sort()).toEqual(['defaults', ...scenarios.map((s) => s.key)].sort());
+    for (const [scope, cells] of Object.entries(results)) for (const [n, v] of Object.entries(cells)) expect(Number.isFinite(v), `${name} ${scope} ${n}`).toBe(true);
+    const lineTotal = sample.steps.baseline.baseline.values.find((v) => v.variable === 'line.amount')!.perMember!.reduce((s, e) => s + e.value, 0);
+    expect(results.defaults!['base.total']).toBeCloseTo(lineTotal, 6);
   });
 
   it('the seeded reference tenant is untouched: values, members, scenarios, changesets, calc runs and its engine results (test)', async () => {

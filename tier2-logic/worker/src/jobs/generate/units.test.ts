@@ -10,6 +10,8 @@ import '../../handlers';
 import {
   fixtureEnabled,
   GENERATE_FIXTURE,
+  GENERATE_FIXTURES,
+  generateFixtureFor,
   generateModelFromEnv,
   mailerFromEnv,
   MAX_STEP_DELAY_MS,
@@ -53,6 +55,26 @@ describe('ONB-02 tenant.generate wiring', () => {
     const f = GenerateFixture.parse(GENERATE_FIXTURE);
     expect(f.request.tenant.name).toBe('Example Energy');
     expect(f.note).toMatch(/FICTIONAL/);
+  });
+
+  it('fixture mode picks the sample draft by company (name, then slug), else the fictional one; all fixtures are bundled', async () => {
+    const names = GENERATE_FIXTURES.map((f) => GenerateFixture.parse(f).request.tenant.name);
+    expect(names).toEqual(['BP', 'United Airlines', 'Example Energy']);
+    const nameOf = (tenant: { slug: string; name: string }) => GenerateFixture.parse(generateFixtureFor({ tenant })).request.tenant.name;
+    expect(nameOf({ slug: 'bp', name: 'BP' })).toBe('BP');
+    expect(nameOf({ slug: 'british-petroleum', name: 'British Petroleum' })).toBe('BP');
+    expect(nameOf({ slug: 'united-airlines', name: 'United Airlines' })).toBe('United Airlines');
+    expect(nameOf({ slug: 'ua', name: 'United' })).toBe('United Airlines');
+    expect(nameOf({ slug: 'acme', name: 'Acme Energy' })).toBe('Example Energy');
+    expect(GenerateFixture.parse(generateFixtureFor(undefined)).request.tenant.name).toBe('Example Energy');
+
+    // The model of a job replays the selected draft: BP's research step answers with BP's facts and its sources.
+    const { client } = generateModelFromEnv({ GENERATE_FIXTURE: '1' }, { ...job, request: { tenant: { slug: 'bp', name: 'BP p.l.c.' } } });
+    const run = await client.run(generateModelStep('profile'), {} as never);
+    expect(run.output.facts.facts.map((f) => f.id)).toContain('f-sales');
+    expect(run.sources.length).toBeGreaterThan(0);
+    const fallback = await generateModelFromEnv({ GENERATE_FIXTURE: '1' }, job).client.run(generateModelStep('profile'), {} as never);
+    expect(fallback.output.tenant.tenant!.name).toBe('Example Energy');
   });
 
   it('GENERATE_STEP_DELAY_MS: default 0, whole milliseconds, capped', () => {

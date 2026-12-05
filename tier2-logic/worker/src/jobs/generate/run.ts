@@ -70,8 +70,8 @@ function requestOf(row: TenantRow, kept: GenerateRequestPayload | null, payload:
  * 1. Declares the step plan on the tenant (`setTenantLifecycle`: brewing, the steps of contract `TenantStep`, the job
  *    id), each write its own committed transaction so the status route sees progress as it happens.
  * 2. Runs the model steps (`generateTenant` of `@glidepath/ai`: profile → baseline → org → vendors → drivers → levers),
- *    marking each running then done. The model is the configured provider, or the recorded fixture with
- *    GENERATE_FIXTURE=1; with neither the job fails fast (`ai_not_configured`).
+ *    marking each running then done. The model is the configured provider, or with GENERATE_FIXTURE=1 the recorded
+ *    fixture matching the company (else the fictional one); with neither the job fails fast (`ai_not_configured`).
  * 3. `validate`: VR01-VR10, member integrity and an engine evaluation of the defaults and every preset
  *    (`validateDraft`); any error fails the job.
  * 4. `apply`: in ONE transaction, the tenant record, the presets, the AI's tenant defaults as one `ai_reconfig`
@@ -143,7 +143,7 @@ export async function runGenerate(ctx: GenerateJobContext, payload: GeneratePayl
       await objects.put('ai', REQUEST_KEY, encoder.encode(JSON.stringify({ ...payload.request, answers: request.answers }, null, 2)), { contentType: 'application/json' });
 
     // Fail fast when no model can answer (before any step runs).
-    const { client, source } = deps.model({ jobId, audit });
+    const { client, source } = deps.model({ jobId, audit, request });
     const spec = await deps.spec();
 
     const generated: GeneratedTenant = await generateTenant(

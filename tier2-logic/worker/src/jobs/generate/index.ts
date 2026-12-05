@@ -11,11 +11,13 @@ export {
   defaultGenerateDeps,
   fixtureEnabled,
   GENERATE_FIXTURE,
+  GENERATE_FIXTURES,
+  generateFixtureFor,
   generateModelFromEnv,
   mailerFromEnv,
   MAX_STEP_DELAY_MS,
   stepDelayMs,
 } from './deps';
-export type { DefaultGenerateDepsOptions, GenerateDeps, GenerateModelSource, GenerateSpec, TenantReadyMailer } from './deps';
+export type { DefaultGenerateDepsOptions, GenerateDeps, GenerateModelJob, GenerateModelSource, GenerateSpec, TenantReadyMailer } from './deps';
 export { GENERATE_QUEUE_SETTINGS, GenerateJobError, QUEUE_GENERATE } from './types';
 export type { GenerateJobContext, GenerateJobResult, GeneratePayload, GenerateRequestPayload } from './types';

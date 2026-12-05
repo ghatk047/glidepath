@@ -15,7 +15,7 @@
 #
 # Always run it through ops/next.sh, which pins `-p glidepath-next`, `-f docker-compose.next.yml` and
 # `--env-file .env.next` (so the live stack's .env is never read). Review defaults (.env.next.example): OpenRouter
-# provider with no key and the recorded draft (GENERATE_FIXTURE=1) paced by GENERATE_STEP_DELAY_MS so the brewing
+# provider with no key and a recorded draft (GENERATE_FIXTURE=1; BP, United Airlines or Example Energy by company name) paced by GENERATE_STEP_DELAY_MS so the brewing
 # screen can be watched, SMTP to the local mailpit, open sign-up on.
 
 name: glidepath-next

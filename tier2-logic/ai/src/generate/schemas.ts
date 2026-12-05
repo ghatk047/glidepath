@@ -120,14 +120,23 @@ export type GenerateDriversDraft = z.infer<typeof GenerateDriversDraft>;
 export const GenerateLeversDraft = LeverTuningDraft;
 export type GenerateLeversDraft = LeverTuningDraft;
 
+/** A page the author of a recorded draft opened; the replay reports it as a source of the research step. */
+export const GenerateFixtureSource = z.strictObject({ url: z.url(), title: z.string().nullable() });
+export type GenerateFixtureSource = z.infer<typeof GenerateFixtureSource>;
+
 /**
  * A recorded draft: one answer per model step, as the model would give it. `tier2-logic/ai/fixtures/generate/` holds
- * fictional ones (GENERATE_FIXTURE=1 replays one so the flow runs with no key).
+ * a fictional one (the fallback) and sample tenant drafts authored from public sources (GENERATE_FIXTURE=1 replays the
+ * one whose `match` names the onboarding company, else the fallback, so the flow runs with no key).
  */
 export const GenerateFixture = z.strictObject({
   format: z.literal('glidepath.generate-fixture/1'),
-  /** Says the client and every number are fictional. */
+  /** Says what the draft is: fictional, or a sample authored from public sources (not company-provided data). */
   note: z.string().min(1),
+  /** Company names and slugs this draft answers for, compared after `fixtureKey`; empty = only as the fallback. */
+  match: z.array(z.string().min(1)).default([]),
+  /** Pages the author opened (cited by the facts); the replay returns them as the profile step's sources. */
+  sources: z.array(GenerateFixtureSource).default([]),
   request: GenerateRequest,
   steps: z.strictObject({
     profile: GenerateProfileDraft,

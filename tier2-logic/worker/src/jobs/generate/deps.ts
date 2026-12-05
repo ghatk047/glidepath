@@ -9,11 +9,15 @@ import {
   createFixtureModelClient,
   createModelClient,
   type GenerateFixtureInput,
+  type GenerateRequest,
   type ModelClient,
   type ReferenceSourcing,
   resolveAiSetup,
+  selectGenerateFixture,
 } from '@glidepath/ai';
+import bp from '@glidepath/ai/fixtures/generate/bp.json';
 import exampleEnergy from '@glidepath/ai/fixtures/generate/example-energy.json';
+import unitedAirlines from '@glidepath/ai/fixtures/generate/united-airlines.json';
 import { PostgresObjectStore, createDb } from '@glidepath/data-access';
 import type { Db, DbHandle, ObjectStore } from '@glidepath/data-access';
 import type { ModelBundle, TenantSeed } from '@glidepath/spec';
@@ -32,6 +36,13 @@ export interface TenantReadyMailer {
   sendTenantReady(mail: { readonly to: string; readonly tenantName: string; readonly link: string }): Promise<void>;
 }
 
+/** What the model of one job is chosen for: the job, its audit sink and (for fixture selection) the request it drafts. */
+export interface GenerateModelJob {
+  readonly jobId: string;
+  readonly audit: AuditSink;
+  readonly request?: Pick<GenerateRequest, 'tenant'>;
+}
+
 /** Where the model answers come from: the configured provider, the recorded fixture, or nothing (not configured). */
 export type GenerateModelSource = 'provider' | 'fixture';
 
@@ -40,10 +51,11 @@ export interface GenerateDeps {
   readonly env: Readonly<Record<string, string | undefined>>;
   spec(): Promise<GenerateSpec>;
   /**
-   * The ModelClient of one job. GENERATE_FIXTURE=1 replays the recorded fixture (no key, no network, even when a key is
-   * set); otherwise the configured provider (`resolveAiSetup`). Throws `AiNotConfiguredError` when neither is there.
+   * The ModelClient of one job. GENERATE_FIXTURE=1 replays a recorded fixture (no key, no network, even when a key is
+   * set): the one whose `match` names the request's company, else the fictional one; otherwise the configured provider
+   * (`resolveAiSetup`). Throws `AiNotConfiguredError` when neither is there.
    */
-  model(job: { readonly jobId: string; readonly audit: AuditSink }): { readonly client: ModelClient; readonly source: GenerateModelSource };
+  model(job: GenerateModelJob): { readonly client: ModelClient; readonly source: GenerateModelSource };
   /** The tenant's object store (ADR-025): `ai/<job-id>/` audit objects, the kept request, the review. */
   objects(who: { readonly tenantId: string; readonly userId: string }): ObjectStore;
   /** The app-role database. */
@@ -73,16 +85,27 @@ export function stepDelayMs(env: Readonly<Record<string, string | undefined>>): 
   return Math.min(Number(raw), MAX_STEP_DELAY_MS);
 }
 
-/** The recorded fixture GENERATE_FIXTURE=1 replays: a fictional energy company (`ai/fixtures/generate`). */
+/** The fallback fixture GENERATE_FIXTURE=1 replays: a fictional energy company (`ai/fixtures/generate`). */
 export const GENERATE_FIXTURE: GenerateFixtureInput = exampleEnergy as unknown as GenerateFixtureInput;
 
-/** The model of a generate job from the environment (see `GenerateDeps.model`). */
+/**
+ * Every recorded fixture bundled into the worker (static imports: the image ships only the esbuild bundle). The
+ * sample tenant drafts authored from public sources (BP, United Airlines) are picked by company; the fictional
+ * Example Energy draft answers for everyone else.
+ */
+export const GENERATE_FIXTURES: readonly GenerateFixtureInput[] = [bp, unitedAirlines, exampleEnergy] as unknown as GenerateFixtureInput[];
+
+/** The fixture for a request: the one whose `match` names the tenant (name, then slug), else `GENERATE_FIXTURE`. */
+export const generateFixtureFor = (request: Pick<GenerateRequest, 'tenant'> | undefined): GenerateFixtureInput =>
+  selectGenerateFixture(GENERATE_FIXTURES, request?.tenant) ?? GENERATE_FIXTURE;
+
+/** The model of a generate job from the environment (see `GenerateDeps.model`); `fixture` overrides the selection. */
 export function generateModelFromEnv(
   env: Readonly<Record<string, string | undefined>>,
-  job: { readonly jobId: string; readonly audit: AuditSink },
-  fixture: GenerateFixtureInput = GENERATE_FIXTURE,
+  job: GenerateModelJob,
+  fixture?: GenerateFixtureInput,
 ): { client: ModelClient; source: GenerateModelSource } {
-  if (fixtureEnabled(env)) return { client: createFixtureModelClient(fixture), source: 'fixture' };
+  if (fixtureEnabled(env)) return { client: createFixtureModelClient(fixture ?? generateFixtureFor(job.request)), source: 'fixture' };
   const setup = resolveAiSetup(env);
   if (!setup.aiConfigured) throw new AiNotConfiguredError(setup.provider, setup.missing);
   return { client: createModelClient({ jobId: job.jobId, config: setup.config, audit: job.audit }), source: 'provider' };
