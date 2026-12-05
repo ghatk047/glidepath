@@ -121,6 +121,12 @@ export const TenantStatusResponse = z.object({
   jobId: JobId.nullable(),
   startedAt: Timestamp.nullable(),
   updatedAt: Timestamp,
+  /**
+   * When tier 2 expects the brew to be ready: null unless `brewing` with a start time. From the pace of the steps done
+   * so far (start + elapsed to the latest finished step / steps done × all steps), or, before any step is done,
+   * start + GENERATE_ETA_MIN. An estimate for the brewing screen, never a promise.
+   */
+  estimatedReadyAt: Timestamp.nullable(),
 });
 export type TenantStatusResponse = z.infer<typeof TenantStatusResponse>;
 

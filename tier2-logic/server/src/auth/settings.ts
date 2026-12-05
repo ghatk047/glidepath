@@ -14,6 +14,7 @@ import type { Config } from '../app/config';
  * - `AUTH_LINK_TTL_MIN`: minutes a magic link stays valid.
  * - `SMTP_URL`: where links are mailed (mailpit locally, ADR-014).
  * - `AUTH_OPEN_SIGNUP`: a link may be requested for an address with no account; following it creates the account.
+ * - `PLATFORM_ADMIN_EMAILS`: the platform administrators (the e-mail domain access rules, auth/admin.ts).
  */
 export interface AuthSettings {
   readonly secret: string;
@@ -33,6 +34,8 @@ export interface AuthSettings {
    * flood of link mails, to one address or many, stops at 429. Absent: the defaults (30 per 10 minutes).
    */
   readonly linkLimit?: { readonly max: number; readonly windowMs: number };
+  /** PLATFORM_ADMIN_EMAILS, lower case: the users who may edit the e-mail domain access rules. Empty: nobody. */
+  readonly adminEmails: readonly string[];
 }
 
 /**
@@ -45,7 +48,7 @@ const MINUTES_PER_HOUR = 60;
 
 export function authSettingsFrom(
   config: Pick<Config, 'AUTH_SECRET' | 'PUBLIC_BASE_URL' | 'AUTH_LINK_TTL_MIN' | 'SMTP_URL'> &
-    Partial<Pick<Config, 'AUTH_OPEN_SIGNUP' | 'AUTH_LINK_MAX_PER_IP' | 'AUTH_LINK_WINDOW_MIN'>>,
+    Partial<Pick<Config, 'AUTH_OPEN_SIGNUP' | 'AUTH_LINK_MAX_PER_IP' | 'AUTH_LINK_WINDOW_MIN' | 'PLATFORM_ADMIN_EMAILS'>>,
 ): AuthSettings {
   const base = config.PUBLIC_BASE_URL ? new URL(config.PUBLIC_BASE_URL) : null;
   return {
@@ -61,6 +64,7 @@ export function authSettingsFrom(
       max: config.AUTH_LINK_MAX_PER_IP ?? DEFAULT_AUTH_LINK_MAX_PER_IP,
       windowMs: (config.AUTH_LINK_WINDOW_MIN ?? DEFAULT_AUTH_LINK_WINDOW_MIN) * MS_PER_MINUTE,
     },
+    adminEmails: (config.PLATFORM_ADMIN_EMAILS ?? []).map((e) => e.toLowerCase()),
   };
 }
 

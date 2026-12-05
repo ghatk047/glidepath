@@ -690,6 +690,22 @@ export const market_benchmark = pgTable(
   ],
 );
 
+// Manual migration manual/0010_access_domain_rule.sql (ADR-023); declared in tools/gen-schema manual-overlay.ts.
+export const access_domain_rule = pgTable(
+  'access_domain_rule',
+  {
+    domain: citext('domain').notNull(),
+    tenant_slug: text('tenant_slug').notNull(),
+    role: tenant_membership_role('role').notNull().default('editor'),
+    created_at: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    created_by: uuid('created_by'),
+  },
+  (t) => [
+    primaryKey({ name: 'access_domain_rule_pkey', columns: [t.domain, t.tenant_slug] }),
+    foreignKey({ name: 'access_domain_rule_created_by_fkey', columns: [t.created_by], foreignColumns: [app_user.id] }),
+  ],
+);
+
 /** Every table by name, in dependency order: schema.json tables, then tables of manual migrations. */
 export const tables = {
   model_version,
@@ -725,4 +741,5 @@ export const tables = {
   stored_object,
   tenant_invite,
   market_benchmark,
+  access_domain_rule,
 } as const;

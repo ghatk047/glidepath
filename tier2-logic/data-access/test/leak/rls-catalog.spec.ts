@@ -382,7 +382,7 @@ describe('G7 row-level security catalog check (pg-local, fully migrated)', () =>
     }
   });
 
-  it('TEN-04: the SECURITY DEFINER functions are exactly create_tenant, accept_invite and access_provision_user, each with a fixed search_path, no PUBLIC execute, not owned by the app; glidepath_app cannot create in public; the check fails a careless definer function', async () => {
+  it('TEN-04: the SECURITY DEFINER functions are exactly DEFINER_FUNCTIONS (create_tenant, accept_invite, access_provision_user and the access_domain_* of manual 0010), each with a fixed search_path, no PUBLIC execute, not owned by the app; glidepath_app cannot create in public; the check fails a careless definer function', async () => {
     const fns = await db.adminQuery(
       `select p.proname as name, p.proconfig as config, has_function_privilege('public', p.oid, 'EXECUTE') as public_exec,
               has_function_privilege($1, p.oid, 'EXECUTE') as app_exec, pg_has_role($1, p.proowner, 'MEMBER') as app_owns
@@ -503,7 +503,7 @@ describe('G7 row-level security catalog check (pg-local, fully migrated)', () =>
       // the definers' own read policies show the app nothing, whatever it sets
       await q('begin');
       await q(`select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)`, [TENANT_A, ANA]);
-      for (const flag of ['create_tenant', 'accept_invite']) {
+      for (const flag of ['create_tenant', 'accept_invite', 'access_domain_sync']) {
         await q(`select set_config('glidepath.definer', $1, true)`, [flag]);
         expect((await q(`select count(*)::int as n from tenant where id <> $1`, [TENANT_A])).rows, flag).toEqual([{ n: 0 }]);
         expect((await q(`select count(*)::int as n from tenant_invite where tenant_id <> $1`, [TENANT_A])).rows, flag).toEqual([{ n: 0 }]);

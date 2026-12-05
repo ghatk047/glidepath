@@ -4,12 +4,15 @@ import { media } from '@glidepath/ui/tokens';
 /**
  * Landing CSS (ONB-05). Token CSS vars only; metrics with no token are rem. The page is one viewport
  * (no scroll) at 1280×720 and 1920×1080: hero and visual share the upper rows, the three feature tiles
- * sit in the last one. Motion is transform, opacity and stroke offsets, and stops under reduced motion.
+ * sit in the last one. Signed in (`.gp-land-in`), a compact hero and visual share the first row and the viewer's
+ * companies fill the rest (their list scrolls inside its own region when it is long). Motion is transform, opacity and
+ * stroke offsets, and stops under reduced motion.
  */
 const line = `${rem(1)} solid var(--glass-line)`;
 const ui = 'var(--font-ui), system-ui, sans-serif';
 const mono = 'var(--font-mono), ui-monospace, monospace';
 const loop = '9s';
+const focus = `outline: ${rem(2)} solid var(--accent); outline-offset: ${rem(2)};`;
 
 export const landingCss = [
   '/* web landing: generated from tokens in src/landing/styles.ts */',
@@ -56,6 +59,26 @@ export const landingCss = [
   `.gp-land-icon { grid-row: 1 / span 2; width: ${rem(40)}; height: ${rem(40)}; padding: ${rem(8)}; box-sizing: border-box; border-radius: var(--radius-control); border: ${line}; background: var(--glass); fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }`,
   `.gp-land-tile h2 { margin: 0; font: 500 var(--type-m-size)/1.2 ${ui}; }`,
   `.gp-land-tile p { margin: 0; font-size: var(--type-s-size); line-height: 1.4; color: var(--ink-2); }`,
+  // signed in: compact hero and visual, then the companies
+  `.gp-land-in { grid-template-rows: auto minmax(0, 1fr); }`,
+  `.gp-land-in .gp-land-title { font-size: clamp(${rem(44)}, 5.2vw, ${rem(96)}); }`,
+  `.gp-land-in .gp-land-pitch { font-size: clamp(${rem(18)}, 1.6vw, ${rem(26)}); }`,
+  `.gp-land-in .gp-land-visual { height: auto; }`,
+  `.gp-land-in .gp-gv { width: min(100%, calc((100vh - ${rem(470)}) * 1.6), ${rem(620)}); }`,
+  `.gp-land-in .gp-panel.gp-gv-card { display: none; }`,
+  `.gp-land-companies { grid-column: 1 / -1; min-height: 0; display: flex; flex-direction: column; gap: ${rem(10)}; }`,
+  `.gp-land-cos { margin: 0; padding: ${rem(2)} ${rem(4)} ${rem(6)}; list-style: none; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(${rem(250)}, 17vw, ${rem(330)}), 1fr)); align-content: start; gap: clamp(${rem(10)}, 1.3vw, ${rem(18)}); }`,
+  `.gp-land-cos > li { min-width: 0; animation: gp-land-rise var(--motion-roll) var(--motion-ease) calc(.12s + var(--i) * var(--motion-stagger)) both; }`,
+  `.gp-land-co { display: flex; align-items: center; gap: ${rem(14)}; height: 100%; box-sizing: border-box; padding: clamp(${rem(10)}, 1.6vh, ${rem(18)}) ${rem(16)}; border-radius: var(--radius-card); border: ${line}; background: var(--glass-2); box-shadow: var(--glass-highlight), var(--shadow); color: var(--ink); text-decoration: none; transition: transform var(--motion-value) var(--motion-spring), background var(--motion-value) var(--motion-ease); }`,
+  `.gp-land-co:hover { transform: translateY(${rem(-3)}); background: var(--glass-3); }`,
+  `.gp-land-co:focus-visible { ${focus} }`,
+  `.gp-land-co[data-create] { border-style: dashed; background: var(--glass); box-shadow: none; }`,
+  `.gp-land-mono { flex: none; display: grid; place-items: center; width: ${rem(46)}; height: ${rem(46)}; box-sizing: border-box; border-radius: var(--radius-control); border: ${line}; background: var(--glass); color: var(--accent); font: 600 var(--type-s-size)/1 ${mono}; letter-spacing: .06em; }`,
+  `.gp-land-mono svg { width: ${rem(20)}; height: ${rem(20)}; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }`,
+  `.gp-land-co-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: ${rem(3)}; }`,
+  `.gp-land-co-name, .gp-land-co-ind { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
+  `.gp-land-co-name { font: 500 var(--type-m-size)/1.25 ${ui}; }`,
+  `.gp-land-co-ind { font-size: var(--type-s-size); line-height: 1.3; color: var(--ink-2); }`,
   `@keyframes gp-land-rise { from { opacity: 0; transform: translateY(${rem(14)}); } to { opacity: 1; transform: none; } }`,
   `@keyframes gp-gv-draw { 0% { stroke-dashoffset: 100; } 45%, 85% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }`,
   `@keyframes gp-gv-area { 0%, 25% { opacity: 0; } 50%, 85% { opacity: 1; } 100% { opacity: 0; } }`,
@@ -65,13 +88,15 @@ export const landingCss = [
   `@keyframes gp-gv-bar { 0% { transform: scaleY(.2); } 40%, 85% { transform: scaleY(1); } 100% { transform: scaleY(.2); } }`,
   `@media ${media.tablet} {`,
   `  .gp-land { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }`,
+  `  .gp-land-in { grid-template-rows: auto minmax(0, 1fr); }`,
+  `  .gp-land-in .gp-land-visual { display: none; }`,
   '}',
   `@media ${media.phone} {`,
   `  .gp-land-tiles { grid-template-columns: minmax(0, 1fr); }`,
   `  .gp-gv { width: 100%; }`,
   '}',
   '@media (prefers-reduced-motion: reduce) {',
-  `  .gp-land-hero, .gp-gv, .gp-land-tiles > li, .gp-gv-lever, .gp-panel.gp-gv-card, .gp-gv-bar, .gp-gv-goal, .gp-gv-dot, .gp-gv-area, .gp-gv-line { animation: none !important; }`,
+  `  .gp-land-hero, .gp-gv, .gp-land-tiles > li, .gp-land-cos > li, .gp-gv-lever, .gp-panel.gp-gv-card, .gp-gv-bar, .gp-gv-goal, .gp-gv-dot, .gp-gv-area, .gp-gv-line { animation: none !important; }`,
   `  .gp-gv-line { stroke-dashoffset: 0; }`,
   `  .gp-gv-area { opacity: 1; }`,
   `  .gp-gv-dot { offset-distance: 100%; }`,

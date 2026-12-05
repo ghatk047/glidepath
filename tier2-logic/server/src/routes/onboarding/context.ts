@@ -20,6 +20,8 @@ export interface OnboardingDeps {
   inviteTtlDays: number;
   /** Minutes a `brewing` tenant may go without progress before its owner may retry (GENERATE_STALE_MIN). */
   generateStaleMin: number;
+  /** Minutes a brew is estimated to take before any of its steps is done (GENERATE_ETA_MIN); default 30. */
+  generateEtaMin?: number;
   /** AUTH_OPEN_SIGNUP: signed-out visitors may use detect (keyword table only, rate-limited per address). */
   openSignup?: boolean;
   /** Signed-out detect requests per address and window; default 20 a minute. */

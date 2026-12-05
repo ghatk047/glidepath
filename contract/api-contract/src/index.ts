@@ -13,6 +13,7 @@ export * from './plan';
 export * from './onboarding';
 export * from './tenancy';
 export * from './auth';
+export * from './admin';
 export * from './builder';
 export * from './quant';
 export * from './benchmarks';

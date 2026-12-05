@@ -1,7 +1,8 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Link } from '@tanstack/react-router';
+import type { Tenant } from '@glidepath/api-contract';
 import { GlassPanel } from '@glidepath/ui/glass';
-import { useMe } from '../data';
+import { useMe, useTenants } from '../data';
 import type { SignInService } from '../onboarding/auth';
 import { PublicFrame } from '../onboarding/Frame';
 import { SignIn } from '../onboarding/SignIn';
@@ -13,27 +14,85 @@ export interface LandingProps {
   signIn: SignInService;
 }
 
+const arrow = (
+  <svg className="gp-land-arrow" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+);
+
+/** A company card of the signed-in landing: monogram, name, industry, Brewing while its model data is drafted. */
+function CompanyCard({ tenant, i }: { tenant: Tenant; i: number }) {
+  const brewing = tenant.lifecycle === 'brewing';
+  return (
+    <li style={{ '--i': i } as CSSProperties}>
+      <Link
+        to="/$tenant"
+        params={{ tenant: tenant.slug }}
+        className="gp-land-co"
+        data-company={tenant.slug}
+        data-lifecycle={tenant.lifecycle ?? 'ready'}
+      >
+        <span className="gp-land-mono" data-monogram="" aria-hidden="true">
+          {tenant.monogram ?? tenant.slug.toUpperCase()}
+        </span>
+        <span className="gp-land-co-text">
+          <span className="gp-land-co-name">{tenant.name}</span>
+          {tenant.industry ? <span className="gp-land-co-ind">{tenant.industry}</span> : null}
+        </span>
+        {brewing ? (
+          <span className="gp-chip-x" data-tone="accent" data-brewing="">
+            <span className="gp-dot-x" aria-hidden="true" />
+            {LANDING.brewing}
+          </span>
+        ) : null}
+      </Link>
+    </li>
+  );
+}
+
+/** Signed in: the viewer's companies (tier 2's tenant list) and a card that starts the setup wizard. */
+function Companies({ tenants }: { tenants: readonly Tenant[] }) {
+  return (
+    <section className="gp-land-companies" aria-labelledby="gp-land-cos">
+      <h2 id="gp-land-cos" className="gp-eyebrow-x">
+        {LANDING.companies}
+      </h2>
+      <ul className="gp-land-cos" data-companies="">
+        {tenants.map((t, i) => (
+          <CompanyCard key={t.slug} tenant={t} i={i} />
+        ))}
+        <li style={{ '--i': tenants.length } as CSSProperties}>
+          <Link to="/start" className="gp-land-co" data-create="">
+            <span className="gp-land-mono" data-plus="" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </span>
+            <span className="gp-land-co-text">
+              <span className="gp-land-co-name">{LANDING.create}</span>
+              <span className="gp-land-co-ind">{LANDING.createLine}</span>
+            </span>
+          </Link>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
 /**
- * `/welcome` (ONB-05): the public landing. Hero (product name, one line, Start → /start, Sign in),
- * the animated glass visual and three feature tiles. A signed-in viewer gets "Open Glidepath" instead
- * of Sign in. Industry-neutral: no airline names, logos or colours.
+ * `/` and `/welcome` (ONB-05): the landing. Hero (product name, one line, Start → /start, Sign in), the animated
+ * glass visual and three feature tiles. A signed-in viewer gets, under the hero, their companies (tier 2's tenant
+ * list, each opening `/:tenant`) and a "Create your own" card instead of the feature tiles; with exactly one ready
+ * company the primary button opens it. Industry-neutral: no airline names, logos or colours.
  */
 export default function Landing({ signIn }: LandingProps) {
   const me = useMe();
   const [signingIn, setSigningIn] = useState(false);
   const signedIn = me.isSuccess;
-  return (
-    <PublicFrame
-      label={LANDING.label}
-      className="gp-land"
-      actions={
-        signedIn ? (
-          <Link to="/" className="gp-btn" data-variant="ghost">
-            {LANDING.open}
-          </Link>
-        ) : undefined
-      }
-    >
+  return signedIn ? (
+    <SignedInLanding admin={me.data?.admin === true} />
+  ) : (
+    <PublicFrame label={LANDING.label} className="gp-land">
       <style href="glidepath-landing" precedence="glidepath">
         {landingCss}
       </style>
@@ -43,7 +102,7 @@ export default function Landing({ signIn }: LandingProps) {
           {LANDING.title}
         </h1>
         <p className="gp-land-pitch">{LANDING.pitch}</p>
-        {signingIn && !signedIn ? (
+        {signingIn ? (
           <GlassPanel level={1} as="div" className="gp-land-signin">
             <SignIn
               service={signIn}
@@ -70,20 +129,16 @@ export default function Landing({ signIn }: LandingProps) {
               data-landing-start=""
             >
               {LANDING.start}
-              <svg className="gp-land-arrow" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
+              {arrow}
             </Link>
-            {signedIn ? null : (
-              <button
-                type="button"
-                className="gp-btn"
-                data-size="l"
-                onClick={() => setSigningIn(true)}
-              >
-                {LANDING.signIn}
-              </button>
-            )}
+            <button
+              type="button"
+              className="gp-btn"
+              data-size="l"
+              onClick={() => setSigningIn(true)}
+            >
+              {LANDING.signIn}
+            </button>
           </div>
         )}
       </section>
@@ -112,6 +167,73 @@ export default function Landing({ signIn }: LandingProps) {
           </li>
         ))}
       </ul>
+    </PublicFrame>
+  );
+}
+
+/** The landing of a signed-in viewer: a compact hero, the visual beside it, their companies under it. */
+function SignedInLanding({ admin }: { admin: boolean }) {
+  const tenants = useTenants();
+  // The list may have grown since it was cached (a company created, imported or granted by an access rule).
+  const { refetch } = tenants;
+  useEffect(() => {
+    void refetch();
+  }, [refetch]);
+  const rows = tenants.data?.tenants ?? [];
+  const ready = rows.filter((t) => (t.lifecycle ?? 'ready') === 'ready');
+  const only = ready.length === 1 ? ready[0]! : null;
+  return (
+    <PublicFrame
+      label={LANDING.label}
+      className="gp-land gp-land-in"
+      actions={
+        admin ? (
+          <Link to="/admin/access" className="gp-btn" data-variant="ghost" data-admin-link="">
+            {LANDING.admin}
+          </Link>
+        ) : undefined
+      }
+    >
+      <style href="glidepath-landing" precedence="glidepath">
+        {landingCss}
+      </style>
+      <section className="gp-land-hero" aria-labelledby="gp-land-title">
+        <p className="gp-eyebrow-x">{LANDING.eyebrow}</p>
+        <h1 id="gp-land-title" className="gp-land-title">
+          {LANDING.title}
+        </h1>
+        <p className="gp-land-pitch">{LANDING.pitch}</p>
+        <div className="gp-land-ctas">
+          {only ? (
+            <Link
+              to="/$tenant"
+              params={{ tenant: only.slug }}
+              className="gp-btn"
+              data-variant="primary"
+              data-size="l"
+              data-landing-open={only.slug}
+            >
+              {LANDING.openOne(only.name)}
+              {arrow}
+            </Link>
+          ) : (
+            <Link
+              to="/start"
+              className="gp-btn"
+              data-variant="primary"
+              data-size="l"
+              data-landing-start=""
+            >
+              {LANDING.start}
+              {arrow}
+            </Link>
+          )}
+        </div>
+      </section>
+      <div className="gp-land-visual">
+        <GlideVisual />
+      </div>
+      <Companies tenants={rows} />
     </PublicFrame>
   );
 }

@@ -271,3 +271,50 @@ export async function joinTenant(
   );
   return 'joined';
 }
+
+// ---- e-mail domain access rules (manual migration 0010) ---------------------------------------------------------
+
+/** A rule as tier 2 reads it: the domain, a tenant slug or `*`, the role it grants (never owner). */
+export interface DomainRuleRow {
+  readonly domain: string;
+  readonly tenant: string;
+  readonly role: string;
+}
+
+/** Every rule, by domain then tenant (`*` first). access_domain_rule is global and SELECT-only for the app role. */
+export async function listDomainRules(ex: Executor): Promise<DomainRuleRow[]> {
+  const r = await ex.execute<{ domain: string; tenant_slug: string; role: string }>(
+    sql`select domain::text as domain, tenant_slug, role::text as role from access_domain_rule order by domain, tenant_slug`,
+  );
+  return r.rows.map((x) => ({ domain: x.domain, tenant: x.tenant_slug, role: x.role }));
+}
+
+/** True when at least one rule names `domain` (lower case). */
+export async function domainHasRule(ex: Executor, domain: string): Promise<boolean> {
+  const r = await ex.execute<{ ok: boolean }>(
+    sql`select exists (select 1 from access_domain_rule where domain = ${domain}::citext) as ok`,
+  );
+  return r.rows[0]?.ok === true;
+}
+
+/** Adds the rule or changes its role (SECURITY DEFINER access_domain_rule_put; the app role cannot write the table). */
+export async function putDomainRule(ex: Executor, rule: DomainRuleRow, actor: string): Promise<void> {
+  await ex.execute(
+    sql`select access_domain_rule_put(${rule.domain}, ${rule.tenant}, ${rule.role}::tenant_membership_role, ${actor}::uuid)`,
+  );
+}
+
+/** Removes the rule; false when there was none. Memberships it granted stay (access_domain_rule_delete). */
+export async function deleteDomainRule(ex: Executor, key: { domain: string; tenant: string }): Promise<boolean> {
+  const r = await ex.execute<{ ok: boolean }>(sql`select access_domain_rule_delete(${key.domain}, ${key.tenant}) as ok`);
+  return r.rows[0]?.ok === true;
+}
+
+/**
+ * Adds the memberships the rules of the user's address domain grant on ready tenants, never changing an existing one
+ * (SECURITY DEFINER access_domain_sync). Returns how many were added.
+ */
+export async function syncAccessDomain(ex: Executor, userId: string): Promise<number> {
+  const r = await ex.execute<{ n: number }>(sql`select access_domain_sync(${userId}::uuid) as n`);
+  return r.rows[0]?.n ?? 0;
+}

@@ -21,7 +21,8 @@ export interface Auth {
   readonly mailer: Mailer | null;
   /**
    * `POST /api/auth/magic-link`, `GET /api/auth/callback`, `POST /api/auth/logout`, `GET /api/me`,
-   * `GET /api/tenants`, and `POST /api/auth/passkey/{register,login}/{options,verify}` (API-03).
+   * `GET /api/tenants`, `POST /api/auth/passkey/{register,login}/{options,verify}` (API-03), and the platform
+   * administrators' `GET|PUT|DELETE /api/admin/domain-access`.
    */
   readonly routes: Hono<AppEnv>;
   /** Mount on `/api/*` before every route: same origin + CSRF on state-changing requests. */
@@ -74,13 +75,13 @@ export function createAuth(deps: CreateAuthDeps): Auth {
 }
 
 /**
- * Auth from the app config: AUTH_SECRET, PUBLIC_BASE_URL, AUTH_LINK_TTL_MIN, SMTP_URL, AUTH_OPEN_SIGNUP, and the CF_ACCESS_* /
+ * Auth from the app config: AUTH_SECRET, PUBLIC_BASE_URL, AUTH_LINK_TTL_MIN, SMTP_URL, AUTH_OPEN_SIGNUP, PLATFORM_ADMIN_EMAILS, and the CF_ACCESS_* /
  * ACCESS_* settings of OPS-09. `mailer` overrides the SMTP transport (tests); without SMTP_URL there is none and
  * link requests answer 503. `accessCertsUrl` replaces `https://<team>/cdn-cgi/access/certs` (tests only).
  */
 export function authFromConfig(
   config: Pick<Config, 'AUTH_SECRET' | 'PUBLIC_BASE_URL' | 'AUTH_LINK_TTL_MIN' | 'SMTP_URL'> &
-    Partial<Pick<Config, 'AUTH_OPEN_SIGNUP' | 'AUTH_LINK_MAX_PER_IP' | 'AUTH_LINK_WINDOW_MIN'>> &
+    Partial<Pick<Config, 'AUTH_OPEN_SIGNUP' | 'AUTH_LINK_MAX_PER_IP' | 'AUTH_LINK_WINDOW_MIN' | 'PLATFORM_ADMIN_EMAILS'>> &
     Partial<AccessConfig> & { MAIL_PROVIDER?: MailProvider },
   deps: { db: Db; mailer?: Mailer | null; log?: (msg: string, fields: Record<string, unknown>) => void; now?: () => Date; accessCertsUrl?: string },
 ): Auth {

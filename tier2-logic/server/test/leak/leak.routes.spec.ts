@@ -375,6 +375,20 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     const r = await p.own('tenants', 'ana', 'GET', '/api/tenants');
     expect((r.json as { tenants: { slug: string }[] }).tenants.map((t) => t.slug)).toEqual([SLUG.A]);
   },
+  // Platform administration: the leak stack names no PLATFORM_ADMIN_EMAILS, so tenant A's users (owners included)
+  // are refused, signed out is 401, and nothing of the rules (or of any tenant) comes back.
+  'GET /api/admin/domain-access': async (p) => {
+    await p.own('domain access rules (not an administrator)', 'ana', 'GET', '/api/admin/domain-access', undefined, [403]);
+    await p.call('domain access rules without a session', new Browser(null), 'GET', '/api/admin/domain-access', undefined, { expect: [401] });
+  },
+  'PUT /api/admin/domain-access': async (p) => {
+    const body = json({ domain: 'leak.example', tenant: '*', role: 'editor' });
+    await p.own('set a domain access rule (not an administrator)', 'ana', 'PUT', '/api/admin/domain-access', body, [403]);
+    await p.own('set a domain access rule (not an administrator, a member of A and the copy)', 'max', 'PUT', '/api/admin/domain-access', body, [403]);
+  },
+  'DELETE /api/admin/domain-access': async (p) => {
+    await p.own('remove a domain access rule (not an administrator)', 'ana', 'DELETE', '/api/admin/domain-access?domain=leak.example&tenant=*', undefined, [403]);
+  },
   'GET /ws/session': async (p) => {
     // The handshake without an upgrade; the session itself is the WS test below.
     await p.own('session handshake without upgrade', 'ana', 'GET', `/ws/session?tenant=${SLUG.A}&scenario=${A.presetC}`, undefined, [426]);

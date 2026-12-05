@@ -61,8 +61,10 @@ function mount(path: string) {
 }
 
 const signedOut = () => http.get(url(apiRoutes.me.path), () => problem(401, 'Sign in first.'));
-const signedInNoTenant = () =>
-  http.get(url(apiRoutes.me.path), () => HttpResponse.json({ ...fx.me.response, memberships: [] }));
+const signedInNoTenant = () => [
+  http.get(url(apiRoutes.me.path), () => HttpResponse.json({ ...fx.me.response, memberships: [] })),
+  http.get(url(apiRoutes.tenants.path), () => HttpResponse.json({ tenants: [] })),
+];
 
 async function axeSerious(node: Element) {
   const result = await axe.run(node, { rules: { 'color-contrast': { enabled: false } } });
@@ -77,14 +79,15 @@ const AXE_TIMEOUT_MS = 15_000;
 // ONB-05 landing
 // ---------------------------------------------------------------------------------------------
 
-describe('ONB-05 landing (/welcome)', () => {
+describe('ONB-05 landing (/ and /welcome)', () => {
   it(
-    'signed out, / lands on /welcome: hero, Start, Sign in, three feature tiles, the glass visual; axe clean',
+    'signed out, / is the landing: hero, Start, Sign in, three feature tiles, the glass visual; axe clean',
     async () => {
       server.use(signedOut());
       const router = mount('/');
-      await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'));
       expect(await screen.findByRole('heading', { level: 1, name: 'Glidepath' })).toBeTruthy();
+      expect(router.state.location.pathname).toBe('/');
+      expect(document.querySelector('[data-companies]')).toBeNull();
       const start = screen.getByRole('link', { name: /start/i });
       expect(start.getAttribute('href')).toBe('/start');
       expect(screen.getAllByRole('button', { name: 'Sign in' }).length).toBeGreaterThan(0);
@@ -112,32 +115,68 @@ describe('ONB-05 landing (/welcome)', () => {
     expect(signIn.requestLink).toHaveBeenCalledWith('me@example.com');
   });
 
-  it('a signed-in viewer with no tenant stays on / and is offered the wizard', async () => {
-    server.use(signedInNoTenant());
+  it('/welcome is the same landing', async () => {
+    server.use(signedOut());
+    const router = mount('/welcome');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Glidepath' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/welcome');
+  });
+
+  it('a signed-in viewer with no company stays on /: Start, and only the Create your own card', async () => {
+    server.use(...signedInNoTenant());
     const router = mount('/');
-    const offer = await screen.findByRole('link', { name: 'Set up a company' });
-    expect(offer.getAttribute('href')).toBe('/start');
+    const companies = await screen.findByRole('region', { name: 'Your companies' });
+    const cards = within(companies).getAllByRole('link');
+    expect(cards.map((a) => a.getAttribute('href'))).toEqual(['/start']);
+    expect(cards[0]!.textContent).toMatch(/Create your own/);
+    expect(screen.getByRole('link', { name: /^Start/ }).getAttribute('href')).toBe('/start');
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Features' })).toBeNull();
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('a signed-in viewer with a brewing first tenant is sent to its brewing screen', async () => {
+  it(
+    'a signed-in viewer sees their companies (monogram, name, industry, Brewing chip) linking to /:tenant, then Create; axe clean',
+    async () => {
+      const zz = fx.tenants.response.tenants[0]!;
+      const nb = { ...ofx.onboardingCreate.response.tenant };
+      server.use(
+        http.get(url(apiRoutes.me.path), () => HttpResponse.json(fx.me.response)),
+        http.get(url(apiRoutes.tenants.path), () =>
+          HttpResponse.json({ tenants: [{ ...zz, industry: 'Passenger transport' }, nb, { ...zz, slug: 'united-airlines', name: 'United Example', monogram: 'UE' }] }),
+        ),
+      );
+      const router = mount('/');
+      const companies = await screen.findByRole('region', { name: 'Your companies' });
+      await waitFor(() => expect(within(companies).getAllByRole('link')).toHaveLength(4));
+      const cards = within(companies).getAllByRole('link');
+      expect(cards.map((a) => a.getAttribute('href'))).toEqual(['/zz', '/nb', '/united-airlines', '/start']);
+      expect(cards[0]!.querySelector('[data-monogram]')!.textContent).toBe('ZZ');
+      expect(cards[0]!.textContent).toMatch(/Fixture Air.*Passenger transport/);
+      expect(cards[1]!.querySelector('[data-brewing]')!.textContent).toBe('Brewing');
+      expect(cards[0]!.querySelector('[data-brewing]')).toBeNull();
+      expect(cards[2]!.querySelector('[data-monogram]')!.textContent).toBe('UE');
+      // two ready companies: the primary button still starts the wizard
+      expect(screen.getByRole('link', { name: /^Start/ }).getAttribute('href')).toBe('/start');
+      // not an administrator: no access link
+      expect(screen.queryByRole('link', { name: 'Access' })).toBeNull();
+      expect(router.state.location.pathname).toBe('/');
+      expect(await axeSerious(document.body)).toEqual([]);
+    },
+    AXE_TIMEOUT_MS,
+  );
+
+  it('with exactly one ready company the primary button opens it; an administrator gets the Access link', async () => {
+    const zz = fx.tenants.response.tenants[0]!;
+    const nb = { ...ofx.onboardingCreate.response.tenant };
     server.use(
-      http.get(url(apiRoutes.me.path), () =>
-        HttpResponse.json({
-          ...fx.me.response,
-          memberships: [{ ...fx.me.response.memberships[0]!, tenantSlug: 'nb' }],
-        }),
-      ),
-      http.get(url(apiRoutes.scenarios.path), () =>
-        problem(409, 'Still brewing.', '/problems/tenant-brewing'),
-      ),
-      http.get(url(apiRoutes.tenantStatus.path), () =>
-        HttpResponse.json(ofx.tenantStatus.response),
-      ),
-      http.get(url(apiRoutes.tenants.path), () => HttpResponse.json({ tenants: [] })),
+      http.get(url(apiRoutes.me.path), () => HttpResponse.json({ ...fx.me.response, admin: true })),
+      http.get(url(apiRoutes.tenants.path), () => HttpResponse.json({ tenants: [zz, nb] })),
     );
-    const router = mount('/');
-    await waitFor(() => expect(router.state.location.pathname).toBe('/nb/brewing'));
+    mount('/');
+    const open = await screen.findByRole('link', { name: /^Open Fixture Air/ });
+    expect(open.getAttribute('href')).toBe('/zz');
+    expect(screen.getByRole('link', { name: 'Access' }).getAttribute('href')).toBe('/admin/access');
   });
 
   it('no airline names, logos, livery hex colours or raw px in the landing and onboarding sources (grep)', () => {
@@ -371,7 +410,7 @@ describe('ONB-06 wizard (/start)', () => {
     cleanup();
     sessionStorage.clear();
     server.use(
-      signedInNoTenant(),
+      ...signedInNoTenant(),
       http.post(url(apiRoutes.onboardingCreate.path), () =>
         HttpResponse.json(ofx.onboardingCreate.response, { status: 201 }),
       ),

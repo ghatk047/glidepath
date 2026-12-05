@@ -104,13 +104,12 @@ describe('route parsing', () => {
   });
 });
 
-describe('/ opens the viewer\'s tenant (WEB-12)', () => {
+describe('/ is the landing for every viewer (it no longer redirects to a Cockpit)', () => {
   const membership = { tenantId: 't1', tenantSlug: 'zz', tenantName: 'ZZ Air', role: 'editor' as const };
-  const scenario = (id: string, archived = false) => ({ id, archived });
 
-  async function home(client: Partial<ApiClient>) {
+  async function home(client: Partial<ApiClient>, url = '/') {
     const services = { ...defaultAppServices(), client: client as ApiClient };
-    const router = createAppRouter(createMemoryHistory({ initialEntries: ['/'] }), services);
+    const router = createAppRouter(createMemoryHistory({ initialEntries: [url] }), services);
     for (let i = 0; i < 5; i++) {
       await router.load();
       if (router.state.status === 'idle' && router.state.matches.length) break;
@@ -118,36 +117,31 @@ describe('/ opens the viewer\'s tenant (WEB-12)', () => {
     return router;
   }
 
-  it('redirects to the first membership, on the default scenario, Cockpit', async () => {
-    const router = await home({
-      me: async () => ({ user: {}, memberships: [membership, { ...membership, tenantSlug: 'yy' }] }) as never,
-      scenarios: async () => ({ scenarios: [scenario('s-a'), scenario('s-c')], defaultScenarioId: 's-c' }) as never,
-    });
-    expect(router.state.location.pathname).toBe('/zz/s-c/cockpit');
-  });
-
-  it('without a default, takes the first scenario that is not archived', async () => {
-    const router = await home({
-      me: async () => ({ user: {}, memberships: [membership] }) as never,
-      scenarios: async () =>
-        ({ scenarios: [scenario('s-old', true), scenario('s-b')], defaultScenarioId: null }) as never,
-    });
-    expect(router.state.location.pathname).toBe('/zz/s-b/cockpit');
-  });
-
   it.each([
-    ['no-tenant', { me: async () => ({ user: {}, memberships: [] }) as never }],
-    [
-      'no-scenario',
-      {
-        me: async () => ({ user: {}, memberships: [membership] }) as never,
-        scenarios: async () => ({ scenarios: [], defaultScenarioId: null }) as never,
-      },
-    ],
-    ['unreachable', { me: async () => Promise.reject(new Error('offline')) }],
-  ] as const)('stays on / and reports %s', async (state, client) => {
+    ['signed in with tenants', { me: async () => ({ user: {}, memberships: [membership, { ...membership, tenantSlug: 'yy' }] }) as never }],
+    ['signed in without a tenant', { me: async () => ({ user: {}, memberships: [] }) as never }],
+    ['signed out', { me: async () => Promise.reject(new Error('401')) }],
+  ] as const)('%s: stays on / and renders the landing route', async (_, client) => {
     const router = await home(client as Partial<ApiClient>);
     expect(router.state.location.pathname).toBe('/');
-    expect(leaf(router).loaderData).toBe(state);
+    expect(leaf(router).routeId).toBe('/');
+  });
+
+  it('/welcome is still its own route', async () => {
+    const router = await home({}, '/welcome');
+    expect(router.state.location.pathname).toBe('/welcome');
+    expect(leaf(router).routeId).toBe('/welcome');
+  });
+
+  it('/admin/access is a route of its own (a static path, not a tenant and scenario)', async () => {
+    const router = await home({}, '/admin/access');
+    expect(leaf(router).routeId).toBe('/admin/access');
+  });
+
+  it('/:tenant still opens the tenant (its Cockpit), as the landing cards link it', async () => {
+    const router = await home({
+      scenarios: async () => ({ scenarios: [{ id: 's-a', archived: false }], defaultScenarioId: 's-a' }) as never,
+    }, '/zz');
+    expect(router.state.location.pathname).toBe('/zz/s-a/cockpit');
   });
 });

@@ -35,6 +35,19 @@ export function elapsedLabel(startedAt: string | null, nowMs: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+/**
+ * The time left until tier 2's `estimatedReadyAt`, from the clock: whole minutes rounded up, "under a minute" in the
+ * last minute (and once the estimate has passed). Null without an estimate. A wall-clock label, not a business number.
+ */
+export function etaLabel(estimatedReadyAt: string | null, nowMs: number): string | null {
+  if (!estimatedReadyAt) return null;
+  const at = Date.parse(estimatedReadyAt);
+  if (Number.isNaN(at)) return null;
+  const leftMs = at - nowMs;
+  if (leftMs < SECONDS_PER_MINUTE * SECOND_MS) return BREWING.underAMinute;
+  return BREWING.minutesLeft(Math.ceil(leftMs / (SECONDS_PER_MINUTE * SECOND_MS)));
+}
+
 const ICON: Readonly<Record<TenantStep['state'], string | null>> = {
   pending: null,
   running: null,
@@ -180,6 +193,7 @@ export default function Brewing({ tenant, pollMs = BREW_POLL_MS, now = Date.now 
     ? (status.steps.find((s) => s.key === status.error?.step)?.label ?? status.error.step)
     : null;
   const owner = row?.role === 'owner';
+  const eta = etaLabel(status?.estimatedReadyAt ?? null, clock);
   const canImport = owner && (lifecycle === 'brewing' || lifecycle === 'failed');
 
   if (load.kind === 'missing') {
@@ -226,6 +240,11 @@ export default function Brewing({ tenant, pollMs = BREW_POLL_MS, now = Date.now 
               {`${BREWING.elapsed} ${elapsedLabel(status?.startedAt ?? null, clock)}`}
             </span>
           ) : null}
+          {lifecycle === 'brewing' && eta ? (
+            <span className="gp-chip-x" data-eta="">
+              {eta}
+            </span>
+          ) : null}
           {offline ? (
             <span className="gp-chip-x" data-tone="warn" role="status">
               {BREWING.unreachable}
@@ -257,7 +276,7 @@ export default function Brewing({ tenant, pollMs = BREW_POLL_MS, now = Date.now 
         ) : lifecycle === 'ready' ? (
           <div role="status">
             {openError ? (
-              <a className="gp-btn" data-variant="primary" href="/">
+              <a className="gp-btn" data-variant="primary" href={`/${tenant}`}>
                 {BREWING.open}
               </a>
             ) : (

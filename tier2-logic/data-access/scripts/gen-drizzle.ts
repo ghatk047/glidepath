@@ -113,6 +113,9 @@ function drizzleDefault(table: string, c: ModelColumn): string {
   const text = /^'((?:[^']|'')*)'::text$/.exec(d);
   if (text) return `.default(${q(text[1]!.replace(/''/g, "'"))})`;
   if (d === "'{}'::jsonb") return '.default({})';
+  // a value of the column's enum type ('editor'::tenant_membership_role)
+  const member = /^'([a-z_]+)'::([a-z_]+)$/.exec(d);
+  if (member && c.enumType?.name === member[2]) return `.default(${q(member[1]!)})`;
   throw new Error(`gen-drizzle: no Drizzle default for ${table}.${c.name} DEFAULT ${d}`);
 }
 

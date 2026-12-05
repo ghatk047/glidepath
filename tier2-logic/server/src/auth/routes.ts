@@ -6,6 +6,7 @@ import { DEFAULT_AUTH_LINK_MAX_PER_IP, DEFAULT_AUTH_LINK_WINDOW_MIN } from '../a
 import { ApiError, problemResponse } from '../app/problem';
 import type { AppEnv } from '../app/tenant';
 import { clientAddress, createRateLimiter } from '../routes/onboarding/rate-limit';
+import { isPlatformAdmin, platformAdminRoutes } from './admin';
 import { loadMe, loadTenants } from './memberships';
 import { MAX_PASSKEY_LABEL, createPasskeyService } from './passkey';
 import type { AuthCore } from './service';
@@ -15,7 +16,8 @@ import type { AuthCore } from './service';
  * `GET /api/tenants`, plus `POST /api/auth/logout`; and the passkey routes (API-03 contract
  * `POST /api/auth/passkey/*`): `register/options`, `register/verify`, `login/options`, `login/verify`. `/api/me` and `/api/tenants` answer with the
  * contract's `MeResponse` / `TenantsResponse`; the magic-link route the contract's `MagicLinkRequest` /
- * `MagicLinkAccepted`. The callback is a 303 navigation, not a contract route.
+ * `MagicLinkAccepted`. The callback is a 303 navigation, not a contract route. `GET|PUT|DELETE /api/admin/domain-access`
+ * (contract `adminRoutes`) are in admin.ts.
  */
 
 /** Body and 202 answer of `POST /api/auth/magic-link`: in the contract since TEN-03 (`authRoutes.authMagicLink`). */
@@ -171,7 +173,8 @@ export function authRoutes(core: AuthCore, db: Db, linkLimit?: { max: number; wi
     const me = s ? await loadMe(db, s.userId) : null;
     if (!me) throw ApiError.unauthenticated();
     c.header('cache-control', 'private, no-store');
-    return c.json(me);
+    // Sent only when true, so the answer of everyone else is unchanged.
+    return c.json(isPlatformAdmin(core.settings, me.user.email) ? { ...me, admin: true } : me);
   });
 
   r.get('/api/tenants', async (c) => {
@@ -180,6 +183,9 @@ export function authRoutes(core: AuthCore, db: Db, linkLimit?: { max: number; wi
     c.header('cache-control', 'private, no-store');
     return c.json(await loadTenants(db, s.userId));
   });
+
+  // Platform administrators: the e-mail domain -> tenant access rules.
+  r.route('/', platformAdminRoutes(core, db));
 
   return r;
 }
