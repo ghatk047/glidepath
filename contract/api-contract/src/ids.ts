@@ -59,6 +59,14 @@ export type MarketSnapshotId = z.infer<typeof MarketSnapshotId>;
 export const SourceId = id<'SourceId'>();
 export type SourceId = z.infer<typeof SourceId>;
 
+/** A `tenant_invite` row (NXT-02). The invite token itself is never an id: it travels only in the mail link. */
+export const InviteId = id<'InviteId'>();
+export type InviteId = z.infer<typeof InviteId>;
+
+/** A `market_benchmark` row (NXT-02, BMK), global to every tenant, e.g. `aws.ec2.m7i.large.us-east-1`. */
+export const BenchmarkId = id<'BenchmarkId'>();
+export type BenchmarkId = z.infer<typeof BenchmarkId>;
+
 /** Registry variable id, e.g. `g.target_net`. */
 export const VarKey = id<'VarKey'>();
 export type VarKey = z.infer<typeof VarKey>;

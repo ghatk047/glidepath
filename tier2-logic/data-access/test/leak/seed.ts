@@ -4,14 +4,16 @@
  * minimal seed leaves empty, so each table, and each repository that reads it, has a tenant-B row
  * that must never reach tenant A. Values are synthetic; B's strings say "tenant-b" so a leak is legible.
  */
+import { createHash } from 'node:crypto';
 import { clientConfig, getTestDatabaseUrl } from '@glidepath/pg-local';
 import pg from 'pg';
+import { loadMarketBenchmarks } from '../../src/benchmarks';
 import { createDb } from '../../src/db';
 import type { Db, DbHandle } from '../../src/db';
 import { createAiReconfigJob, createExportJob, createImportJob, createSolverRun } from '../../src/jobs';
 import { migrate } from '../../src/migrate';
 import { sha256Hex } from '../../src/objects/port';
-import { app_user, audit_log, changeset, line_item_lever, market_snapshot, source, stored_object, tenant_membership } from '../../src/schema';
+import { app_user, audit_log, changeset, dimension_member, line_item_lever, market_snapshot, source, stored_object, tenant_invite, tenant_membership } from '../../src/schema';
 import { withTenant } from '../../src/tenant';
 import { createAppRoleDb } from '../../src/testing/app-db';
 import { ANA, BOB, SCN, TENANT_A, TENANT_B, seedMinimal, twinB } from '../../src/testing/minimal-seed';
@@ -32,13 +34,30 @@ export const GC_B = twinB(GC_A);
 export const IDS = {
   A: {
     source: lid(0x01), market: lid(0x02), exportJob: lid(0x03), importJob: lid(0x04), solverRun: lid(0x05),
-    aiJob: lid(0x06), changeset: lid(0x07),
+    aiJob: lid(0x06), changeset: lid(0x07), invite: lid(0x08),
   },
   B: {
     source: lid(0x81), market: lid(0x82), exportJob: lid(0x83), importJob: lid(0x84), solverRun: lid(0x85),
-    aiJob: lid(0x86), changeset: lid(0x87),
+    aiJob: lid(0x86), changeset: lid(0x87), invite: lid(0x88),
   },
 } as const;
+
+/**
+ * Raw tokens of the seeded invites (TEN-02); only their sha256 is stored. A's invites DORA (already its
+ * editor), B's invites an address of B's that is nobody in the leak database.
+ */
+export const INVITE_TOKENS = { A: 'leak-invite-token-of-tenant-a-0001', B: 'leak-invite-token-of-tenant-b-0001' } as const;
+export const INVITE_EMAILS = { A: 'dora@example.test', B: 'tenant-b-invitee@example.test' } as const;
+
+/**
+ * BMK-02: two global market benchmarks (owner-loaded, as the seed loader does) and one override of the first per tenant,
+ * a `bmk_override` member; B's value is a number tenant A never holds.
+ */
+export const BENCHMARKS = [
+  { id: 'leak-bmk-compute', category: 'compute', name: 'Leak compute benchmark', value: 0.25, unit: 'USD/hour', region: 'us-east-1', source: { title: 'Leak source', url: 'https://example.test/compute' }, asOf: '2026-12-01', confidence: 'H' },
+  { id: 'leak-bmk-labor', category: 'labor', name: 'Leak labor benchmark', value: 61.5, unit: 'USD/hour', region: 'US', source: { title: 'Leak source', url: 'https://example.test/labor' }, asOf: '2026-12-01', confidence: 'M' },
+] as const;
+export const BENCHMARK_OVERRIDES = { A: 0.375, B: 7654.321 } as const;
 
 /** stored_object rows per tenant: one live, one expired (purgeExpired). */
 export const OBJECTS = {
@@ -60,6 +79,10 @@ async function seedTenant(owner: Db, t: 'A' | 'B'): Promise<void> {
     await tx.insert(market_snapshot).values({
       tenant_id: tenantId, id: ids.market, as_of: b ? '2026-10-15' : '2026-10-14', payload: { feed: tag('feed') }, source_id: ids.source, applied_changeset_id: null,
     });
+    await tx.insert(dimension_member).values({
+      tenant_id: tenantId, dim_key: 'bmk_override', member_key: BENCHMARKS[0].id, label: BENCHMARKS[0].name,
+      attrs: { value: BENCHMARK_OVERRIDES[t], by: user, at: b ? '2026-12-02T08:00:00.000Z' : '2026-12-01T08:00:00.000Z' }, sort: 0, active: true,
+    });
     await tx.insert(changeset).values({
       tenant_id: tenantId, id: ids.changeset, origin: 'api', scenario_id: null, base_scenario_version: 0, status: 'applied',
       summary: { client_request_id: CLIENT_REQUEST, by: tag('request') }, created_by: user, created_at: new Date(b ? '2026-11-05T08:00:00Z' : '2026-11-04T08:00:00Z'), reverts_id: null,
@@ -75,6 +98,11 @@ async function seedTenant(owner: Db, t: 'A' | 'B'): Promise<void> {
       tenant_id: tenantId, actor: user, action: tag('action'), entity: 'scenario', entity_key: gc, before: { label: tag('before') }, after: { label: tag('after') },
       at: new Date('2026-11-06T09:00:00Z'),
     });
+    await tx.insert(tenant_invite).values({
+      tenant_id: tenantId, id: ids.invite, email: INVITE_EMAILS[t], role: b ? 'editor' : 'viewer',
+      token_hash: createHash('sha256').update(INVITE_TOKENS[t], 'utf8').digest('hex'), invited_by: user,
+      created_at: new Date(b ? '2026-11-07T08:00:00Z' : '2026-11-06T08:00:00Z'), expires_at: new Date('2099-01-01T00:00:00Z'),
+    });
     const objects = OBJECTS[t];
     for (const [o, expires] of [[objects.live, null], [objects.expired, new Date('2026-01-01T00:00:00Z')]] as const) {
       const bytes = Buffer.from(tag(`bytes of ${o.key}`));
@@ -88,6 +116,7 @@ async function seedTenant(owner: Db, t: 'A' | 'B'): Promise<void> {
 /** Rows of A and B in the tenant tables the minimal seed leaves empty for either tenant, and DORA. */
 export async function seedLeak(owner: Db): Promise<void> {
   await owner.insert(app_user).values({ id: DORA, email: 'dora@example.test', name: 'Dora' });
+  await loadMarketBenchmarks(owner, BENCHMARKS);
   await seedTenant(owner, 'A');
   await seedTenant(owner, 'B');
 }

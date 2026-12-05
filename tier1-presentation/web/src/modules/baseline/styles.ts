@@ -84,4 +84,9 @@ export const baselineCss = [
   `  .gp-bl-total { font-size: var(--type-l-size); }`,
   `  .gp-bl-table th, .gp-bl-table td { padding: ${rem(5)} ${rem(8)}; }`,
   `}`,
+  // full-screen view (POP-01/02): the overlay carries the panel's class, not the module ancestor
+  `.gp-expand.gp-bl-map > .gp-body, .gp-expand.gp-bl-detail > .gp-body, .gp-expand.gp-bl-lines > .gp-body { display: flex; flex-direction: column; }`,
+  `.gp-expand.gp-bl-map .gp-treemap { flex: 1 1 0; }`,
+  `.gp-expand .gp-bl-top { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }`,
+  `.gp-expand .gp-bl-table-wrap { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }`,
 ].join('\n');

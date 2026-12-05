@@ -25,7 +25,7 @@ vi.mock('../../bind', () => ({
 import { MODULE_IDS } from '../../app/modules';
 import { TourBody, parsePlaceholder } from './body';
 import { SEEN_KEY, readSeen } from './seen';
-import { TOUR_CHAPTERS, TOUR_STEPS, TOUR_VERSION } from './steps';
+import { QUICK_STEPS, TOUR_CHAPTERS, TOUR_STEPS, TOUR_VERSION } from './steps';
 import { tourStore } from './store';
 import { TourButton } from './TourButton';
 import { TourHost } from './TourHost';
@@ -36,7 +36,7 @@ const AIRLINE_WORDS = /\b(AA|American|Sabre|DXC|Hyderabad)\b/i;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   window.localStorage.clear();
-  tourStore.setState({ open: false, index: 0, seen: false });
+  tourStore.setState({ open: false, track: 'full', index: 0, seen: false });
   window.scrollTo = () => undefined;
   Element.prototype.scrollIntoView = () => undefined;
 });
@@ -113,7 +113,7 @@ describe('steps table', () => {
       '[data-wizard-optimize]',
       '[data-tour-button]',
     ]);
-    expect(TOUR_VERSION).toBe('3');
+    expect(TOUR_VERSION).toBe('4');
     for (const s of TOUR_STEPS) if (s.module) expect(MODULE_IDS).toContain(s.module);
   });
 
@@ -167,6 +167,76 @@ describe('steps table', () => {
 
   it('chapters name existing steps', () => {
     for (const id of Object.values(TOUR_CHAPTERS)) expect(TOUR_STEPS.map((s) => s.id)).toContain(id);
+  });
+});
+
+describe('Start here (quick track, UIX-04)', () => {
+  it('eight steps: the question first, the hand-over in Build last; unique ids apart from the full tour', () => {
+    expect(QUICK_STEPS.map((s) => s.id)).toEqual([
+      'q-question',
+      'q-bar',
+      'q-stand',
+      'q-vps',
+      'q-path',
+      'q-odds',
+      'q-money',
+      'q-yours',
+    ]);
+    expect(QUICK_STEPS.slice(0, -1).every((s) => s.module === 'cockpit')).toBe(true);
+    expect(QUICK_STEPS.at(-1)).toMatchObject({ module: 'wizard', anchor: '[data-wizard-tape]', offersFullTour: true });
+    expect(QUICK_STEPS[0]).toMatchObject({ anchor: null, offersFullTour: true });
+    const full = new Set(TOUR_STEPS.map((s) => s.id));
+    for (const s of QUICK_STEPS) expect(full.has(s.id), s.id).toBe(false);
+  });
+
+  it('copy follows the full tour rules: plain about, short body, ids as placeholders, no airline word', () => {
+    for (const s of QUICK_STEPS) {
+      expect(s.about, s.id).not.toMatch(/\d|\{/);
+      expect(`${s.title} ${s.about} ${s.body}`, s.id).not.toMatch(AIRLINE_WORDS);
+      expect(s.about.split(/\s+/).length, s.id).toBeLessThanOrEqual(22);
+      expect(s.body.replace(/\{[^{}]+\}/g, '')).not.toMatch(/\d/);
+      expect(s.body.replace(/\{[^{}]+\}/g, 'x').split(/\s+/).length, s.id).toBeLessThanOrEqual(16);
+      for (const m of s.body.matchAll(/\{([^{}]+)\}/g)) {
+        if (m[1] === 'tenant') continue;
+        expect(parsePlaceholder(m[1]!).node, s.id).toMatch(/^(res|base|br|vp)\.[a-z0-9_]+$/);
+      }
+    }
+  });
+
+  it('every anchor exists in its module source', () => {
+    const root = `${dirname(fileURLToPath(import.meta.url))}/../../`;
+    for (const s of QUICK_STEPS) {
+      if (!s.anchor) continue;
+      const code = readdirSync(`${root}modules/${s.module}`)
+        .filter((n) => /\.tsx?$/.test(n) && !n.includes('.test.'))
+        .map((n) => readFileSync(`${root}modules/${s.module}/${n}`, 'utf8'))
+        .join('\n');
+      const attr = /^\[(data-[a-z-]+)(?:="([^"]+)")?\]$/.exec(s.anchor)!;
+      expect(code, s.id).toContain(attr[2] ? `${attr[1]}="${attr[2]}"` : attr[1]);
+    }
+  });
+
+  it('startQuick walks the eight steps and closes as seen; a quick id opens the quick track', () => {
+    const s = () => tourStore.getState();
+    s().startQuick();
+    expect(s()).toMatchObject({ open: true, track: 'quick', index: 0 });
+    for (let i = 1; i < QUICK_STEPS.length; i += 1) s().next();
+    expect(s().index).toBe(QUICK_STEPS.length - 1);
+    s().next();
+    expect(s()).toMatchObject({ open: false, track: 'full', seen: true });
+    s().startAt('q-odds');
+    expect(s()).toMatchObject({ open: true, track: 'quick', index: 5 });
+    s().startAt('odds');
+    expect(s().track).toBe('full');
+    expect(TOUR_STEPS[s().index]!.id).toBe('odds');
+  });
+
+  it('the first card offers the full tour, which then starts at its step 1', () => {
+    tourStore.getState().startQuick();
+    render(<TourHost module="cockpit" />);
+    expect(document.querySelector('[data-tour-step="q-question"]')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /full tour/ }));
+    expect(tourStore.getState()).toMatchObject({ open: true, track: 'full', index: 0 });
   });
 });
 
@@ -255,14 +325,15 @@ describe('store and seen', () => {
 });
 
 describe('TourButton', () => {
-  it('has the dot until seen and always starts at step 1', () => {
+  it('has the dot until seen and always starts the quick track (Start here) at step 1', () => {
     render(<TourButton />);
-    const btn = screen.getByRole('button', { name: 'Tour: start the walkthrough' });
+    const btn = screen.getByRole('button', { name: 'Start here: the five-minute walkthrough' });
+    expect(btn.textContent).toContain('Start here');
     expect(btn.hasAttribute('data-tour-button')).toBe(true);
     expect(btn.hasAttribute('data-tour-seen')).toBe(false);
     tourStore.setState({ index: 4 });
     fireEvent.click(btn);
-    expect(tourStore.getState()).toMatchObject({ open: true, index: 0 });
+    expect(tourStore.getState()).toMatchObject({ open: true, track: 'quick', index: 0 });
     act(() => tourStore.getState().close('skip'));
     expect(btn.hasAttribute('data-tour-seen')).toBe(true);
   });

@@ -14,6 +14,18 @@ export interface Source {
   citedText: string[];
 }
 
+/** One entry of OpenRouter's `message.annotations` (OpenAI chat-completions format). */
+export interface UrlCitationAnnotation {
+  type: string;
+  url_citation?: {
+    url: string;
+    title?: string | null;
+    content?: string | null;
+    start_index?: number;
+    end_index?: number;
+  };
+}
+
 /** Collects the sources of one or more replies, deduplicated by URL, in first-seen order. */
 export class SourceCollector {
   private readonly byUrl = new Map<string, Source>();
@@ -46,6 +58,17 @@ export class SourceCollector {
         default:
           break;
       }
+    }
+  }
+
+  /**
+   * OpenRouter web search (ONB-01): `message.annotations` of type `url_citation`. Recorded as citations; the
+   * page snippet OpenRouter adds (`content`) is not model-quoted text, so it is left out of `citedText`.
+   */
+  addUrlCitations(annotations: readonly UrlCitationAnnotation[] | null | undefined): void {
+    for (const a of annotations ?? []) {
+      if (a.type !== 'url_citation' || !a.url_citation || typeof a.url_citation.url !== 'string') continue;
+      this.touch(a.url_citation.url, 'citation', { title: a.url_citation.title ?? null });
     }
   }
 

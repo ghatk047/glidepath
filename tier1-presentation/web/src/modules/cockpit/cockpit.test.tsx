@@ -14,6 +14,7 @@ import {
   MembersResponse,
   type SolverLookup,
   type SolverRunRequest,
+  type Tenant,
 } from '@glidepath/api-contract';
 import {
   coreRouteFixtures,
@@ -144,6 +145,8 @@ interface MountOptions {
   starts?: Partial<Record<string, SolverRunIn[]>>;
   /** `GET /solver-runs/:id` answers by id. */
   runs?: Record<string, SolverRunIn>;
+  /** The tenant's `/tenants` row (default: the fixture row on the spec tenant's slug). */
+  tenantRow?: typeof tenantRow & { clientType?: Tenant['clientType'] };
 }
 
 function serve(options: MountOptions = {}) {
@@ -209,7 +212,9 @@ function serve(options: MountOptions = {}) {
           );
     }),
     http.get(`${BASE}${apiRoutes.me.path}`, () => HttpResponse.json(fx.me.response)),
-    http.get(`${BASE}${apiRoutes.tenants.path}`, () => HttpResponse.json({ tenants: [tenantRow] })),
+    http.get(`${BASE}${apiRoutes.tenants.path}`, () =>
+      HttpResponse.json({ tenants: [options.tenantRow ?? tenantRow] }),
+    ),
     http.get(`${BASE}${apiRoutes.bundle.path}`, () => HttpResponse.json(bundle)),
     http.get(`${BASE}${apiRoutes.scenarios.path}`, () => HttpResponse.json({ scenarios: presets })),
     http.get(`${BASE}${apiRoutes.scenarioInputs.path}`, ({ params }) =>
@@ -347,8 +352,8 @@ describe('MOD-01 Cockpit hero', () => {
     });
 
     // gauge: bar notch solid, target notch dotted, scale end
-    expect(notchText('bar')).toBe(`Bar ${fmt.fte(cell(NET_NODES.bar))}`);
-    expect(notchText('target')).toBe(`Target ${fmt.fte(cell(NET_NODES.target))}`);
+    expect(notchText('bar')).toBe(`Bar $${fmt.fte(cell(NET_NODES.bar))}M`);
+    expect(notchText('target')).toBe(`Target $${fmt.fte(cell(NET_NODES.target))}M`);
     expect(net.querySelector('[data-label="max"]')?.textContent).toBe(
       fmt.fte(gaugeMax(cell(NET_NODES.bar), cell(NET_NODES.net))),
     );
@@ -437,7 +442,7 @@ describe('MOD-01 Cockpit hero', () => {
     expect(bridge.textContent).toMatch(/axis starts at \$\d[\d,]*M/);
   });
 
-  it("AC3 your inputs: the registry's ui.hero inputs as sliders and steppers; 'All 194' opens ⌘K", async () => {
+  it("AC3 your inputs: the registry's ui.hero inputs as sliders and steppers; 'All 194 inputs' opens ⌘K", async () => {
     const t = await mount();
     await loaded(t);
     const inputs = panel('cockpit-inputs');
@@ -472,7 +477,7 @@ describe('MOD-01 Cockpit hero', () => {
     const all = within(inputs).getByRole('button', {
       name: `All ${String(bundle.variables.length)} inputs: find any`,
     });
-    expect(all.textContent).toBe(`All ${String(bundle.variables.length)}`);
+    expect(all.textContent).toBe(`All ${String(bundle.variables.length)} inputs`);
     fireEvent.click(all);
     expect(viewStore.getState().openPanels).toContain('commandPalette');
   });
@@ -515,8 +520,8 @@ describe('MOD-01 Cockpit hero', () => {
     });
     const payload = bridgePayload(cells);
     await t.until(() => {
-      expect(notchText('bar')).toBe(`Bar ${fmt.fte(bar)}`);
-      expect(notchText('target')).toBe(`Target ${fmt.fte(target)}`);
+      expect(notchText('bar')).toBe(`Bar $${fmt.fte(bar)}M`);
+      expect(notchText('target')).toBe(`Target $${fmt.fte(target)}M`);
       expect(valueOf(panel('cockpit-net'), NET_NODES.gap)).toBe(
         cells[toCellKey(NET_NODES.gap, '')],
       );
@@ -833,6 +838,21 @@ describe('MOD-02 Cockpit tiles', () => {
     );
   });
 
+  it('NXT-03 shareholder: the jet-fuel line shows for an airline or an unknown client type, not for another kind of client', async () => {
+    const fuelText = 'off every gallon of jet fuel';
+    const other = await mount({ tenantRow: { ...tenantRow, clientType: 'other' } });
+    await loaded(other);
+    await other.until(() => expect(valueAt(panel('cockpit-shareholder'), SHAREHOLDER_NODES.eps, '')).toBe(cellAt(SHAREHOLDER_NODES.eps, '')));
+    await other.until(() => expect(panel('cockpit-shareholder').textContent).not.toContain(fuelText));
+    cleanup();
+    for (const clientType of ['airline', null] as const) {
+      const t = await mount({ tenantRow: { ...tenantRow, clientType } });
+      await loaded(t);
+      await t.until(() => expect(panel('cockpit-shareholder').textContent).toContain(fuelText));
+      cleanup();
+    }
+  });
+
   it("AC3 odds: 'Run 2,000 trials' without a Monte Carlo result; then histogram, P10/P50/P90, bar and P(clear) from the solver_run (monte_carlo_C)", async () => {
     const id = 'job-mc-c';
     const t = await mount({
@@ -899,7 +919,7 @@ describe('MOD-02 Cockpit tiles', () => {
     );
     expect(odds.textContent).toContain('chance of clearing the bar');
     expect(odds.textContent).toContain(`${fmt.fte(mc.iterations)} runs`);
-    expect(odds.textContent).toContain(`P50 ${fmt.money(mc.net_p10_p50_p90[1])}`);
+    expect(odds.textContent).toContain(`Median ${fmt.money(mc.net_p10_p50_p90[1])}`);
     const labels = [...odds.querySelectorAll('[data-part="p-label"]')].map((e) => e.textContent);
     expect(labels).toEqual(
       (['P10', 'P50', 'P90'] as const).map(

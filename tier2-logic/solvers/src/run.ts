@@ -4,8 +4,9 @@
  *
  * The framework owns what every solver shares: abort (the signal is checked at each batch; a fired
  * signal stops the run at the next batch with status `cancelled` and the best partial result), progress
- * (throttled to one call per 250 ms), timing and iteration counts, and the rule that a result moves only
- * what its problem may move (04 §1: estimates never move).
+ * (throttled to one call per 250 ms), the trace (QNT-01: an iteration log decimated by iteration count,
+ * `trace.ts`), timing and iteration counts, and the rule that a result moves only what its problem may move
+ * (04 §1: estimates never move).
  */
 import type { BatchInput, BatchResult, CellKey, Change as EngineChange, Evaluation } from '@glidepath/engine';
 import { DECISION_SETS, decisionSet, decisionSets, isHeld, type DecisionVariable } from './decision-sets';
@@ -14,6 +15,7 @@ import type { SolverModel } from './model';
 import { PROBLEMS } from './problems';
 import { ProgressThrottle, systemClock, type Clock, type ProgressFn } from './progress';
 import { rankMoves, type RankOptions } from './ranked';
+import { TraceThrottle, type SolverTrace, type TraceFn } from './trace';
 import type {
   Change,
   DecisionSetId,
@@ -50,6 +52,15 @@ export interface RunOptions {
   readonly yield?: () => Promise<void>;
   /** Problem implementations replacing the package's own (tests, experiments). */
   readonly problems?: Partial<ProblemTable>;
+  /**
+   * QNT-01: sink of the run's iteration log (`SolverTrace`). Optional; a result is the same, bit for bit,
+   * with or without it.
+   */
+  readonly onTrace?: TraceFn;
+  /** Pass one trace report in `traceEvery` (default 1). */
+  readonly traceEvery?: number;
+  /** Most trace events of a run, the final one not counted (default 256). */
+  readonly traceLimit?: number;
 }
 
 const macrotask = (): Promise<void> =>
@@ -63,6 +74,7 @@ export class SolverRun<P extends ProblemId = ProblemId> {
   private count = 0;
   private best: SolverOutcome<P> | undefined;
   private readonly throttle: ProgressThrottle;
+  private readonly tracer: TraceThrottle;
   private readonly yieldFn: () => Promise<void>;
 
   constructor(
@@ -71,6 +83,7 @@ export class SolverRun<P extends ProblemId = ProblemId> {
     private readonly options: RunOptions = {},
   ) {
     this.throttle = new ProgressThrottle(options.progress, options.clock ?? systemClock, options.progressIntervalMs);
+    this.tracer = new TraceThrottle(options.onTrace, options.traceEvery, options.traceLimit);
     this.yieldFn = options.yield ?? macrotask;
   }
 
@@ -102,6 +115,20 @@ export class SolverRun<P extends ProblemId = ProblemId> {
   /** Reports progress (0..1) with an optional short note; throttled. */
   progress(fraction: number, note?: string): void {
     this.throttle.report(fraction, note);
+  }
+
+  /** True when the run streams a trace (bookkeeping kept only for the trace may be skipped otherwise). */
+  get tracing(): boolean {
+    return this.tracer.active;
+  }
+
+  /**
+   * Reports one iteration of the trace (QNT-01); `build` is called only when the event passes the
+   * iteration-count throttle, and the run's one `final` event always passes. It must only read numbers the
+   * solver already holds (no engine call, no checkpoint), so a result never depends on the trace.
+   */
+  trace(build: () => SolverTrace, final = false): void {
+    this.tracer.report(build, final);
   }
 
   /** Best result so far: returned (as `cancelled`) if the run is aborted later. */
@@ -145,9 +172,9 @@ type MovePolicy<P extends ProblemId> = (
 ) => boolean;
 
 /**
- * Per problem: optimisers move decision-set cells only; goal seek moves the input it was given; breakeven
- * a decision cell or an input it was given; a blend or a stress preset sets inputs from another
- * scenario or a named shock (any input); Monte Carlo and sensitivity move nothing.
+ * Per problem: optimisers (and the CVaR frontier) move decision-set cells only; goal seek moves the input it
+ * was given; breakeven a decision cell or an input it was given; a blend or a stress preset sets inputs from
+ * another scenario or a named shock (any input); Monte Carlo, sensitivity and Sobol move nothing.
  */
 const MOVES: { readonly [P in ProblemId]: MovePolicy<P> } = {
   goal_seek: (cell, p) => cell === p.var,
@@ -161,6 +188,10 @@ const MOVES: { readonly [P in ProblemId]: MovePolicy<P> } = {
   stress_presets: (cell, _p, ctx) => ctx.input(cell),
   // SRC-14: start months only (`lev.start`, decision set lever_timing) of the levers it may move.
   wave_plan: (cell, _p, ctx) => cell.startsWith('lev.start[') && ctx.movable().has(cell),
+  // QNT-02: the frontier's moves (per point, in its detail) are lever-intensity inputs; the result itself moves none.
+  cvar_frontier: (cell, _p, ctx) => ctx.movable().has(cell),
+  // QNT-03: Sobol indices move nothing.
+  sobol: () => false,
 };
 
 /** Variable id of a cell key (`lev.start[L03]` → `lev.start`). */

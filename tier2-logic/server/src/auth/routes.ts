@@ -1,8 +1,11 @@
+import { MagicLinkAccepted, MagicLinkRequest } from '@glidepath/api-contract';
 import type { Db } from '@glidepath/data-access';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { ApiError } from '../app/problem';
+import { DEFAULT_AUTH_LINK_MAX_PER_IP, DEFAULT_AUTH_LINK_WINDOW_MIN } from '../app/config';
+import { ApiError, problemResponse } from '../app/problem';
 import type { AppEnv } from '../app/tenant';
+import { clientAddress, createRateLimiter } from '../routes/onboarding/rate-limit';
 import { loadMe, loadTenants } from './memberships';
 import { MAX_PASSKEY_LABEL, createPasskeyService } from './passkey';
 import type { AuthCore } from './service';
@@ -11,17 +14,12 @@ import type { AuthCore } from './service';
  * Auth routes (API-02 contract): `POST /api/auth/magic-link`, `GET /api/auth/callback`, `GET /api/me`,
  * `GET /api/tenants`, plus `POST /api/auth/logout`; and the passkey routes (API-03 contract
  * `POST /api/auth/passkey/*`): `register/options`, `register/verify`, `login/options`, `login/verify`. `/api/me` and `/api/tenants` answer with the
- * contract's `MeResponse` / `TenantsResponse`. The magic-link and callback routes are not in
- * `@glidepath/api-contract` yet; their wire shapes are defined here (MagicLinkRequest, MagicLinkAccepted).
+ * contract's `MeResponse` / `TenantsResponse`; the magic-link route the contract's `MagicLinkRequest` /
+ * `MagicLinkAccepted`. The callback is a 303 navigation, not a contract route.
  */
 
-/** Body of `POST /api/auth/magic-link`. */
-export const MagicLinkRequest = z.object({ email: z.string().trim().max(254).pipe(z.email()) });
-export type MagicLinkRequest = z.infer<typeof MagicLinkRequest>;
-
-/** 202 body of `POST /api/auth/magic-link`: the same for every address (no account oracle). */
-export const MagicLinkAccepted = z.object({ status: z.literal('accepted') });
-export type MagicLinkAccepted = z.infer<typeof MagicLinkAccepted>;
+/** Body and 202 answer of `POST /api/auth/magic-link`: in the contract since TEN-03 (`authRoutes.authMagicLink`). */
+export { MagicLinkAccepted, MagicLinkRequest };
 
 /** Where the callback sends the browser: the SPA, signed in, or told the link did not work. */
 export const SIGNED_IN_REDIRECT = '/';
@@ -94,12 +92,31 @@ const notConfigured = (): ApiError =>
       'Sign-in by e-mail is not set up on this server (SMTP_URL and PUBLIC_BASE_URL). Tell an administrator.',
   });
 
-export function authRoutes(core: AuthCore, db: Db): Hono<AppEnv> {
+const MS_PER_MINUTE = 60_000;
+
+/**
+ * `linkLimit`: sign-in links per client address and window (TEN-04), counted before anything is looked up, so the
+ * 429 is the same for every address asked for (no account oracle). Default 30 per 10 minutes.
+ */
+export function authRoutes(core: AuthCore, db: Db, linkLimit?: { max: number; windowMs: number }): Hono<AppEnv> {
   const r = new Hono<AppEnv>();
+  const links = createRateLimiter({
+    max: linkLimit?.max ?? DEFAULT_AUTH_LINK_MAX_PER_IP,
+    windowMs: linkLimit?.windowMs ?? DEFAULT_AUTH_LINK_WINDOW_MIN * MS_PER_MINUTE,
+    now: () => core.now().getTime(),
+  });
 
   r.post('/api/auth/magic-link', async (c) => {
     const { email } = MagicLinkRequest.parse(await c.req.json());
     if (!core.canSendLinks) throw notConfigured();
+    const wait = links.take(clientAddress(c));
+    if (wait > 0) {
+      return problemResponse(
+        { status: 429, title: 'Too many requests', detail: 'Too many sign-in links were asked for from this address. Wait a few minutes and try again.' },
+        c.req.path,
+        { 'retry-after': String(wait) },
+      );
+    }
     core.requestLink(email, c.get('log'));
     return c.json({ status: 'accepted' } satisfies MagicLinkAccepted, 202);
   });

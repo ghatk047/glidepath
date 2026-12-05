@@ -24,6 +24,16 @@ const stepIs = (page: Page, id: string) => expect(page.locator(`[data-tour][data
 const where = (page: Page): string => new URL(page.url()).pathname.split('/')[3] ?? '';
 const scenarioOf = (page: Page): string => new URL(page.url()).pathname.split('/')[2] ?? '';
 
+/**
+ * The full 24-step tour: "Start here" opens the eight-step quick track (UIX-04), whose first card
+ * offers the full tour.
+ */
+async function startFull(page: Page): Promise<void> {
+  await page.locator('[data-tour-button]').click();
+  await stepIs(page, 'q-question');
+  await page.locator('[data-tour-full]').click();
+}
+
 async function open(page: Page, scenario: string, module: string, search = ''): Promise<void> {
   await page.goto(`/${config.tenant}/${scenario}/${module}${search}`);
   // A `?tour=` deep link may move the viewer to the step's own screen straight away; the caller
@@ -56,7 +66,7 @@ test.describe('Walkthrough tour (WIZ-11)', () => {
       await stack.signInPage(fresh);
       await open(fresh, presetC, 'cockpit');
       await expect(fresh.locator('[data-tour-button]')).toBeVisible();
-      await expect(fresh.locator('[data-tour-button]')).toHaveAccessibleName('Tour: start the walkthrough');
+      await expect(fresh.locator('[data-tour-button]')).toHaveAccessibleName('Start here: the five-minute walkthrough');
       await expect(fresh.locator('[data-tour-button]')).not.toHaveAttribute('data-tour-seen', '');
       await fresh.waitForTimeout(1500); // it would have opened by now
       await expect(tour(fresh)).toHaveCount(0);
@@ -65,9 +75,31 @@ test.describe('Walkthrough tour (WIZ-11)', () => {
     }
   });
 
-  test('start_shows_step_1_on_the_cockpit_with_the_bar_from_tier_2', async () => {
+  test('start_here_runs_the_eight_step_quick_track_and_hands_over_in_build', async () => {
     await open(page, presetC, 'cockpit');
     await page.locator('[data-tour-button]').click();
+    await stepIs(page, 'q-question');
+    await expect(counter(page)).toHaveText('1 / 8');
+    await expect(card(page)).toContainText(fmt.money(goldenOf('C', 'res.target')));
+    for (const id of ['q-bar', 'q-stand', 'q-vps', 'q-path', 'q-odds', 'q-money']) {
+      await page.locator('[data-tour-next]').click();
+      await stepIs(page, id);
+      expect(where(page)).toBe('cockpit');
+      await expect(tour(page)).not.toHaveAttribute('data-tour-missing', '');
+    }
+    await page.locator('[data-tour-next]').click();
+    await stepIs(page, 'q-yours');
+    expect(where(page)).toBe('wizard');
+    await expect(tour(page)).not.toHaveAttribute('data-tour-missing', '');
+    await expect(card(page)).toContainText(fmt.money(goldenOf('C', 'res.bar')));
+    await page.locator('[data-tour-next]').click();
+    await expect(tour(page)).toHaveCount(0);
+    await expect(edits(page)).toHaveAccessibleName('0 edits: open changeset');
+  });
+
+  test('start_shows_step_1_on_the_cockpit_with_the_bar_from_tier_2', async () => {
+    await open(page, presetC, 'cockpit');
+    await startFull(page);
     await stepIs(page, 'bar');
     await expect(tour(page)).not.toHaveAttribute('data-tour-missing', '');
     await expect(counter(page)).toHaveText(`1 / ${COUNT}`);
@@ -88,7 +120,7 @@ test.describe('Walkthrough tour (WIZ-11)', () => {
 
   test('next_back_enter_and_arrow_keys_move_between_steps_and_screens', async () => {
     await open(page, presetC, 'cockpit');
-    await page.locator('[data-tour-button]').click();
+    await startFull(page);
     await stepIs(page, 'bar');
     await page.locator('[data-tour-next]').click();
     await stepIs(page, 'baseline'); // the tour takes the viewer to the Baseline screen by itself
@@ -109,7 +141,7 @@ test.describe('Walkthrough tour (WIZ-11)', () => {
 
   test('tab_stays_inside_the_card', async () => {
     await open(page, presetC, 'cockpit');
-    await page.locator('[data-tour-button]').click();
+    await startFull(page);
     await stepIs(page, 'bar');
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('Tab');
@@ -121,7 +153,7 @@ test.describe('Walkthrough tour (WIZ-11)', () => {
 
   test('escape_leaves_the_page_as_it_was_and_marks_the_tour_seen', async () => {
     await open(page, presetC, 'cockpit');
-    await page.locator('[data-tour-button]').click();
+    await startFull(page);
     await stepIs(page, 'bar');
     await page.keyboard.press('ArrowRight');
     await stepIs(page, 'baseline');
@@ -131,7 +163,7 @@ test.describe('Walkthrough tour (WIZ-11)', () => {
     expect(page.url()).toBe(url); // stays on the screen it is on
     await expect(page.locator('[data-tour-button]')).toHaveAttribute('data-tour-seen', '');
     // a later click starts again at step 1
-    await page.locator('[data-tour-button]').click();
+    await startFull(page);
     await stepIs(page, 'bar');
     await expect(counter(page)).toHaveText(`1 / ${COUNT}`);
     await page.locator('[data-tour-card]').getByRole('button', { name: 'Skip' }).click();
@@ -140,7 +172,7 @@ test.describe('Walkthrough tour (WIZ-11)', () => {
 
   test('every_step_finds_its_anchor_on_its_own_screen_and_the_tour_writes_nothing', async () => {
     await open(page, presetC, 'cockpit');
-    await page.locator('[data-tour-button]').click();
+    await startFull(page);
     let screen = 'cockpit';
     for (const [i, spec] of TOUR_STEP_SPECS.entries()) {
       await stepIs(page, spec.id);

@@ -64,7 +64,7 @@ export async function countLiveTokens(ex: Executor, email: string, now: Date): P
 
 export async function insertToken(
   ex: Executor,
-  t: { tokenHash: string; email: string; userId: string; expiresAt: Date },
+  t: { tokenHash: string; email: string; userId: string | null; expiresAt: Date },
 ): Promise<void> {
   await ex.execute(
     sql`insert into auth_token (token_hash, email, user_id, expires_at) values (${t.tokenHash}, ${t.email}, ${t.userId}, ${t.expiresAt})`,
@@ -242,20 +242,32 @@ export async function provisionAccessUser(ex: Executor, email: string): Promise<
   return id;
 }
 
+/** What {@link joinTenant} did: joined (or was a member already), or why it left the tenant alone. */
+export type JoinOutcome = 'joined' | 'missing' | 'not_ready' | 'onboarded';
+
 /**
  * Inside `withTenant` (RLS: only the tenant of `app.tenant_id` is visible or writable): adds the user to that
- * tenant with `role` unless they are a member already. False when the tenant row is not there or has another slug.
+ * tenant with `role` unless they are a member already. Refused, with the reason, when the tenant row is not there
+ * or has another slug (`missing`), when its model data is not `ready` (`not_ready`: brewing or failed), or when a
+ * user created it (`onboarded`: onboarding or an AI new-tenant seed sets `created_by`). TEN-04: a sign-in through
+ * Cloudflare Access only ever joins a tenant the operator seeded and named in ACCESS_AUTO_TENANTS, never one a
+ * user made, even under a slug the operator listed.
  */
 export async function joinTenant(
   ex: Executor,
   m: { slug: string; userId: string; role: string },
-): Promise<boolean> {
-  const t = await ex.execute<{ slug: string }>(sql`select slug from tenant`);
-  if (t.rows.length !== 1 || t.rows[0]!.slug !== m.slug) return false;
+): Promise<JoinOutcome> {
+  const t = await ex.execute<{ slug: string; lifecycle: string; created_by: string | null }>(
+    sql`select slug, lifecycle, created_by from tenant`,
+  );
+  const row = t.rows.length === 1 ? t.rows[0]! : undefined;
+  if (row === undefined || row.slug !== m.slug) return 'missing';
+  if (row.created_by !== null) return 'onboarded';
+  if (row.lifecycle !== 'ready') return 'not_ready';
   await ex.execute(
     sql`insert into tenant_membership (tenant_id, user_id, role)
         values (nullif(current_setting('app.tenant_id', true), '')::uuid, ${m.userId}, ${m.role}::tenant_membership_role)
         on conflict (tenant_id, user_id) do nothing`,
   );
-  return true;
+  return 'joined';
 }

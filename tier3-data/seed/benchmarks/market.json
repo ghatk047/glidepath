@@ -1,0 +1,1545 @@
+{
+  "snapshotDate": "2026-12-04",
+  "note": "One-time market benchmark snapshot gathered from public sources (cloud price lists and APIs, BLS OEWS wages, vendor list prices, public surveys) on 2026-12-04. Each value was read from the cited page or public API; derived values (per-vCPU rates, range midpoints, API-computed medians) are labelled in the name or note. Prices are list prices, not negotiated rates. Confidence: H official price list or statistics agency, M reputable publisher or secondary report of a primary source, L vendor blog, salary aggregator or dated survey. 'note' is documentation only and is not part of the MarketBenchmark contract.",
+  "benchmarks": [
+    {
+      "id": "aws-ec2-m7i-xlarge-ondemand-linux",
+      "category": "compute",
+      "name": "AWS EC2 m7i.xlarge on-demand (Linux)",
+      "value": 0.2016,
+      "unit": "USD/hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "4 vCPU, 16 GiB. Linux, shared tenancy, no pre-installed software, On-Demand."
+    },
+    {
+      "id": "aws-ec2-m7g-xlarge-ondemand-linux",
+      "category": "compute",
+      "name": "AWS EC2 m7g.xlarge (Graviton3) on-demand (Linux)",
+      "value": 0.1632,
+      "unit": "USD/hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "4 vCPU, 16 GiB. Linux, shared tenancy, no pre-installed software, On-Demand."
+    },
+    {
+      "id": "aws-ec2-m7a-xlarge-ondemand-linux",
+      "category": "compute",
+      "name": "AWS EC2 m7a.xlarge (AMD) on-demand (Linux)",
+      "value": 0.23184,
+      "unit": "USD/hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "4 vCPU, 16 GiB. Linux, shared tenancy, no pre-installed software, On-Demand."
+    },
+    {
+      "id": "aws-ec2-m6i-xlarge-ondemand-linux",
+      "category": "compute",
+      "name": "AWS EC2 m6i.xlarge on-demand (Linux)",
+      "value": 0.192,
+      "unit": "USD/hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "4 vCPU, 16 GiB. Linux, shared tenancy, no pre-installed software, On-Demand."
+    },
+    {
+      "id": "aws-ec2-m5-xlarge-ondemand-linux",
+      "category": "compute",
+      "name": "AWS EC2 m5.xlarge on-demand (Linux)",
+      "value": 0.192,
+      "unit": "USD/hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "4 vCPU, 16 GiB. Linux, shared tenancy, no pre-installed software, On-Demand."
+    },
+    {
+      "id": "aws-ec2-c7i-xlarge-ondemand-linux",
+      "category": "compute",
+      "name": "AWS EC2 c7i.xlarge on-demand (Linux)",
+      "value": 0.1785,
+      "unit": "USD/hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "4 vCPU, 8 GiB. Linux, shared tenancy, no pre-installed software, On-Demand."
+    },
+    {
+      "id": "aws-ec2-c7g-xlarge-ondemand-linux",
+      "category": "compute",
+      "name": "AWS EC2 c7g.xlarge (Graviton3) on-demand (Linux)",
+      "value": 0.145,
+      "unit": "USD/hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "4 vCPU, 8 GiB. Linux, shared tenancy, no pre-installed software, On-Demand."
+    },
+    {
+      "id": "aws-ec2-r7i-xlarge-ondemand-linux",
+      "category": "compute",
+      "name": "AWS EC2 r7i.xlarge on-demand (Linux)",
+      "value": 0.2646,
+      "unit": "USD/hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "4 vCPU, 32 GiB. Linux, shared tenancy, no pre-installed software, On-Demand."
+    },
+    {
+      "id": "aws-ec2-t3-xlarge-ondemand-linux",
+      "category": "compute",
+      "name": "AWS EC2 t3.xlarge on-demand (Linux)",
+      "value": 0.1664,
+      "unit": "USD/hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "4 vCPU, 16 GiB, burstable. Linux, shared tenancy, no pre-installed software, On-Demand."
+    },
+    {
+      "id": "aws-ec2-m7i-xlarge-per-vcpu-hour",
+      "category": "compute",
+      "name": "AWS EC2 m7i.xlarge on-demand per vCPU-hour (derived)",
+      "value": 0.0504,
+      "unit": "USD/vCPU-hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "Derived: on-demand hourly 0.2016 divided by 4 vCPU. Linux, shared tenancy, no pre-installed software, On-Demand."
+    },
+    {
+      "id": "aws-ec2-m7g-xlarge-per-vcpu-hour",
+      "category": "compute",
+      "name": "AWS EC2 m7g.xlarge on-demand per vCPU-hour (derived)",
+      "value": 0.0408,
+      "unit": "USD/vCPU-hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "Derived: on-demand hourly 0.1632 divided by 4 vCPU. Linux, shared tenancy, no pre-installed software, On-Demand."
+    },
+    {
+      "id": "aws-ec2-c7i-xlarge-per-vcpu-hour",
+      "category": "compute",
+      "name": "AWS EC2 c7i.xlarge on-demand per vCPU-hour (derived)",
+      "value": 0.044625,
+      "unit": "USD/vCPU-hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "Derived: on-demand hourly 0.1785 divided by 4 vCPU. Linux, shared tenancy, no pre-installed software, On-Demand."
+    },
+    {
+      "id": "aws-ec2-m7i-xlarge-ri-1yr-standard-noupfront",
+      "category": "compute",
+      "name": "AWS EC2 m7i.xlarge reserved instance, 1-year standard, no upfront",
+      "value": 0.13336,
+      "unit": "USD/hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "Linux/UNIX (Amazon VPC), Reserved, standard offering class, No Upfront, effective hourly rate."
+    },
+    {
+      "id": "aws-ec2-m7i-xlarge-ri-3yr-standard-noupfront",
+      "category": "compute",
+      "name": "AWS EC2 m7i.xlarge reserved instance, 3-year standard, no upfront",
+      "value": 0.09145,
+      "unit": "USD/hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "Linux/UNIX (Amazon VPC), Reserved, standard offering class, No Upfront, effective hourly rate."
+    },
+    {
+      "id": "aws-ec2-m7g-xlarge-ri-1yr-standard-noupfront",
+      "category": "compute",
+      "name": "AWS EC2 m7g.xlarge reserved instance, 1-year standard, no upfront",
+      "value": 0.108,
+      "unit": "USD/hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "Linux/UNIX (Amazon VPC), Reserved, standard offering class, No Upfront, effective hourly rate."
+    },
+    {
+      "id": "aws-ec2-m7g-xlarge-ri-3yr-standard-noupfront",
+      "category": "compute",
+      "name": "AWS EC2 m7g.xlarge reserved instance, 3-year standard, no upfront",
+      "value": 0.074,
+      "unit": "USD/hour",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "Linux/UNIX (Amazon VPC), Reserved, standard offering class, No Upfront, effective hourly rate."
+    },
+    {
+      "id": "aws-savings-plans-max-discount",
+      "category": "compute",
+      "name": "AWS Savings Plans maximum stated discount vs on-demand",
+      "value": 72,
+      "unit": "% discount (up to)",
+      "region": "global",
+      "source": {
+        "title": "Amazon EC2 pricing page",
+        "url": "https://aws.amazon.com/ec2/pricing/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Page states Savings Plans can reduce the bill \"by up to 72% compared to On-Demand prices\" in exchange for a usage commitment. Upper bound, not typical."
+    },
+    {
+      "id": "aws-spot-max-discount",
+      "category": "compute",
+      "name": "AWS EC2 Spot maximum stated discount vs on-demand",
+      "value": 90,
+      "unit": "% discount (up to)",
+      "region": "global",
+      "source": {
+        "title": "Amazon EC2 pricing page",
+        "url": "https://aws.amazon.com/ec2/pricing/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Page states Spot Instances up to 90% off On-Demand. Upper bound, not typical."
+    },
+    {
+      "id": "azure-vm-d4s-v5-ondemand-linux",
+      "category": "compute",
+      "name": "Azure VM D4s v5 pay-as-you-go (Linux)",
+      "value": 0.192,
+      "unit": "USD/hour",
+      "region": "eastus",
+      "source": {
+        "title": "Azure Retail Prices API (prices.azure.com), filtered by service, SKU and region",
+        "url": "https://prices.azure.com/api/retail/prices?$filter=armRegionName%20eq%20'eastus'%20and%20serviceName%20eq%20'Virtual%20Machines'%20and%20armSkuName%20eq%20'Standard_D4s_v5'"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "4 vCPU, 16 GiB. Linux pay-as-you-go consumption price, retail (list) price."
+    },
+    {
+      "id": "azure-vm-d4as-v5-ondemand-linux",
+      "category": "compute",
+      "name": "Azure VM D4as v5 (AMD) pay-as-you-go (Linux)",
+      "value": 0.172,
+      "unit": "USD/hour",
+      "region": "eastus",
+      "source": {
+        "title": "Azure Retail Prices API (prices.azure.com), filtered by service, SKU and region",
+        "url": "https://prices.azure.com/api/retail/prices?$filter=armRegionName%20eq%20'eastus'%20and%20serviceName%20eq%20'Virtual%20Machines'%20and%20armSkuName%20eq%20'Standard_D4as_v5'"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "4 vCPU, 16 GiB. Linux pay-as-you-go consumption price, retail (list) price."
+    },
+    {
+      "id": "azure-vm-e4s-v5-ondemand-linux",
+      "category": "compute",
+      "name": "Azure VM E4s v5 pay-as-you-go (Linux)",
+      "value": 0.252,
+      "unit": "USD/hour",
+      "region": "eastus",
+      "source": {
+        "title": "Azure Retail Prices API (prices.azure.com), filtered by service, SKU and region",
+        "url": "https://prices.azure.com/api/retail/prices?$filter=armRegionName%20eq%20'eastus'%20and%20serviceName%20eq%20'Virtual%20Machines'%20and%20armSkuName%20eq%20'Standard_E4s_v5'"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "4 vCPU, 32 GiB. Linux pay-as-you-go consumption price, retail (list) price."
+    },
+    {
+      "id": "azure-vm-f4s-v2-ondemand-linux",
+      "category": "compute",
+      "name": "Azure VM F4s v2 pay-as-you-go (Linux)",
+      "value": 0.169,
+      "unit": "USD/hour",
+      "region": "eastus",
+      "source": {
+        "title": "Azure Retail Prices API (prices.azure.com), filtered by service, SKU and region",
+        "url": "https://prices.azure.com/api/retail/prices?$filter=armRegionName%20eq%20'eastus'%20and%20serviceName%20eq%20'Virtual%20Machines'%20and%20armSkuName%20eq%20'Standard_F4s_v2'"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "4 vCPU, 8 GiB. Linux pay-as-you-go consumption price, retail (list) price."
+    },
+    {
+      "id": "azure-vm-b4ms-ondemand-linux",
+      "category": "compute",
+      "name": "Azure VM B4ms (burstable) pay-as-you-go (Linux)",
+      "value": 0.166,
+      "unit": "USD/hour",
+      "region": "eastus",
+      "source": {
+        "title": "Azure Retail Prices API (prices.azure.com), filtered by service, SKU and region",
+        "url": "https://prices.azure.com/api/retail/prices?$filter=armRegionName%20eq%20'eastus'%20and%20serviceName%20eq%20'Virtual%20Machines'%20and%20armSkuName%20eq%20'Standard_B4ms'"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "4 vCPU, 16 GiB. Linux pay-as-you-go consumption price, retail (list) price."
+    },
+    {
+      "id": "azure-vm-d4s-v5-per-vcpu-hour",
+      "category": "compute",
+      "name": "Azure VM D4s v5 pay-as-you-go per vCPU-hour (derived)",
+      "value": 0.048,
+      "unit": "USD/vCPU-hour",
+      "region": "eastus",
+      "source": {
+        "title": "Azure Retail Prices API (prices.azure.com), filtered by service, SKU and region",
+        "url": "https://prices.azure.com/api/retail/prices?$filter=armRegionName%20eq%20'eastus'%20and%20serviceName%20eq%20'Virtual%20Machines'%20and%20armSkuName%20eq%20'Standard_D4s_v5'"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Derived: 0.192 USD/hour divided by 4 vCPU. Linux."
+    },
+    {
+      "id": "azure-vm-d4s-v5-reservation-1yr",
+      "category": "compute",
+      "name": "Azure VM D4s v5 reservation, 1 year (Linux)",
+      "value": 1038.0,
+      "unit": "USD/reservation term",
+      "region": "eastus",
+      "source": {
+        "title": "Azure Retail Prices API (prices.azure.com), filtered by service, SKU and region",
+        "url": "https://prices.azure.com/api/retail/prices?$filter=armRegionName%20eq%20'eastus'%20and%20serviceName%20eq%20'Virtual%20Machines'%20and%20priceType%20eq%20'Reservation'%20and%20armSkuName%20eq%20'Standard_D4s_v5'"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Total retail price of the 1 year reservation (the API labels the unit 1 Hour but the figure is the whole-term price; equivalent to about 0.1185 USD/hour). Linux."
+    },
+    {
+      "id": "azure-vm-d4s-v5-reservation-3yr",
+      "category": "compute",
+      "name": "Azure VM D4s v5 reservation, 3 years (Linux)",
+      "value": 1993.0,
+      "unit": "USD/reservation term",
+      "region": "eastus",
+      "source": {
+        "title": "Azure Retail Prices API (prices.azure.com), filtered by service, SKU and region",
+        "url": "https://prices.azure.com/api/retail/prices?$filter=armRegionName%20eq%20'eastus'%20and%20serviceName%20eq%20'Virtual%20Machines'%20and%20priceType%20eq%20'Reservation'%20and%20armSkuName%20eq%20'Standard_D4s_v5'"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Total retail price of the 3 years reservation (the API labels the unit 1 Hour but the figure is the whole-term price; equivalent to about 0.0758 USD/hour). Linux."
+    },
+    {
+      "id": "gcp-compute-n2-standard-4-ondemand",
+      "category": "compute",
+      "name": "GCP Compute Engine n2-standard-4 on-demand",
+      "value": 0.1942,
+      "unit": "USD/hour",
+      "region": "us-central1",
+      "source": {
+        "title": "gcloud-compute.com n2-standard-4 (third-party aggregator of Google price data)",
+        "url": "https://gcloud-compute.com/n2-standard-4.html"
+      },
+      "asOf": "2026-11-29",
+      "confidence": "M",
+      "note": "4 vCPU, 16 GB. Page lists the same price for us-east1. Third-party aggregator (page says accuracy not guaranteed; last update stamp Sun Nov 29 2026 GMT); Google's own page could not be read in raw form."
+    },
+    {
+      "id": "gcp-compute-n2-standard-4-per-vcpu-hour",
+      "category": "compute",
+      "name": "GCP n2-standard-4 on-demand per vCPU-hour (derived)",
+      "value": 0.04855,
+      "unit": "USD/vCPU-hour",
+      "region": "us-central1",
+      "source": {
+        "title": "gcloud-compute.com n2-standard-4 (third-party aggregator of Google price data)",
+        "url": "https://gcloud-compute.com/n2-standard-4.html"
+      },
+      "asOf": "2026-11-29",
+      "confidence": "M",
+      "note": "Derived: 0.1942 USD/hour divided by 4 vCPU."
+    },
+    {
+      "id": "aws-s3-standard-first-50tb",
+      "category": "storage",
+      "name": "AWS S3 Standard storage, first 50 TB",
+      "value": 0.023,
+      "unit": "USD/GB-month",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon S3, us-east-1 (version 20261129213300)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.json"
+      },
+      "asOf": "2026-11-29",
+      "confidence": "H",
+      "note": "TimedStorage-ByteHrs tier 0-51,200 GB. Next 450 TB 0.022, over 500 TB 0.021."
+    },
+    {
+      "id": "aws-s3-standard-next-450tb",
+      "category": "storage",
+      "name": "AWS S3 Standard storage, next 450 TB",
+      "value": 0.022,
+      "unit": "USD/GB-month",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon S3, us-east-1 (version 20261129213300)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.json"
+      },
+      "asOf": "2026-11-29",
+      "confidence": "H"
+    },
+    {
+      "id": "aws-s3-standard-ia",
+      "category": "storage",
+      "name": "AWS S3 Standard-Infrequent Access storage",
+      "value": 0.0125,
+      "unit": "USD/GB-month",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon S3, us-east-1 (version 20261129213300)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.json"
+      },
+      "asOf": "2026-11-29",
+      "confidence": "H",
+      "note": "usage type TimedStorage-SIA-ByteHrs."
+    },
+    {
+      "id": "aws-s3-glacier-flexible-retrieval",
+      "category": "storage",
+      "name": "AWS S3 Glacier Flexible Retrieval storage",
+      "value": 0.0036,
+      "unit": "USD/GB-month",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon S3, us-east-1 (version 20261129213300)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.json"
+      },
+      "asOf": "2026-11-29",
+      "confidence": "H",
+      "note": "usage type TimedStorage-GlacierByteHrs."
+    },
+    {
+      "id": "aws-ebs-gp3",
+      "category": "storage",
+      "name": "AWS EBS gp3 volume storage",
+      "value": 0.08,
+      "unit": "USD/GB-month",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "Usage type EBS:VolumeUsage.gp3."
+    },
+    {
+      "id": "aws-ebs-gp2",
+      "category": "storage",
+      "name": "AWS EBS gp2 volume storage",
+      "value": 0.1,
+      "unit": "USD/GB-month",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "Usage type EBS:VolumeUsage.gp2."
+    },
+    {
+      "id": "aws-ebs-io2",
+      "category": "storage",
+      "name": "AWS EBS io2 volume storage",
+      "value": 0.125,
+      "unit": "USD/GB-month",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "Usage type EBS:VolumeUsage.io2."
+    },
+    {
+      "id": "aws-ebs-st1",
+      "category": "storage",
+      "name": "AWS EBS st1 volume storage",
+      "value": 0.045,
+      "unit": "USD/GB-month",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, Amazon EC2, us-east-1 (version 20261203190139)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json"
+      },
+      "asOf": "2026-12-03",
+      "confidence": "H",
+      "note": "Usage type EBS:VolumeUsage.st1."
+    },
+    {
+      "id": "azure-blob-hot-lrs-first-50tb",
+      "category": "storage",
+      "name": "Azure Blob Storage hot tier, LRS, first 50 TB",
+      "value": 0.0208,
+      "unit": "USD/GB-month",
+      "region": "eastus",
+      "source": {
+        "title": "Azure Retail Prices API (prices.azure.com), filtered by service, SKU and region",
+        "url": "https://prices.azure.com/api/retail/prices?$filter=armRegionName%20eq%20'eastus'%20and%20serviceName%20eq%20'Storage'%20and%20productName%20eq%20'General%20Block%20Blob%20v2'%20and%20skuName%20eq%20'Hot%20LRS'%20and%20meterName%20eq%20'Hot%20LRS%20Data%20Stored'"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "General Block Blob v2, Hot LRS data stored. Next 450 TB 0.019968."
+    },
+    {
+      "id": "azure-disk-standard-ssd-e10",
+      "category": "storage",
+      "name": "Azure Standard SSD managed disk E10, LRS",
+      "value": 9.6,
+      "unit": "USD/disk-month",
+      "region": "eastus",
+      "source": {
+        "title": "Azure Retail Prices API (prices.azure.com), filtered by service, SKU and region",
+        "url": "https://prices.azure.com/api/retail/prices?$filter=armRegionName%20eq%20'eastus'%20and%20serviceName%20eq%20'Storage'%20and%20productName%20eq%20'Standard%20SSD%20Managed%20Disks'%20and%20meterName%20eq%20'E10%20LRS%20Disk'"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Priced per disk per month (unit 1/Month), not per GB."
+    },
+    {
+      "id": "gcp-gcs-standard-us-central1",
+      "category": "storage",
+      "name": "Google Cloud Storage Standard storage, Iowa",
+      "value": 0.02,
+      "unit": "USD/GiB-month",
+      "region": "us-central1",
+      "source": {
+        "title": "Google Cloud Storage pricing (Iowa us-central1 table, regional)",
+        "url": "https://cloud.google.com/storage/pricing"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Page table shows 0.000027397 USD per gibibyte-hour; the monthly figure shown in the page data for standard storage is $0.02 per gibibyte-month. The table sits under the first option of the page's region selector, Iowa (us-central1); region taken from that page structure."
+    },
+    {
+      "id": "gcp-gcs-nearline-us-central1",
+      "category": "storage",
+      "name": "Google Cloud Storage Nearline storage, Iowa",
+      "value": 0.01,
+      "unit": "USD/GiB-month",
+      "region": "us-central1",
+      "source": {
+        "title": "Google Cloud Storage pricing (Iowa us-central1 table, regional)",
+        "url": "https://cloud.google.com/storage/pricing"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Page table shows 0.000013699 USD per gibibyte-hour; the monthly figure shown in the page data for standard storage is $0.02 per gibibyte-month. The table sits under the first option of the page's region selector, Iowa (us-central1); region taken from that page structure."
+    },
+    {
+      "id": "gcp-gcs-coldline-us-central1",
+      "category": "storage",
+      "name": "Google Cloud Storage Coldline storage, Iowa",
+      "value": 0.004,
+      "unit": "USD/GiB-month",
+      "region": "us-central1",
+      "source": {
+        "title": "Google Cloud Storage pricing (Iowa us-central1 table, regional)",
+        "url": "https://cloud.google.com/storage/pricing"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Page table shows 0.000005479 USD per gibibyte-hour; the monthly figure shown in the page data for standard storage is $0.02 per gibibyte-month. The table sits under the first option of the page's region selector, Iowa (us-central1); region taken from that page structure."
+    },
+    {
+      "id": "gcp-gcs-archive-us-central1",
+      "category": "storage",
+      "name": "Google Cloud Storage Archive storage, Iowa",
+      "value": 0.0012,
+      "unit": "USD/GiB-month",
+      "region": "us-central1",
+      "source": {
+        "title": "Google Cloud Storage pricing (Iowa us-central1 table, regional)",
+        "url": "https://cloud.google.com/storage/pricing"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Page table shows 0.000001644 USD per gibibyte-hour; the monthly figure shown in the page data for standard storage is $0.02 per gibibyte-month. The table sits under the first option of the page's region selector, Iowa (us-central1); region taken from that page structure."
+    },
+    {
+      "id": "aws-dto-internet-first-10tb",
+      "category": "network",
+      "name": "AWS data transfer out to internet, first tier (0 to 10 TB/month)",
+      "value": 0.09,
+      "unit": "USD/GB",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, AWSDataTransfer, us-east-1 (published 2026-11-19)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.json"
+      },
+      "asOf": "2026-11-19",
+      "confidence": "H",
+      "note": "From US East (N. Virginia) to internet (toLocation External), tier 0 to 10,240 GB. Next tiers: 10,240-51,200 GB 0.085, 51,200-153,600 GB 0.07, over 153,600 GB 0.05."
+    },
+    {
+      "id": "aws-dto-internet-next-40tb",
+      "category": "network",
+      "name": "AWS data transfer out to internet, 10 to 50 TB/month tier",
+      "value": 0.085,
+      "unit": "USD/GB",
+      "region": "us-east-1",
+      "source": {
+        "title": "AWS Price List API, AWSDataTransfer, us-east-1 (published 2026-11-19)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.json"
+      },
+      "asOf": "2026-11-19",
+      "confidence": "H"
+    },
+    {
+      "id": "azure-bandwidth-egress-first-paid-tier",
+      "category": "network",
+      "name": "Azure standard data transfer out (internet), first paid tier",
+      "value": 0.087,
+      "unit": "USD/GB",
+      "region": "eastus",
+      "source": {
+        "title": "Azure Retail Prices API (prices.azure.com), filtered by service, SKU and region",
+        "url": "https://prices.azure.com/api/retail/prices?$filter=serviceName%20eq%20'Bandwidth'%20and%20armRegionName%20eq%20'eastus'"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Rtn Preference MGN meters: 0 for the first 100 GB, 0.087 from 100 GB, 0.083 from 10,335 GB, 0.07 from 51,295 GB, 0.05 from 153,695 GB."
+    },
+    {
+      "id": "azure-bandwidth-inter-region",
+      "category": "network",
+      "name": "Azure inter-region data transfer",
+      "value": 0.02,
+      "unit": "USD/GB",
+      "region": "eastus",
+      "source": {
+        "title": "Azure Retail Prices API (prices.azure.com), filtered by service, SKU and region",
+        "url": "https://prices.azure.com/api/retail/prices?$filter=serviceName%20eq%20'Bandwidth'%20and%20armRegionName%20eq%20'eastus'"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Standard Inter-Region Data Transfer meter."
+    },
+    {
+      "id": "bls-oews-15-1252-software-developers-median-annual",
+      "category": "labor",
+      "name": "US median annual wage, Software Developers (15-1252)",
+      "value": 135980,
+      "unit": "USD/year",
+      "region": "US",
+      "source": {
+        "title": "BLS OEWS Public Data API, annual median wage series, Software Developers (15-1252), May 2025 national",
+        "url": "https://api.bls.gov/publicAPI/v2/timeseries/data/OEUN000000000000015125213?startyear=2025&endyear=2025"
+      },
+      "asOf": "2026-05-15",
+      "confidence": "H",
+      "note": "May 2025 reference period. Mean annual wage 148100; employment 1,687,890. Series OEUN000000000000015125213 (annual median wage) returns the 2025 annual value. Date is the BLS OEWS data-tables page last-modified date (15 May 2026), not a release date."
+    },
+    {
+      "id": "bls-oews-15-1211-computer-systems-analysts-median-annual",
+      "category": "labor",
+      "name": "US median annual wage, Computer Systems Analysts (15-1211)",
+      "value": 105850,
+      "unit": "USD/year",
+      "region": "US",
+      "source": {
+        "title": "BLS OEWS Public Data API, annual median wage series, Computer Systems Analysts (15-1211), May 2025 national",
+        "url": "https://api.bls.gov/publicAPI/v2/timeseries/data/OEUN000000000000015121113?startyear=2025&endyear=2025"
+      },
+      "asOf": "2026-05-15",
+      "confidence": "H",
+      "note": "May 2025 reference period. Mean annual wage 114610; employment 519,530. Series OEUN000000000000015121113 (annual median wage) returns the 2025 annual value. Date is the BLS OEWS data-tables page last-modified date (15 May 2026), not a release date."
+    },
+    {
+      "id": "bls-oews-15-1244-network-systems-administrators-median-annual",
+      "category": "labor",
+      "name": "US median annual wage, Network and Computer Systems Administrators (15-1244)",
+      "value": 99130,
+      "unit": "USD/year",
+      "region": "US",
+      "source": {
+        "title": "BLS OEWS Public Data API, annual median wage series, Network and Computer Systems Administrators (15-1244), May 2025 national",
+        "url": "https://api.bls.gov/publicAPI/v2/timeseries/data/OEUN000000000000015124413?startyear=2025&endyear=2025"
+      },
+      "asOf": "2026-05-15",
+      "confidence": "H",
+      "note": "May 2025 reference period. Mean annual wage 103680; employment 314,340. Series OEUN000000000000015124413 (annual median wage) returns the 2025 annual value. Date is the BLS OEWS data-tables page last-modified date (15 May 2026), not a release date."
+    },
+    {
+      "id": "bls-oews-15-1212-information-security-analysts-median-annual",
+      "category": "labor",
+      "name": "US median annual wage, Information Security Analysts (15-1212)",
+      "value": 129180,
+      "unit": "USD/year",
+      "region": "US",
+      "source": {
+        "title": "BLS OEWS Public Data API, annual median wage series, Information Security Analysts (15-1212), May 2025 national",
+        "url": "https://api.bls.gov/publicAPI/v2/timeseries/data/OEUN000000000000015121213?startyear=2025&endyear=2025"
+      },
+      "asOf": "2026-05-15",
+      "confidence": "H",
+      "note": "May 2025 reference period. Mean annual wage 132510; employment 190,650. Series OEUN000000000000015121213 (annual median wage) returns the 2025 annual value. Date is the BLS OEWS data-tables page last-modified date (15 May 2026), not a release date."
+    },
+    {
+      "id": "bls-oews-15-1242-database-administrators-median-annual",
+      "category": "labor",
+      "name": "US median annual wage, Database Administrators (15-1242)",
+      "value": 104620,
+      "unit": "USD/year",
+      "region": "US",
+      "source": {
+        "title": "BLS OEWS Public Data API, annual median wage series, Database Administrators (15-1242), May 2025 national",
+        "url": "https://api.bls.gov/publicAPI/v2/timeseries/data/OEUN000000000000015124213?startyear=2025&endyear=2025"
+      },
+      "asOf": "2026-05-15",
+      "confidence": "H",
+      "note": "May 2025 reference period. Mean annual wage 110090; employment 69,990. Series OEUN000000000000015124213 (annual median wage) returns the 2025 annual value. Date is the BLS OEWS data-tables page last-modified date (15 May 2026), not a release date."
+    },
+    {
+      "id": "bls-oews-15-1232-computer-user-support-specialists-median-annual",
+      "category": "labor",
+      "name": "US median annual wage, Computer User Support Specialists (15-1232)",
+      "value": 61860,
+      "unit": "USD/year",
+      "region": "US",
+      "source": {
+        "title": "BLS OEWS Public Data API, annual median wage series, Computer User Support Specialists (15-1232), May 2025 national",
+        "url": "https://api.bls.gov/publicAPI/v2/timeseries/data/OEUN000000000000015123213?startyear=2025&endyear=2025"
+      },
+      "asOf": "2026-05-15",
+      "confidence": "H",
+      "note": "May 2025 reference period. Mean annual wage 67330; employment 717,190. Series OEUN000000000000015123213 (annual median wage) returns the 2025 annual value. Date is the BLS OEWS data-tables page last-modified date (15 May 2026), not a release date."
+    },
+    {
+      "id": "bls-oews-11-3021-it-managers-median-annual",
+      "category": "labor",
+      "name": "US median annual wage, Computer and Information Systems Managers (11-3021)",
+      "value": 175140,
+      "unit": "USD/year",
+      "region": "US",
+      "source": {
+        "title": "BLS OEWS Public Data API, annual median wage series, Computer and Information Systems Managers (11-3021), May 2025 national",
+        "url": "https://api.bls.gov/publicAPI/v2/timeseries/data/OEUN000000000000011302113?startyear=2025&endyear=2025"
+      },
+      "asOf": "2026-05-15",
+      "confidence": "H",
+      "note": "May 2025 reference period. Mean annual wage 192160; employment 670,570. Series OEUN000000000000011302113 (annual median wage) returns the 2025 annual value. Date is the BLS OEWS data-tables page last-modified date (15 May 2026), not a release date."
+    },
+    {
+      "id": "bls-oews-15-1241-network-architects-median-annual",
+      "category": "labor",
+      "name": "US median annual wage, Computer Network Architects (15-1241)",
+      "value": 134050,
+      "unit": "USD/year",
+      "region": "US",
+      "source": {
+        "title": "BLS OEWS Public Data API, annual median wage series, Computer Network Architects (15-1241), May 2025 national",
+        "url": "https://api.bls.gov/publicAPI/v2/timeseries/data/OEUN000000000000015124113?startyear=2025&endyear=2025"
+      },
+      "asOf": "2026-05-15",
+      "confidence": "H",
+      "note": "May 2025 reference period. Mean annual wage 139580. Series OEUN000000000000015124113 (annual median wage) returns the 2025 annual value. Date is the BLS OEWS data-tables page last-modified date (15 May 2026), not a release date."
+    },
+    {
+      "id": "bls-oews-15-1231-network-support-specialists-median-annual",
+      "category": "labor",
+      "name": "US median annual wage, Computer Network Support Specialists (15-1231)",
+      "value": 76220,
+      "unit": "USD/year",
+      "region": "US",
+      "source": {
+        "title": "BLS OEWS Public Data API, annual median wage series, Computer Network Support Specialists (15-1231), May 2025 national",
+        "url": "https://api.bls.gov/publicAPI/v2/timeseries/data/OEUN000000000000015123113?startyear=2025&endyear=2025"
+      },
+      "asOf": "2026-05-15",
+      "confidence": "H",
+      "note": "May 2025 reference period. Mean annual wage 81870. Series OEUN000000000000015123113 (annual median wage) returns the 2025 annual value. Date is the BLS OEWS data-tables page last-modified date (15 May 2026), not a release date."
+    },
+    {
+      "id": "bls-oews-15-1221-computer-research-scientists-median-annual",
+      "category": "labor",
+      "name": "US median annual wage, Computer and Information Research Scientists (15-1221)",
+      "value": 140300,
+      "unit": "USD/year",
+      "region": "US",
+      "source": {
+        "title": "BLS OEWS Public Data API, annual median wage series, Computer and Information Research Scientists (15-1221), May 2025 national",
+        "url": "https://api.bls.gov/publicAPI/v2/timeseries/data/OEUN000000000000015122113?startyear=2025&endyear=2025"
+      },
+      "asOf": "2026-05-15",
+      "confidence": "H",
+      "note": "May 2025 reference period. Mean annual wage 153930. Series OEUN000000000000015122113 (annual median wage) returns the 2025 annual value. Date is the BLS OEWS data-tables page last-modified date (15 May 2026), not a release date."
+    },
+    {
+      "id": "gsa-calc-software-developer-median-ceiling-rate",
+      "category": "labor",
+      "name": "US federal contractor ceiling bill rate, Software Developer labor categories (derived median)",
+      "value": 136.29,
+      "unit": "USD/hour",
+      "region": "US",
+      "source": {
+        "title": "GSA CALC+ ceiling rates API, keyword 'software developer' (paged, page_size 500)",
+        "url": "https://api.gsa.gov/acquisition/calc/v3/api/ceilingrates/?keyword=software%20developer&page=1&page_size=500"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Median of current_price across 2993 GSA schedule labor-category rows whose name contains 'software developer'. Fully burdened contractor ceiling bill rates (onshore US, includes vendor overhead and margin), not wages; ceilings, not negotiated actuals. Computed by paging the public API on 2026-12-04; the URL is its first page."
+    },
+    {
+      "id": "gsa-calc-database-administrator-median-ceiling-rate",
+      "category": "labor",
+      "name": "US federal contractor ceiling bill rate, Database Administrator labor categories (derived median)",
+      "value": 129.78,
+      "unit": "USD/hour",
+      "region": "US",
+      "source": {
+        "title": "GSA CALC+ ceiling rates API, keyword 'database administrator' (paged, page_size 500)",
+        "url": "https://api.gsa.gov/acquisition/calc/v3/api/ceilingrates/?keyword=database%20administrator&page=1&page_size=500"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Median of current_price across 3346 GSA schedule labor-category rows whose name contains 'database administrator'. Fully burdened contractor ceiling bill rates (onshore US, includes vendor overhead and margin), not wages; ceilings, not negotiated actuals. Computed by paging the public API on 2026-12-04; the URL is its first page."
+    },
+    {
+      "id": "gsa-calc-systems-administrator-median-ceiling-rate",
+      "category": "labor",
+      "name": "US federal contractor ceiling bill rate, Systems Administrator labor categories (derived median)",
+      "value": 115.8,
+      "unit": "USD/hour",
+      "region": "US",
+      "source": {
+        "title": "GSA CALC+ ceiling rates API, keyword 'systems administrator' (paged, page_size 500)",
+        "url": "https://api.gsa.gov/acquisition/calc/v3/api/ceilingrates/?keyword=systems%20administrator&page=1&page_size=500"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Median of current_price across 2756 GSA schedule labor-category rows whose name contains 'systems administrator'. Fully burdened contractor ceiling bill rates (onshore US, includes vendor overhead and margin), not wages; ceilings, not negotiated actuals. Computed by paging the public API on 2026-12-04; the URL is its first page."
+    },
+    {
+      "id": "gsa-calc-information-security-analyst-median-ceiling-rate",
+      "category": "labor",
+      "name": "US federal contractor ceiling bill rate, Information Security Analyst labor categories (derived median)",
+      "value": 131.11,
+      "unit": "USD/hour",
+      "region": "US",
+      "source": {
+        "title": "GSA CALC+ ceiling rates API, keyword 'information security analyst' (paged, page_size 500)",
+        "url": "https://api.gsa.gov/acquisition/calc/v3/api/ceilingrates/?keyword=information%20security%20analyst&page=1&page_size=500"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Median of current_price across 645 GSA schedule labor-category rows whose name contains 'information security analyst'. Fully burdened contractor ceiling bill rates (onshore US, includes vendor overhead and margin), not wages; ceilings, not negotiated actuals. Computed by paging the public API on 2026-12-04; the URL is its first page."
+    },
+    {
+      "id": "gsa-calc-help-desk-median-ceiling-rate",
+      "category": "labor",
+      "name": "US federal contractor ceiling bill rate, Help Desk labor categories (derived median)",
+      "value": 80.73,
+      "unit": "USD/hour",
+      "region": "US",
+      "source": {
+        "title": "GSA CALC+ ceiling rates API, keyword 'help desk' (paged, page_size 500)",
+        "url": "https://api.gsa.gov/acquisition/calc/v3/api/ceilingrates/?keyword=help%20desk&page=1&page_size=500"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Median of current_price across 2911 GSA schedule labor-category rows whose name contains 'help desk'. Fully burdened contractor ceiling bill rates (onshore US, includes vendor overhead and margin), not wages; ceilings, not negotiated actuals. Computed by paging the public API on 2026-12-04; the URL is its first page."
+    },
+    {
+      "id": "gsa-calc-cloud-architect-median-ceiling-rate",
+      "category": "labor",
+      "name": "US federal contractor ceiling bill rate, Cloud Architect labor categories (derived median)",
+      "value": 185.09,
+      "unit": "USD/hour",
+      "region": "US",
+      "source": {
+        "title": "GSA CALC+ ceiling rates API, keyword 'cloud architect' (paged, page_size 500)",
+        "url": "https://api.gsa.gov/acquisition/calc/v3/api/ceilingrates/?keyword=cloud%20architect&page=1&page_size=500"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Median of current_price across 912 GSA schedule labor-category rows whose name contains 'cloud architect'. Fully burdened contractor ceiling bill rates (onshore US, includes vendor overhead and margin), not wages; ceilings, not negotiated actuals. Computed by paging the public API on 2026-12-04; the URL is its first page."
+    },
+    {
+      "id": "offshore-india-developer-junior-intl-client-rate",
+      "category": "offshore",
+      "name": "India junior developer, international client hourly rate (midpoint)",
+      "value": 21.5,
+      "unit": "USD/hour",
+      "region": "India",
+      "source": {
+        "title": "Second Talent, India Developer Rate Card (updated 2026-09-12)",
+        "url": "https://www.secondtalent.com/developer-rate-card/india/"
+      },
+      "asOf": "2026-09-12",
+      "confidence": "L",
+      "note": "Midpoint of the vendor-stated range USD 18 to 25/hour (1-2 years). Commercial vendor rate card, not an independent survey."
+    },
+    {
+      "id": "offshore-india-developer-mid-level-intl-client-rate",
+      "category": "offshore",
+      "name": "India mid / level developer, international client hourly rate (midpoint)",
+      "value": 30,
+      "unit": "USD/hour",
+      "region": "India",
+      "source": {
+        "title": "Second Talent, India Developer Rate Card (updated 2026-09-12)",
+        "url": "https://www.secondtalent.com/developer-rate-card/india/"
+      },
+      "asOf": "2026-09-12",
+      "confidence": "L",
+      "note": "Midpoint of the vendor-stated range USD 25 to 35/hour (3-5 years). Commercial vendor rate card, not an independent survey."
+    },
+    {
+      "id": "offshore-india-developer-senior-intl-client-rate",
+      "category": "offshore",
+      "name": "India senior developer, international client hourly rate (midpoint)",
+      "value": 45,
+      "unit": "USD/hour",
+      "region": "India",
+      "source": {
+        "title": "Second Talent, India Developer Rate Card (updated 2026-09-12)",
+        "url": "https://www.secondtalent.com/developer-rate-card/india/"
+      },
+      "asOf": "2026-09-12",
+      "confidence": "L",
+      "note": "Midpoint of the vendor-stated range USD 35 to 55/hour (6-10 years). Commercial vendor rate card, not an independent survey."
+    },
+    {
+      "id": "offshore-india-developer-lead-architect-intl-client-rate",
+      "category": "offshore",
+      "name": "India lead / architect developer, international client hourly rate (midpoint)",
+      "value": 67.5,
+      "unit": "USD/hour",
+      "region": "India",
+      "source": {
+        "title": "Second Talent, India Developer Rate Card (updated 2026-09-12)",
+        "url": "https://www.secondtalent.com/developer-rate-card/india/"
+      },
+      "asOf": "2026-09-12",
+      "confidence": "L",
+      "note": "Midpoint of the vendor-stated range USD 55 to 80/hour (10+ years). Commercial vendor rate card, not an independent survey."
+    },
+    {
+      "id": "offshore-india-software-developer-i-median-salary",
+      "category": "offshore",
+      "name": "India Software Developer I, median annual salary",
+      "value": 12408,
+      "unit": "USD/year",
+      "region": "India",
+      "source": {
+        "title": "Salary.com Software Developer I salary, India",
+        "url": "https://www.salary.com/research/in/software-developer-i-salary?c=us"
+      },
+      "asOf": "2025-04-22",
+      "confidence": "L",
+      "note": "50th percentile; page states hourly equivalent of about USD 6. Salary-aggregator estimate."
+    },
+    {
+      "id": "offshore-india-gcc-projected-salary-hike-2025",
+      "category": "offshore",
+      "name": "India GCC projected average salary hike, 2025",
+      "value": 9.9,
+      "unit": "% per year",
+      "region": "India",
+      "source": {
+        "title": "Talent500 (ANSR), Increment and Compensation Trends in GCCs, reported by Entrepreneur India",
+        "url": "https://india.entrepreneur.com/en-in/news-and-trends/gccs-project-salary-hike-of-99-in-2025-attrition-hits/491245"
+      },
+      "asOf": "2025-05-07",
+      "confidence": "M",
+      "note": "Report also gives overall GCC attrition of 16.9% and record-low voluntary attrition of 12.6% in 2024."
+    },
+    {
+      "id": "offshore-india-gcc-salary-premium-over-it-services",
+      "category": "offshore",
+      "name": "India GCC salary premium over traditional IT services (up to)",
+      "value": 20,
+      "unit": "% (up to)",
+      "region": "India",
+      "source": {
+        "title": "TeamLease Digital, Digital Skills and Salary Primer FY2025, reported by ThePrint",
+        "url": "https://theprint.in/economy/gcc-offers-up-to-20-pc-higher-salaries-than-it-services-driven-by-ai-ml-and-cybersecurity-investments-teamlease-digital-report/2240454"
+      },
+      "asOf": "2024-08-27",
+      "confidence": "M",
+      "note": "Stated as up to 20 percent higher; upper bound."
+    },
+    {
+      "id": "google-workspace-business-standard-per-user-month",
+      "category": "software",
+      "name": "Google Workspace Business Standard, per user per month",
+      "value": 14,
+      "unit": "USD/user-month",
+      "region": "US",
+      "source": {
+        "title": "Google Workspace pricing",
+        "url": "https://workspace.google.com/pricing"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Page states all plans billed monthly; annual commitment saves 16% per the page. Introductory discounts excluded."
+    },
+    {
+      "id": "google-workspace-business-plus-per-user-month",
+      "category": "software",
+      "name": "Google Workspace Business Plus, per user per month",
+      "value": 22,
+      "unit": "USD/user-month",
+      "region": "US",
+      "source": {
+        "title": "Google Workspace pricing",
+        "url": "https://workspace.google.com/pricing"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Monthly-billed list price; introductory discounts excluded."
+    },
+    {
+      "id": "salesforce-sales-pro-suite-per-user-month",
+      "category": "software",
+      "name": "Salesforce Sales Cloud Pro Suite, per user per month (billed annually)",
+      "value": 100,
+      "unit": "USD/user-month",
+      "region": "US",
+      "source": {
+        "title": "Salesforce Sales pricing",
+        "url": "https://www.salesforce.com/sales/pricing/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "List price; enterprise discounts are negotiated."
+    },
+    {
+      "id": "salesforce-sales-core-per-user-month",
+      "category": "software",
+      "name": "Salesforce Sales Cloud Core, per user per month (billed annually)",
+      "value": 195,
+      "unit": "USD/user-month",
+      "region": "US",
+      "source": {
+        "title": "Salesforce Sales pricing",
+        "url": "https://www.salesforce.com/sales/pricing/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "List price; enterprise discounts are negotiated."
+    },
+    {
+      "id": "salesforce-sales-advanced-per-user-month",
+      "category": "software",
+      "name": "Salesforce Sales Cloud Advanced, per user per month (billed annually)",
+      "value": 395,
+      "unit": "USD/user-month",
+      "region": "US",
+      "source": {
+        "title": "Salesforce Sales pricing",
+        "url": "https://www.salesforce.com/sales/pricing/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "List price; enterprise discounts are negotiated."
+    },
+    {
+      "id": "salesforce-sales-max-per-user-month",
+      "category": "software",
+      "name": "Salesforce Sales Cloud Max, per user per month (billed annually)",
+      "value": 550,
+      "unit": "USD/user-month",
+      "region": "US",
+      "source": {
+        "title": "Salesforce Sales pricing",
+        "url": "https://www.salesforce.com/sales/pricing/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "List price; enterprise discounts are negotiated."
+    },
+    {
+      "id": "github-team-per-user-month",
+      "category": "software",
+      "name": "GitHub Team, per user per month",
+      "value": 4,
+      "unit": "USD/user-month",
+      "region": "US",
+      "source": {
+        "title": "GitHub pricing",
+        "url": "https://github.com/pricing"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H"
+    },
+    {
+      "id": "github-enterprise-per-user-month",
+      "category": "software",
+      "name": "GitHub Enterprise, per user per month",
+      "value": 21,
+      "unit": "USD/user-month",
+      "region": "US",
+      "source": {
+        "title": "GitHub pricing",
+        "url": "https://github.com/pricing"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Page states Enterprise now includes access to GitHub Copilot."
+    },
+    {
+      "id": "jira-standard-per-user-month",
+      "category": "software",
+      "name": "Jira Standard, per user per month",
+      "value": 8.48,
+      "unit": "USD/user-month",
+      "region": "US",
+      "source": {
+        "title": "Atlassian Jira pricing",
+        "url": "https://www.atlassian.com/software/jira/pricing"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Page does not state whether the figure is monthly or annual billing (a monthly/annual toggle exists)."
+    },
+    {
+      "id": "jira-premium-per-user-month",
+      "category": "software",
+      "name": "Jira Premium, per user per month",
+      "value": 15.56,
+      "unit": "USD/user-month",
+      "region": "US",
+      "source": {
+        "title": "Atlassian Jira pricing",
+        "url": "https://www.atlassian.com/software/jira/pricing"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "M",
+      "note": "Same billing-basis caveat as Jira Standard."
+    },
+    {
+      "id": "slack-pro-per-user-month-annual",
+      "category": "software",
+      "name": "Slack Pro, per user per month (annual billing)",
+      "value": 7.25,
+      "unit": "USD/user-month",
+      "region": "US",
+      "source": {
+        "title": "Slack pricing",
+        "url": "https://slack.com/pricing"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Monthly billing 8.75."
+    },
+    {
+      "id": "slack-business-plus-per-user-month-annual",
+      "category": "software",
+      "name": "Slack Business+, per user per month (annual billing)",
+      "value": 15,
+      "unit": "USD/user-month",
+      "region": "US",
+      "source": {
+        "title": "Slack pricing",
+        "url": "https://slack.com/pricing"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Monthly billing 18."
+    },
+    {
+      "id": "datadog-infra-pro-per-host-month",
+      "category": "software",
+      "name": "Datadog Infrastructure Pro, per host per month (annual)",
+      "value": 15,
+      "unit": "USD/host-month",
+      "region": "US",
+      "source": {
+        "title": "Datadog pricing list",
+        "url": "https://www.datadoghq.com/pricing/list/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H"
+    },
+    {
+      "id": "datadog-infra-enterprise-per-host-month",
+      "category": "software",
+      "name": "Datadog Infrastructure Enterprise, per host per month (annual)",
+      "value": 23,
+      "unit": "USD/host-month",
+      "region": "US",
+      "source": {
+        "title": "Datadog pricing list",
+        "url": "https://www.datadoghq.com/pricing/list/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H"
+    },
+    {
+      "id": "datadog-apm-per-host-month",
+      "category": "software",
+      "name": "Datadog APM, per APM host per month (annual)",
+      "value": 31,
+      "unit": "USD/host-month",
+      "region": "US",
+      "source": {
+        "title": "Datadog pricing list",
+        "url": "https://www.datadoghq.com/pricing/list/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H"
+    },
+    {
+      "id": "datadog-log-ingestion-per-gb",
+      "category": "software",
+      "name": "Datadog log ingestion, per GB",
+      "value": 0.1,
+      "unit": "USD/GB",
+      "region": "US",
+      "source": {
+        "title": "Datadog pricing list",
+        "url": "https://www.datadoghq.com/pricing/list/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Log Management ingestion only; indexing/retention billed separately."
+    },
+    {
+      "id": "aws-support-business-plus-minimum-month",
+      "category": "software",
+      "name": "AWS Business Support+, minimum monthly fee",
+      "value": 29,
+      "unit": "USD/account-month",
+      "region": "global",
+      "source": {
+        "title": "AWS Support pricing",
+        "url": "https://aws.amazon.com/premiumsupport/pricing/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Fee is the greater of the minimum or 9% up to 10K, 7% 10K-80K, 5% 80K-250K, 3% over 250K of monthly AWS charges."
+    },
+    {
+      "id": "aws-support-business-plus-first-tier-rate",
+      "category": "software",
+      "name": "AWS Business Support+, first-tier rate on monthly AWS charges",
+      "value": 9,
+      "unit": "% of AWS spend",
+      "region": "global",
+      "source": {
+        "title": "AWS Support pricing",
+        "url": "https://aws.amazon.com/premiumsupport/pricing/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Applies to the first 10K of monthly AWS charges."
+    },
+    {
+      "id": "aws-support-enterprise-minimum-month",
+      "category": "software",
+      "name": "AWS Enterprise Support, minimum monthly fee",
+      "value": 5000,
+      "unit": "USD/month",
+      "region": "global",
+      "source": {
+        "title": "AWS Support pricing",
+        "url": "https://aws.amazon.com/premiumsupport/pricing/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Fee is the greater of the minimum or 10% up to 150K, 7% 150K-500K, 5% 500K-1M, 3% over 1M of monthly AWS charges."
+    },
+    {
+      "id": "aws-support-enterprise-first-tier-rate",
+      "category": "software",
+      "name": "AWS Enterprise Support, first-tier rate on monthly AWS charges",
+      "value": 10,
+      "unit": "% of AWS spend",
+      "region": "global",
+      "source": {
+        "title": "AWS Support pricing",
+        "url": "https://aws.amazon.com/premiumsupport/pricing/"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "H",
+      "note": "Applies to the first 150K of monthly AWS charges."
+    },
+    {
+      "id": "spend-airlines-it-pct-revenue-2025",
+      "category": "spend_ratio",
+      "name": "Airlines IT spend as % of revenue, 2025",
+      "value": 3.6,
+      "unit": "% of revenue",
+      "region": "global",
+      "source": {
+        "title": "SITA 2025 Air Transport IT Insights, as reported by Travolution (2026-04-20)",
+        "url": "https://www.travolution.com/news/sita-says-record-tech-spend-hinges-on-data-coordination/"
+      },
+      "asOf": "2026-04-20",
+      "confidence": "M",
+      "note": "Airlines committed USD 36 billion, quoted as equal to 3.6% of revenue. Secondary report of the SITA survey; one outlet quoted just under 6%, the SITA executive summary and most outlets say 3.6%."
+    },
+    {
+      "id": "spend-airports-it-pct-revenue-2025",
+      "category": "spend_ratio",
+      "name": "Airports IT spend as % of revenue, 2025",
+      "value": 7.3,
+      "unit": "% of revenue",
+      "region": "global",
+      "source": {
+        "title": "SITA 2025 Air Transport IT Insights, as reported by Travolution (2026-04-20)",
+        "url": "https://www.travolution.com/news/sita-says-record-tech-spend-hinges-on-data-coordination/"
+      },
+      "asOf": "2026-04-20",
+      "confidence": "M",
+      "note": "Up from 6.4% a year earlier; USD 14.8 billion."
+    },
+    {
+      "id": "spend-composite-median-it-pct-revenue-2025",
+      "category": "spend_ratio",
+      "name": "All-sector median IT operating spend as % of revenue, 2025/2026",
+      "value": 2.9,
+      "unit": "% of revenue",
+      "region": "US/Canada",
+      "source": {
+        "title": "Avasant (Computer Economics) IT Spending and Staffing Benchmarks 2025/2026, Chapter 1 Executive Summary",
+        "url": "https://avasant.com/wp-content/uploads/2026/01/2025-ISS-Ch-1-Executive-Summary.pdf"
+      },
+      "asOf": "2025-08-01",
+      "confidence": "H",
+      "note": "Composite median over 307 organisations in US/Canada (2.8% the prior year); the report warns it varies significantly by sector and should not be used to benchmark a specific organisation. Date approximated to the report's publication month (August 2025)."
+    },
+    {
+      "id": "spend-deloitte-tech-budget-pct-revenue-2026",
+      "category": "spend_ratio",
+      "name": "Technology budget as % of revenue, all industries (Deloitte 2026 survey)",
+      "value": 6,
+      "unit": "% of revenue",
+      "region": "global",
+      "source": {
+        "title": "Deloitte 2026 Global Technology Leadership Study, key insights",
+        "url": "https://www.deloitte.com/content/dam/assets-zone3/us/en/docs/programs/2026/deloitte-2026-global-tech-leadership-study-key-insights.pdf"
+      },
+      "asOf": "2026-01-01",
+      "confidence": "M",
+      "note": "Report says tech budgets are moving from 6% to 8% of revenue in the next two years (N=662). Broader scope than IT operating spend (includes technology outside IT). Date approximated to the report year."
+    },
+    {
+      "id": "spend-deloitte-tech-budget-pct-revenue-2028-expected",
+      "category": "spend_ratio",
+      "name": "Technology budget as % of revenue, expected in two years (Deloitte 2026 survey)",
+      "value": 8,
+      "unit": "% of revenue",
+      "region": "global",
+      "source": {
+        "title": "Deloitte 2026 Global Technology Leadership Study, key insights",
+        "url": "https://www.deloitte.com/content/dam/assets-zone3/us/en/docs/programs/2026/deloitte-2026-global-tech-leadership-study-key-insights.pdf"
+      },
+      "asOf": "2026-01-01",
+      "confidence": "M",
+      "note": "Forward-looking respondent expectation, not an observed spend."
+    },
+    {
+      "id": "spend-banking-it-pct-revenue-deloitte-2017",
+      "category": "spend_ratio",
+      "name": "Banking and securities IT spend as % of revenue (more than), 2016-17",
+      "value": 7,
+      "unit": "% of revenue (more than)",
+      "region": "global",
+      "source": {
+        "title": "Deloitte, Technology budgets: From value preservation to value creation (2016-17 Global CIO Survey)",
+        "url": "https://www.deloitte.com/us/en/insights/focus/cio-insider-business-insights/technology-investments-value-creation.html"
+      },
+      "asOf": "2017-01-01",
+      "confidence": "L",
+      "note": "Page states more than 7 percent. Dated survey; value is a lower bound. Date approximated to the survey year."
+    },
+    {
+      "id": "spend-construction-manufacturing-it-pct-revenue-deloitte-2017",
+      "category": "spend_ratio",
+      "name": "Construction and manufacturing IT spend as % of revenue (less than), 2016-17",
+      "value": 2,
+      "unit": "% of revenue (less than)",
+      "region": "global",
+      "source": {
+        "title": "Deloitte, Technology budgets: From value preservation to value creation (2016-17 Global CIO Survey)",
+        "url": "https://www.deloitte.com/us/en/insights/focus/cio-insider-business-insights/technology-investments-value-creation.html"
+      },
+      "asOf": "2017-01-01",
+      "confidence": "L",
+      "note": "Page states less than 2 percent. Dated survey; value is an upper bound. Date approximated to the survey year."
+    },
+    {
+      "id": "spend-all-industries-it-pct-revenue-deloitte-2017",
+      "category": "spend_ratio",
+      "name": "All-industry average IT spend as % of revenue, 2016-17",
+      "value": 3.28,
+      "unit": "% of revenue",
+      "region": "global",
+      "source": {
+        "title": "Deloitte, Technology budgets: From value preservation to value creation (2016-17 Global CIO Survey)",
+        "url": "https://www.deloitte.com/us/en/insights/focus/cio-insider-business-insights/technology-investments-value-creation.html"
+      },
+      "asOf": "2017-01-01",
+      "confidence": "L",
+      "note": "Dated survey; date approximated to the survey year."
+    },
+    {
+      "id": "spend-financial-services-it-pct-revenue-vendorbenchmark-2026",
+      "category": "spend_ratio",
+      "name": "Financial services (banking, insurance, asset management): IT spend as % of revenue",
+      "value": 8.4,
+      "unit": "% of revenue",
+      "region": "global",
+      "source": {
+        "title": "VendorBenchmark, Industry-Specific IT Spending Benchmark Deep Dive (2026-03-22)",
+        "url": "https://vendorbenchmark.com/blog/industry-specific-it-spending-benchmark-deep-dive"
+      },
+      "asOf": "2026-03-22",
+      "confidence": "L",
+      "note": "Typical range stated 7.8 to 10.2. Vendor blog analysing its own sample; no primary source named and the page has internal inconsistencies. Indicative only."
+    },
+    {
+      "id": "spend-healthcare-it-pct-revenue-vendorbenchmark-2026",
+      "category": "spend_ratio",
+      "name": "Healthcare and life sciences: IT spend as % of revenue",
+      "value": 5.7,
+      "unit": "% of revenue",
+      "region": "global",
+      "source": {
+        "title": "VendorBenchmark, Industry-Specific IT Spending Benchmark Deep Dive (2026-03-22)",
+        "url": "https://vendorbenchmark.com/blog/industry-specific-it-spending-benchmark-deep-dive"
+      },
+      "asOf": "2026-03-22",
+      "confidence": "L",
+      "note": "Typical range stated 4.8 to 7.1. Vendor blog analysing its own sample; no primary source named and the page has internal inconsistencies. Indicative only."
+    },
+    {
+      "id": "spend-manufacturing-it-pct-revenue-vendorbenchmark-2026",
+      "category": "spend_ratio",
+      "name": "Manufacturing and industrial: IT spend as % of revenue",
+      "value": 2.8,
+      "unit": "% of revenue",
+      "region": "global",
+      "source": {
+        "title": "VendorBenchmark, Industry-Specific IT Spending Benchmark Deep Dive (2026-03-22)",
+        "url": "https://vendorbenchmark.com/blog/industry-specific-it-spending-benchmark-deep-dive"
+      },
+      "asOf": "2026-03-22",
+      "confidence": "L",
+      "note": "Typical range stated 2.1 to 3.8. Vendor blog analysing its own sample; no primary source named and the page has internal inconsistencies. Indicative only."
+    },
+    {
+      "id": "spend-retail-it-pct-revenue-vendorbenchmark-2026",
+      "category": "spend_ratio",
+      "name": "Retail and consumer: IT spend as % of revenue",
+      "value": 3.2,
+      "unit": "% of revenue",
+      "region": "global",
+      "source": {
+        "title": "VendorBenchmark, Industry-Specific IT Spending Benchmark Deep Dive (2026-03-22)",
+        "url": "https://vendorbenchmark.com/blog/industry-specific-it-spending-benchmark-deep-dive"
+      },
+      "asOf": "2026-03-22",
+      "confidence": "L",
+      "note": "Typical range stated 2.4 to 4.3. Vendor blog analysing its own sample; no primary source named and the page has internal inconsistencies. Indicative only."
+    },
+    {
+      "id": "spend-energy-utilities-it-pct-revenue-icxo-2026",
+      "category": "spend_ratio",
+      "name": "Energy and utilities: IT spend as % of revenue (midpoint)",
+      "value": 3.2,
+      "unit": "% of revenue",
+      "region": "global",
+      "source": {
+        "title": "iCxO Global, IT Spend as a Percentage of Revenue by Industry (2026 Benchmarks)",
+        "url": "https://www.icxoglobal.com/it-spend-benchmarks"
+      },
+      "asOf": "2026-12-04",
+      "confidence": "L",
+      "note": "Midpoint of the stated 2.6% to 3.8% range. Vendor blog attributing figures to its own model; no page date shown (retrieval date used)."
+    },
+    {
+      "id": "spend-hospitals-it-pct-opex-2024",
+      "category": "spend_ratio",
+      "name": "US hospitals IT expense as % of total operating expense, 2024",
+      "value": 2.3,
+      "unit": "% of operating expense",
+      "region": "US",
+      "source": {
+        "title": "Definitive Healthcare, Average IT expenses of US hospitals",
+        "url": "https://www.definitivehc.com/resources/healthcare-insights/average-it-expenses-us-hospitals"
+      },
+      "asOf": "2025-11-07",
+      "confidence": "L",
+      "note": "Share of operating expense, not revenue. Estimates derived from Medicare Cost Report data with a proprietary calculation."
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { listMyMemberships, withUser } from '@glidepath/data-access';
+import { listMyMemberships, listMyTenantLifecycles, withUser } from '@glidepath/data-access';
 import type { DbHandle } from '@glidepath/data-access';
 import type { TenantId } from '@glidepath/api-contract';
 import { Hono } from 'hono';
@@ -10,13 +10,19 @@ import { requestSecrets } from './logger';
 import type { Logger } from './logger';
 import { registerAiRoutes, registerMarketRoutes } from '../routes/ai';
 import type { AiRoutesDeps } from '../routes/ai';
+import { registerBenchmarkRoutes } from '../routes/benchmarks';
+import { registerBuilderRoutes } from '../routes/builder';
 import { registerExcelRoutes } from '../routes/excel';
 import type { ExcelRoutesDeps } from '../routes/excel';
 import { registerExplainRoutes } from '../routes/explain';
+import { registerOnboardingRoutes, tenantBrewingGuard } from '../routes/onboarding';
+import type { OnboardingDeps } from '../routes/onboarding';
 import { registerPlanRoutes } from '../routes/plan';
 import { registerReadRoutes } from '../routes/read';
 import { registerSourcingRoutes } from '../routes/sourcing';
 import { registerSolverRoutes } from '../routes/solver';
+import { registerTenancyRoutes } from '../routes/tenancy';
+import type { TenancyRoutesDeps } from '../routes/tenancy';
 import type { SolverRoutesDeps } from '../routes/solver';
 import { afterCommitMiddleware, registerWriteRoutes } from '../routes/write';
 import type { SessionHub as CommitNotifier } from '../routes/write';
@@ -54,6 +60,10 @@ export interface AppDeps {
   solver?: SolverRoutesDeps;
   /** AI reconfiguration routes (API-11): the job port and object store; absent = `/api/ai/*` is not mounted. */
   ai?: AiRoutesDeps;
+  /** Onboarding, industry detect, status and invite routes (ONB-03): the job port, mailer and detector; absent = they are not mounted. */
+  onboarding?: OnboardingDeps;
+  /** Tenant bundle export and import (TEN-03): the import body cap (default the Excel upload cap); the warm when an import makes a tenant ready. */
+  tenancy?: Pick<TenancyRoutesDeps, 'maxBundleBytes' | 'onReady'>;
   /** Health probe timeout in ms. */
   healthTimeoutMs?: number;
   /** What-if sessions (API-06): mounts the `GET /ws/session` handshake; `listen` wires the upgrades. */
@@ -142,6 +152,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   );
   // Viewers (and advisors) are read-only: every state-changing tenant route needs owner or editor.
   app.use('/api/t/:tenant/*', tenantWriteGuard());
+  // A tenant still brewing (or whose brew failed) answers 409 on every route but status, retry and invites (ONB-03).
+  app.use('/api/t/:tenant/*', tenantBrewingGuard());
 
   const specBundle = deps.specBundle ?? specBundleFromDir();
   registerReadRoutes(app, { specBundle });
@@ -153,16 +165,38 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   // SRC-05: sourcing and plan routers (stubs until SRC-07 / SRC-17 fill their folders).
   registerSourcingRoutes(app, { specBundle });
   registerPlanRoutes(app, { specBundle });
+  // SCN-02: scenario builder preview, save and compare.
+  registerBuilderRoutes(app, { specBundle, ...(hub ? { hub } : {}) });
+  // BMK-03: the global market benchmarks merged with the tenant's overrides.
+  registerBenchmarkRoutes(app, { specBundle });
+  // TEN-03: the tenant bundle, owners only.
+  registerTenancyRoutes(app, { specBundle, ...deps.tenancy });
+  if (deps.onboarding) {
+    registerOnboardingRoutes(app, {
+      ...deps.onboarding,
+      db: db.db,
+      authenticate: deps.authenticate ?? deps.auth?.authenticate ?? noAuthentication,
+      withTenant: deps.withTenant ?? bindWithTenant(db.db),
+    });
+  }
   if (deps.excel) registerExcelRoutes(app, deps.excel);
   if (deps.ai) {
     registerAiRoutes(app, {
       ...deps.ai,
       authenticate: deps.authenticate ?? deps.auth?.authenticate ?? noAuthentication,
       withTenant: deps.withTenant ?? bindWithTenant(db.db),
+      // With each tenant's lifecycle: a brewing or failed tenant hosts no AI work (TEN-04).
       memberships: (userId) =>
-        withUser(db.db, userId, async (tx) =>
-          (await listMyMemberships(tx)).map((m) => ({ tenantId: m.tenant.id as TenantId, slug: m.tenant.slug, currency: m.tenant.currency, role: m.role })),
-        ),
+        withUser(db.db, userId, async (tx) => {
+          const lives = await listMyTenantLifecycles(tx);
+          return (await listMyMemberships(tx)).map((m) => ({
+            tenantId: m.tenant.id as TenantId,
+            slug: m.tenant.slug,
+            currency: m.tenant.currency,
+            role: m.role,
+            lifecycle: lives.get(m.tenant.id)?.lifecycle ?? 'ready',
+          }));
+        }),
     });
   }
   if (deps.solver) registerSolverRoutes(app, { ...(hub ? { hub } : {}), ...deps.solver });

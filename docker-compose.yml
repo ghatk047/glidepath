@@ -38,6 +38,19 @@ x-logic-env: &logic-env
   LOG_LEVEL: ${LOG_LEVEL:-}
   OBJECT_STORE: ${OBJECT_STORE:-postgres}
 
+# Onboarding (ONB) and the tenant.generate job (ONB-02). Without OPENROUTER_API_KEY set GENERATE_FIXTURE=1 so a new
+# company is brewed from the recorded drafts in tier2-logic/ai/fixtures/generate (no network); see .env.example.
+x-ai-env: &ai-env
+  AI_PROVIDER: ${AI_PROVIDER:-}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-}
+  OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+  OPENROUTER_MODEL_LIGHT: ${OPENROUTER_MODEL_LIGHT:-}
+  OPENROUTER_APP_URL: ${OPENROUTER_APP_URL:-}
+  OPENROUTER_APP_TITLE: ${OPENROUTER_APP_TITLE:-}
+  GENERATE_FIXTURE: ${GENERATE_FIXTURE:-}
+  GENERATE_STEP_DELAY_MS: ${GENERATE_STEP_DELAY_MS:-}
+
 networks:
   edge: {}
   data:
@@ -109,7 +122,7 @@ services:
     command: ["node", "dist/server.js"]
     restart: unless-stopped
     environment:
-      <<: *logic-env
+      <<: [*logic-env, *ai-env]
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env (see .env.example)}
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env (see .env.example)}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://localhost}
@@ -122,6 +135,15 @@ services:
       ACCESS_AUTO_TENANTS: ${ACCESS_AUTO_TENANTS:-}
       ACCESS_AUTO_ROLE: ${ACCESS_AUTO_ROLE:-}
       ACCESS_ALLOWED_DOMAINS: ${ACCESS_ALLOWED_DOMAINS:-}
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-}
+      AUTH_OPEN_SIGNUP: ${AUTH_OPEN_SIGNUP:-}
+      AUTH_LINK_MAX_PER_IP: ${AUTH_LINK_MAX_PER_IP:-}
+      AUTH_LINK_WINDOW_MIN: ${AUTH_LINK_WINDOW_MIN:-}
+      INVITE_TTL_DAYS: ${INVITE_TTL_DAYS:-}
+      GENERATE_STALE_MIN: ${GENERATE_STALE_MIN:-}
+      ONBOARDING_CREATE_MAX: ${ONBOARDING_CREATE_MAX:-}
+      ONBOARDING_CREATE_WINDOW_MIN: ${ONBOARDING_CREATE_WINDOW_MIN:-}
+      IMPORT_MAX_BYTES: ${IMPORT_MAX_BYTES:-}
     # egress: only for https://<team>.cloudflareaccess.com/cdn-cgi/access/certs (OPS-09). web is still not on data.
     networks: [edge, data, egress]
     depends_on:
@@ -143,12 +165,14 @@ services:
     command: ["node", "dist/worker.js"]
     restart: unless-stopped
     environment:
-      <<: *logic-env
+      <<: [*logic-env, *ai-env]
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env (see .env.example)}
       JOB_CONCURRENCY: ${JOB_CONCURRENCY:-}
       JOB_SOLVER_PARETO: ${JOB_SOLVER_PARETO:-1}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AI_MAX_TOKENS_PER_JOB: ${AI_MAX_TOKENS_PER_JOB:-}
+      # The worker is not on the edge network (G13), so the "company is ready" mail is logged, not sent.
+      MAIL_PROVIDER: ${WORKER_MAIL_PROVIDER:-log}
     networks: [data, egress]
     depends_on:
       migrate: { condition: service_completed_successfully }

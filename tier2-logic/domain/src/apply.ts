@@ -64,8 +64,8 @@ import type {
 } from './ports';
 import { resolveInputs, type InputValueRow, type NodeOverrideRow } from './resolve';
 import {
-  isSourcingDimension,
-  sourcingRowEntries,
+  dataRowEntries,
+  isDataDimension,
   toCellKey,
   validateInputs,
   vr04RegistryBounds,
@@ -723,22 +723,22 @@ const isTenantDim = (d: DimensionDef | undefined): boolean =>
   d !== undefined && d.scope.split('+').includes('tenant');
 
 /**
- * The members the rules and the engine see: without the sourcing dimensions (SRC-02). A store that
+ * The members the rules and the engine see: without the data-only dimensions (SRC-02, BMK-02). A store that
  * serves only the model's dimensions (data-access joins dimension_def) gets its own object back, so
  * its members hash stays cached.
  */
 function engineMembers(members: TenantMembers): TenantMembers {
   const keys = Object.keys(members);
-  if (!keys.some(isSourcingDimension)) return members;
-  return Object.fromEntries(keys.filter((d) => !isSourcingDimension(d)).map((d) => [d, members[d]!]));
+  if (!keys.some(isDataDimension)) return members;
+  return Object.fromEntries(keys.filter((d) => !isDataDimension(d)).map((d) => [d, members[d]!]));
 }
 
 /**
- * Dimensions a structural change may write: the model's tenant dimensions and the sourcing
- * dimensions (SRC-02), which are tenant rows the model does not define.
+ * Dimensions a structural change may write: the model's tenant dimensions and the data-only
+ * dimensions (sourcing SRC-02, benchmark overrides BMK-02), tenant rows the model does not define.
  */
 const isWritableDim = (dims: ReadonlyMap<DimId, DimensionDef>, dim: DimId): boolean =>
-  isTenantDim(dims.get(dim)) || isSourcingDimension(dim);
+  isTenantDim(dims.get(dim)) || isDataDimension(dim);
 
 /** JSON equality, object keys in any order. */
 function sameJson(a: JsonValue, b: JsonValue): boolean {
@@ -852,11 +852,11 @@ async function planChanges<R>(
         row: c.new_value,
       },
     };
-    if (isSourcingDimension(c.key)) {
+    if (isDataDimension(c.key)) {
       // Data only: checked as stored (a partial `set` updates the columns it names), never part of
       // the members the rules and the engine see, so the members hash and input hashes stay put.
       if (c.new_value !== null) {
-        rejected.push(...sourcingRowEntries(c.key, c.member_key, { ...current, ...c.new_value }));
+        rejected.push(...dataRowEntries(c.key, c.member_key, { ...current, ...c.new_value }));
       }
       continue;
     }
@@ -871,8 +871,8 @@ async function planChanges<R>(
   }
   // Without a structural change on a model dimension the post-change members are the stored ones, as
   // loaded: the same object keeps its members hash (`membersHashOf`) and the ModelCache key without
-  // hashing again. Sourcing rows never count (SRC-02).
-  const modelStructural = structural.some((x) => !isSourcingDimension(x.change.key));
+  // hashing again. Data-only rows (sourcing, benchmark overrides) never count (SRC-02, BMK-02).
+  const modelStructural = structural.some((x) => !isDataDimension(x.change.key));
   const postMembers: TenantMembers = modelStructural ? Object.fromEntries(members) : stored;
   const idsOf = new Map<DimId, Set<MemberId>>();
   const hasMember = (dim: DimId, id: MemberId): boolean => {

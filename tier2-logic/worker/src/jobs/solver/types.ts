@@ -13,6 +13,9 @@ export const QUEUE_WAVE_PLAN = 'solver.wave_plan';
 export const QUEUE_PARETO = 'solver.pareto';
 /** Registered only with the `sobol` flag (SOL-10): `sensitivity` with method `sobol`. */
 export const QUEUE_SENSITIVITY = 'solver.sensitivity';
+/** QNT-04: the quant problems, CVaR efficient frontier (QNT-02) and Sobol indices (QNT-03). */
+export const QUEUE_CVAR_FRONTIER = 'solver.cvar_frontier';
+export const QUEUE_SOBOL = 'solver.sobol';
 
 /** Problems whose result is saved as a scenario (UX 02 section 3: "a solver run lands as a new scenario"). */
 export const SAVING_PROBLEMS: readonly string[] = ['min_risk_mix', 'vp_feasible', 'wave_plan'];

@@ -189,6 +189,7 @@ export function DriversPanel() {
       span={5}
       level={1}
       data-testid="market-drivers"
+      className="gp-market-p-drivers"
       header={{
         label: COPY.driversLabel,
         status: (

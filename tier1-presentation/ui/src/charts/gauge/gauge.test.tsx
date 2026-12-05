@@ -87,9 +87,9 @@ describe('Gauge (#16)', () => {
       Number(targetLine.getAttribute('stroke-width')),
     );
     expect(targetLine.getAttribute('stroke-dasharray')).toBe('2 3');
-    expect(q('[data-mark="bar"] text').textContent).toBe('Bar 143');
+    expect(q('[data-mark="bar"] text').textContent).toBe('Bar $143M');
     expect(q('[data-mark="bar"] text').getAttribute('class')).toBe('gp-t-ink');
-    expect(q('[data-mark="target"] text').textContent).toBe('Target 100');
+    expect(q('[data-mark="target"] text').textContent).toBe('Target $100M');
 
     // Ticks every 20 from 0 to max; every third one is major.
     expect(TICK_STEP).toBe(20);
@@ -107,7 +107,7 @@ describe('Gauge (#16)', () => {
       'Net savings $119.3M against a bar of $143.0M; target $100.0M; scale 0 to 180',
     );
     expect(svg.outerHTML).toMatchInlineSnapshot(
-      `"<svg class="gp-gauge-svg" viewBox="-10 -6 340 300" role="img" aria-label="Net savings $119.3M against a bar of $143.0M; target $100.0M; scale 0 to 180"><defs><linearGradient id="gp-gauge-fill-_r_0_" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="var(--accent-2)"></stop><stop offset="1" stop-color="var(--accent)"></stop></linearGradient></defs><g class="gp-gauge-ticks" aria-hidden="true"><line x1="58.2" y1="261.8" x2="53.2" y2="266.8" stroke="var(--ink-3)" stroke-width="1.4" opacity="0.6" data-major="true"></line><line x1="20.9" y1="197.3" x2="18" y2="198" stroke="var(--ink-3)" stroke-width="1" opacity="0.6" data-major="false"></line><line x1="20.9" y1="122.7" x2="18" y2="122" stroke="var(--ink-3)" stroke-width="1" opacity="0.6" data-major="false"></line><line x1="58.2" y1="58.2" x2="53.2" y2="53.2" stroke="var(--ink-3)" stroke-width="1.4" opacity="0.6" data-major="true"></line><line x1="122.7" y1="20.9" x2="122" y2="18" stroke="var(--ink-3)" stroke-width="1" opacity="0.6" data-major="false"></line><line x1="197.3" y1="20.9" x2="198" y2="18" stroke="var(--ink-3)" stroke-width="1" opacity="0.6" data-major="false"></line><line x1="261.8" y1="58.2" x2="266.8" y2="53.2" stroke="var(--ink-3)" stroke-width="1.4" opacity="0.6" data-major="true"></line><line x1="299.1" y1="122.7" x2="302" y2="122" stroke="var(--ink-3)" stroke-width="1" opacity="0.6" data-major="false"></line><line x1="299.1" y1="197.3" x2="302" y2="198" stroke="var(--ink-3)" stroke-width="1" opacity="0.6" data-major="false"></line><line x1="261.8" y1="261.8" x2="266.8" y2="266.8" stroke="var(--ink-3)" stroke-width="1.4" opacity="0.6" data-major="true"></line></g><g data-mark="track" data-tip="Scale 0 to 180"><path d="M69.49 250.51A128 128 0 1 1 250.51 250.51" stroke="var(--track)" stroke-width="14" stroke-linecap="round" fill="none"></path></g><g data-mark="net" data-tip="Net savings $119.3M" data-shown="119.3"><path class="gp-gauge-fill" d="M69.49 250.51A128 128 0 0 1 248.84 67.85" stroke="url(#gp-gauge-fill-_r_0_)" stroke-width="14" stroke-linecap="round" fill="none"></path></g><g data-mark="target" data-tip="Target $100.0M"><line class="gp-gauge-hit" x1="189.8" y1="48.9" x2="196.5" y2="23.8" stroke-width="12"></line><line class="gp-gauge-notch" x1="189.8" y1="48.9" x2="196.5" y2="23.8" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="2 3"></line><text x="203" y="3.7" text-anchor="middle" aria-hidden="true">Target 100</text></g><g data-mark="bar" data-tip="Bar $143.0M"><line class="gp-gauge-hit" x1="273.1" y1="139" x2="298.6" y2="134.3" stroke-width="12"></line><line class="gp-gauge-notch" x1="273.1" y1="139" x2="298.6" y2="134.3" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"></line><text x="323.2" y="133.7" text-anchor="middle" class="gp-t-ink" aria-hidden="true">Bar 143</text></g><text data-label="min" x="65.5" y="276.5" text-anchor="middle" aria-hidden="true">0</text><text data-label="max" x="254.5" y="276.5" text-anchor="middle" aria-hidden="true">180</text></svg>"`,
+      `"<svg class="gp-gauge-svg" viewBox="-10 -6 340 300" role="img" aria-label="Net savings $119.3M against a bar of $143.0M; target $100.0M; scale 0 to 180"><defs><linearGradient id="gp-gauge-fill-_r_0_" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="var(--accent-2)"></stop><stop offset="1" stop-color="var(--accent)"></stop></linearGradient></defs><g class="gp-gauge-ticks" aria-hidden="true"><line x1="58.2" y1="261.8" x2="53.2" y2="266.8" stroke="var(--ink-3)" stroke-width="1.4" opacity="0.6" data-major="true"></line><line x1="20.9" y1="197.3" x2="18" y2="198" stroke="var(--ink-3)" stroke-width="1" opacity="0.6" data-major="false"></line><line x1="20.9" y1="122.7" x2="18" y2="122" stroke="var(--ink-3)" stroke-width="1" opacity="0.6" data-major="false"></line><line x1="58.2" y1="58.2" x2="53.2" y2="53.2" stroke="var(--ink-3)" stroke-width="1.4" opacity="0.6" data-major="true"></line><line x1="122.7" y1="20.9" x2="122" y2="18" stroke="var(--ink-3)" stroke-width="1" opacity="0.6" data-major="false"></line><line x1="197.3" y1="20.9" x2="198" y2="18" stroke="var(--ink-3)" stroke-width="1" opacity="0.6" data-major="false"></line><line x1="261.8" y1="58.2" x2="266.8" y2="53.2" stroke="var(--ink-3)" stroke-width="1.4" opacity="0.6" data-major="true"></line><line x1="299.1" y1="122.7" x2="302" y2="122" stroke="var(--ink-3)" stroke-width="1" opacity="0.6" data-major="false"></line><line x1="299.1" y1="197.3" x2="302" y2="198" stroke="var(--ink-3)" stroke-width="1" opacity="0.6" data-major="false"></line><line x1="261.8" y1="261.8" x2="266.8" y2="266.8" stroke="var(--ink-3)" stroke-width="1.4" opacity="0.6" data-major="true"></line></g><g data-mark="track" data-tip="Scale 0 to 180"><path d="M69.49 250.51A128 128 0 1 1 250.51 250.51" stroke="var(--track)" stroke-width="14" stroke-linecap="round" fill="none"></path></g><g data-mark="net" data-tip="Net savings $119.3M" data-shown="119.3"><path class="gp-gauge-fill" d="M69.49 250.51A128 128 0 0 1 248.84 67.85" stroke="url(#gp-gauge-fill-_r_0_)" stroke-width="14" stroke-linecap="round" fill="none"></path></g><g data-mark="target" data-tip="Target $100.0M"><line class="gp-gauge-hit" x1="189.8" y1="48.9" x2="196.5" y2="23.8" stroke-width="12"></line><line class="gp-gauge-notch" x1="189.8" y1="48.9" x2="196.5" y2="23.8" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="2 3"></line><text x="203" y="3.7" text-anchor="middle" aria-hidden="true">Target $100M</text></g><g data-mark="bar" data-tip="Bar $143.0M"><line class="gp-gauge-hit" x1="273.1" y1="139" x2="298.6" y2="134.3" stroke-width="12"></line><line class="gp-gauge-notch" x1="273.1" y1="139" x2="298.6" y2="134.3" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"></line><text x="323.2" y="133.7" text-anchor="middle" class="gp-t-ink" aria-hidden="true">Bar $143M</text></g><text data-label="min" x="65.5" y="276.5" text-anchor="middle" aria-hidden="true">0</text><text data-label="max" x="254.5" y="276.5" text-anchor="middle" aria-hidden="true">180</text></svg>"`,
     );
   });
 
@@ -308,3 +308,19 @@ describe('no formulas or business rules', () => {
     }
   });
 });
+
+describe('Gauge notch labels clear the arc', () => {
+  it('a low target (left flank) is right-aligned just outside the ticks, never centred over the track', () => {
+    // A target at a quarter of the scale sits on the left flank (the sample tenants' $150M of 600).
+    render(<Gauge net={458.7} bar={263.8} target={150} max={600} />);
+    const t = q('g[data-mark="target"] text');
+    expect(t.getAttribute('text-anchor')).toBe('end');
+    const a = angleAt(150, 600);
+    const tickOuter = polar(a, GAUGE.r + GAUGE.tickMajor)[0];
+    // The label ends left of the outermost tick: no part of it reaches the ticks or the track.
+    expect(Number(t.getAttribute('x'))).toBeLessThan(tickOuter);
+    // A bar near the top keeps its centred label.
+    expect(q('g[data-mark="bar"] text').getAttribute('text-anchor')).toBe('middle');
+  });
+});
+

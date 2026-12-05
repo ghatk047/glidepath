@@ -128,7 +128,7 @@ export function Gauge({
             kind="target"
             value={target}
             max={max}
-            text={`${L.target} ${whole(target)}`}
+            text={`${L.target} $${whole(target)}M`}
             tip={`${L.target} ${fmt.money(target)}`}
           />
         )}
@@ -137,7 +137,7 @@ export function Gauge({
             kind="bar"
             value={bar}
             max={max}
-            text={`${L.bar} ${whole(bar)}`}
+            text={`${L.bar} $${whole(bar)}M`}
             tip={`${L.bar} ${fmt.money(bar)}`}
           />
         )}
@@ -209,7 +209,13 @@ function Notch({ kind, value, max, text, tip }: NotchProps) {
   const a = angleAt(value, max);
   const [x0, y0] = polar(GAUGE.r - GAUGE.notchHalf, a);
   const [x1, y1] = polar(GAUGE.r + GAUGE.notchHalf, a);
-  const [tx, ty] = polar(GAUGE.r + GAUGE.notchLabel, a);
+  // On the left flank (low values: the label would run back over the track and the ticks) the label runs outward,
+  // right-aligned just past the ticks, on two lines (word, then amount) so it stays narrow beside a tight panel edge;
+  // elsewhere it sits centred beyond the notch on one line (the prototype).
+  const side = Math.cos(a) <= -GAUGE.notchSideCos ? 'end' : 'middle';
+  const [tx, ty] = polar(GAUGE.r + (side === 'middle' ? GAUGE.notchLabel : GAUGE.notchSideLabel), a);
+  const cut = text.lastIndexOf(' ');
+  const lines = side === 'end' && cut > 0 ? [text.slice(0, cut), text.slice(cut + 1)] : null;
   const line = { x1: p1(x0), y1: p1(y0), x2: p1(x1), y2: p1(y1) };
   return (
     <g data-mark={kind} data-tip={tip}>
@@ -224,12 +230,21 @@ function Notch({ kind, value, max, text, tip }: NotchProps) {
       />
       <text
         x={p1(tx)}
-        y={p1(ty + GAUGE.labelNudge)}
-        textAnchor="middle"
+        y={p1(ty + GAUGE.labelNudge - (lines ? GAUGE.sideLineHeight / 2 : 0))}
+        textAnchor={side}
         className={strong ? 'gp-t-ink' : undefined}
         aria-hidden="true"
       >
-        {text}
+        {lines ? (
+          <>
+            <tspan x={p1(tx)}>{lines[0]}</tspan>
+            <tspan x={p1(tx)} dy={GAUGE.sideLineHeight}>
+              {` ${lines[1]}`}
+            </tspan>
+          </>
+        ) : (
+          text
+        )}
       </text>
     </g>
   );

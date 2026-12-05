@@ -33,7 +33,8 @@ export const sourcingCss = [
   // parameter strip
   `.gp-src-params { display: flex; flex-wrap: wrap; gap: ${rem(4)} ${rem(10)}; margin: 0; padding: 0; list-style: none; }`,
   `.gp-src-param { display: inline-flex; align-items: center; gap: ${rem(4)}; min-width: 0; }`,
-  `.gp-src-param-label { max-width: ${rem(104)}; color: var(--ink-3); font-size: var(--type-xs-size); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }`,
+  // two short lines rather than a cut-off label (the registry's names are long)
+  `.gp-src-param-label { max-width: ${rem(124)}; color: var(--ink-3); font-size: var(--type-xs-size); line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }`,
   `.gp-src-param .gp-stepper { height: ${rem(26)}; }`,
   `.gp-src-param .gp-stepper button { width: ${rem(20)}; height: ${rem(24)}; font-size: var(--type-s-size); }`,
   `.gp-src-param .gp-stepper input { width: ${rem(48)}; font-size: var(--type-s-size); }`,
@@ -90,7 +91,7 @@ export const sourcingCss = [
   `.gp-src-headroom strong { color: var(--ink); font-variant-numeric: var(--type-numerals); }`,
   `.gp-src-headroom[data-sign="beyond"] strong { color: var(--pos); }`,
   // consolidation
-  `.gp-src-move { grid-template-columns: minmax(0, 1fr) ${rem(52)} ${rem(52)} ${rem(46)} ${rem(54)}; }`,
+  `.gp-src-move { grid-template-columns: minmax(0, 1fr) ${rem(52)} ${rem(56)} ${rem(54)} ${rem(54)}; }`,
   `.gp-src-arrow { color: var(--ink-3); padding: 0 ${rem(4)}; }`,
   `.gp-src-head > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }`,
   `.gp-src-head { color: var(--ink-3); font: var(--type-xs-weight) var(--type-xs-size)/1.2 ${mono}; letter-spacing: var(--type-xs-tracking); text-transform: uppercase; border-bottom: ${line}; }`,

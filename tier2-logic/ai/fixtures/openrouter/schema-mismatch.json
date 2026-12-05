@@ -1,0 +1,42 @@
+{
+  "description": "Valid JSON that misses required fields of the plan schema.",
+  "exchanges": [
+    {
+      "status": 200,
+      "body": {
+        "id": "gen-bad-02",
+        "provider": "Anthropic",
+        "model": "anthropic/claude-sonnet-5.5",
+        "object": "chat.completion",
+        "created": 1796380000,
+        "choices": [
+          {
+            "logprobs": null,
+            "finish_reason": "stop",
+            "native_finish_reason": "end_turn",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"tenant\":{\"name\":\"Example Air\",\"iata\":\"ZZZ\"},\"baseYear\":\"2025\"}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 2360,
+          "completion_tokens": 187,
+          "total_tokens": 2547,
+          "cost": 0.00659,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 2048
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 96
+          }
+        }
+      }
+    }
+  ]
+}

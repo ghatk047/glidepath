@@ -105,6 +105,8 @@ export async function startSessionHarness(options: SessionHarnessOptions = {}): 
   const links: string[] = [];
   const mailer: Mailer = {
     sendMagicLink: async (m) => void links.push(m.link),
+    sendInvite: async () => undefined,
+    sendTenantReady: async () => undefined,
     close: () => undefined,
   };
   const config = loadConfig({

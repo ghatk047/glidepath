@@ -95,4 +95,9 @@ export const leversCss = [
   `  .gp-lv-all-sub { margin-bottom: ${rem(8)}; }`,
   `  .gp-lv-all-pair { padding-top: ${rem(8)}; }`,
   `}`,
+  // full-screen view (POP-01/02): the overlay carries the panel's class, not the module ancestor
+  `.gp-expand.gp-lv-levers > .gp-body, .gp-expand.gp-lv-month > .gp-body { display: flex; flex-direction: column; }`,
+  `.gp-expand .gp-lv-list-wrap { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }`,
+  `.gp-expand .gp-lv-month .gp-monthly, .gp-expand.gp-lv-month .gp-monthly { flex: 1 1 0; min-height: 0; height: 100%; }`,
+  `.gp-expand.gp-lv-detail > .gp-body { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: ${rem(18)}; align-content: start; }`,
 ].join('\n');

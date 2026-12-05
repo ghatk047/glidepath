@@ -109,6 +109,10 @@ function drizzleDefault(table: string, c: ModelColumn): string {
   if (d === 'now()') return '.defaultNow()';
   if (d === 'gen_random_uuid()') return '.defaultRandom()';
   if (d === 'true' || d === 'false' || /^-?\d+(\.\d+)?$/.test(d)) return `.default(${d})`;
+  // a text literal as the catalog prints it ('ready'::text), and the empty jsonb object
+  const text = /^'((?:[^']|'')*)'::text$/.exec(d);
+  if (text) return `.default(${q(text[1]!.replace(/''/g, "'"))})`;
+  if (d === "'{}'::jsonb") return '.default({})';
   throw new Error(`gen-drizzle: no Drizzle default for ${table}.${c.name} DEFAULT ${d}`);
 }
 

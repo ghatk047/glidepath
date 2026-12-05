@@ -12,6 +12,10 @@ export type {
   BreakevenParams,
   CellKey,
   Change,
+  CvarFrontierMethod,
+  CvarFrontierParams,
+  CvarFrontierPoint,
+  CvarRisk,
   DecisionSetId,
   GoalSeekParams,
   MinRiskMixParams,
@@ -24,6 +28,10 @@ export type {
   ScenarioBlendParams,
   SensitivityMethod,
   SensitivityParams,
+  SobolInterval,
+  SobolParams,
+  SobolRow,
+  SobolSampler,
   SolverConstraint,
   SolverDetailMap,
   SolverDiagnostics,
@@ -54,6 +62,9 @@ export { runSolver, SolverRun } from './run';
 export type { ProblemSolver, ProblemTable, RunOptions } from './run';
 export { PROGRESS_INTERVAL_MS, ProgressThrottle, systemClock } from './progress';
 export type { Clock, ProgressFn } from './progress';
+// QNT-01: the solver trace protocol (iteration log).
+export { TRACE_EVERY, TRACE_LIMIT, TraceThrottle, cleanTrace } from './trace';
+export type { SolverTrace, TraceConstraint, TraceFn } from './trace';
 export { rankMoves } from './ranked';
 export type { RankOptions } from './ranked';
 export { SolverCancelled, SolverError } from './errors';
@@ -112,3 +123,17 @@ export type {
   ConsolidationParamRow,
   ConsolidationVendor,
 } from './sourcing/consolidation';
+// QNT-02: CVaR efficient frontier over lever intensities, and its linear core.
+export { CVAR_FRONTIER_DEFAULTS, SOBOL_DEFAULTS } from './quant/defaults';
+export type { CvarFrontierDefaults, SobolDefaults } from './quant/defaults';
+export { cvarFrontierProblem, efficientFlags, intensityValue, leverIntensities, savedValue } from './quant/frontier';
+export type { IntensityCell, LeverIntensity } from './quant/frontier';
+export { cutAt, cvarAt, gainAt, lossesAt, maxGainBox, maxGainLp, maxGainPg, minRiskLp, minRiskPg, tailRisk, tailWeights } from './quant/cvar';
+export type { Box, LinearScenarios, SubproblemResult, TailRisk } from './quant/cvar';
+export { solveLp } from './quant/lp';
+export type { LinearProgram, LpResult, LpRow } from './quant/lp';
+// QNT-03: Sobol indices (Saltelli design, Jansen estimators, bootstrap intervals) and its scrambled Halton sequence.
+export { bootstrapIntervals, inputLabel, jansen, sobolProblem } from './quant/sobol';
+export type { SaltelliOutputs, SobolEstimate, SobolInput } from './quant/sobol';
+export { ScrambledHalton, primes } from './quant/halton';
+export { cellQuantile } from './problems/monte-carlo/draw';

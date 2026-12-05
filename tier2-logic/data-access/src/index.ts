@@ -42,9 +42,51 @@ export type {
   VariableDefRow,
 } from './repos/model';
 export type { ScenarioRecord } from './repos/scenarios';
+// TEN-02: tenant creation and lifecycle, invites (manual migration 0008); inside withUser / withTenant.
+export {
+  TenancyError,
+  acceptInvite,
+  createInvite,
+  createTenant,
+  getTenantLifecycle,
+  listInvites,
+  listMyTenantLifecycles,
+  setTenantLifecycle,
+} from './tenancy';
+export type {
+  CreatedInvite,
+  InviteAcceptRecord,
+  InviteRecord,
+  InviteState,
+  NewInvite,
+  NewTenant,
+  TenancyErrorReason,
+  TenantLifecycle,
+  TenantLifecycleError,
+  TenantLifecycleInfo,
+  TenantLifecycleRecord,
+  TenantLifecycleUpdate,
+  TenantStepPlan,
+  TenantStepRecord,
+  TenantStepState,
+  TenantSummaryRecord,
+} from './tenancy';
+// BMK-02: the global market benchmark snapshot (manual migration 0009) and tenant overrides (dimension bmk_override).
+export { BenchmarkNotFoundError, getBenchmark, listBenchmarks, loadMarketBenchmarks, setBenchmarkOverride } from './benchmarks';
+export type {
+  BenchmarkOverrideRecord,
+  MarketBenchmarkLoadReport,
+  MarketBenchmarkRecord,
+  MarketBenchmarkSeedRow,
+  SetBenchmarkOverrideInput,
+  SetBenchmarkOverrideResult,
+} from './benchmarks';
 // Write repositories (DATA-06): the domain's ChangesetStore over Postgres, and the job repositories.
 export * from './write';
 export * from './jobs';
 /** Raw SQL fragments for callers that hold a transaction or Db but may not import drizzle (G13). */
 export { sql } from 'drizzle-orm';
 export * as schema from './schema';
+// TEN-03: the tenant bundle (export state, import); inside withTenant.
+export { importTenantBundle, loadTenantBundleState } from './tenant-bundle';
+export type { ImportTenantBundleOptions, TenantBundleImportRecord } from './tenant-bundle';

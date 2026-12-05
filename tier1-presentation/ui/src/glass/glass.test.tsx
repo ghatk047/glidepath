@@ -91,7 +91,10 @@ describe('UI-02 GlassPanel levels, header slot and 12-column grid (component + l
   it('header slot names the panel and has a status chip area', () => {
     render(
       <GlassProvider frameSampling={false}>
-        <GlassPanel header={{ label: 'Net savings · CY27', status: <span>chip</span> }}>
+        <GlassPanel
+          expandable={false}
+          header={{ label: 'Net savings · CY27', status: <span>chip</span> }}
+        >
           body
         </GlassPanel>
       </GlassProvider>,

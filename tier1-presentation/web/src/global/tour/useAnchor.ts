@@ -24,6 +24,26 @@ const rectOf = (el: Element): TourRect => {
   return { top: r.top, left: r.left, width: r.width, height: r.height };
 };
 
+/**
+ * The box around every match of `selector` (a row of tiles that share one anchor, such as the
+ * Cockpit's VP rings), or `el`'s own box when it is the only one.
+ */
+function spanOf(selector: string, el: Element): TourRect {
+  let all: Element[] = [];
+  try {
+    all = [...document.querySelectorAll(selector)];
+  } catch {
+    all = [];
+  }
+  if (all.length < 2) return rectOf(el);
+  const boxes = all.map((e) => e.getBoundingClientRect());
+  const top = Math.min(...boxes.map((b) => b.top));
+  const left = Math.min(...boxes.map((b) => b.left));
+  const bottom = Math.max(...boxes.map((b) => b.bottom));
+  const right = Math.max(...boxes.map((b) => b.right));
+  return { top, left, width: right - left, height: bottom - top };
+}
+
 const same = (a: TourRect | null, b: TourRect | null) =>
   a === b ||
   (!!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height);
@@ -56,7 +76,7 @@ export function useAnchor(selector: string | null, enabled = true): AnchorState 
         find();
         return;
       }
-      const rect = rectOf(el);
+      const rect = spanOf(selector!, el);
       setState((s) => (same(s.rect, rect) && !s.missing ? s : { rect, missing: false }));
     };
     const schedule = () => {

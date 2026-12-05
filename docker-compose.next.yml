@@ -1,0 +1,201 @@
+# Glidepath NEXT: a separate local review stack (NXT-01), standalone from docker-compose.yml.
+#
+#   ops/next.sh init && ops/next.sh build && ops/next.sh up     # https://localhost:8443
+#
+# It is its own Compose project (`glidepath-next`): own containers, networks and volumes (pgdata, caddydata), images
+# tagged `next` (glidepath/logic:next, glidepath/web:next, built from the same Dockerfiles as the live stack and never
+# touching glidepath/*:dev), and its own mailpit. Nothing here can reach or stop the live demo, which is project
+# `glidepath` from docker-compose.yml.
+#
+# Deliberately absent: any public connector and any sign-in proxy setting. The stack is reachable on this Mac only.
+# Ports (the live stack owns 80, 443 and 8025):
+#   https://localhost:8443   web (Caddy, `tls internal`; PUBLIC_BASE_URL is its site address, so it listens on 8443)
+#   http://localhost:8081    web plain HTTP (Caddy redirects it to https://localhost:8443)
+#   http://localhost:8026    mailpit UI (magic links and "tenant ready" mails land here)
+#
+# Always run it through ops/next.sh, which pins `-p glidepath-next`, `-f docker-compose.next.yml` and
+# `--env-file .env.next` (so the live stack's .env is never read). Review defaults (.env.next.example): OpenRouter
+# provider with no key and a recorded draft (GENERATE_FIXTURE=1; BP, United Airlines or Example Energy by company name) paced by GENERATE_STEP_DELAY_MS so the brewing
+# screen can be watched, SMTP to the local mailpit, open sign-up on.
+
+name: glidepath-next
+
+x-logic: &logic
+  image: glidepath/logic:next
+  build:
+    context: .
+    dockerfile: ops/docker/logic/Dockerfile
+  init: true
+  security_opt: ["no-new-privileges:true"]
+
+x-logic-env: &logic-env
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-}
+  OBJECT_STORE: ${OBJECT_STORE:-postgres}
+
+# Outgoing mail, shared by logic (magic links, invites) and worker (the "tenant ready" mail).
+x-mail-env: &mail-env
+  MAIL_PROVIDER: ${MAIL_PROVIDER:-smtp}
+  SMTP_URL: ${SMTP_URL:-smtp://mail:1025}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://localhost:8443}
+
+# AI settings, shared by logic and worker (the worker reads the provider and key; logic reads the same names for status).
+x-ai-env: &ai-env
+  AI_PROVIDER: ${AI_PROVIDER:-openrouter}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-}
+  OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+  OPENROUTER_MODEL_LIGHT: ${OPENROUTER_MODEL_LIGHT:-}
+  OPENROUTER_APP_URL: ${OPENROUTER_APP_URL:-}
+  OPENROUTER_APP_TITLE: ${OPENROUTER_APP_TITLE:-}
+  AI_MODEL: ${AI_MODEL:-}
+  AI_MODEL_LIGHT: ${AI_MODEL_LIGHT:-}
+  AI_MAX_OUTPUT_TOKENS: ${AI_MAX_OUTPUT_TOKENS:-}
+  AI_RETRY_ATTEMPTS: ${AI_RETRY_ATTEMPTS:-}
+  AI_RETRY_BASE_MS: ${AI_RETRY_BASE_MS:-}
+  AI_RETRY_MAX_MS: ${AI_RETRY_MAX_MS:-}
+  AI_MAX_PAUSE_TURNS: ${AI_MAX_PAUSE_TURNS:-}
+  AI_MAX_TOKENS_PER_JOB: ${AI_MAX_TOKENS_PER_JOB:-}
+  GENERATE_FIXTURE: ${GENERATE_FIXTURE:-1}
+  GENERATE_STEP_DELAY_MS: ${GENERATE_STEP_DELAY_MS:-4000}
+
+networks:
+  edge: {}
+  data:
+    internal: true
+  egress: {}
+
+volumes:
+  pgdata: {}
+  caddydata: {}
+
+services:
+  # ---------------------------------------------------------------- tier 3
+  db:
+    image: postgres:16.16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: glidepath
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.next (ops/next.sh init)}
+      OWNER_DB_PASSWORD: ${OWNER_DB_PASSWORD:?set OWNER_DB_PASSWORD in .env.next}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env.next}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./tier3-data/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "glidepath"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # ---------------------------------------------------------------- tier 2
+  migrate:
+    <<: *logic
+    # One-shot, as in the main file: migrations, model defs, the AA seed and the global market benchmark snapshot.
+    command:
+      - sh
+      - -c
+      - >-
+        d=/app/tier3-data/seed;
+        [ -f $$d/parity/golden-report.json ] && [ -f $$d/parity/replay-report.json ] && set -- "$$@" --parity $$d/parity;
+        [ -f $$d/ai-cache/ua/manifest.json ] && set -- "$$@" --ai-cache $$d/ai-cache/ua;
+        exec node dist/migrate.js "$$@"
+      - migrate
+      - --seed
+      - aa
+    restart: "no"
+    environment:
+      <<: *logic-env
+      DATABASE_URL_MIGRATE: ${DATABASE_URL_MIGRATE:?set DATABASE_URL_MIGRATE in .env.next}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env.next}
+      DEMO_USER_EMAIL: ${DEMO_USER_EMAIL:-}
+      WARM: ${WARM:-1}
+    networks: [data]
+    depends_on:
+      db: { condition: service_healthy }
+
+  logic:
+    <<: *logic
+    command: ["node", "dist/server.js"]
+    restart: unless-stopped
+    environment:
+      <<: [*logic-env, *mail-env, *ai-env]
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env.next}
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env.next}
+      SESSION_IDLE_MIN: ${SESSION_IDLE_MIN:-}
+      AUTH_LINK_TTL_MIN: ${AUTH_LINK_TTL_MIN:-}
+      AUTH_OPEN_SIGNUP: ${AUTH_OPEN_SIGNUP:-1}
+      AUTH_LINK_MAX_PER_IP: ${AUTH_LINK_MAX_PER_IP:-}
+      AUTH_LINK_WINDOW_MIN: ${AUTH_LINK_WINDOW_MIN:-}
+      INVITE_TTL_DAYS: ${INVITE_TTL_DAYS:-}
+      GENERATE_STALE_MIN: ${GENERATE_STALE_MIN:-}
+      ONBOARDING_CREATE_MAX: ${ONBOARDING_CREATE_MAX:-}
+      ONBOARDING_CREATE_WINDOW_MIN: ${ONBOARDING_CREATE_WINDOW_MIN:-}
+      IMPORT_MAX_BYTES: ${IMPORT_MAX_BYTES:-}
+      JOB_QUEUE_SCHEMA: ${JOB_QUEUE_SCHEMA:-}
+      JOB_RELAY_POLL_MS: ${JOB_RELAY_POLL_MS:-}
+    # No egress: nothing to fetch from the internet. edge for web and mail, data for the database.
+    networks: [edge, data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  worker:
+    <<: *logic
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+    environment:
+      <<: [*logic-env, *mail-env, *ai-env]
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env.next}
+      JOB_CONCURRENCY: ${JOB_CONCURRENCY:-}
+      JOB_SOLVER_PARETO: ${JOB_SOLVER_PARETO:-1}
+      JOB_QUEUE_SCHEMA: ${JOB_QUEUE_SCHEMA:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    # edge: the ready mail goes to mailpit; egress: OpenRouter when a key is set.
+    networks: [edge, data, egress]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # ---------------------------------------------------------------- tier 1
+  web:
+    image: glidepath/web:next
+    build:
+      context: .
+      dockerfile: ops/docker/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      # Caddy's site address: https on :8443 inside the container (published 1:1), plain :80 redirects to it.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://localhost:8443}
+    ports:
+      - "127.0.0.1:8443:8443"
+      - "127.0.0.1:8081:80"
+    volumes:
+      - caddydata:/data
+    networks: [edge]
+    depends_on:
+      logic: { condition: service_healthy }
+
+  # ---------------------------------------------------------------- local mail sink
+  mail:
+    image: axllent/mailpit:v1.33.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8026:8025"
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6

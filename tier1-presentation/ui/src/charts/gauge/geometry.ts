@@ -30,6 +30,15 @@ export const GAUGE = {
   /** Notches cross the track by notchHalf either side; labels sit at r + notchLabel. */
   notchHalf: 13,
   notchLabel: 38,
+  /**
+   * A notch on the arc's left flank: its label ends at r + notchSideLabel (just outside the major ticks) and runs away
+   * from the arc, so it never prints over the track or the ticks (a centred one did).
+   */
+  notchSideLabel: 26,
+  /** Line height of a two-line flank label (the chart text is ~10.5 units). */
+  sideLineHeight: 12,
+  /** −cos of the notch angle past which a label counts as on the left flank (about 17° left of the vertical). */
+  notchSideCos: 0.3,
   /** Baseline nudge so a label centres on its notch. */
   labelNudge: 4,
   barWidth: 2.4,

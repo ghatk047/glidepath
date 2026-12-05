@@ -116,3 +116,11 @@ export {
   sourcingRowEntries,
 } from './sourcing';
 export type { SourcingDimension } from './sourcing';
+export {
+  BMK_OVERRIDE_DIM,
+  DATA_DIMENSIONS,
+  benchmarkOverrideRowEntries,
+  dataRowEntries,
+  isDataDimension,
+  isIsoTimestamp,
+} from './data-dimensions';

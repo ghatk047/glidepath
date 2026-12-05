@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { ShellStyles } from './ShellStyles';
-import { TenantButton, type TenantStatus } from './TenantButton';
+import { TenantButton, type TenantBadge, type TenantStatus } from './TenantButton';
 
 export interface RailItem {
   id: string;
@@ -21,6 +21,9 @@ export interface RailProps {
   tenantCode: string;
   tenantName?: string;
   tenantStatus?: TenantStatus;
+  /** Badge on the tenant monogram: another tenant is brewing or failed (ONB-07). */
+  tenantBadge?: TenantBadge;
+  tenantBadgeLabel?: string;
   /** Tenant monogram pressed: web opens Airlines. */
   onTenant?: () => void;
   /** An item was activated. Call `event.preventDefault()` to route without following the href. */
@@ -39,6 +42,8 @@ export function Rail({
   tenantCode,
   tenantName,
   tenantStatus,
+  tenantBadge,
+  tenantBadgeLabel,
   onTenant,
   onSelect,
   label = 'Modules',
@@ -50,6 +55,8 @@ export function Rail({
           code={tenantCode}
           name={tenantName}
           status={tenantStatus}
+          badge={tenantBadge}
+          badgeLabel={tenantBadgeLabel}
           onClick={onTenant}
         />
         {items.map((item, i) => (

@@ -28,6 +28,9 @@ export const cockpitCss = [
   // the roll reserves its width in ch; the number hugs its unit (render: "$119.3M")
   `.gp-cockpit-hero .gp-value { display: inline-block; text-align: right; }`,
   `.gp-cockpit-of { font-size: var(--type-s-size); color: var(--ink-3); }`,
+  `.gp-cockpit-why { font-size: var(--type-xs-size); line-height: 1.3; color: var(--ink-3); opacity: .85; }`,
+  `.gp-cockpit-sum { margin: ${rem(6)} 0 0; text-align: center; font-size: var(--type-s-size); color: var(--ink-3); font-variant-numeric: var(--type-numerals); }`,
+  `.gp-cockpit-sum .gp-cockpit-strong { color: var(--ink); }`,
   `.gp-cockpit-bar { font: inherit; font-family: ${num}; font-variant-numeric: var(--type-numerals); color: var(--ink-2); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted var(--ink-3); text-underline-offset: ${rem(3)}; }`,
   `.gp-cockpit-bar[data-changed] { text-decoration-style: solid; }`,
   `.gp-cockpit-bar:hover { color: var(--ink); }`,
@@ -68,7 +71,9 @@ export const cockpitCss = [
   `.gp-cockpit-vp { display: flex; flex-direction: column; gap: ${rem(18)}; }`,
   `.gp-cockpit-vp-head { display: flex; align-items: baseline; justify-content: space-between; gap: ${rem(8)}; }`,
   `.gp-cockpit-vp-name { margin: 0; font: var(--type-m-weight) var(--type-m-size)/1.2 var(--font-ui), system-ui, sans-serif; color: var(--ink); min-width: 0; }`,
-  `.gp-cockpit-vp-name button { display: inline-flex; align-items: center; gap: ${rem(8)}; }`,
+  `.gp-cockpit-vp-name button { display: inline-flex; align-items: center; gap: ${rem(8)}; max-width: 100%; min-width: 0; }`,
+  // a tenant's own long VP name (NXT-03: BP's two-line names pushed the row past 720 px) stays on one line
+  `.gp-cockpit-vp-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
   `.gp-cockpit-vp-name button:hover { color: var(--accent); }`,
   `.gp-cockpit-swatch { display: inline-block; width: ${rem(10)}; height: ${rem(10)}; border-radius: var(--radius-small); background: var(--gp-vp-colour, var(--accent)); }`,
   `.gp-cockpit-vp-outlay { font-size: var(--type-xs-size); color: var(--ink-3); font-variant-numeric: var(--type-numerals); }`,
@@ -91,7 +96,7 @@ export const cockpitCss = [
   `.gp-cockpit-moves { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }`,
   `.gp-cockpit-move { display: grid; grid-template-columns: ${rem(22)} minmax(0, 1fr) auto; align-items: baseline; gap: ${rem(10)}; padding: ${rem(7)} ${rem(4)}; font-size: var(--type-s-size); color: var(--ink); }`,
   `.gp-cockpit-rank { font: var(--type-xs-weight) var(--type-xs-size)/1 ${mono}; color: var(--ink-3); }`,
-  `.gp-cockpit-move-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
+  `.gp-cockpit-move-label { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }`,
   `.gp-cockpit-move-value { font-family: ${num}; font-variant-numeric: var(--type-numerals); color: var(--ink-2); }`,
   `.gp-cockpit-primary { display: inline-flex; align-items: center; gap: ${rem(8)}; height: ${rem(40)}; padding: 0 ${rem(18)}; border: 0; border-radius: var(--radius-control); background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 0 ${rem(18)} var(--accent-glow); }`,
   `.gp-cockpit-primary svg { width: ${rem(16)}; height: ${rem(16)}; }`,
@@ -126,6 +131,7 @@ export const cockpitCss = [
   `  .gp-cockpit-net { container-type: size; }`,
   `  .gp-cockpit-net .gp-gauge { width: min(100%, calc((100cqh - ${rem(160)}) * 1.13)); }`,
   `  .gp-cockpit-net .gp-gauge-hero { font-size: clamp(${rem(28)}, calc((100cqh - ${rem(160)}) * 0.16), ${rem(56)}); }`,
+  `  .gp-cockpit-bridge-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }`,
   `  .gp-cockpit .gp-bridge { flex: 1 1 0; min-height: 0; width: 100%; height: 100%; }`,
   `  .gp-cockpit-odds-body { flex: 1 1 auto; min-height: 0; }`,
   `  .gp-cockpit-hist { flex: 1 1 0; min-height: 0; height: 100%; }`,
@@ -140,9 +146,12 @@ export const cockpitCss = [
   // short desktop (1280x720): the first row takes more of the height, the Net savings stats stand
   // beside the gauge instead of under it, and the gauge's labels keep a readable size
   `@media ${SHORT_DESKTOP_QUERY} {`,
+  `  .gp-cockpit-move:nth-child(n + 4) { display: none; }`,
+  `  .gp-cockpit-odds .gp-cockpit-spread > .gp-chip { display: none; }`,
   `  .gp-cockpit .gp-grid { grid-template-rows: minmax(0, 1.5fr) auto minmax(0, 1fr); }`,
   `  .gp-cockpit .gp-grid .gp-cockpit-net > .gp-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: ${rem(12)}; }`,
-  `  .gp-cockpit-net .gp-gauge { width: min(100%, calc((100cqh - ${rem(76)}) * 1.13)); }`,
+  // a low target's label sits left of the arc (UI gauge): keep a gutter for it inside the panel
+  `  .gp-cockpit-net .gp-gauge { width: min(calc(100% - ${rem(24)}), calc((100cqh - ${rem(76)}) * 1.13)); margin: 0 auto 0 ${rem(24)}; }`,
   `  .gp-cockpit-net .gp-gauge-hero { font-size: clamp(${rem(28)}, calc((100cqh - ${rem(76)}) * 0.15), ${rem(40)}); }`,
   `  .gp-cockpit-net .gp-gauge-svg text { font-size: calc(var(--type-xs-size) * 1.45); }`,
   `  .gp-cockpit-net .gp-cockpit-stats { grid-template-columns: minmax(0, 1fr); gap: ${rem(14)}; margin: 0; padding: 0 0 0 ${rem(12)}; border-top: 0; border-left: ${line}; }`,
@@ -151,6 +160,23 @@ export const cockpitCss = [
   `  .gp-cockpit-input { gap: ${rem(6)}; }`,
   `  .gp-cockpit-vp { gap: ${rem(8)}; }`,
   `}`,
+  // full-screen view (POP-01/02): the overlay carries the panel's class, not the module ancestor, so
+  // the desktop flex-column bodies and chart sizing are repeated here keyed on the panel classes
+  `.gp-expand.gp-cockpit-net > .gp-body, .gp-expand.gp-cockpit-bridge-panel > .gp-body, .gp-expand.gp-cockpit-inputs-panel > .gp-body, .gp-expand.gp-cockpit-share > .gp-body, .gp-expand.gp-cockpit-odds > .gp-body, .gp-expand.gp-cockpit-fastest > .gp-body, .gp-expand.gp-cockpit-vp > .gp-body { display: flex; flex-direction: column; }`,
+  `.gp-expand.gp-cockpit-net { container-type: size; }`,
+  `.gp-expand.gp-cockpit-net > .gp-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: ${rem(24)}; }`,
+  `.gp-expand.gp-cockpit-net .gp-gauge { width: min(100%, calc((100cqh - ${rem(96)}) * 1.13)); }`,
+  `.gp-expand.gp-cockpit-net .gp-gauge-hero { font-size: clamp(${rem(28)}, calc((100cqh - ${rem(96)}) * 0.16), ${rem(72)}); }`,
+  `.gp-expand.gp-cockpit-net .gp-gauge-svg text { font-size: calc(var(--type-xs-size) * 1.45); }`,
+  `.gp-expand.gp-cockpit-net .gp-cockpit-stats { grid-template-columns: minmax(0, 1fr); gap: ${rem(18)}; margin: 0; padding: 0 0 0 ${rem(18)}; border-top: 0; border-left: ${line}; }`,
+  `.gp-expand.gp-cockpit-net .gp-cockpit-stat, .gp-expand.gp-cockpit-net .gp-cockpit-stat:first-child { padding: 0; border-left: 0; }`,
+  `.gp-expand .gp-cockpit-bridge-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }`,
+  `.gp-expand .gp-bridge { flex: 1 1 0; min-height: 0; width: 100%; height: 100%; }`,
+  `.gp-expand .gp-cockpit-odds-body { flex: 1 1 auto; min-height: 0; }`,
+  `.gp-expand .gp-cockpit-hist { flex: 1 1 0; min-height: 0; height: 100%; }`,
+  `.gp-expand .gp-cockpit-move:nth-child(n + 4) { display: grid; }`,
+  `.gp-expand.gp-cockpit-odds .gp-cockpit-spread > .gp-chip { display: inline-flex; }`,
+  `.gp-expand.gp-cockpit-inputs-panel .gp-cockpit-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: ${rem(24)}; }`,
 ].join('\n');
 
 /** Injects the cockpit CSS once (React 19 hoists and de-duplicates `<style href precedence>`). */

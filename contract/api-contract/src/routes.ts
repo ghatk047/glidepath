@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MagicLinkAccepted, MagicLinkRequest } from './auth';
 import { ChangesetId, TenantSlug } from './ids';
 import {
   ChangesetConflict,
@@ -70,6 +71,33 @@ import {
   VendorSpend,
 } from './sourcing';
 import { BusinessCase, PlanQuery } from './plan';
+import {
+  IndustryDetectRequest,
+  IndustryDetectResponse,
+  InviteAcceptRequest,
+  InviteAcceptResult,
+  InviteRequest,
+  InvitesResponse,
+  OnboardingRequest,
+  OnboardingResult,
+  TenantStatusResponse,
+} from './onboarding';
+import { TenantBundle, TenantBundleImportRequest, TenantBundleImportResult } from './tenancy';
+import {
+  BuilderCompare,
+  BuilderCompareQuery,
+  BuilderPreview,
+  BuilderPreviewRequest,
+  BuilderSaveRequest,
+  BuilderSaveResult,
+} from './builder';
+import {
+  BenchmarkOverrideRequest,
+  BenchmarkParams,
+  BenchmarksQuery,
+  BenchmarksResponse,
+  MarketBenchmark,
+} from './benchmarks';
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
@@ -80,8 +108,8 @@ export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 export interface RouteDef {
   method: HttpMethod;
   path: string;
-  /** Status of a successful answer. */
-  status: 200 | 201;
+  /** Status of a successful answer (202: accepted for later, e.g. a sign-in mail). */
+  status: 200 | 201 | 202;
   params?: z.ZodObject;
   query?: z.ZodObject;
   body?: z.ZodType;
@@ -405,14 +433,168 @@ export const planRoutes = {
 export type PlanRouteId = keyof typeof planRoutes;
 
 /**
+ * Onboarding routes (NXT-02 for ONB-03): create a tenant, detect its industry, follow its brewing status, invite
+ * and accept. `tenantStatus` is the one tenant route that answers while the tenant is `brewing`.
+ */
+export const onboardingRoutes = {
+  onboardingCreate: {
+    method: 'POST',
+    path: '/api/onboarding',
+    status: 201,
+    body: OnboardingRequest,
+    response: OnboardingResult,
+  },
+  onboardingDetect: {
+    method: 'POST',
+    path: '/api/onboarding/detect',
+    status: 200,
+    body: IndustryDetectRequest,
+    response: IndustryDetectResponse,
+  },
+  tenantStatus: {
+    method: 'GET',
+    path: '/api/t/:tenant/status',
+    status: 200,
+    params: TenantParams,
+    response: TenantStatusResponse,
+  },
+  tenantStatusRetry: {
+    method: 'POST',
+    path: '/api/t/:tenant/status/retry',
+    status: 200,
+    params: TenantParams,
+    response: TenantStatusResponse,
+  },
+  invitesList: {
+    method: 'GET',
+    path: '/api/t/:tenant/invites',
+    status: 200,
+    params: TenantParams,
+    response: InvitesResponse,
+  },
+  invitesCreate: {
+    method: 'POST',
+    path: '/api/t/:tenant/invites',
+    status: 201,
+    params: TenantParams,
+    body: InviteRequest,
+    response: InvitesResponse,
+  },
+  inviteAccept: {
+    method: 'POST',
+    path: '/api/invites/accept',
+    status: 200,
+    body: InviteAcceptRequest,
+    response: InviteAcceptResult,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type OnboardingRouteId = keyof typeof onboardingRoutes;
+
+/**
+ * Tenancy routes (NXT-02 for TEN-03): the tenant bundle, exported and imported by an owner. At `/data/bundle`
+ * because `/bundle` is the model definitions route (`coreRoutes.bundle`).
+ */
+export const tenancyRoutes = {
+  tenantBundleExport: {
+    method: 'GET',
+    path: '/api/t/:tenant/data/bundle',
+    status: 200,
+    params: TenantParams,
+    response: TenantBundle,
+  },
+  tenantBundleImport: {
+    method: 'POST',
+    path: '/api/t/:tenant/data/bundle',
+    status: 200,
+    params: TenantParams,
+    body: TenantBundleImportRequest,
+    response: TenantBundleImportResult,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type TenancyRouteId = keyof typeof tenancyRoutes;
+
+/** Auth routes in the contract (TEN-03 open sign-up): the magic-link request. The callback is a 303 navigation. */
+export const authRoutes = {
+  authMagicLink: {
+    method: 'POST',
+    path: '/api/auth/magic-link',
+    status: 202,
+    body: MagicLinkRequest,
+    response: MagicLinkAccepted,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type AuthRouteId = keyof typeof authRoutes;
+
+/** Scenario builder routes (NXT-02 for SCN-02): preview (no write), save (one changeset), compare 2–4. */
+export const builderRoutes = {
+  builderPreview: {
+    method: 'POST',
+    path: '/api/t/:tenant/builder/preview',
+    status: 200,
+    params: TenantParams,
+    body: BuilderPreviewRequest,
+    response: BuilderPreview,
+  },
+  builderSave: {
+    method: 'POST',
+    path: '/api/t/:tenant/builder/save',
+    status: 201,
+    params: TenantParams,
+    body: BuilderSaveRequest,
+    response: BuilderSaveResult,
+  },
+  builderCompare: {
+    method: 'GET',
+    path: '/api/t/:tenant/builder/compare',
+    status: 200,
+    params: TenantParams,
+    query: BuilderCompareQuery,
+    response: BuilderCompare,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type BuilderRouteId = keyof typeof builderRoutes;
+
+/** Market benchmark routes (NXT-02 for BMK-03): the global snapshot merged with this tenant's overrides. */
+export const benchmarkRoutes = {
+  benchmarksList: {
+    method: 'GET',
+    path: '/api/t/:tenant/benchmarks',
+    status: 200,
+    params: TenantParams,
+    query: BenchmarksQuery,
+    response: BenchmarksResponse,
+  },
+  benchmarkOverride: {
+    method: 'POST',
+    path: '/api/t/:tenant/benchmarks/:id/override',
+    status: 200,
+    params: BenchmarkParams,
+    body: BenchmarkOverrideRequest,
+    response: MarketBenchmark,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type BenchmarkRouteId = keyof typeof benchmarkRoutes;
+
+/**
  * Every REST route of the contract, by id: what `createClient()` and `assertContract()` cover:
- * the CON-01 core routes, the CON-03 job routes and the SRC-03 sourcing and plan routes.
+ * the CON-01 core routes, the CON-03 job routes, the SRC-03 sourcing and plan routes and the NXT-02
+ * onboarding, tenancy, builder and benchmark routes (the quant solvers run through `jobRoutes`).
  */
 export const apiRoutes = {
   ...coreRoutes,
   ...jobRoutes,
   ...sourcingRoutes,
   ...planRoutes,
+  ...onboardingRoutes,
+  ...tenancyRoutes,
+  ...authRoutes,
+  ...builderRoutes,
+  ...benchmarkRoutes,
 } as const satisfies Record<
   string,
   RouteDef

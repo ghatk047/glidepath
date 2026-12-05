@@ -1,0 +1,100 @@
+{
+  "description": "Recorded OpenRouter error responses, one exchange each (error shape: {error: {code, message, metadata?}}).",
+  "exchanges": {
+    "rate_limited": {
+      "status": 429,
+      "headers": {
+        "retry-after": "7"
+      },
+      "body": {
+        "error": {
+          "code": 429,
+          "message": "Rate limit exceeded: free-models-per-min."
+        }
+      }
+    },
+    "bad_gateway": {
+      "status": 502,
+      "body": {
+        "error": {
+          "code": 502,
+          "message": "Provider returned error"
+        }
+      }
+    },
+    "no_provider": {
+      "status": 503,
+      "body": {
+        "error": {
+          "code": 503,
+          "message": "No allowed providers are available for the selected model."
+        }
+      }
+    },
+    "bad_request_saying_rate_limit": {
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "rate limit exceeded, overloaded, please retry: this wording must not make the request retry"
+        }
+      }
+    },
+    "unauthorized_echoing_key": {
+      "status": 401,
+      "body": {
+        "error": {
+          "code": 401,
+          "message": "No auth credentials found for key sk-or-test-0000-never-sent-anywhere"
+        }
+      }
+    },
+    "insufficient_credits": {
+      "status": 402,
+      "body": {
+        "error": {
+          "code": 402,
+          "message": "Insufficient credits."
+        }
+      }
+    },
+    "error_in_200": {
+      "status": 200,
+      "body": {
+        "error": {
+          "code": 502,
+          "message": "Upstream provider failed after accepting the request"
+        }
+      }
+    },
+    "choice_error": {
+      "status": 200,
+      "body": {
+        "id": "gen-err-01",
+        "model": "anthropic/claude-sonnet-5.5",
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "error",
+            "native_finish_reason": null,
+            "message": {
+              "role": "assistant",
+              "content": ""
+            },
+            "error": {
+              "code": 429,
+              "message": "Provider rate limited mid-generation"
+            }
+          }
+        ]
+      }
+    },
+    "not_json": {
+      "status": 200,
+      "body": "<html>gateway</html>"
+    },
+    "connection_reset": {
+      "networkError": true
+    }
+  }
+}

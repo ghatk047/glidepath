@@ -6,5 +6,7 @@
 import './jobs/excel';
 import './jobs/solver';
 import './jobs/ai';
+import './jobs/generate';
+import './warm/register';
 
 export {};

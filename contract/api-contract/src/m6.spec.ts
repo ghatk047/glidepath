@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
+import {
+  AppModule,
+  BuilderCompareQuery,
+  BuilderPreviewRequest,
+  ClientType,
+  Job,
+  MarketBenchmark,
+  OnboardingRequest,
+  ProblemId,
+  SolverResult,
+  SolverSpec,
+  SolverTrace,
+  Tenant,
+  TenantBundle,
+  TenantLifecycle,
+  TenantStatus,
+  TenantsResponse,
+  apiRoutes,
+  benchmarkRoutes,
+  builderRoutes,
+  onboardingRoutes,
+  problemTypes,
+  quickProblems,
+  tenancyRoutes,
+  type RouteDef,
+} from './index';
+import { coreRouteFixtures } from './fixtures/core';
+import { solverProblemFixtures } from './fixtures/jobs';
+import {
+  benchmarkRouteFixtures,
+  builderRouteFixtures,
+  onboardingRouteFixtures,
+  tenancyRouteFixtures,
+} from './fixtures/m6';
+import { serverMessageFixtures } from './fixtures/ws';
+
+const roundTrip = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+const ok = (schema: z.ZodType, value: unknown): boolean => schema.safeParse(value).success;
+const expectParses = (schema: z.ZodType, value: unknown, label: string): void => {
+  const r = schema.safeParse(value);
+  expect(r.success, `${label}: ${JSON.stringify(r.error?.issues.slice(0, 3))}`).toBe(true);
+  expect(roundTrip(r.data), label).toEqual(roundTrip(value));
+};
+
+const groups = {
+  onboarding: [onboardingRoutes, onboardingRouteFixtures],
+  tenancy: [tenancyRoutes, tenancyRouteFixtures],
+  builder: [builderRoutes, builderRouteFixtures],
+  benchmarks: [benchmarkRoutes, benchmarkRouteFixtures],
+} as const;
+
+describe('m6.spec: NXT-02 routes (ONB, TEN, SCN, BMK)', () => {
+  it('covers exactly the routes the M6 items list, all in apiRoutes', () => {
+    const all = { ...onboardingRoutes, ...tenancyRoutes, ...builderRoutes, ...benchmarkRoutes };
+    const table = (Object.values(all) as RouteDef[]).map((r) => `${r.method} ${r.path}`).sort();
+    expect(table).toEqual(
+      [
+        'POST /api/onboarding',
+        'POST /api/onboarding/detect',
+        'GET /api/t/:tenant/status',
+        'POST /api/t/:tenant/status/retry',
+        'GET /api/t/:tenant/invites',
+        'POST /api/t/:tenant/invites',
+        'POST /api/invites/accept',
+        'GET /api/t/:tenant/data/bundle',
+        'POST /api/t/:tenant/data/bundle',
+        'POST /api/t/:tenant/builder/preview',
+        'POST /api/t/:tenant/builder/save',
+        'GET /api/t/:tenant/builder/compare',
+        'GET /api/t/:tenant/benchmarks',
+        'POST /api/t/:tenant/benchmarks/:id/override',
+      ].sort(),
+    );
+    for (const id of Object.keys(all)) expect(apiRoutes).toHaveProperty(id);
+    // No path collides with an existing route (the model bundle keeps `/bundle`).
+    const keys = (Object.values(apiRoutes) as RouteDef[]).map((r) => `${r.method} ${r.path}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  for (const [name, [routes, fixtures]] of Object.entries(groups)) {
+    it(`${name}: one fixture per route and no stray fixtures`, () => {
+      expect(Object.keys(fixtures).sort()).toEqual(Object.keys(routes).sort());
+    });
+
+    it(`${name}: declares path params for every :param in the path`, () => {
+      for (const route of Object.values(routes) as RouteDef[]) {
+        const names = [...route.path.matchAll(/:(\w+)/g)].map((m) => m[1]).sort();
+        const declared = route.params ? Object.keys(route.params.shape).sort() : [];
+        expect(declared, route.path).toEqual(names);
+      }
+    });
+
+    const parts = ['params', 'query', 'body', 'response'] as const;
+    for (const [id, route] of Object.entries(routes) as [string, RouteDef][]) {
+      it(`${name}: round-trips the ${id} fixture`, () => {
+        const fixture = (fixtures as Record<string, Partial<Record<string, unknown>>>)[id]!;
+        for (const part of parts) {
+          const schema = route[part] as z.ZodType | undefined;
+          if (!schema) {
+            expect(fixture[part], `${id}.${part} has a fixture but no schema`).toBeUndefined();
+            continue;
+          }
+          expect(fixture[part], `${id}.${part} has a schema but no fixture`).toBeDefined();
+          expectParses(schema, fixture[part], `${id}.${part}`);
+        }
+      });
+    }
+  }
+});
+
+describe('m6.spec: tenant summary and onboarding', () => {
+  it('TenantLifecycle is brewing | ready | failed; the spec TenantStatus is unchanged', () => {
+    expect([...TenantLifecycle.options]).toEqual(['brewing', 'ready', 'failed']);
+    expect([...TenantStatus.options]).toEqual(['setup', 'active', 'archived']);
+  });
+
+  it('the tenant summary carries lifecycle, client type and industry, and older summaries still parse', () => {
+    const t = onboardingRouteFixtures.onboardingCreate.response.tenant;
+    expectParses(Tenant, t, 'tenant with lifecycle');
+    expect(Tenant.parse(t).lifecycle).toBe('brewing');
+    expectParses(TenantsResponse, coreRouteFixtures.tenants.response, 'pre-NXT tenants');
+    expect(Tenant.parse(coreRouteFixtures.tenants.response.tenants[0]).lifecycle).toBeUndefined();
+    expect(ok(Tenant, { ...t, lifecycle: 'active' })).toBe(false);
+    expect(ok(Tenant, { ...t, clientType: null, industry: null })).toBe(true);
+  });
+
+  it('client types and onboarding answers: everything optional but the identity; any number of invites', () => {
+    expect(ClientType.options).toContain('airline');
+    expect(ClientType.options).toContain('other');
+    const body = onboardingRouteFixtures.onboardingCreate.body;
+    expect(ok(OnboardingRequest, { ...body, answers: {}, invites: [] })).toBe(true);
+    const many = Array.from({ length: 40 }, (_, i) => `user${i}@example.com`);
+    expect(ok(OnboardingRequest, { ...body, invites: many })).toBe(true);
+    expect(ok(OnboardingRequest, { ...body, invites: ['not-an-email'] })).toBe(false);
+    expect(ok(OnboardingRequest, { ...body, clientType: 'airline_group' })).toBe(false);
+    expect(ok(OnboardingRequest, { ...body, answers: { cloudShare: 1.4 } })).toBe(false);
+  });
+
+  it('a brewing tenant answers 409 with its own problem type', () => {
+    expect(problemTypes.tenantBrewing).toBe('/problems/tenant-brewing');
+  });
+});
+
+describe('m6.spec: tenant bundle', () => {
+  const bundle = tenancyRouteFixtures.tenantBundleExport.response;
+  it('is versioned and digested', () => {
+    expect([bundle.format, bundle.version]).toEqual(['glidepath.tenant-bundle', 1]);
+    expect(ok(TenantBundle, { ...bundle, version: 2 })).toBe(false);
+    expect(ok(TenantBundle, { ...bundle, digest: 'sha256:abc' })).toBe(false);
+    expect(ok(TenantBundle, { ...bundle, digest: undefined })).toBe(false);
+  });
+});
+
+describe('m6.spec: scenario builder', () => {
+  it('preview takes an unnamed recipe; save needs the name', () => {
+    expect(ok(BuilderPreviewRequest, builderRouteFixtures.builderPreview.body)).toBe(true);
+    expect(ok(builderRoutes.builderSave.body, builderRouteFixtures.builderPreview.body)).toBe(false);
+  });
+
+  it('compare takes 2–4 distinct ids', () => {
+    expect(ok(BuilderCompareQuery, { ids: 'a,b' })).toBe(true);
+    expect(ok(BuilderCompareQuery, { ids: 'a,b,c,d' })).toBe(true);
+    expect(ok(BuilderCompareQuery, { ids: 'a' })).toBe(false);
+    expect(ok(BuilderCompareQuery, { ids: 'a,b,c,d,e' })).toBe(false);
+    expect(ok(BuilderCompareQuery, { ids: 'a,a' })).toBe(false);
+    expect(ok(BuilderCompareQuery, { ids: 'a,,b' })).toBe(false);
+  });
+});
+
+describe('m6.spec: quant solvers and trace', () => {
+  it('cvar_frontier and sobol are worker problems with spec, result and detail', () => {
+    for (const id of ['cvar_frontier', 'sobol'] as const) {
+      expect(ProblemId.options).toContain(id);
+      expect((quickProblems as readonly string[]).includes(id)).toBe(false);
+      const fx = solverProblemFixtures[id];
+      expectParses(SolverSpec, fx.spec, `${id}.spec`);
+      expectParses(SolverResult, fx.result, `${id}.result`);
+    }
+    const frontier = solverProblemFixtures.cvar_frontier.result.detail;
+    const point = frontier.points[0]!;
+    expect(Object.keys(point).sort()).toEqual(
+      ['budget', 'cvar95', 'efficient', 'expectedNet', 'mix', 'scenarioId', 'var95'].sort(),
+    );
+    const sobolRow = solverProblemFixtures.sobol.result.detail.rows[0]!;
+    expect(Object.keys(sobolRow).sort()).toEqual(
+      ['first', 'firstCi', 'input', 'label', 'total', 'totalCi'].sort(),
+    );
+  });
+
+  it('SolverTrace rides on the WS job message, optional', () => {
+    const trace = {
+      iter: 12,
+      objective: 121.4,
+      bestSoFar: 122,
+      constraints: [{ name: 'cvar95', value: 17.9, limit: 18 }],
+      samples: 6000,
+      note: 'step size halved',
+    };
+    expectParses(SolverTrace, trace, 'trace');
+    expect(ok(SolverTrace, { ...trace, samples: undefined, note: undefined })).toBe(true);
+    expect(ok(SolverTrace, { ...trace, iter: -1 })).toBe(false);
+    expect(ok(Job, serverMessageFixtures.job)).toBe(true);
+    expectParses(Job, { ...serverMessageFixtures.job, trace: [trace, { ...trace, iter: 13 }] }, 'job+trace');
+  });
+});
+
+describe('m6.spec: benchmarks and modules', () => {
+  it('a benchmark resets with value null and carries its source', () => {
+    expect(ok(benchmarkRoutes.benchmarkOverride.body, { value: null })).toBe(true);
+    const b = benchmarkRouteFixtures.benchmarksList.response.benchmarks[0];
+    expect(ok(MarketBenchmark, { ...b, source: { title: 'x', url: 'not a url' } })).toBe(false);
+    expect(ok(MarketBenchmark, { ...b, confidence: 'X' })).toBe(false);
+  });
+
+  it("AppModule gains 'builder', 'quant', 'benchmarks', 'data' after every old module", () => {
+    const old = ['cockpit', 'wizard', 'baseline', 'levers', 'vps', 'path', 'sourcing', 'plan', 'market', 'excel', 'airlines'];
+    for (const m of old) expect(ok(AppModule, m)).toBe(true);
+    expect([...AppModule.options]).toEqual([...old, 'builder', 'quant', 'benchmarks', 'data']);
+  });
+});

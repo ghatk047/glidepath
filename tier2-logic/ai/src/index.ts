@@ -8,6 +8,33 @@ export {
   type AiConfig,
   type RetryPolicy,
 } from './config';
+// ONB-01: provider selection (OpenRouter by default), key optional at start.
+export {
+  AI_PROVIDERS,
+  AI_SECRET_ENV,
+  AiNotConfiguredError,
+  DEFAULT_AI_PROVIDER,
+  DEFAULT_OPENROUTER_BASE_URL,
+  DEFAULT_OPENROUTER_LIGHT_MODEL,
+  DEFAULT_OPENROUTER_MODEL,
+  loadModelConfig,
+  OpenRouterEnvSchema,
+  PROVIDER_KEY_ENV,
+  requireModelConfig,
+  resolveAiSetup,
+  type AiProvider,
+  type AiSetup,
+  type AnthropicConfig,
+  type ModelConfig,
+  type OpenRouterConfig,
+} from './config';
+export {
+  buildOpenRouterRequest,
+  createOpenRouterModelClient,
+  type OpenRouterModelClientOptions,
+  type OpenRouterRequest,
+} from './openrouter';
+export { createModelClient, type ModelClientOptions } from './factory';
 export {
   defineStep,
   type Effort,
@@ -31,6 +58,9 @@ export {
   ModelProtocolError,
   ModelRefusalError,
   ModelStepError,
+  OpenRouterApiError,
+  OpenRouterConnectionError,
+  type OpenRouterFinishReason,
 } from './errors';
 export { isRetryable } from './retry';
 export type { Source } from './sources';
@@ -203,3 +233,61 @@ export {
   type ReconfigApplyPort,
   type ReconfigTenant,
 } from './steps/apply';
+
+// ONB-01 follow-up: replies with narration around the JSON object are accepted.
+export { extractJsonObject, parseOutput } from './client';
+
+// ONB-02: tenant.generate (profile → baseline → org & workforce → vendors & contracts → drivers → levers).
+export {
+  GENERATE_CONFIG,
+  GENERATE_STEP_KEYS,
+  generateStep,
+  generateStepPlan,
+  GenerateStepKey,
+  isAirlineClient,
+  MODEL_STEP_KEYS,
+  parseGenerateConfig,
+  type GenerateConfig,
+  type GenerateStepDef,
+  type ModelStepKey,
+} from './generate/catalog';
+export {
+  ContractDraft,
+  GenerateBaselineDraft,
+  GenerateDriversDraft,
+  GenerateFixture,
+  GenerateFixtureSource,
+  GenerateFlag,
+  GenerateFlagKind,
+  GenerateLeversDraft,
+  GenerateOrgDraft,
+  GenerateProfileDraft,
+  GenerateRequest,
+  GenerateVendorsDraft,
+  OnboardingAnswers,
+  type GenerateFixtureInput,
+  type GenerateRequestInput,
+} from './generate/schemas';
+export {
+  GENERATE_SYSTEM_PROMPT,
+  generateSystemBlocks,
+  quoteOnboarding,
+  renderGeneratePrompt,
+  type GeneratePromptInput,
+  type GenerateSectionPrompt,
+} from './generate/prompts';
+export {
+  draftedVariables,
+  generateModelStep,
+  generateStepId,
+  generateTenant,
+  generateWorkedExample,
+  NEUTRAL_SOURCE,
+  TUNING_SOURCE,
+  type GeneratedTenant,
+  type GenerateHooks,
+  type GenerateInput,
+  type ReferenceSourcing,
+} from './generate/pipeline';
+export { createFixtureModelClient, FIXTURE_MODEL, type FixtureModelClient } from './generate/fixture-client';
+export { fixtureKey, selectGenerateFixture, type MatchableFixture } from './generate/fixture-select';

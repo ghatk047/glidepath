@@ -1,6 +1,7 @@
 import { fmt } from '@glidepath/ui/format';
 import { GlassPanel } from '@glidepath/ui/glass';
-import { Value, useNode } from '../../bind';
+import { Value, useBindContext, useNode } from '../../bind';
+import { useTenants } from '../../data';
 import { useShellNavigation } from '../../global/shell';
 import { COPY, SHAREHOLDER_NODES as N, SHAREHOLDER_YEARS as Y } from './copy';
 
@@ -46,6 +47,11 @@ function Chevron() {
 export function ShareholderPanel({ year }: { year: number | null }) {
   const eps = useNode(N.eps);
   const { toModule } = useShellNavigation();
+  // NXT-03: the jet-fuel yardstick only means something for an airline; a tenant known to be another
+  // kind of client (its fuel drivers are neutral) hides the line. Unknown client type (the seed) keeps it.
+  const { tenant } = useBindContext();
+  const clientType = useTenants().data?.tenants.find((t) => t.slug === tenant)?.clientType;
+  const airline = clientType == null || clientType === 'airline';
   return (
     <GlassPanel
       span={4}
@@ -108,10 +114,12 @@ export function ShareholderPanel({ year }: { year: number | null }) {
           </dd>
         </div>
       </dl>
-      <p className="gp-cockpit-fuel">
-        {COPY.fuelBefore} <Cell node={N.fuel} format={cents} className="gp-cockpit-strong" />{' '}
-        {COPY.fuelAfter}
-      </p>
+      {airline ? (
+        <p className="gp-cockpit-fuel">
+          {COPY.fuelBefore} <Cell node={N.fuel} format={cents} className="gp-cockpit-strong" />{' '}
+          {COPY.fuelAfter}
+        </p>
+      ) : null}
     </GlassPanel>
   );
 }

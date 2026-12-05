@@ -5,8 +5,8 @@ import type { Config } from '../app/config';
 import type { AppEnv, Authenticator, MembershipResolver } from '../app/tenant';
 import { accessSettingsFrom, accessSignIn, createAccessVerifier } from './access';
 import type { AccessConfig, AccessSettings } from './access';
-import { senderFor, smtpMailer } from './mailer';
-import type { Mailer } from './mailer';
+import { createMailer, senderFor } from './mailer';
+import type { MailProvider, Mailer } from './mailer';
 import { dbMemberships } from './memberships';
 import { authRoutes } from './routes';
 import { createAuthCore } from './service';
@@ -17,6 +17,8 @@ import type { AuthSettings } from './settings';
 /** Everything the app mounts for sign-in, sessions, CSRF and memberships (API-02). */
 export interface Auth {
   readonly settings: AuthSettings;
+  /** The outgoing mailer (MAIL_PROVIDER, SMTP_URL, or the injected one); null when none is configured. The invites use it too. */
+  readonly mailer: Mailer | null;
   /**
    * `POST /api/auth/magic-link`, `GET /api/auth/callback`, `POST /api/auth/logout`, `GET /api/me`,
    * `GET /api/tenants`, and `POST /api/auth/passkey/{register,login}/{options,verify}` (API-03).
@@ -56,7 +58,8 @@ export function createAuth(deps: CreateAuthDeps): Auth {
     : null;
   return {
     settings: deps.settings,
-    routes: authRoutes(core, deps.db),
+    mailer: deps.mailer,
+    routes: authRoutes(core, deps.db, deps.settings.linkLimit),
     guard: core.guard,
     access,
     authenticate: async (c) => (await core.session(c))?.userId ?? null,
@@ -71,21 +74,26 @@ export function createAuth(deps: CreateAuthDeps): Auth {
 }
 
 /**
- * Auth from the app config: AUTH_SECRET, PUBLIC_BASE_URL, AUTH_LINK_TTL_MIN, SMTP_URL, and the CF_ACCESS_* /
+ * Auth from the app config: AUTH_SECRET, PUBLIC_BASE_URL, AUTH_LINK_TTL_MIN, SMTP_URL, AUTH_OPEN_SIGNUP, and the CF_ACCESS_* /
  * ACCESS_* settings of OPS-09. `mailer` overrides the SMTP transport (tests); without SMTP_URL there is none and
  * link requests answer 503. `accessCertsUrl` replaces `https://<team>/cdn-cgi/access/certs` (tests only).
  */
 export function authFromConfig(
-  config: Pick<Config, 'AUTH_SECRET' | 'PUBLIC_BASE_URL' | 'AUTH_LINK_TTL_MIN' | 'SMTP_URL'> & Partial<AccessConfig>,
-  deps: { db: Db; mailer?: Mailer | null; now?: () => Date; accessCertsUrl?: string },
+  config: Pick<Config, 'AUTH_SECRET' | 'PUBLIC_BASE_URL' | 'AUTH_LINK_TTL_MIN' | 'SMTP_URL'> &
+    Partial<Pick<Config, 'AUTH_OPEN_SIGNUP' | 'AUTH_LINK_MAX_PER_IP' | 'AUTH_LINK_WINDOW_MIN'>> &
+    Partial<AccessConfig> & { MAIL_PROVIDER?: MailProvider },
+  deps: { db: Db; mailer?: Mailer | null; log?: (msg: string, fields: Record<string, unknown>) => void; now?: () => Date; accessCertsUrl?: string },
 ): Auth {
   const settings = authSettingsFrom(config);
   const mailer =
     deps.mailer !== undefined
       ? deps.mailer
-      : settings.smtpUrl
-        ? smtpMailer(settings.smtpUrl, senderFor(settings.publicOrigin))
-        : null;
+      : createMailer({
+          provider: config.MAIL_PROVIDER ?? 'smtp',
+          smtpUrl: settings.smtpUrl,
+          from: senderFor(settings.publicOrigin),
+          log: deps.log ?? (() => undefined),
+        });
   const access = accessSettingsFrom(
     {
       CF_ACCESS_TEAM_DOMAIN: config.CF_ACCESS_TEAM_DOMAIN,

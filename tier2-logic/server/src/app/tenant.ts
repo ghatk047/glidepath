@@ -1,5 +1,5 @@
 import { TenantSlug } from '@glidepath/api-contract';
-import type { MembershipRole, TenantId, UserId } from '@glidepath/api-contract';
+import type { MembershipRole, TenantId, TenantLifecycle, UserId } from '@glidepath/api-contract';
 import { withTenant as dataAccessWithTenant } from '@glidepath/data-access';
 import type { Db, TenantTx } from '@glidepath/data-access';
 import type { Context, MiddlewareHandler } from 'hono';
@@ -25,6 +25,11 @@ export interface TenantMembership {
   tenantId: TenantId;
   slug: TenantSlug;
   role: MembershipRole;
+  /**
+   * The tenant's model-data lifecycle (ONB-03). Absent (a resolver that does not know it, or an old tenant) means
+   * `ready`; `brewing` and `failed` make every tenant route but status, retry and invites answer 409.
+   */
+  lifecycle?: TenantLifecycle;
 }
 
 /** Resolves a user's membership of the tenant named in the path; `null` when there is none. */

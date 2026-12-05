@@ -173,6 +173,9 @@ export function applyMessages(
     }
   };
 
+  // jobs whose message arrived in this batch: a second message for the same job in one frame keeps the
+  // first one's trace events (QNT-05), since the store keeps only the newest message per job
+  const batchJobs = new Map<string, JobMessage>();
   for (const m of messages) {
     switch (m.type) {
       case 'snapshot':
@@ -207,9 +210,13 @@ export function applyMessages(
       case 'warnings':
         if (current(m.seq)) warnings = m;
         break;
-      case 'job':
-        jobs.set(m.id, m);
+      case 'job': {
+        const prev = batchJobs.get(m.id);
+        const merged = prev?.trace?.length ? { ...m, trace: [...prev.trace, ...(m.trace ?? [])] } : m;
+        jobs.set(m.id, merged);
+        batchJobs.set(m.id, merged);
         break;
+      }
       case 'changeset':
         if (opening !== null) break;
         if (m.forkedFrom !== undefined && m.forkedFrom === scenarioId) scenarioId = m.scenarioId;

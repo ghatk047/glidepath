@@ -78,6 +78,12 @@ export {
   SOURCING_PARAM_NUMBERS,
   isSourcingDimension,
   sourcingRowEntries,
+  // BMK-02: data-only tenant dimensions (sourcing ones and bmk_override).
+  BMK_OVERRIDE_DIM,
+  DATA_DIMENSIONS,
+  benchmarkOverrideRowEntries,
+  dataRowEntries,
+  isDataDimension,
   // DOM-05: output rules on an evaluation, and the preview of a what-if session.
   MANAGED_SERVICES_NODE,
   OUTPUT_RULES,
@@ -225,3 +231,9 @@ export type {
 export * from './sourcing';
 // SRC-16: the lever business case (NPV, payback, IRR, ROI).
 export * from './plan';
+// SCN-01: the scenario builder (recipe → changeset, preview, save, compare).
+export * from './builder';
+// BMK-02: a tenant's override of a global market benchmark (data-only dimension bmk_override).
+export * from './benchmarks';
+// TEN-03: the tenant bundle (export, check, import plan and apply).
+export * from './bundle';

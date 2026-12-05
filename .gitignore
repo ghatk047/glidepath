@@ -15,3 +15,6 @@ test-results/
 
 # ops/demo-pin.sh inputs: parity reports (pnpm parity:golden --out tier3-data/seed/parity), baked into the logic image
 /tier3-data/seed/parity/
+
+# NXT-01: review stack settings (secrets)
+.env.next

@@ -109,6 +109,10 @@ export const scenarioBlendProblem: ProblemSolver<'scenario_blend'> = async (run,
 
   // Drive the 1-D search: each request of λs is one engine batch, one lane per λ.
   const search = seek(LAMBDA_RANGE[0], LAMBDA_RANGE[1], target);
+  // QNT-01 trace: per batch, the smallest |output − target| of the batch, the best so far and its λ.
+  let batches = 0;
+  let evaluated = 0;
+  let best = { residual: Infinity, lambda: Number.NaN };
   let step = search.next([]);
   while (!step.done) {
     const lambdas = step.value;
@@ -119,6 +123,26 @@ export const scenarioBlendProblem: ProblemSolver<'scenario_blend'> = async (run,
     const ys = batch.values.get(output) ?? lanes.get(output);
     // A lane that does not evaluate reads as NaN: the search ends not reachable rather than failing the run.
     const out = lambdas.map((_, i) => (batch.failed[i] ? Number.NaN : (ys?.[i] ?? y0)));
+    batches += 1;
+    evaluated += size;
+    if (run.tracing) {
+      let objective = Infinity;
+      out.forEach((y, i) => {
+        const r = Math.abs(y - target);
+        if (!(r < objective)) return;
+        objective = r;
+        if (r < best.residual) best = { residual: r, lambda: lambdas[i]! };
+      });
+      const at = { iter: batches, samples: evaluated, best };
+      run.trace(() => ({
+        iter: at.iter,
+        objective,
+        bestSoFar: at.best.residual,
+        constraints: [{ name: 'lambda', value: at.best.lambda, limit: null }],
+        samples: at.samples,
+        note: size > 1 ? `scan of ${size} points` : 'Brent step',
+      }));
+    }
     step = search.next(out);
   }
   const found = step.value;
@@ -132,6 +156,17 @@ export const scenarioBlendProblem: ProblemSolver<'scenario_blend'> = async (run,
   metrics.target = target;
   metrics.residual = at.get(output) - target;
   metrics.lambda = lambda;
+  run.trace(
+    () => ({
+      iter: batches,
+      objective: Math.abs(metrics.residual!),
+      bestSoFar: Math.abs(metrics.residual!),
+      constraints: [{ name: 'lambda', value: lambda, limit: null }],
+      samples: evaluated,
+      note: found.reachable ? 'solved' : `not reachable (${found.reason})`,
+    }),
+    true,
+  );
   run.progress(1);
   return {
     status: found.reachable ? 'optimal' : 'unreachable',

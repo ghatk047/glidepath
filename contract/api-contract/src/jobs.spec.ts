@@ -165,8 +165,8 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
   const ids = solvers.problems.map((p) => p.id);
 
   it('solver-runs params for every problem id in solvers.json and SolverResult as in 03 §3 (one fixture per problem id)', () => {
-    // solvers.json's ids in spec order, then the product's own problems (SRC-03: wave_plan).
-    expect([...extensionProblems]).toEqual(['wave_plan']);
+    // solvers.json's ids in spec order, then the product's own problems (SRC-03: wave_plan; NXT-02: quant).
+    expect([...extensionProblems]).toEqual(['wave_plan', 'cvar_frontier', 'sobol']);
     expect([...ProblemId.options]).toEqual([...ids, ...extensionProblems]);
     expect(keys(solverProblemFixtures)).toEqual([...ids, ...extensionProblems].sort());
     const { solverRunStart, solverRunQuick, solverRunGet, solverRunCancel } = jobRoutes;
@@ -521,8 +521,16 @@ describe('jobs.spec: files and storage (04 §5, ADR-025)', () => {
     }
   };
 
-  /** The only URL in the contract: the public web page an AI research source cites. */
-  const allowedUrlPaths = [/^ReconfigSource\.url$/, /\.sources\[\]\.url$/];
+  /**
+   * The only URLs in the contract: the public web page an AI research source cites, and (NXT-02, BMK) the public
+   * page a market benchmark cites (`MarketBenchmark.source.url`).
+   */
+  const allowedUrlPaths = [
+    /^ReconfigSource\.url$/,
+    /\.sources\[\]\.url$/,
+    /^BenchmarkSource\.url$/,
+    /(^MarketBenchmark|benchmarks\[\]|^benchmarkOverride\.response)\.source\.url$/,
+  ];
   const storageName =
     /bucket|storage|presign|signed_?url|object_?key|file_?ur[il]|s3|minio|^ur[il]$|ur[il]$/i;
   const storageText =

@@ -20,7 +20,8 @@ type ColorKey =
   | 'glassLine'
   | 'glassHi'
   | 'ink'
-  | 'ink3';
+  | 'ink3'
+  | 'accent';
 /** Theme vars are the same name in every theme; the default theme path names them. */
 const c = (k: ColorKey) => cssVar[`themes.${defaultTheme}.color.${k}` as TokenPath];
 const t = (k: 'shadow' | 'noise') => cssVar[`themes.${defaultTheme}.${k}` as TokenPath];
@@ -141,6 +142,22 @@ export const glassCss = [
   `.gp-body { min-width: 0; }`,
   `.gp-body[data-reveal] { animation: gp-fade ${v('motion.value')} ${v('motion.ease')} both; }`,
   `@keyframes gp-fade { from { opacity: 0; } }`,
+  // expand to full screen (POP-01): maximize / close icon buttons and the level-3 overlay.
+  // z-index 60 sits under the drawer (70), tooltips (80), popovers (90) and the palette (95).
+  `.gp-expand-btn { flex: none; display: inline-grid; place-items: center; box-sizing: border-box; width: 1.75em; height: 1.75em; margin: -0.5em -0.375em -0.5em 0; padding: 0; border: 0; border-radius: ${v('radius.small')}; background: transparent; color: ${c('ink3')}; font-size: ${v('type.scale.s.size')}; cursor: pointer; }`,
+  `.gp-expand-btn:hover { color: ${c('ink')}; background: ${c('glass2')}; }`,
+  `.gp-expand-btn:focus-visible { outline: 0.125rem solid ${c('accent')}; outline-offset: 0.125rem; }`,
+  `.gp-icon { position: relative; display: block; box-sizing: border-box; width: 0.875em; height: 0.875em; }`,
+  // expand: four corner brackets drawn with currentColor gradients
+  `.gp-icon[data-icon="expand"] { --gp-ic: 0.125em; --gp-arm: 0.3125em; background: linear-gradient(currentColor, currentColor) top left / var(--gp-arm) var(--gp-ic), linear-gradient(currentColor, currentColor) top left / var(--gp-ic) var(--gp-arm), linear-gradient(currentColor, currentColor) top right / var(--gp-arm) var(--gp-ic), linear-gradient(currentColor, currentColor) top right / var(--gp-ic) var(--gp-arm), linear-gradient(currentColor, currentColor) bottom left / var(--gp-arm) var(--gp-ic), linear-gradient(currentColor, currentColor) bottom left / var(--gp-ic) var(--gp-arm), linear-gradient(currentColor, currentColor) bottom right / var(--gp-arm) var(--gp-ic), linear-gradient(currentColor, currentColor) bottom right / var(--gp-ic) var(--gp-arm); background-repeat: no-repeat; }`,
+  // close: a cross of two diagonal currentColor bands
+  `.gp-icon[data-icon="close"] { background: linear-gradient(45deg, transparent calc(50% - 0.0625em), currentColor calc(50% - 0.0625em) calc(50% + 0.0625em), transparent calc(50% + 0.0625em)), linear-gradient(-45deg, transparent calc(50% - 0.0625em), currentColor calc(50% - 0.0625em) calc(50% + 0.0625em), transparent calc(50% + 0.0625em)); }`,
+  `.gp-expand-scrim { position: fixed; inset: 0; z-index: 60; box-sizing: border-box; padding: ${gap}; background: color-mix(in srgb, ${c('ground')} 55%, transparent); }`,
+  `.gp-panel.gp-expand { display: flex; flex-direction: column; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; overflow: hidden; animation: gp-expand-in ${v('motion.value')} ${v('motion.ease')} both; }`,
+  `.gp-panel.gp-expand > .gp-panel-h { flex: none; }`,
+  `.gp-panel.gp-expand > .gp-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }`,
+  `@keyframes gp-expand-in { from { opacity: 0; transform: scale(.98); } }`,
+  `@media (prefers-reduced-motion: reduce) {\n  .gp-panel.gp-expand { animation: none; }\n}`,
   // low-blur fallback: by preference (CSS) or by the provider (data-quality)
   lowRules('[data-quality="low"]'),
   `@media ${REDUCED_TRANSPARENCY_QUERY} {\n${lowRules('')}\n}`,

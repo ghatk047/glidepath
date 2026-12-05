@@ -1,10 +1,13 @@
+import { createHash } from 'node:crypto';
 import { clientConfig } from '@glidepath/pg-local';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ANA, TENANT_A, TENANT_B } from '../../src/testing/minimal-seed';
-import { APP_ROLE, crossTenantForeignKeys, quoteIdent, rlsViolations, specTables, tenantReferences, tenantTables } from './catalog';
+import { ANA, BOB, SLUG_B, TENANT_A, TENANT_B } from '../../src/testing/minimal-seed';
+import {
+  APP_ROLE, APP_WRITABLE_GLOBAL_TABLES, DEFINER_FUNCTIONS, crossTenantForeignKeys, quoteIdent, rlsViolations, specTables, tenantReferences, tenantTables,
+} from './catalog';
 import type { Query, TenantTable } from './catalog';
-import { openLeakDb } from './seed';
+import { INVITE_EMAILS, INVITE_TOKENS, openLeakDb } from './seed';
 import type { LeakDb } from './seed';
 
 /**
@@ -319,6 +322,195 @@ describe('G7 row-level security catalog check (pg-local, fully migrated)', () =>
       }
       await q('rollback');
     } finally {
+      client.release();
+    }
+  });
+
+  // ------------------------------------------------------------------------------------------------ TEN-04
+
+  it('TEN-04: every table with a tenant_id (tenant_invite and the M6 tables) is found, with RLS enabled and forced and a tenant_isolation policy', async () => {
+    const names = tables.map((t) => t.name);
+    expect(names).toEqual(expect.arrayContaining(['tenant_invite', 'stored_object', 'tenant', 'tenant_membership']));
+    const withTenantId = await db.adminQuery(
+      `select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where c.relkind in ('r', 'p') and n.nspname = 'public'
+          and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'tenant_id' and a.attnum > 0 and not a.attisdropped)
+        order by 1`,
+    );
+    expect(withTenantId.rows.length).toBeGreaterThan(15);
+    expect(names).toEqual(expect.arrayContaining(withTenantId.rows.map((r) => String(r.name))));
+    const policies = await db.adminQuery(
+      `select c.relname as name, c.relrowsecurity as rls, c.relforcerowsecurity as forced,
+              exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polname = 'tenant_isolation') as isolation
+         from pg_class c where c.oid = any($1::regclass[])`,
+      [withTenantId.rows.map((r) => `public.${String(r.name)}`)],
+    );
+    for (const r of policies.rows) expect(r, String(r.name)).toMatchObject({ rls: true, forced: true, isolation: true });
+  });
+
+  it('TEN-04: global tables (market_benchmark, app_user, the model definitions) are SELECT-only to glidepath_app; only the auth tables are writable; the check fails a writable global table', async () => {
+    const globals = await db.adminQuery(
+      `select c.relname as name, has_table_privilege($1, c.oid, 'SELECT') as sel,
+              has_table_privilege($1, c.oid, 'INSERT') or has_table_privilege($1, c.oid, 'UPDATE') or has_table_privilege($1, c.oid, 'DELETE')
+                or has_table_privilege($1, c.oid, 'TRUNCATE') as writes
+         from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind in ('r', 'p') and not (c.relname = any($2::text[]))
+        order by 1`,
+      [APP_ROLE, tables.filter((t) => t.schema === 'public').map((t) => t.name)],
+    );
+    const writable = globals.rows.filter((r) => r.writes).map((r) => String(r.name));
+    expect(writable.sort()).toEqual([...APP_WRITABLE_GLOBAL_TABLES].sort());
+    expect(globals.rows.find((r) => r.name === 'market_benchmark')).toMatchObject({ sel: true, writes: false });
+    expect(globals.rows.find((r) => r.name === 'app_user')).toMatchObject({ sel: true, writes: false });
+
+    const owner = new pg.Client(clientConfig(db.owned.url));
+    await owner.connect();
+    const q: Query = (text, values) => owner.query(text, values);
+    try {
+      await q('begin');
+      await q(`grant insert, update on market_benchmark to ${APP_ROLE}`);
+      await q(`create table leak_global (id text primary key)`);
+      await q(`grant select, delete on leak_global to ${APP_ROLE}`);
+      expect((await rlsViolations(q)).sort()).toEqual([
+        `leak_global: non-tenant table, but ${APP_ROLE} has DELETE (only ${APP_WRITABLE_GLOBAL_TABLES.join(', ')} may be written by the app)`,
+        `market_benchmark: non-tenant table, but ${APP_ROLE} has INSERT (only ${APP_WRITABLE_GLOBAL_TABLES.join(', ')} may be written by the app)`,
+        `market_benchmark: non-tenant table, but ${APP_ROLE} has UPDATE (only ${APP_WRITABLE_GLOBAL_TABLES.join(', ')} may be written by the app)`,
+      ]);
+    } finally {
+      await q('rollback');
+      await owner.end();
+    }
+  });
+
+  it('TEN-04: the SECURITY DEFINER functions are exactly create_tenant, accept_invite and access_provision_user, each with a fixed search_path, no PUBLIC execute, not owned by the app; glidepath_app cannot create in public; the check fails a careless definer function', async () => {
+    const fns = await db.adminQuery(
+      `select p.proname as name, p.proconfig as config, has_function_privilege('public', p.oid, 'EXECUTE') as public_exec,
+              has_function_privilege($1, p.oid, 'EXECUTE') as app_exec, pg_has_role($1, p.proowner, 'MEMBER') as app_owns
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where p.prosecdef and n.nspname not in ('pg_catalog', 'information_schema') order by 1`,
+      [APP_ROLE],
+    );
+    expect(fns.rows.map((r) => r.name)).toEqual([...DEFINER_FUNCTIONS].sort());
+    for (const f of fns.rows) {
+      expect(f, String(f.name)).toMatchObject({ config: ['search_path=pg_catalog, public, pg_temp'], public_exec: false, app_exec: true, app_owns: false });
+    }
+    expect((await db.adminQuery(`select has_schema_privilege($1, 'public', 'CREATE') as can`, [APP_ROLE])).rows).toEqual([{ can: false }]);
+
+    const owner = new pg.Client(clientConfig(db.owned.url));
+    await owner.connect();
+    const q: Query = (text, values) => owner.query(text, values);
+    const sig = 'leak_definer()';
+    try {
+      await q('begin');
+      await q(`create function leak_definer() returns int language sql security definer as 'select 1'`);
+      expect((await rlsViolations(q)).filter((v) => v.startsWith(sig)).sort()).toEqual([
+        `${sig}: SECURITY DEFINER function PUBLIC may execute`,
+        `${sig}: SECURITY DEFINER function not reviewed for tenant isolation (list it in DEFINER_FUNCTIONS once it is)`,
+        `${sig}: SECURITY DEFINER function without a fixed search_path (SET search_path = pg_catalog, ..., pg_temp)`,
+      ]);
+      await q(`alter function leak_definer() set search_path = public, pg_catalog`);
+      await q(`revoke all on function leak_definer() from public`);
+      expect((await rlsViolations(q)).filter((v) => v.startsWith(sig)).sort()).toEqual([
+        `${sig}: SECURITY DEFINER function not reviewed for tenant isolation (list it in DEFINER_FUNCTIONS once it is)`,
+        `${sig}: search_path public, pg_catalog does not end with pg_temp (unlisted, pg_temp is searched first)`,
+        `${sig}: search_path public, pg_catalog does not start with pg_catalog`,
+      ]);
+      await q('drop function leak_definer()');
+      expect(await rlsViolations(q)).toEqual([]);
+    } finally {
+      await q('rollback');
+      await owner.end();
+    }
+    // the app able to plant objects on the definer functions' search_path (superuser only; rolled back)
+    await db.adminQuery('begin');
+    try {
+      await db.adminQuery(`grant create on schema public to ${APP_ROLE}`);
+      const v = await rlsViolations(db.adminQuery);
+      expect(v.sort()).toEqual(DEFINER_FUNCTIONS.map((f) => expect.stringMatching(new RegExp(`^${f}\\(.*\\): ${APP_ROLE} may create objects in schema public on its search_path$`))));
+    } finally {
+      await db.adminQuery('rollback');
+    }
+  });
+
+  it('TEN-04: the definer functions, called by glidepath_app in tenant A, never read tenant B: errors name nothing of it, a caught error leaves the caller in tenant A, a temp table cannot stand in for a real one', async () => {
+    const hash = (t: string): string => createHash('sha256').update(t, 'utf8').digest('hex');
+    const pgError = async (p: Promise<unknown>): Promise<{ code: string; text: string }> => {
+      try {
+        await p;
+      } catch (e) {
+        const x = e as { code?: string; message?: string; detail?: string; hint?: string };
+        return { code: x.code ?? '', text: `${x.message ?? ''} ${x.detail ?? ''} ${x.hint ?? ''}` };
+      }
+      throw new Error('expected a Postgres error');
+    };
+    const secretsOfB = [TENANT_B, 'Tenant B', INVITE_EMAILS.B, hash(INVITE_TOKENS.B)];
+    const client = await db.app.pool.connect();
+    const q: Query = (text, values) => client.query(text, values);
+    const settings = async () =>
+      (await q(`select current_setting('app.tenant_id', true) as t, current_setting('app.user_id', true) as u, current_setting('glidepath.definer', true) as d`)).rows[0];
+    try {
+      await q('begin');
+      await q(`select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true), set_config('glidepath.definer', 'caller', true)`, [TENANT_A, ANA]);
+
+      // create_tenant with tenant B's slug: refused, naming only the slug the caller sent; settings back after the savepoint
+      await q('savepoint s');
+      const taken = await pgError(q(`select create_tenant($1, 'Hijack', null, null, $2)`, [SLUG_B, ANA]));
+      await q('rollback to savepoint s');
+      expect(taken.code).toBe('23505');
+      for (const secret of secretsOfB) expect(taken.text).not.toContain(secret);
+      expect(await settings()).toEqual({ t: TENANT_A, u: ANA, d: 'caller' });
+
+      // a successful create_tenant returns only the new id; the caller stays in tenant A and sees no other tenant row
+      await q('savepoint s');
+      const made = (await q(`select create_tenant('leak-made', 'Leak made', null, null, $1) as id`, [ANA])).rows[0]?.id;
+      expect(String(made)).toMatch(/^[0-9a-f-]{36}$/);
+      expect(await settings()).toEqual({ t: TENANT_A, u: ANA, d: 'caller' });
+      expect((await q(`select id from tenant`)).rows).toEqual([{ id: TENANT_A }]);
+      await q('rollback to savepoint s');
+
+      // accept_invite with tenant B's token for another address: 42501, nothing of B in the error, no membership, settings back
+      await q('savepoint s');
+      const wrong = await pgError(q(`select * from accept_invite($1, $2)`, [hash(INVITE_TOKENS.B), BOB]));
+      await q('rollback to savepoint s');
+      expect(wrong.code).toBe('42501');
+      for (const secret of secretsOfB) expect(wrong.text).not.toContain(secret);
+      expect(await settings()).toEqual({ t: TENANT_A, u: ANA, d: 'caller' });
+
+      // a temp table named like the invites table is never consulted (pg_temp is last on the function's search_path)
+      await q('savepoint s');
+      const temp = await pgError(
+        (async () => {
+          await q(`create temp table tenant_invite (like public.tenant_invite including defaults)`);
+          await q(`insert into pg_temp.tenant_invite (id, tenant_id, email, role, token_hash, expires_at)
+                   values (gen_random_uuid(), $1, 'ana@example.test', 'owner', $2, now() + interval '1 day')`, [TENANT_B, hash('planted-token')]);
+          await q(`select * from accept_invite($1, $2)`, [hash('planted-token'), ANA]);
+        })(),
+      );
+      await q('rollback to savepoint s');
+      // the planted row is not seen (no such invite); without the TEMP privilege the plant itself is refused
+      const canTemp = (await db.adminQuery(`select has_database_privilege($1, current_database(), 'TEMP') as can`, [APP_ROLE])).rows[0]?.can;
+      expect(temp.code).toBe(canTemp ? 'P0002' : '42501');
+
+      // access_provision_user: an existing address returns its id and changes nothing; the caller's tenant is kept
+      const before = (await db.adminQuery(`select name from app_user where id = $1`, [BOB])).rows;
+      const provisioned = (await q(`select access_provision_user('bob@example.test', 'Renamed by tenant A') as id`)).rows[0]?.id;
+      expect(provisioned).toBe(BOB);
+      expect(await settings()).toEqual({ t: TENANT_A, u: ANA, d: 'caller' });
+      expect((await q(`select count(*)::int as n from tenant_membership where tenant_id <> $1`, [TENANT_A])).rows).toEqual([{ n: 0 }]);
+      await q('rollback');
+      expect((await db.adminQuery(`select name from app_user where id = $1`, [BOB])).rows).toEqual(before);
+
+      // the definers' own read policies show the app nothing, whatever it sets
+      await q('begin');
+      await q(`select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)`, [TENANT_A, ANA]);
+      for (const flag of ['create_tenant', 'accept_invite']) {
+        await q(`select set_config('glidepath.definer', $1, true)`, [flag]);
+        expect((await q(`select count(*)::int as n from tenant where id <> $1`, [TENANT_A])).rows, flag).toEqual([{ n: 0 }]);
+        expect((await q(`select count(*)::int as n from tenant_invite where tenant_id <> $1`, [TENANT_A])).rows, flag).toEqual([{ n: 0 }]);
+      }
+      await q('rollback');
+    } finally {
+      await q('rollback').catch(() => undefined);
       client.release();
     }
   });

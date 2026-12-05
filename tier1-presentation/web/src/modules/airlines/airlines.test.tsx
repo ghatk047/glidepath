@@ -301,6 +301,21 @@ describe('AC1: tenant tiles', () => {
     expect(document.querySelector('.gp-airlines-tile img, .gp-airlines-tile svg')).toBeNull();
   });
 
+  it('the Add tile opens the setup wizard (Set up another company); a tile shows tier 2\'s monogram over the slug', async () => {
+    const served = serve(null);
+    server.use(
+      http.get(`${BASE}${apiRoutes.tenants.path}`, () =>
+        HttpResponse.json({ tenants: [tenants[0], { ...tenants[1], monogram: 'FU' }, tenants[2]] }),
+      ),
+    );
+    await mount(served);
+    const setUp = screen.getByRole('link', { name: 'Set up another company' });
+    expect(setUp.getAttribute('href')).toBe('/start');
+    await waitFor(() => expect(within(tile('ua')).getByText('FU')).toBeTruthy(), { timeout: 4000 });
+    // without one, the slug in capitals
+    expect(within(tile('as')).getByText('AS')).toBeTruthy();
+  });
+
   it('finds the cached UA job through GET /api/ai/reconfig, with nothing remembered in the browser', async () => {
     const served = serve(uaJob);
     window.localStorage.clear();

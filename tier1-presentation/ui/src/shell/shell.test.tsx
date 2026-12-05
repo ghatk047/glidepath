@@ -4,6 +4,7 @@ import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GlassProvider } from '../glass';
 import { Rail, ScenarioBar, TenantButton, shellCss, type RailItem } from './index';
+import { RAIL_SHORT_QUERY } from './styles';
 
 afterEach(cleanup);
 
@@ -240,6 +241,23 @@ describe('UI-05 Tenant button (#6)', () => {
     expect(rule('.gp-tenant-btn')).toContain('var(--font-mono)');
   });
 
+  it('tenant button: a brewing or failed badge for another tenant (ONB-07)', () => {
+    const { rerender } = render(
+      <TenantButton code="ZZ" name="Fixture" badge="brewing" badgeLabel="1 brewing" />,
+    );
+    const btn = screen.getByRole('button', { name: 'Fixture, 1 brewing, switch airline' });
+    expect(btn.getAttribute('data-badge')).toBe('brewing');
+    expect(btn.querySelector('.gp-tenant-badge[data-badge="brewing"]')).toBeTruthy();
+    rerender(<TenantButton code="ZZ" name="Fixture" badge="failed" />);
+    expect(screen.getByRole('button', { name: 'Fixture, failed, switch airline' })).toBeTruthy();
+    rerender(<TenantButton code="ZZ" name="Fixture" />);
+    expect(
+      screen
+        .getByRole('button', { name: 'Fixture, switch airline' })
+        .querySelector('.gp-tenant-badge'),
+    ).toBeNull();
+  });
+
   it('tenant button: status is in the accessible name and data-status', () => {
     render(<TenantButton code="UA" name="United" status="switching" />);
     const btn = screen.getByRole('button', { name: 'United, switching, switch airline' });
@@ -299,3 +317,14 @@ describe('UI-05 tokens only, no business logic', () => {
     expect(new Set(px)).toEqual(new Set(['1px', '760px']));
   });
 });
+
+describe('the rail fits short desktop screens', () => {
+  it('packs its fifteen items up to 1000 px tall (1280x720 to a 1920x950 window), not just up to 900', () => {
+    const media = RAIL_SHORT_QUERY;
+    expect(media).toMatch(/\(max-height: 62\.5em\)/);
+    expect(rule('.gp-rail', media)).toMatch(/gap:/);
+    expect(rule('.gp-rail-item', media)).toMatch(/padding:/);
+    expect(rule('.gp-rail-icon', media)).toMatch(/width:/);
+  });
+});
+

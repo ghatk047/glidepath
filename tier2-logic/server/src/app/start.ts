@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { serve } from '@hono/node-server';
 import type { ServerType } from '@hono/node-server';
 import type { Hono } from 'hono';
@@ -5,12 +6,17 @@ import { PostgresObjectStore, createDb, dbOptionsFromEnv } from '@glidepath/data
 import { authFromConfig } from '../auth/auth';
 import { allowedOrigin } from '../auth/guard';
 import type { Mailer } from '../auth/mailer';
+import { createModelClient, resolveAiSetup } from '@glidepath/ai';
+import type { AiSetup, AuditSink } from '@glidepath/ai';
 import { aiJobsOverQueue } from '../compose/ai-jobs';
 import { excelJobsOverQueue } from '../compose/excel-jobs';
 import { createJobQueue } from '../compose/queue';
+import { tenantJobsOverQueue } from '../compose/tenant-jobs';
 import type { JobQueue } from '../compose/queue';
 import { createJobRelay, createSolverSubmitter, dbJobSource, jobRelayPollMs } from '../jobs';
 import { importMaxBytes } from '../routes/excel';
+import { createIndustryDetector, loadKeywordTable } from '../routes/onboarding';
+import type { KeywordTable } from '../routes/onboarding';
 import { specBundleFromDir } from '../routes/read/spec-source';
 import { createSessionHub, dbScenarioLoader } from '../session';
 import type { SessionHub } from '../session';
@@ -36,6 +42,20 @@ export interface RunningServer {
 }
 
 const MS_PER_MIN = 60_000;
+
+/** Industry detect has no tenant yet, so its model calls leave no audit files. */
+const noAudit: AuditSink = { put: () => Promise.resolve() };
+
+/** The configured model provider, or null: no key (the app starts, detect answers from the keyword table) or a malformed setting (logged). */
+function aiSetupOrNull(env: Record<string, string | undefined>, logger: Logger): Extract<AiSetup, { aiConfigured: true }> | null {
+  try {
+    const setup = resolveAiSetup(env);
+    return setup.aiConfigured ? setup : null;
+  } catch (err) {
+    logger.warn('AI setting is not valid: industry detect uses the keyword table', { err });
+    return null;
+  }
+}
 
 export type StartOverrides = Pick<AppDeps, 'authenticate' | 'membership' | 'withTenant'> & {
   write?: (line: string) => void;
@@ -63,7 +83,7 @@ export async function startServer(
   const db = createDb(config.DATABASE_URL, dbOptionsFromEnv(env));
   const { write: _write, mailer, queue: queueOverride, ...deps } = overrides;
   void _write;
-  const auth = authFromConfig(config, { db: db.db, ...(mailer !== undefined ? { mailer } : {}) });
+  const auth = authFromConfig(config, { db: db.db, log: (msg, fields) => logger.info(msg, fields), ...(mailer !== undefined ? { mailer } : {}) });
   // One spec source for the bundle route and the sessions' compiled models.
   const specBundle = specBundleFromDir();
   const withTenant = deps.withTenant ?? bindWithTenant(db.db);
@@ -79,6 +99,24 @@ export async function startServer(
   });
   // The job queue (pg-boss, direct DATABASE_URL, connects on first job): solver jobs and the Excel jobs go through it.
   const queue = queueOverride ?? createJobQueue({ databaseUrl: config.DATABASE_URL, schema: config.JOB_QUEUE_SCHEMA, logger });
+  // Onboarding (ONB-03): brews go to the worker's queue, invites through the auth mailer, detect through the light model when configured.
+  const ai = aiSetupOrNull(env, logger);
+  let keywords: KeywordTable | null = null;
+  const tenantJobs = tenantJobsOverQueue(queue);
+  const onboarding = {
+    jobs: tenantJobs,
+    mailer: auth.mailer,
+    detector: createIndustryDetector({
+      keywords: () => (keywords ??= loadKeywordTable(env)),
+      model: ai ? () => createModelClient({ jobId: `detect-${randomUUID()}`, config: ai.config, audit: noAudit }) : null,
+      log: (msg, fields) => logger.info(msg, fields),
+    }),
+    publicOrigin: auth.settings.publicOrigin,
+    inviteTtlDays: config.INVITE_TTL_DAYS,
+    openSignup: config.AUTH_OPEN_SIGNUP,
+    generateStaleMin: config.GENERATE_STALE_MIN,
+    createLimit: { max: config.ONBOARDING_CREATE_MAX, windowMs: config.ONBOARDING_CREATE_WINDOW_MIN * MS_PER_MIN },
+  };
   // Job progress reaches the open sessions as WS `job` messages, by polling solver_run (ADR-024).
   const relay = createJobRelay({
     targets: () => sessions.sessions,
@@ -93,6 +131,7 @@ export async function startServer(
     auth,
     specBundle,
     sessions,
+    onboarding,
     excel: {
       jobs: excelJobsOverQueue(queue, logger),
       objects: (who) => new PostgresObjectStore(db.db, who.tenantId, who.userId),
@@ -102,6 +141,7 @@ export async function startServer(
       jobs: aiJobsOverQueue(queue),
       objects: (who) => new PostgresObjectStore(db.db, who.tenantId, who.userId),
     },
+    tenancy: { maxBundleBytes: importMaxBytes(env), onReady: (who) => tenantJobs.startWarm(who) },
     solver: { loader, specBundle, submit: createSolverSubmitter({ withTenant, enqueue: queue.enqueue, logger }) },
     ...deps,
   });

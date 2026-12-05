@@ -1,0 +1,71 @@
+{
+  "description": "Step 2 research with the web plugin: JSON answer plus url_citation annotations (one URL cited twice).",
+  "exchanges": [
+    {
+      "status": 200,
+      "body": {
+        "id": "gen-research-01",
+        "provider": "Anthropic",
+        "model": "anthropic/claude-sonnet-5.5",
+        "object": "chat.completion",
+        "created": 1796380000,
+        "choices": [
+          {
+            "logprobs": null,
+            "finish_reason": "stop",
+            "native_finish_reason": "end_turn",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"facts\": [{\"id\": \"fleet\", \"value\": 120, \"unit\": \"aircraft\", \"source\": \"https://example.com/annual-report-2025\", \"date\": \"2025-12-31\", \"confidence\": \"high\"}, {\"id\": \"staff\", \"value\": 9800, \"unit\": \"fte\", \"source\": \"https://example.org/press/headcount\", \"date\": \"2025-06-30\", \"confidence\": \"medium\"}]}",
+              "refusal": null,
+              "annotations": [
+                {
+                  "type": "url_citation",
+                  "url_citation": {
+                    "url": "https://example.com/annual-report-2025",
+                    "title": "Example Air annual report 2025",
+                    "content": "Fleet of 120 aircraft at year end.",
+                    "start_index": 0,
+                    "end_index": 40
+                  }
+                },
+                {
+                  "type": "url_citation",
+                  "url_citation": {
+                    "url": "https://example.org/press/headcount",
+                    "title": "Headcount update",
+                    "content": "About 9,800 employees.",
+                    "start_index": 41,
+                    "end_index": 90
+                  }
+                },
+                {
+                  "type": "url_citation",
+                  "url_citation": {
+                    "url": "https://example.com/annual-report-2025",
+                    "title": "Example Air annual report 2025 (dup)",
+                    "start_index": 91,
+                    "end_index": 120
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 18400,
+          "completion_tokens": 900,
+          "total_tokens": 19300,
+          "cost": 0.0628,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 300
+          }
+        }
+      }
+    }
+  ]
+}

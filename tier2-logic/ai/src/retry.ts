@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { RetryPolicy } from './config';
+import { OpenRouterApiError, OpenRouterConnectionError } from './errors';
 
 /**
  * Retries for model calls (06 §2: typed SDK errors, retried in the job runner, never string-matched).
@@ -10,6 +11,9 @@ import type { RetryPolicy } from './config';
  * aborts, is rethrown at once. The decision uses `instanceof` only; error messages are never read.
  */
 export function isRetryable(error: unknown): boolean {
+  // OpenRouter (ONB-01): typed by status, same policy.
+  if (error instanceof OpenRouterApiError) return error.retryable;
+  if (error instanceof OpenRouterConnectionError) return true;
   if (error instanceof Anthropic.NotImplementedError) return false;
   return (
     error instanceof Anthropic.RateLimitError ||
@@ -24,8 +28,10 @@ const MS_PER_S = 1000;
 
 /** `retry-after` (seconds or HTTP date) from a typed API error, in ms; null when absent. */
 export function retryAfterMs(error: unknown, now: number): number | null {
-  if (!(error instanceof Anthropic.APIError) || !error.headers) return null;
-  const v = error.headers.get('retry-after');
+  const headers =
+    error instanceof Anthropic.APIError || error instanceof OpenRouterApiError ? error.headers : null;
+  if (!headers) return null;
+  const v = headers.get('retry-after');
   if (v === null) return null;
   const s = Number(v);
   if (Number.isFinite(s)) return Math.max(0, s * MS_PER_S);

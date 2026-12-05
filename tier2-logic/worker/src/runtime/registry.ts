@@ -11,9 +11,9 @@ export interface Registration {
 export class HandlerRegistry {
   private readonly byQueue = new Map<string, Registration>();
 
-  /** `registerHandler(queue, fn)`. One handler per queue; the name must be `solver.*`, `excel.*` or `ai.*`. */
+  /** `registerHandler(queue, fn)`. One handler per queue; the name must be `solver.*`, `excel.*`, `ai.*` or `tenant.*`. */
   registerHandler<P extends JobPayload = JobPayload>(queue: string, fn: JobHandler<P>, settings: QueueSettings = {}): void {
-    if (!isQueueName(queue)) throw new Error(`worker: cannot register '${queue}': queue names are solver.*, excel.* or ai.*`);
+    if (!isQueueName(queue)) throw new Error(`worker: cannot register '${queue}': queue names are solver.*, excel.*, ai.* or tenant.*`);
     if (typeof fn !== 'function') throw new TypeError(`worker: handler for '${queue}' is not a function`);
     if (this.byQueue.has(queue)) throw new Error(`worker: a handler for '${queue}' is already registered`);
     if (settings.retryLimit !== undefined && (!Number.isInteger(settings.retryLimit) || settings.retryLimit < 0)) {

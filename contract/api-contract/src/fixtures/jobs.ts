@@ -5,6 +5,13 @@ import type { ProblemId, SolverResult, SolverRun, SolverSpec } from '../solvers'
 import type { ApiRouteId, apiRoutes, jobRoutes, JobRouteId } from '../routes';
 import { coreRouteFixtures, type RouteFixture } from './core';
 import { planRouteFixtures, sourcingRouteFixtures } from './sourcing';
+import {
+  authRouteFixtures,
+  benchmarkRouteFixtures,
+  builderRouteFixtures,
+  onboardingRouteFixtures,
+  tenancyRouteFixtures,
+} from './m6';
 
 /**
  * CON-03 wire fixtures: one per job route, one spec + result per solver problem id, and a
@@ -289,6 +296,66 @@ export const solverProblemFixtures = {
         ],
         netBefore: 120,
         netAfter: 121.8,
+      },
+    },
+  },
+  cvar_frontier: {
+    spec: { problem: 'cvar_frontier', params: { points: 3, scenarios: 500, seed: 7, alpha: 0.95 } },
+    result: {
+      problem: 'cvar_frontier',
+      status: 'optimal',
+      changes: [{ target: 'variable', key: 'lev.L01.pct', member: '', value: 0.7 }],
+      ranked: [{ cell: 'lev.L01.pct[]', from: 0.5, to: 0.7, impact: 3.4 }],
+      metrics: { 'res.net[]': 124.1, cvar95: 18.2 },
+      diagnostics: { iterations: 60, ms: 1840, seed: 7 },
+      detail: {
+        problem: 'cvar_frontier',
+        alpha: 0.95,
+        scenarios: 500,
+        seed: 7,
+        points: [
+          { budget: 12, mix: { L01: 0.4, L09: 0.6 }, expectedNet: 112, var95: 9.1, cvar95: 12, efficient: true, scenarioId: null },
+          { budget: 18, mix: { L01: 0.7, L09: 0.8 }, expectedNet: 124.1, var95: 14, cvar95: 18.2, efficient: true, scenarioId: null },
+          { budget: 24, mix: { L01: 0.7, L09: 0.8 }, expectedNet: 124.1, var95: 14, cvar95: 18.2, efficient: false, scenarioId: null },
+        ],
+        current: { expectedNet: 119.3, var95: 13.5, cvar95: 19 },
+      },
+    },
+  },
+  sobol: {
+    spec: { problem: 'sobol', params: { output: 'res.net[]', top: 2, samples: 1024, seed: 7 } },
+    result: {
+      problem: 'sobol',
+      status: 'feasible',
+      changes: [],
+      ranked: [],
+      metrics: {},
+      diagnostics: { iterations: 4096, ms: 3120, seed: 7 },
+      detail: {
+        problem: 'sobol',
+        output: 'res.net[]',
+        samples: 1024,
+        bootstrap: 200,
+        confidence: 0.95,
+        seed: 7,
+        rows: [
+          {
+            input: 'lev.L01.pct[]',
+            label: 'Contractor conversion',
+            first: 0.42,
+            total: 0.51,
+            firstCi: { lo: 0.38, hi: 0.46 },
+            totalCi: { lo: 0.47, hi: 0.55 },
+          },
+          {
+            input: 'lev.L09.pct[]',
+            label: 'Cloud rightsizing',
+            first: 0.21,
+            total: 0.27,
+            firstCi: { lo: 0.18, hi: 0.24 },
+            totalCi: { lo: 0.24, hi: 0.3 },
+          },
+        ],
       },
     },
   },
@@ -668,10 +735,18 @@ export const jobRouteFixtures = {
   },
 } satisfies JobRouteFixtures;
 
-/** One fixture per route of `apiRoutes` (CON-01 core + CON-03 job + SRC-03 sourcing and plan routes). */
+/**
+ * One fixture per route of `apiRoutes` (CON-01 core + CON-03 job + SRC-03 sourcing and plan routes + NXT-02
+ * onboarding, tenancy, builder and benchmark routes).
+ */
 export const apiRouteFixtures = {
   ...coreRouteFixtures,
   ...jobRouteFixtures,
   ...sourcingRouteFixtures,
   ...planRouteFixtures,
+  ...onboardingRouteFixtures,
+  ...tenancyRouteFixtures,
+  ...authRouteFixtures,
+  ...builderRouteFixtures,
+  ...benchmarkRouteFixtures,
 } satisfies ApiRouteFixtures;

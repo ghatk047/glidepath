@@ -2,14 +2,14 @@ import { PROBLEM_CONTENT_TYPE, SolverRun, TenantId, UserId, assertContract } fro
 import type { QuickSolverSpec, SolverLookup } from '@glidepath/api-contract';
 import { MONTE_CARLO_DEFAULTS, decisionSet } from '@glidepath/solvers';
 import { REFERENCE_DECISION_BOUNDS } from '@glidepath/spec';
-import { getScenario, getSolverRun, listScenarios, listSolverRuns, updateSolverRun, withTenant } from '@glidepath/data-access';
+import { createSolverRun, getScenario, getSolverRun, listScenarios, listSolverRuns, updateSolverRun, withTenant } from '@glidepath/data-access';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../app/app';
 import type { AppEnv } from '../../app/tenant';
 import { bindWithTenant } from '../../app/tenant';
 import { captureLogger } from '../../app/testing/fixtures';
-import { createSolverSubmitter } from '../../jobs';
+import { cacheKeyOf, createSolverSubmitter, lookupTakesAnyParams, withCacheKey } from '../../jobs';
 import { dbScenarioLoader } from '../../session';
 // Test wiring only (as compose/queue.pg.test.ts): the worker's own solver handler runs the job this server enqueued.
 import { defaultSolverDeps } from '../../../../worker/src/jobs/solver/deps';
@@ -407,6 +407,49 @@ describe('API-13 GET solver-runs/lookup: a result lookup without side effects', 
     expect((await app.request(`/api/t/aa/solver-runs/lookup?scenarioId=${C}&problem=monte_carlo&params=%5B1%5D`, { headers: ana.headers })).status).toBe(422);
     // `lookup` is not a run id: the route is not shadowed by `:id`
     expect((await app.request(`/api/t/aa/solver-runs/lookup?scenarioId=${C}`, { headers: ana.headers })).status).toBe(422);
+  });
+});
+
+describe('lookup with no params: the most recent run of the problem, whatever its params (a Path or Quant lab run shows on revisit)', () => {
+  const B = presetId('B');
+  /** A finished run of `spec` on B filed under input hash `hash` (as the submitter files it), oldest first by creation. */
+  const done = (spec: { problem: string; params: Record<string, unknown> }, hash: string, kind: 'monte_carlo' | 'optimize' | 'sensitivity') =>
+    withTenant(env.app.db, AA_ID, ANA, async (tx) => {
+      const run = await createSolverRun(tx, { kind, scenario_id: B, spec: withCacheKey(spec, cacheKeyOf(spec, hash, AA_ID)) });
+      await updateSolverRun(tx, run.id, { status: 'done', progress: 1, result: { ...mcResult, problem: spec.problem } as never });
+      return run.id;
+    });
+
+  it('a run with its own params answers a no-params lookup when it is the newest current one; explicit params stay exact', async () => {
+    expect((await lookup(lookupUrl(B, 'min_risk_mix'))).run).toBeNull();
+    const pathRun = await done({ problem: 'min_risk_mix', params: { method: 'explainable', objective: 'min_risk_exposure' } }, 'input-hash-1', 'optimize');
+    const found = await lookup(lookupUrl(B, 'min_risk_mix'));
+    expect(found).toMatchObject({ current: true, run: { id: pathRun } });
+    expect((await lookup(lookupUrl(B, 'min_risk_mix', {}))).run?.id).toBe(pathRun);
+    // explicit params other than the run's: no answer
+    expect((await lookup(lookupUrl(B, 'min_risk_mix', { objective: 'max_risk_adjusted_net' }))).run).toBeNull();
+    // a newer default run wins over it; then a newer run with other params wins again (the most recent)
+    const plain = await done({ problem: 'min_risk_mix', params: {} }, 'input-hash-1', 'optimize');
+    expect((await lookup(lookupUrl(B, 'min_risk_mix'))).run?.id).toBe(plain);
+    const later = await done({ problem: 'min_risk_mix', params: { method: 'explainable' } }, 'input-hash-1', 'optimize');
+    expect((await lookup(lookupUrl(B, 'min_risk_mix'))).run?.id).toBe(later);
+  });
+
+  it('a current run with other params beats an out-of-date default one; out of date, the same params are preferred', async () => {
+    const stalePlain = await done({ problem: 'monte_carlo', params: {} }, 'input-hash-0', 'monte_carlo');
+    const staleOther = await done({ problem: 'monte_carlo', params: { iterations: 500 } }, 'input-hash-0', 'monte_carlo');
+    expect(await lookup(lookupUrl(B, 'monte_carlo'))).toMatchObject({ current: false, run: { id: stalePlain } });
+    const fresh = await done({ problem: 'monte_carlo', params: { iterations: 500 } }, 'input-hash-1', 'monte_carlo');
+    expect(await lookup(lookupUrl(B, 'monte_carlo'))).toMatchObject({ current: true, run: { id: fresh } });
+    expect(staleOther).not.toBe(fresh);
+  });
+
+  it('sensitivity stays exact: its params say what the result is (a spider never answers the tornado look-up)', async () => {
+    expect(lookupTakesAnyParams({ problem: 'sensitivity', params: {} })).toBe(false);
+    expect(lookupTakesAnyParams({ problem: 'monte_carlo', params: {} })).toBe(true);
+    expect(lookupTakesAnyParams({ problem: 'monte_carlo', params: { iterations: 500 } })).toBe(false);
+    await done({ problem: 'sensitivity', params: { method: 'spider', outputs: ['res.net[]'] } }, 'input-hash-1', 'sensitivity');
+    expect((await lookup(lookupUrl(B, 'sensitivity', { method: 'tornado', outputs: ['res.net[]'] }))).run).toBeNull();
   });
 });
 

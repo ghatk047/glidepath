@@ -14,6 +14,7 @@ import {
 import { Problem } from './problem';
 import { Outputs, VariableChange } from './changeset';
 import { JobProgressFraction, JobStatus } from './ws';
+import { CvarFrontierDetail, CvarFrontierParams, SobolDetail, SobolParams } from './quant';
 
 /**
  * Solver runs (CON-03): `POST /solver-runs` (worker job), `POST /solver-runs/quick` (≤ 2 s in
@@ -27,9 +28,10 @@ import { JobProgressFraction, JobStatus } from './ws';
 
 /**
  * Problems the product adds beyond `solvers.json` (which is read-only): `wave_plan`, the SRC epic's
- * wave planner (F10). Listed after the spec's ids in `ProblemId`.
+ * wave planner (F10), then the QNT epic's `cvar_frontier` (CVaR efficient frontier) and `sobol` (Sobol
+ * indices with confidence intervals; quant.ts, NXT-02). Listed after the spec's ids in `ProblemId`.
  */
-export const extensionProblems = ['wave_plan'] as const;
+export const extensionProblems = ['wave_plan', 'cvar_frontier', 'sobol'] as const;
 
 /** `solvers.json` `problems[].id`, in spec order, then `extensionProblems`. */
 export const ProblemId = z.enum([
@@ -239,6 +241,8 @@ export const SolverSpec = z.discriminatedUnion('problem', [
   spec('sensitivity', SensitivityParams),
   spec('stress_presets', StressPresetsParams),
   spec('wave_plan', WavePlanParams),
+  spec('cvar_frontier', CvarFrontierParams),
+  spec('sobol', SobolParams),
 ]);
 export type SolverSpec = z.infer<typeof SolverSpec>;
 
@@ -475,6 +479,8 @@ export const SolverDetail = z.discriminatedUnion('problem', [
     netBefore: z.number(),
     netAfter: z.number(),
   }),
+  CvarFrontierDetail,
+  SobolDetail,
 ]);
 export type SolverDetail = z.infer<typeof SolverDetail>;
 

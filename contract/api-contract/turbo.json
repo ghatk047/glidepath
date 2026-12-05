@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/spec/**"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/spec/**", "$TURBO_ROOT$/tier3-data/seed/benchmarks/**"]
     }
   }
 }

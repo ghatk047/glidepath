@@ -5,7 +5,7 @@ import { toCellKey } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
 import { GlassPanel, Skeleton } from '@glidepath/ui/glass';
 import { useBindContext, useNode, Value } from '../../bind';
-import { useMembers } from '../../data';
+import { useMembers, useTenants } from '../../data';
 import { COPY, YEAR, YEAR_SHORT } from './copy';
 import { epsFmt } from './format';
 import { activeMembers } from './members';
@@ -45,6 +45,7 @@ export function EpsPanel() {
       span={4}
       level={1}
       data-testid="market-eps"
+      className="gp-market-p-eps"
       header={{
         label: COPY.epsLabel,
         status: <span className="gp-market-unit">{COPY.epsUnit}</span>,
@@ -98,11 +99,16 @@ export function EpsPanel() {
 export function SharePricePanel() {
   const price = useNode('val.px', YEAR.withIt);
   const cents = useNode('br.fuel_equiv_cents');
+  // NXT-03: an airline yardstick; hidden for a tenant known to be another kind of client (see ShareholderPanel)
+  const { tenant } = useBindContext();
+  const clientType = useTenants().data?.tenants.find((t) => t.slug === tenant)?.clientType;
+  const airline = clientType == null || clientType === 'airline';
   return (
     <GlassPanel
       span={3}
       level={2}
       data-testid="market-price"
+      className="gp-market-p-price"
       header={{ label: COPY.priceLabel }}
       loading={price.value === undefined}
     >
@@ -120,13 +126,15 @@ export function SharePricePanel() {
           </dd>
         </div>
       </dl>
-      <p className="gp-market-fuel">
-        {COPY.worth}{' '}
-        <strong data-node="br.fuel_equiv_cents" data-value={cents.value ?? undefined}>
-          {fmt.cents(typeof cents.value === 'number' ? cents.value : null)}
-        </strong>{' '}
-        {COPY.fuelTail}
-      </p>
+      {airline ? (
+        <p className="gp-market-fuel">
+          {COPY.worth}{' '}
+          <strong data-node="br.fuel_equiv_cents" data-value={cents.value ?? undefined}>
+            {fmt.cents(typeof cents.value === 'number' ? cents.value : null)}
+          </strong>{' '}
+          {COPY.fuelTail}
+        </p>
+      ) : null}
     </GlassPanel>
   );
 }

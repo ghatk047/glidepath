@@ -15,7 +15,7 @@
  * rows, for the oracle (what is really stored) and nothing else.
  */
 import { randomUUID } from 'node:crypto';
-import { PostgresObjectStore, createDb, schema, withTenant } from '@glidepath/data-access';
+import { PostgresObjectStore, createDb, loadMarketBenchmarks, schema, withTenant } from '@glidepath/data-access';
 import type { Db, DbHandle } from '@glidepath/data-access';
 import { aaSeed, withTestDatabase, zzSeed } from '@glidepath/testkit';
 import type { TestDatabase } from '@glidepath/testkit';
@@ -26,6 +26,7 @@ import type { ExcelJobDeps } from '../../../worker/src/jobs/excel/deps';
 import { runExport } from '../../../worker/src/jobs/excel/export';
 import { runImport } from '../../../worker/src/jobs/excel/import';
 import type { ApplyPayload, ExcelJobContext, ExportPayload } from '../../../worker/src/jobs/excel/types';
+import { readMarketBenchmarks } from '../../../worker/src/seed/benchmarks';
 import { findTier3Data, readSeedInputs } from '../../../worker/src/seed/files';
 import { seedIds } from '../../../worker/src/seed/ids';
 import { loadModelDefs } from '../../../worker/src/seed/model-defs';
@@ -65,6 +66,10 @@ export const USERS = {
 } as const satisfies Record<string, LeakUser>;
 export type UserName = keyof typeof USERS;
 
+/** BMK-03: the global market benchmark snapshot, loaded as the migrate step loads it; every tenant overrides the first. */
+export const BENCHMARKS = readMarketBenchmarks(findTier3Data())!;
+export const BENCHMARK_ID = BENCHMARKS[0]!.id;
+
 /** Preset scenario ids per tenant (the seed's deterministic ids), by preset key. */
 export const presetOf = (t: TenantName, key: string): string => seedIds.scenario(SLUG[t], key);
 
@@ -74,6 +79,7 @@ async function seedThreeTenants(test: TestDatabase): Promise<void> {
     const tier3Data = findTier3Data();
     const inputs = await readSeedInputs(tier3Data, SLUG.A);
     const defs = await loadModelDefs(owner.db, inputs.global, inputs.tenant);
+    await loadMarketBenchmarks(owner.db, BENCHMARKS);
     const aa = await aaSeed();
     const seeds = {
       A: inputs.tenant,
@@ -144,6 +150,8 @@ export interface LeakStack {
   base: string;
   /** Sign-in links the server sent, oldest first. */
   links: string[];
+  /** Invite links the server sent (ONB-03), oldest first. */
+  inviteLinks: string[];
   solverJobs: { queue: string; payload: QueuePayload }[];
   /** Resolves when every started import preview has ended. */
   settled(): Promise<void>;
@@ -173,7 +181,8 @@ export async function openLeakStack(): Promise<LeakStack> {
     const jobs = inProcessQueue(app);
     handles.push({ close: () => jobs.settled() });
     const links: string[] = [];
-    const mailer: Mailer = { sendMagicLink: async (m) => void links.push(m.link), close: () => undefined };
+    const inviteLinks: string[] = [];
+    const mailer: Mailer = { sendMagicLink: async (m) => void links.push(m.link), sendInvite: async (m) => void inviteLinks.push(m.link), sendTenantReady: async () => undefined, close: () => undefined };
     const server = await startServer(
       // The server is silent; `LEAK_LOG_LEVEL=error` (or `debug`) prints its own log while a failure is looked into.
       { DATABASE_URL: appUrl, AUTH_SECRET, PUBLIC_BASE_URL, PORT: '0', LOG_LEVEL: process.env.LEAK_LOG_LEVEL ?? 'silent', JOB_RELAY_POLL_MS: '50' },
@@ -187,6 +196,7 @@ export async function openLeakStack(): Promise<LeakStack> {
       server,
       base: `http://127.0.0.1:${server.port}`,
       links,
+      inviteLinks,
       solverJobs: jobs.solverJobs,
       settled: jobs.settled,
       close,

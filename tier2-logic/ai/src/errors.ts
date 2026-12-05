@@ -39,7 +39,7 @@ export class ModelIncompleteError extends ModelStepError {
 export class ModelProtocolError extends ModelStepError {
   constructor(
     stepId: string,
-    readonly stopReason: BetaStopReason | null,
+    readonly stopReason: BetaStopReason | OpenRouterFinishReason | null,
   ) {
     super(stepId, `unexpected stop_reason ${stopReason ?? 'null'}`);
     this.name = 'ModelProtocolError';
@@ -54,5 +54,43 @@ export class ModelOutputError extends ModelStepError {
   ) {
     super(stepId, `output does not match the schema (${issues.length} issue(s))`);
     this.name = 'ModelOutputError';
+  }
+}
+
+/** OpenRouter's normalised `finish_reason` values (chat completions). */
+export type OpenRouterFinishReason = 'stop' | 'length' | 'content_filter' | 'tool_calls' | 'error';
+
+const RETRYABLE_STATUS = new Set([408, 409, 429]);
+const HTTP_SERVER_ERROR = 500;
+const HTTP_NOT_IMPLEMENTED = 501;
+
+/** Same policy as the Claude client: 408, 409, 429 and 5xx except 501. Decided by status, never by message. */
+export const isRetryableStatus = (status: number): boolean =>
+  RETRYABLE_STATUS.has(status) || (status >= HTTP_SERVER_ERROR && status !== HTTP_NOT_IMPLEMENTED);
+
+/**
+ * An OpenRouter API error: a non-2xx status, or an `error` object in a 200 body or choice (OpenRouter reports
+ * provider failures after the first byte that way). The message names the status and error code only; the
+ * upstream text is kept in `detail`, scrubbed of the API key by the client.
+ */
+export class OpenRouterApiError extends Error {
+  readonly retryable: boolean;
+  constructor(
+    readonly status: number,
+    readonly code: number | string | null,
+    readonly detail: string | null,
+    readonly headers: Headers | null,
+  ) {
+    super(`OpenRouter API error ${status}${code !== null && code !== status ? ` (${code})` : ''}`);
+    this.name = 'OpenRouterApiError';
+    this.retryable = isRetryableStatus(status);
+  }
+}
+
+/** The request never got an HTTP response (connection reset, DNS, TLS). Retryable. */
+export class OpenRouterConnectionError extends Error {
+  constructor() {
+    super('OpenRouter connection failed');
+    this.name = 'OpenRouterConnectionError';
   }
 }

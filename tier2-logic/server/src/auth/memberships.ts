@@ -1,4 +1,5 @@
 import type {
+  ClientType,
   MeResponse,
   ModelVersionId,
   TenantId,
@@ -10,10 +11,12 @@ import {
   findMyMembership,
   getCurrentUser,
   listMyMemberships,
+  listMyTenantLifecycles,
   withUser,
 } from '@glidepath/data-access';
-import type { Db, UserMembership } from '@glidepath/data-access';
+import type { Db, TenantLifecycleInfo, UserMembership } from '@glidepath/data-access';
 import type { MembershipResolver } from '../app/tenant';
+import { tenantMonogram } from './monogram';
 
 /**
  * Roles come from tenant_membership (ADR-014), read with DATA-05's `withUser` repositories: RLS
@@ -26,9 +29,15 @@ export function dbMemberships(db: Db): MembershipResolver {
   return (userId, slug) =>
     withUser(db, userId, async (tx) => {
       const m = await findMyMembership(tx, slug);
-      return m
-        ? { tenantId: m.tenant.id as TenantId, slug: m.tenant.slug as TenantSlug, role: m.role }
-        : null;
+      if (!m) return null;
+      // ONB-03: a tenant still brewing (or failed) answers 409 on every tenant route but status, retry and invites.
+      const life = (await listMyTenantLifecycles(tx, slug)).get(m.tenant.id);
+      return {
+        tenantId: m.tenant.id as TenantId,
+        slug: m.tenant.slug as TenantSlug,
+        role: m.role,
+        ...(life ? { lifecycle: life.lifecycle } : {}),
+      };
     });
 }
 
@@ -39,7 +48,12 @@ const toMembership = (m: UserMembership): MeResponse['memberships'][number] => (
   role: m.role,
 });
 
-const toTenant = (m: UserMembership): TenantsResponse['tenants'][number] => ({
+const monogramOf = (t: { slug: string; name: string }): { monogram?: string } => {
+  const monogram = tenantMonogram(t);
+  return monogram === t.slug.toUpperCase() ? {} : { monogram };
+};
+
+const toTenant = (m: UserMembership, life: TenantLifecycleInfo | undefined): TenantsResponse['tenants'][number] => ({
   id: m.tenant.id as TenantId,
   slug: m.tenant.slug as TenantSlug,
   name: m.tenant.name,
@@ -51,6 +65,12 @@ const toTenant = (m: UserMembership): TenantsResponse['tenants'][number] => ({
   status: m.tenant.status,
   modelVersionId: m.tenant.model_version_id as ModelVersionId,
   role: m.role,
+  // Sent when it is not simply the slug in capitals (the contract's reading of an absent monogram): `UA` for united-airlines.
+  ...monogramOf(m.tenant),
+  // The contract reads an absent lifecycle as `ready` and an absent client type or industry as unknown.
+  ...(life && life.lifecycle !== 'ready' ? { lifecycle: life.lifecycle } : {}),
+  ...(life?.clientType ? { clientType: life.clientType as ClientType } : {}),
+  ...(life?.industry ? { industry: life.industry } : {}),
 });
 
 /** `GET /api/me`: the user and their memberships with roles; null when the user no longer exists. */
@@ -68,7 +88,8 @@ export function loadMe(db: Db, userId: UserId): Promise<MeResponse | null> {
 
 /** `GET /api/tenants`: only the tenants the user belongs to, with their role in each. */
 export function loadTenants(db: Db, userId: UserId): Promise<TenantsResponse> {
-  return withUser(db, userId, async (tx) => ({
-    tenants: (await listMyMemberships(tx)).map(toTenant),
-  }));
+  return withUser(db, userId, async (tx) => {
+    const lives = await listMyTenantLifecycles(tx);
+    return { tenants: (await listMyMemberships(tx)).map((m) => toTenant(m, lives.get(m.tenant.id))) };
+  });
 }

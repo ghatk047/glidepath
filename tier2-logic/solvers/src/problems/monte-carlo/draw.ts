@@ -107,6 +107,49 @@ function inverse(dist: Exclude<MonteCarloDist, { type: 'confidence_beta' }>, u: 
   }
 }
 
+/**
+ * The inverse transform of one sampled input (QNT-03): uniform `u` in (0, 1) → the value `drawMonteCarlo` would
+ * give `cell` for that uniform from `dist` (basis applied, integer inputs rounded, clipped to the registry range).
+ * For samplers that bring their own uniforms, such as a Sobol design; correlation groups do not apply (each call
+ * is one marginal). `drawMonteCarlo` keeps its own loop so its draws stay bit for bit as they are.
+ */
+export function cellQuantile(model: SolverModel, cell: CellKey, dist: MonteCarloDist): (u: number) => number {
+  const { base } = model;
+  const { id, member } = splitCell(cell);
+  const v = model.bundle.variables.find((x) => x.id === id);
+  if (v === undefined || !base.values.has(cell)) throw bad(`${cell} is not an input cell`);
+  const clip = (raw: number): number => {
+    let x = raw;
+    if (v.type === 'int') x = Math.round(x);
+    if (v.min !== null && x < v.min) x = v.min;
+    if (v.max !== null && x > v.max) x = v.max;
+    return x;
+  };
+  if (dist.type === 'confidence_beta') {
+    const confCell = member === undefined ? dist.confidence : `${dist.confidence}[${member}]`;
+    if (!base.has(confCell)) throw new SolverError('BAD_MODEL', `monte_carlo: ${cell} needs ${confCell}`);
+    const conf = Math.min(Math.max(base.get(confCell) / dist.scale, 0), 1);
+    const a = dist.concentration * conf;
+    const b = dist.concentration * (1 - conf);
+    return (u) => clip(dist.scale * betaInv(u, a, b));
+  }
+  let cum: Float64Array | undefined;
+  if (dist.type === 'discrete') {
+    cum = new Float64Array(dist.values.length);
+    let t = 0;
+    dist.values.forEach((_, k) => {
+      t += dist.weights?.[k] ?? 1;
+      cum![k] = t;
+    });
+  }
+  const start = base.get(cell);
+  const basis = dist.basis ?? 'absolute';
+  return (u) => {
+    const d = inverse(dist, u, cum);
+    return clip(basis === 'relative' ? start * d : basis === 'shift' ? start + d : d);
+  };
+}
+
 /** Distribution overrides on a variable definition (`variable_def.dist`), when the registry carries one. */
 const defDist = (v: VariableDef): unknown => (v as VariableDef & { readonly dist?: unknown }).dist;
 

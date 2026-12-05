@@ -65,6 +65,27 @@ function PathScreen() {
     if (runner.ask) void saver.start(runner.ask, { save: true });
   };
 
+  // Arriving from the Cockpit's "Show me a path": show the min-risk run tier 2 already holds for
+  // this scenario (the same read-only look-up the tile makes; nothing is queued or saved).
+  const api = useApiClient();
+  const { adopt } = runner;
+  useEffect(() => {
+    let live = true;
+    api
+      .solverRunLookup({ params: { tenant }, query: { scenarioId, problem: 'min_risk_mix' } })
+      .then(
+        (found) => {
+          // only a run of the scenario as it is now: an older version's path would mislead
+          if (live && found.current && found.run && found.run.spec.problem === 'min_risk_mix')
+            adopt(found.run);
+        },
+        () => undefined,
+      );
+    return () => {
+      live = false;
+    };
+  }, [api, tenant, scenarioId, adopt]);
+
   const saved = useRef<string | null>(null);
   const savedRun = saver.run;
   useEffect(() => {

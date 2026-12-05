@@ -28,7 +28,7 @@ export async function installQueueSchema(opts: InstallQueueSchemaOptions): Promi
   const schema = opts.schema ?? DEFAULT_BOSS_SCHEMA;
   const role = opts.appRole ?? 'glidepath_app';
   for (const q of opts.queues ?? []) {
-    if (!isQueueName(q)) throw new Error(`worker: '${q}' is not a queue name (solver.*, excel.* or ai.*)`);
+    if (!isQueueName(q)) throw new Error(`worker: '${q}' is not a queue name (solver.*, excel.*, ai.* or tenant.*)`);
   }
   const boss = new PgBoss({
     ...connectionConfig(opts.ownerUrl),

@@ -3,10 +3,17 @@
  * docs/ux/prototype/src/styles.css (`.rail`, `.tenant-btn`, `.seg`). Sizes that have no design token
  * (the prototype's control metrics) are written in rem, from one helper, so tier 1 carries no raw px.
  */
-import { SHORT_DESKTOP_QUERY } from '../glass/styles';
+import { DESKTOP_QUERY } from '../glass/styles';
 import { cssVar, defaultTheme, media, tokenValue, type TokenPath } from '../tokens';
 
 const v = (p: TokenPath) => cssVar[p];
+
+// media queries cannot read custom properties, and em there is always the 16 px browser default
+const MQ_EM = 16;
+/** Screen heights up to which the rail packs its items (15 modules plus the tenant button need ~1000 px). */
+export const RAIL_SHORT_MAX_HEIGHT_PX = 1000;
+/** Desktop up to `RAIL_SHORT_MAX_HEIGHT_PX` tall: the rail's compact spacing. */
+export const RAIL_SHORT_QUERY = `${DESKTOP_QUERY} and (max-height: ${RAIL_SHORT_MAX_HEIGHT_PX / MQ_EM}em)`;
 type ColorKey =
   | 'glass'
   | 'glass2'
@@ -52,6 +59,10 @@ export const shellCss = [
   `.gp-tenant-btn { position: relative; box-sizing: border-box; flex: none; width: ${rem(48)}; height: ${rem(48)}; margin-bottom: ${rem(14)}; border-radius: ${v('radius.card')}; border: ${hairline} ${c('glassLine')}; background: ${c('glass2')}; color: ${c('ink')}; box-shadow: ${highlight}; display: grid; place-items: center; font: 600 ${rem(14)}/1 ${mono}; letter-spacing: .04em; cursor: pointer; }`,
   `.gp-tenant-btn:hover { background: ${c('glass3')}; }`,
   `.gp-tenant-btn[data-status="switching"] { opacity: .6; }`,
+  `.gp-tenant-badge { position: absolute; top: ${rem(-3)}; right: ${rem(-3)}; width: ${rem(10)}; height: ${rem(10)}; border-radius: ${v('radius.pill')}; border: ${rem(2)} solid ${c('glass2')}; background: ${c('accent')}; }`,
+  `.gp-tenant-badge[data-badge="brewing"] { animation: gp-tenant-brew ${v('motion.flash')} ${v('motion.ease')} infinite alternate; }`,
+  `.gp-tenant-badge[data-badge="failed"] { background: ${c('warn')}; }`,
+  `@keyframes gp-tenant-brew { from { transform: scale(.8); opacity: .6; } to { transform: scale(1.1); opacity: 1; } }`,
   `.gp-tenant-btn[data-status="unavailable"]::after { content: ""; position: absolute; top: ${rem(5)}; right: ${rem(5)}; width: ${rem(7)}; height: ${rem(7)}; border-radius: ${v('radius.pill')}; background: ${c('warn')}; }`,
   // ---- scenario bar (#2)
   `.gp-seg-wrap { position: relative; display: inline-flex; max-width: 100%; font-family: ${ui}; }`,
@@ -69,12 +80,16 @@ export const shellCss = [
   `.gp-menu button { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: ${rem(12)}; width: 100%; min-height: ${rem(36)}; padding: ${rem(6)} ${rem(10)}; border: 0; border-radius: ${v('radius.control')}; background: transparent; color: ${c('ink2')}; font: inherit; font-size: ${v('type.scale.s.size')}; text-align: left; cursor: pointer; }`,
   `.gp-menu button:hover { color: ${c('ink')}; background: ${c('glass2')}; }`,
   `.gp-menu button[aria-checked="true"] { color: ${c('ink')}; background: ${c('glass3')}; }`,
-  // ---- short desktop (a 1280x720 laptop): the rail's eleven modules fit the screen height, so
-  // the last one (Airlines) is not cut off at the bottom edge
-  `@media ${SHORT_DESKTOP_QUERY} {`,
-  `  .gp-rail { gap: ${rem(2)}; padding: ${rem(12)} 0; }`,
-  `  .gp-tenant-btn { margin-bottom: ${rem(10)}; }`,
-  `  .gp-rail-item { padding: ${rem(6)} 0 ${rem(4)}; }`,
+  // ---- short desktop (a 1280x720 laptop up to a 1920x1000 window): the rail's fifteen modules (M6 added
+  // Builder, Quant, Benchmarks and Data) fit the screen height, so the last one (Data) is not cut off at
+  // the bottom edge. Its own query, taller than the panels' short-desktop one (900): at the token sizes
+  // the fifteen items need about 1000 px.
+  `@media ${RAIL_SHORT_QUERY} {`,
+  `  .gp-rail { gap: ${rem(2)}; padding: ${rem(10)} 0; }`,
+  `  .gp-tenant-btn { margin-bottom: ${rem(8)}; }`,
+  `  .gp-rail-item { padding: ${rem(4)} 0 ${rem(3)}; gap: ${rem(2)}; line-height: 1.1; }`,
+  `  .gp-rail-icon { width: ${rem(18)}; height: ${rem(18)}; }`,
+  `  .gp-rail-sep { margin: ${rem(4)} 0; }`,
   `}`,
   // ---- phone: bottom bar scrolling inside itself; letters only; 44 touch targets
   `@media ${media.phone} {`,
@@ -88,5 +103,5 @@ export const shellCss = [
   `  .gp-seg-t, .gp-seg-more-name { ${clip} }`,
   `  .gp-menu button { min-height: ${TOUCH_TARGET}; }`,
   `}`,
-  `@media (prefers-reduced-motion: reduce) {\n  .gp-rail-item, .gp-seg button { transition: none; }\n}`,
+  `@media (prefers-reduced-motion: reduce) {\n  .gp-rail-item, .gp-seg button { transition: none; }\n  .gp-tenant-badge { animation: none; }\n}`,
 ].join('\n');

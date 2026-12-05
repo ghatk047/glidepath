@@ -78,6 +78,7 @@ export function TracePanel({ year }: { year: string | null }) {
       span={12}
       level={1}
       data-testid="market-trace"
+      className="gp-market-p-trace"
       header={{
         label: year ? COPY.traceLabel(year) : <Skeleton size="label" width="30%" />,
         status: (

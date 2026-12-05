@@ -1,3 +1,4 @@
+import { DEFAULT_AUTH_LINK_MAX_PER_IP, DEFAULT_AUTH_LINK_WINDOW_MIN } from '../app/config';
 import type { Config } from '../app/config';
 
 /**
@@ -12,6 +13,7 @@ import type { Config } from '../app/config';
  *   origin the only origin a passkey ceremony may come from.
  * - `AUTH_LINK_TTL_MIN`: minutes a magic link stays valid.
  * - `SMTP_URL`: where links are mailed (mailpit locally, ADR-014).
+ * - `AUTH_OPEN_SIGNUP`: a link may be requested for an address with no account; following it creates the account.
  */
 export interface AuthSettings {
   readonly secret: string;
@@ -24,6 +26,13 @@ export interface AuthSettings {
   /** Lifetime of a session from sign-in (absolute; the user signs in again after it). */
   readonly sessionTtlMs: number;
   readonly smtpUrl: string | null;
+  /** AUTH_OPEN_SIGNUP: new visitors may sign up by magic link (the account is created when the link is followed). */
+  readonly openSignup: boolean;
+  /**
+   * Sign-in links one client address may request per window (AUTH_LINK_MAX_PER_IP, AUTH_LINK_WINDOW_MIN; TEN-04): a
+   * flood of link mails, to one address or many, stops at 429. Absent: the defaults (30 per 10 minutes).
+   */
+  readonly linkLimit?: { readonly max: number; readonly windowMs: number };
 }
 
 /**
@@ -35,7 +44,8 @@ const MS_PER_MINUTE = 60_000;
 const MINUTES_PER_HOUR = 60;
 
 export function authSettingsFrom(
-  config: Pick<Config, 'AUTH_SECRET' | 'PUBLIC_BASE_URL' | 'AUTH_LINK_TTL_MIN' | 'SMTP_URL'>,
+  config: Pick<Config, 'AUTH_SECRET' | 'PUBLIC_BASE_URL' | 'AUTH_LINK_TTL_MIN' | 'SMTP_URL'> &
+    Partial<Pick<Config, 'AUTH_OPEN_SIGNUP' | 'AUTH_LINK_MAX_PER_IP' | 'AUTH_LINK_WINDOW_MIN'>>,
 ): AuthSettings {
   const base = config.PUBLIC_BASE_URL ? new URL(config.PUBLIC_BASE_URL) : null;
   return {
@@ -46,6 +56,11 @@ export function authSettingsFrom(
     linkTtlMin: config.AUTH_LINK_TTL_MIN,
     sessionTtlMs: SESSION_TTL_HOURS * MINUTES_PER_HOUR * MS_PER_MINUTE,
     smtpUrl: config.SMTP_URL ?? null,
+    openSignup: config.AUTH_OPEN_SIGNUP === true,
+    linkLimit: {
+      max: config.AUTH_LINK_MAX_PER_IP ?? DEFAULT_AUTH_LINK_MAX_PER_IP,
+      windowMs: (config.AUTH_LINK_WINDOW_MIN ?? DEFAULT_AUTH_LINK_WINDOW_MIN) * MS_PER_MINUTE,
+    },
   };
 }
 

@@ -120,6 +120,49 @@ checklist step its flags belong to, the impact nodes (`base.total`, `res.net`, `
 `loadAiConfig(env)`: `ANTHROPIC_API_KEY` (required, secret: never logged or persisted), optional
 `ANTHROPIC_BASE_URL`, and the `AI_*` settings above. Errors name variables, never values.
 
+Provider selection (ONB-01): `resolveAiSetup(env)` reads `AI_PROVIDER=openrouter|anthropic` (default `openrouter`)
+and never throws for a missing key: it returns `{ aiConfigured: false, missing: 'OPENROUTER_API_KEY' }` so callers
+can show "AI not configured". Malformed values still throw `AiConfigError`. `requireModelConfig` / `loadModelConfig`
+throw `AiNotConfiguredError` (variable name only). OpenRouter settings: `OPENROUTER_API_KEY` (secret),
+`OPENROUTER_BASE_URL` (default `https://openrouter.ai/api/v1`), `OPENROUTER_MODEL` / `OPENROUTER_MODEL_LIGHT`
+(default `anthropic/claude-sonnet-5.5` / `anthropic/claude-haiku-5.5`), optional `OPENROUTER_APP_URL` /
+`OPENROUTER_APP_TITLE` (attribution headers), plus the shared `AI_MAX_OUTPUT_TOKENS` and `AI_RETRY_*`.
+`createModelClient({ config, jobId, audit })` returns the provider's client; `createOpenRouterModelClient` sends
+chat completions with `response_format: json_schema` (strict, from the step's zod schema),
+`provider.require_parameters`, `reasoning.effort` from the step, and the `web` plugin for web-search steps
+(`url_citation` annotations become sources). Fixtures for it live in `fixtures/openrouter/`.
+
+## tenant.generate (ONB-02)
+
+`src/generate/`: the model part of the worker job `tenant.generate`, which drafts a new tenant from the onboarding answers
+(client type, industry, size, regions, cloud share, sourcing model). Data in `generate.json` (`GENERATE_CONFIG`): the step
+keys and labels of contract `TenantStep`, the checklist sections each step drafts, the airline client types, the neutral
+values of the airline-only corporate drivers (NXT Assumptions 1), which sourcing dimensions are drafted or copied.
+
+- `generateTenant(client, { request, bundle, reference, referenceSourcing?, today, workedExample? }, hooks)`: profile (with
+  web search; facts, tenant record, target) → baseline lines → org & workforce → vendors & contracts → corporate drivers →
+  levers. Each step is one structured-output call (`GenerateProfileDraft` ... `GenerateLeversDraft`, built from
+  `SeedSectionDraft`, so each mirrors its seed file section) checked with `checkSeedSection`; a reply that drafts a
+  dimension or variable its section does not own is a `ModelOutputError`. The result is a `TenantSeedDraft` (the five
+  seed files plus provenance) and the sourcing members.
+- Drafted: the tenant dimensions (lines, domains, VPs, vendors, labor groups), every value of the drafted sections, the
+  contracts, the lever tuning (tenant defaults only). Copied from the reference seed: the model's own dimensions (pools,
+  addressability tags, allocation keys, years), the presets and lever library, the generic sourcing members. Job-owned:
+  tenant id, name, model years (`forced` flag when the model differs).
+- Fixed up and flagged (`GenerateFlag`): neutral values for the airline-only drivers of a non-airline client
+  (`neutral_driver`), drafted values past a registry bound clamped (`clamped`), contracts over unknown lines and
+  scenario-scoped lever changes dropped (`dropped`), plus the AI-03 kinds.
+- Prompts (`prompts.ts`): any-industry system prompt with the trust rules; the onboarding answers are quoted user input
+  (`<onboarding>`, escaped); the worked example (`generateWorkedExample`) is a small shape excerpt built from the reference
+  seed at run time, never numbers in code.
+- `createFixtureModelClient(fixture)`: replays a recorded draft step by step through each step's schema (and returns
+  the draft's `sources` on the research step); the worker uses it when `GENERATE_FIXTURE=1`. `fixtures/generate/` holds
+  `example-energy.json` (fictional, the fallback) and two sample tenant drafts authored from public sources, not
+  company-provided data: `bp.json` and `united-airlines.json`. `selectGenerateFixture` picks the one whose `match` list
+  names the company (`fixtureKey`: exact normalised name, then slug).
+- `parseOutput` (both clients) accepts a reply with prose around the JSON object (`extractJsonObject`: the first
+  balanced, parseable object), as web search with a JSON schema may add narration.
+
 ## Tests
 
 No network: `src/testing/fake-transport.ts` replays recorded SSE exchanges from `fixtures/` through the

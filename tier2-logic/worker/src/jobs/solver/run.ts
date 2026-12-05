@@ -1,3 +1,4 @@
+import { updateSolverRun } from '@glidepath/data-access';
 import { runSolver } from '@glidepath/solvers';
 import type { SolverResult } from '@glidepath/solvers';
 import type { JsonValue } from '@glidepath/domain';
@@ -6,6 +7,8 @@ import { FEASIBLE_ONLY_PROBLEMS, SAVING_PROBLEMS, SolverJobError } from './types
 import type { SolverJobContext, SolverJobDeps, StoredSolverResult } from './types';
 import { recordResult, saveAsScenario } from './save';
 import type { SavedScenario } from './save';
+import { TraceWriter } from './trace';
+import type { TraceSnapshot } from './trace';
 
 const json = (v: unknown): JsonValue => JSON.parse(JSON.stringify(v)) as JsonValue;
 
@@ -35,9 +38,14 @@ const SOLVE_END = 0.95;
  * - `min_risk_mix`, `vp_feasible` and `wave_plan` (SRC-15; a feasible plan only): a new scenario of kind `solver` through `applyChangeset` with origin
  *   `solver` (unless the payload says `save: false`, the run was cancelled, or nothing moved); the ranked moves
  *   and binding constraints stay in `solver_run.result`, and `result_scenario_id` points at the scenario;
- * - every other problem (`monte_carlo`, `pareto`, `sensitivity`): the result only, no scenario.
+ * - every other problem (`monte_carlo`, `pareto`, `sensitivity`, `cvar_frontier`, `sobol`): the result only, no scenario.
  *
  * A run whose signal fired returns its partial result without saving a scenario (the runtime marks it cancelled).
+ *
+ * QNT-04: the solver's trace (QNT-01) is written to the live run as it comes (`TraceWriter`, at most every 250 ms;
+ * the JobRelay sends it on the WS `job` messages), and the stored result carries its last snapshot. The writer is
+ * closed, its last write awaited, before anything else touches the row, so a late trace write never lands on the
+ * result. Stored cell-valued parameters are converted to the engine's form first (`specOf`).
  */
 export async function runSolverJob(
   ctx: SolverJobContext,
@@ -61,10 +69,23 @@ export async function runSolverJob(
   }
   ctx.progress(LOAD, 'solving');
 
-  const result = (await runSolver(model, spec, {
-    signal: ctx.signal,
-    progress: (fraction, note) => ctx.progress(LOAD + (SOLVE_END - LOAD) * Math.min(1, Math.max(0, fraction)), note),
-  })) as SolverResult;
+  const trace = new TraceWriter(
+    async (snapshot) => {
+      await ctx.withTenant((tx) => updateSolverRun(tx, runId, { result: { trace: json(snapshot) } }));
+    },
+    () => undefined, // advisory: a lost trace write never fails the job
+  );
+  let result: SolverResult;
+  try {
+    result = (await runSolver(model, spec, {
+      signal: ctx.signal,
+      progress: (fraction, note) => ctx.progress(LOAD + (SOLVE_END - LOAD) * Math.min(1, Math.max(0, fraction)), note),
+      onTrace: trace.push,
+    })) as SolverResult;
+  } finally {
+    await trace.close();
+  }
+  const snapshot = trace.snapshot();
 
   const wantsSave = SAVING_PROBLEMS.includes(spec.problem) && ctx.payload.save !== false;
   const worthSaving =
@@ -90,20 +111,26 @@ export async function runSolverJob(
       });
       if ('saved' in out) saved = out.saved;
       else saveError = out.error;
-      const stored = storedOf(result, saved, saveError);
+      const stored = storedOf(result, saved, saveError, snapshot);
       await recordResult(tx, runId, stored, saved === null ? null : (saved as SavedScenario).id);
     });
   }
 
-  const stored = storedOf(result, saved, saveError);
+  const stored = storedOf(result, saved, saveError, snapshot);
   return { stored, result, saved };
 }
 
-function storedOf(result: SolverResult, saved: SavedScenario | null, saveError: string | undefined): StoredSolverResult {
+function storedOf(
+  result: SolverResult,
+  saved: SavedScenario | null,
+  saveError: string | undefined,
+  trace: TraceSnapshot | null,
+): StoredSolverResult {
   return {
     ...(json(result) as StoredSolverResult),
     resultScenarioId: saved?.id ?? null,
     ...(saved === null ? {} : { scenario: json(saved) }),
     ...(saveError === undefined ? {} : { saveError }),
+    ...(trace === null ? {} : { trace: json(trace) }),
   };
 }

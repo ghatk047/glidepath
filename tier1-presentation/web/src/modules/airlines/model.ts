@@ -45,7 +45,8 @@ export interface TileModel {
 
 /** Tenant row → tile. `draft` is the AI job tier 2 holds for that airline, if any. */
 export function tileOf(t: Tenant, draft: ReconfigJob | null, cy: string): TileModel {
-  const monogram = t.slug.toUpperCase();
+  // Tier 2's monogram (IATA-style, rule 9); absent, the slug in capitals is the monogram.
+  const monogram = t.monogram ?? t.slug.toUpperCase();
   if (t.status === 'active')
     return {
       key: t.slug,

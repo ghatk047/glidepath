@@ -1,0 +1,62 @@
+{
+  "source": "docs/backlog/ONB.md#ONB-02; docs/backlog/NXT.md#Assumptions 1; contract onboarding.ts TenantStep keys",
+  "steps": [
+    { "key": "profile", "label": "Company profile and research", "checklist": ["tenant_record", "target"], "research": true },
+    { "key": "baseline", "label": "Baseline IT cost lines", "checklist": ["baseline_lines"], "research": false },
+    { "key": "org", "label": "Org and workforce", "checklist": ["org", "workforce"], "research": false },
+    { "key": "vendors", "label": "Vendors and contracts", "checklist": ["vendors"], "research": false },
+    { "key": "drivers", "label": "Corporate drivers", "checklist": ["corporate_drivers"], "research": false },
+    { "key": "levers", "label": "Lever intensities", "checklist": [], "research": false },
+    { "key": "validate", "label": "Validate the draft", "checklist": [], "research": false },
+    { "key": "apply", "label": "Apply to the workspace", "checklist": [], "research": false }
+  ],
+  "airlineClientTypes": ["airline"],
+  "neutral": {
+    "note": "Airline-only corporate drivers (NXT Assumptions 1). For a client that is not an airline the model's value is replaced by the neutral value below and flagged: it keeps passenger, cargo, fuel, fleet, airport and regional lines at (almost) zero while staying inside the registry bounds and never dividing by zero (pl.asm, pl.gal and the lease count are divisors or bounded below). The company's own revenue goes in corp.other25 and its non-IT operating costs in corp.oth25.",
+    "values": {
+      "corp.yield_gdp": 0,
+      "corp.lf_gdp": 0,
+      "corp.fx_share": 0,
+      "corp.usd": 0,
+      "corp.brent": 40,
+      "corp.crack": 10,
+      "corp.fuel_tax": 0,
+      "corp.fuel_mode": 0,
+      "corp.jet_direct": 1.5,
+      "corp.asm25": 1,
+      "corp.asm_g": 0,
+      "corp.lf": 75,
+      "corp.yield25": 0,
+      "corp.yield_g": 0,
+      "corp.cargo25": 0,
+      "corp.cargo_g": 0,
+      "corp.gpa25": 1,
+      "corp.fuel_eff": 0,
+      "corp.ac25": 150,
+      "corp.ac_add": 0,
+      "corp.lease_n": 150,
+      "corp.lease_rate25": 0,
+      "corp.lease_g": 0,
+      "corp.dpa25": 0,
+      "corp.dpa_g": 0,
+      "corp.mxr25": 0,
+      "corp.mx_infl": 0,
+      "corp.dep25": 1,
+      "corp.gauge_g": 0,
+      "corp.aptr25": 0,
+      "corp.apt_infl": 0,
+      "corp.sell_pct": 2,
+      "corp.reg25": 0,
+      "corp.reg_da25": 0,
+      "corp.reg_cap_g": 0,
+      "corp.reg_infl": 0,
+      "corp.oth_vol": 0
+    }
+  },
+  "sourcing": {
+    "drafted": ["contract"],
+    "copied": ["sourcing_param", "vendor_bucket", "consolidation_scope"],
+    "note": "Contracts are drafted per client from its lines; the procurement parameters, aggregate vendor names and consolidation scopes are generic and copied from the reference tenant's sourcing seed; benchmarks name the reference tenant's lines and are left for the client to add."
+  },
+  "workedExample": { "membersPerDim": 3, "cellsPerValue": 3 }
+}

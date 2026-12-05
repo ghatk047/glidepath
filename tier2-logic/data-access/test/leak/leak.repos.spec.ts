@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
-import type { ChangesetTx } from '@glidepath/domain';
+import { buildTenantBundle } from '@glidepath/domain';
+import type { ApplyOptions, ChangesetTx, TenantBundleDoc, UserId } from '@glidepath/domain';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as dataAccess from '../../src/index';
@@ -8,7 +9,7 @@ import type { TenantTx, UserTx } from '../../src/tenant';
 import { ANA, BOB, CS, MV1, RUN, SCN, SLUG_A, SLUG_B, TENANT_A, TENANT_B, twinB } from '../../src/testing/minimal-seed';
 import { globalRows, leaves, tenantSnapshot, tenantTables } from './catalog';
 import type { TenantTable } from './catalog';
-import { CLIENT_REQUEST, DORA, GC_A, GC_B, IDS, OBJECTS, openLeakDb } from './seed';
+import { BENCHMARKS, CLIENT_REQUEST, DORA, GC_A, GC_B, IDS, INVITE_TOKENS, OBJECTS, openLeakDb } from './seed';
 import type { LeakDb } from './seed';
 
 /**
@@ -25,8 +26,8 @@ import type { LeakDb } from './seed';
  */
 
 const {
-  PostgresObjectStore, ScenarioVersionError, TenantScopeError, changesetTx, createChangesetStore, createTenantChangesetStore,
-  withTenant, withUser,
+  PostgresObjectStore, ScenarioVersionError, TenancyError, TenantScopeError, changesetTx, createChangesetStore,
+  createTenantChangesetStore, withTenant, withUser,
 } = dataAccess;
 
 type Fn = (...args: unknown[]) => Promise<unknown>;
@@ -150,6 +151,55 @@ const STORE_INTERNAL: Record<string, string> = {
   tx: 'private: withTenant(db, tenantId, userId) of the store\'s own tenant, which every port method goes through',
 };
 
+// ---------------------------------------------------------------------------------- tenancy (TEN-02)
+
+/**
+ * A user-scope write in a savepoint that is rolled back: the outcome without the effect (user cases commit).
+ * The savepoint is opened from the withUser transaction, so it carries the same scope.
+ */
+const undone = (f: (tx: UserTx) => Promise<unknown>) => async (tx: UserTx): Promise<unknown> => {
+  const o = await rolledBack<UserTx>((body) => tx.transaction((sp) => body(sp as UserTx)), f);
+  if (!o.ok) throw o.error;
+  return o.value;
+};
+/** DORA presenting the token of tenant B's invite (to another address): accept_invite refuses it as not hers. */
+const notHers = (token: string) => (tx: UserTx): Promise<unknown> =>
+  dataAccess.acceptInvite(tx, token).catch((e: unknown) => {
+    if (e instanceof TenancyError && e.reason === 'invite_wrong_user') return null;
+    throw e;
+  });
+const FUTURE = new Date('2099-06-01T00:00:00Z');
+
+/**
+ * setBenchmarkOverride as tenant A (in its rolled-back transaction): through applyChangeset, whose input rules read
+ * the whole tenant state. The DATA-05 lines are deliberately thin (no domains), so they are switched off first in
+ * the same transaction (rolled back with it). With tenant B's id over A's connection the write is refused and the
+ * savepoint the call runs in (update included) is rolled back.
+ */
+const overrideAsA = async (tx: TenantTx): Promise<unknown> => {
+  await tx.execute(sql`update line_item set active = false`);
+  return dataAccess.setBenchmarkOverride(tx, {
+    id: BENCHMARKS[1].id, value: 70.25, actor: ANA as UserId, bundle: { variables: [], nodes: [], dimensions: [] } as unknown as ApplyOptions['bundle'],
+  });
+};
+
+/**
+ * TEN-03: tenant A's own export imported back into tenant A (a plan with nothing to write). The bundle is built from
+ * tenant A's state on the first (own) call and kept, so the crossed call imports A's bundle with tenant B's scope:
+ * B's tenant is not visible over A's connection, so there is nothing to import into.
+ */
+let ownBundle: TenantBundleDoc | null = null;
+const importOwnBundle = async (tx: TenantTx): Promise<unknown> => {
+  if (ownBundle === null) {
+    const state = await dataAccess.loadTenantBundleState(tx);
+    if (state === null) return null;
+    ownBundle = buildTenantBundle(state, { exportedAt: NOW });
+  }
+  return dataAccess.importTenantBundle(tx, {
+    bundle: ownBundle, actor: ANA, specBundle: { variables: [], nodes: [], dimensions: [] } as unknown as ApplyOptions['bundle'],
+  });
+};
+
 // ---------------------------------------------------------------------------------- the exports
 
 /** Every repository data-access exports, with its leak case. */
@@ -196,6 +246,30 @@ const CASES: Record<string, Entry> = {
   listAiReconfigJobs: tenant(read([])),
   updateAiReconfigJob: tenant(write([IDS.A.aiJob, { status: 'reviewed' }], [[IDS.B.aiJob, { status: 'x' }]])),
   deleteAiReconfigJob: tenant(write([IDS.A.aiJob], [[IDS.B.aiJob]])),
+  // TEN-02: tenant creation and lifecycle, invites (manual migration 0008)
+  createTenant: {
+    via: 'user',
+    // B's slug: create_tenant refuses it (unique slug, 23505) although DORA cannot see tenant B
+    case: write(undone((tx) => dataAccess.createTenant(tx, { slug: 'leak-new', name: 'Leak new', clientType: 'bank', industry: 'Leak' })), [
+      [{ slug: SLUG_B, name: 'hijack' }],
+    ]),
+  },
+  getTenantLifecycle: tenant(read([])),
+  // ONB-03: the lifecycles of the caller's tenants, before a tenant is chosen (DORA: tenant A only)
+  listMyTenantLifecycles: { via: 'user', case: read([], [[SLUG_B]]) },
+  setTenantLifecycle: tenant(write([{ status: 'brewing', steps: [{ key: 'profile', label: 'Profile' }], step: { key: 'profile', state: 'running' } }])),
+  createInvite: tenant(write([{ email: 'leak-invitee@example.test', role: 'viewer', expiresAt: FUTURE }])),
+  listInvites: tenant(read([])),
+  acceptInvite: { via: 'user', case: write(undone((tx) => dataAccess.acceptInvite(tx, INVITE_TOKENS.A)), [notHers(INVITE_TOKENS.B)]) },
+  // BMK-02: global benchmarks merged with the tenant's bmk_override members. Benchmark ids are global (nothing of B to
+  // aim at); B's override of the same benchmark must never show, and a write with B's id over A's connection is refused.
+  listBenchmarks: tenant(read([])),
+  getBenchmark: tenant(read([BENCHMARKS[0].id])),
+  setBenchmarkOverride: tenant(write(overrideAsA)),
+  // TEN-03: the tenant bundle. Rows carry keys, never ids, so there is nothing of B to aim at by id; the crossed call
+  // (B's scope over A's connection) must find no tenant to read or import into.
+  loadTenantBundleState: tenant(read([])),
+  importTenantBundle: tenant(write(importOwnBundle)),
   // write repositories (DATA-06): the ChangesetStore port
   changesetTx: { via: 'port' },
   createChangesetStore: { via: 'port' },
@@ -208,6 +282,7 @@ const CASES: Record<string, Entry> = {
 const NOT_REPOSITORIES: Record<string, string> = {
   createDb: 'opens a pool; sets no tenant and reads nothing',
   migrate: 'migration runner (owner role, DDL)',
+  loadMarketBenchmarks: 'seed loader of the global market_benchmark table (owner role, BMK-02): no tenant rows',
   listMigrations: 'lists migration files',
   poolConfig: 'configuration',
   connectionConfig: 'configuration',
@@ -253,8 +328,12 @@ beforeAll(async () => {
   const rowsOf = (snap: Map<string, string[]>): unknown[] => [...snap.values()].flat().map((j) => JSON.parse(j) as unknown);
   const a = leaves(rowsOf(await tenantSnapshot(db.adminQuery, tables, TENANT_A)));
   const g = leaves(await globalRows(db.adminQuery, tables));
+  // the spec's tenant_status labels are vocabulary, not tenant data: a tenant createTenant makes is `setup`, as B is (TEN-02)
+  const vocabulary = new Set((await db.adminQuery(
+    `select e.enumlabel::text as l from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = 'tenant_status'`,
+  )).rows.map((r) => String(r.l)));
   for (const v of leaves(rowsOf(baselineB))) {
-    if (a.has(v) || g.has(v)) continue;
+    if (a.has(v) || g.has(v) || (typeof v === 'string' && vocabulary.has(v))) continue;
     if (typeof v === 'number') {
       if (Math.abs(v) >= 100) markers.numbers.push(v);
     } else if (UUID.test(v)) markers.uuids.push(v.toLowerCase());
