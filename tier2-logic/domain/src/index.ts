@@ -84,6 +84,12 @@ export {
   CAPACITY_ROLE_DIM,
   CAPACITY_ROLE_ID,
   DATA_DIMENSIONS,
+  INVENTORY_DIMENSIONS,
+  INV_ASSET_DIM,
+  INV_LICENCE_DIM,
+  INV_OFFER_DIM,
+  INV_SITE_DIM,
+  INV_USAGE_DIM,
   LEVER_DEMAND_DIM,
   LEVER_OVERLAP_DIM,
   LEVER_QUALITY_DIM,
@@ -91,6 +97,7 @@ export {
   benchmarkOverrideRowEntries,
   capacityRoleRowEntries,
   dataRowEntries,
+  inventoryRowEntries,
   isDataDimension,
   leverDemandRowEntries,
   leverOverlapRowEntries,
@@ -267,6 +274,9 @@ export * from './quality';
 export * from './interactions';
 // CAP-01: change-capacity calendar, lever demand and load (data-only dimensions capacity_role, lever_demand).
 export * from './capacity';
+// INV-01 / STU-01: the shared inventory importer and the Studies shell (catalogs, view, hand-off maps).
+export * from './inventory';
+export * from './studies';
 // TEN-03: the tenant bundle (export, check, import plan and apply).
 export * from './bundle';
 

@@ -125,6 +125,8 @@ const M14 = 'manual/0014_tenant_model_version.sql';
 const M15 = 'manual/0015_scenario_owner_visibility.sql';
 const M16 = 'manual/0016_scenario_run.sql';
 const M17 = 'manual/0017_ask_job.sql';
+const M18 = 'manual/0018_inventory_import.sql';
+const M19 = 'manual/0019_solver_run_problem_idx.sql';
 
 /** Composite (tenant_id, column) -> target (tenant_id, id): a tenant row can only reference its own tenant's rows. */
 const sameTenant = (table: string, column: string, refTable: string): OverlayFk => ({
@@ -404,6 +406,33 @@ export const MANUAL_OVERLAY: ManualOverlay = {
       indexes: [{ name: 'ask_job_tenant_id_created_by_created_at_idx', columns: ['tenant_id', 'created_by', 'created_at'], unique: false }],
     },
     {
+      name: 'inventory_import',
+      source: M18,
+      scope: 'tenant',
+      columns: [
+        { name: 'tenant_id', type: 'uuid', notNull: true },
+        { name: 'id', type: 'uuid', notNull: true, default: 'gen_random_uuid()' },
+        { name: 'created_by', type: 'uuid', notNull: true },
+        { name: 'kind', type: 'text', notNull: false },
+        { name: 'file_name', type: 'text', notNull: true },
+        { name: 'object_key', type: 'text', notNull: false },
+        { name: 'status', type: 'text', notNull: true },
+        { name: 'mapping', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
+        { name: 'preview', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
+        { name: 'error', type: 'jsonb', notNull: false },
+        { name: 'changeset_id', type: 'uuid', notNull: false },
+        { name: 'created_at', type: 'timestamptz', notNull: true, default: 'now()' },
+        { name: 'updated_at', type: 'timestamptz', notNull: true, default: 'now()' },
+      ],
+      primaryKey: ['id'],
+      fks: [
+        { name: 'inventory_import_tenant_id_fkey', columns: ['tenant_id'], refTable: 'tenant', refColumns: ['id'] },
+        { name: 'inventory_import_changeset_id_fkey', columns: ['tenant_id', 'changeset_id'], refTable: 'changeset', refColumns: ['tenant_id', 'id'] },
+        { name: 'inventory_import_created_by_fkey', columns: ['created_by'], refTable: 'app_user', refColumns: ['id'] },
+      ],
+      indexes: [{ name: 'inventory_import_tenant_id_created_at_idx', columns: ['tenant_id', 'created_at'], unique: false }],
+    },
+    {
       name: 'access_domain_rule',
       source: M10,
       scope: 'global',
@@ -458,6 +487,8 @@ export const MANUAL_OVERLAY: ManualOverlay = {
     // NXT-06: the brew estimate's actuals (a function and an owner-only policy on tenant; no table, column or key)
     { source: M12, routines: ['generate_run_actuals(text, integer)'] },
     // UAT-03: create_tenant and upgrade_tenants_model_version (functions and an owner-only policy; no table, column or key)
+    // STU-01: an expression index on solver_run (no table, column or key; the catalog diff leaves expression indexes out)
+    { source: M19, routines: [] },
     { source: M14, routines: ['create_tenant(text, text, text, text, uuid)', 'upgrade_tenants_model_version(text)'] },
   ],
 };

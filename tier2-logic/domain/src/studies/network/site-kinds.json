@@ -1,0 +1,13 @@
+{
+  "$comment": "INV-01: illustrative site kinds (generic words, no airline or carrier names). Product data, not business numbers: `tier` is the default service tier of a kind when a site list names none. `synonyms` are matched after lower-casing and dropping non-alphanumerics.",
+  "kinds": [
+    { "id": "hq", "label": "Headquarters", "tier": "gold", "synonyms": ["head office", "headquarter", "campus"] },
+    { "id": "office", "label": "Office", "tier": "silver", "synonyms": ["regional office", "branch office", "site office"] },
+    { "id": "plant", "label": "Plant", "tier": "silver", "synonyms": ["factory", "manufacturing", "hangar", "workshop"] },
+    { "id": "warehouse", "label": "Warehouse", "tier": "bronze", "synonyms": ["depot", "distribution", "logistics", "cargo"] },
+    { "id": "store", "label": "Store", "tier": "bronze", "synonyms": ["shop", "retail", "outlet", "kiosk", "counter"] },
+    { "id": "datacenter", "label": "Data centre", "tier": "gold", "synonyms": ["data center", "dc", "colo", "colocation"] },
+    { "id": "branch", "label": "Branch", "tier": "bronze", "synonyms": ["remote", "satellite", "field"] },
+    { "id": "lab", "label": "Lab", "tier": "silver", "synonyms": ["laboratory", "research", "test centre", "test center"] }
+  ]
+}

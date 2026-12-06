@@ -36,7 +36,7 @@ const draft = (base: number, ...changes: StructuralChange[]): ChangesetDraft => 
 
 describe('benchmark override helpers (pure)', () => {
   it('bmk_override is a data-only dimension next to the sourcing ones, not one of them', () => {
-    expect(DATA_DIMENSIONS).toEqual([...SOURCING_DIMENSIONS, 'bmk_override', 'lever_quality', 'lever_overlap', 'capacity_role', 'lever_demand']);
+    expect(DATA_DIMENSIONS).toEqual([...SOURCING_DIMENSIONS, 'bmk_override', 'lever_quality', 'lever_overlap', 'capacity_role', 'lever_demand', 'inv_site', 'inv_asset', 'inv_licence', 'inv_usage', 'inv_offer']);
     expect(isDataDimension(BMK_OVERRIDE_DIM)).toBe(true);
     expect((SOURCING_DIMENSIONS as readonly string[]).includes(BMK_OVERRIDE_DIM)).toBe(false);
     expect(isDataDimension('vp')).toBe(false);

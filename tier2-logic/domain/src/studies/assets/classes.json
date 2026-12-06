@@ -1,0 +1,15 @@
+{
+  "$comment": "INV-01: illustrative asset classes (generic words, no maker names). `book_life` and `tax_life` (years) are the straight-line lives used only when a register gives no net book or tax value; method data, not a tenant's figures. `synonyms` are matched after lower-casing and dropping non-alphanumerics.",
+  "classes": [
+    { "id": "laptop", "label": "Laptop", "book_life": 4, "tax_life": 5, "synonyms": ["notebook", "ultrabook", "portable computer"] },
+    { "id": "desktop", "label": "Desktop", "book_life": 5, "tax_life": 5, "synonyms": ["workstation", "pc", "tower"] },
+    { "id": "phone", "label": "Phone", "book_life": 3, "tax_life": 3, "synonyms": ["mobile", "smartphone", "handset", "cell phone"] },
+    { "id": "tablet", "label": "Tablet", "book_life": 3, "tax_life": 3, "synonyms": ["ipad", "slate"] },
+    { "id": "thin_client", "label": "Thin client", "book_life": 6, "tax_life": 6, "synonyms": ["kiosk terminal", "zero client", "terminal"] },
+    { "id": "server", "label": "Server", "book_life": 5, "tax_life": 5, "synonyms": ["host", "blade", "compute node"] },
+    { "id": "storage", "label": "Storage", "book_life": 5, "tax_life": 5, "synonyms": ["san", "nas", "disk array", "storage array"] },
+    { "id": "network", "label": "Network", "book_life": 6, "tax_life": 6, "synonyms": ["switch", "router", "firewall", "access point", "wifi"] },
+    { "id": "printer", "label": "Printer", "book_life": 5, "tax_life": 5, "synonyms": ["mfp", "copier", "multifunction"] },
+    { "id": "peripheral", "label": "Peripheral", "book_life": 4, "tax_life": 4, "synonyms": ["monitor", "display", "dock", "headset", "accessory"] }
+  ]
+}

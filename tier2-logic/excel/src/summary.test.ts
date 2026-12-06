@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SUMMARY_LIMITS, TabularFormatError, checkTabular, parseCsv, summarizeTabular, tabularFormatOf } from './summary';
+import { DEFAULT_SUMMARY_LIMITS, TabularFormatError, checkTabular, parseCsv, readTabular, summarizeTabular, tabularFormatOf } from './summary';
 
 const utf8 = (s: string): Uint8Array => new TextEncoder().encode(s);
 
@@ -60,5 +60,22 @@ describe('UAT-03 summarizeTabular', () => {
     expect(() => checkTabular('a.pdf', utf8('x'))).toThrow(/Only .xlsx and .csv/);
     expect(() => checkTabular('a.csv', new Uint8Array([0xff, 0xfe, 0x41]))).toThrow(/not UTF-8/);
     expect(checkTabular('a.xlsx', new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1]))).toBe('xlsx');
+  });
+});
+
+describe('readTabular (INV-01)', () => {
+  const bytes = (s: string): Uint8Array => new TextEncoder().encode(s);
+  it('reads a csv header and every row as text, drops empty rows and pads short ones', async () => {
+    const r = await readTabular('sites.csv', bytes('Site ID,Users\nA1,10\n\nB2\n'), { maxRows: 10 });
+    expect(r.truncated).toBe(false);
+    expect(r.sheets).toEqual([{ name: 'sites', headers: ['Site ID', 'Users'], rows: [['A1', '10'], ['B2', '']] }]);
+  });
+  it('keeps at most maxRows and says so', async () => {
+    const r = await readTabular('a.csv', bytes('x\n1\n2\n3\n'), { maxRows: 2 });
+    expect(r.sheets[0]?.rows).toHaveLength(2);
+    expect(r.truncated).toBe(true);
+  });
+  it('refuses a file that is not a table', async () => {
+    await expect(readTabular('a.txt', bytes('x'), { maxRows: 2 })).rejects.toThrow(/\.xlsx and \.csv/);
   });
 });

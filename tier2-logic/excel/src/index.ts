@@ -133,6 +133,7 @@ export type {
 
 // UAT-03: a quick summary of an uploaded spreadsheet for the onboarding brew (pure; TCO-04 replaces it with the importer).
 export {
+  readTabular,
   DEFAULT_SUMMARY_LIMITS,
   TabularFormatError,
   checkTabular,
@@ -140,4 +141,4 @@ export {
   summarizeTabular,
   tabularFormatOf,
 } from './summary';
-export type { SummaryLimits, TabularFormat, TabularSheetSummary, TabularSummary } from './summary';
+export type { ReadTabularOptions, SummaryLimits, TabularContent, TabularFormat, TabularSheet, TabularSheetSummary, TabularSummary } from './summary';

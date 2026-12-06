@@ -16,10 +16,13 @@
  *   `fte` the 12 available FTE per month of the plan year (month 1..12), each finite and ≥ 0.
  * - `lever_demand` (CAP-01): what a lever needs of each role. member_key = the lever id, attrs `{ profile }`,
  *   `profile[role]` = `{ total, months, lag }` (FTE-months, 1..12 months, 0..11 months after the start).
+ * - `inv_site`, `inv_asset`, `inv_licence`, `inv_usage`, `inv_offer` (INV-01): the shared inventory the Studies read, as
+ *   aggregates only (no person-level row). See `inventoryRowEntries` for each one's attributes.
  */
 import type { JsonObject, JsonValue } from '../changeset';
 import type { ValidationEntry } from './catalog';
 import { SOURCING_DIMENSIONS, sourcingRowEntries } from './sourcing';
+import { ASSET_CLASSES, LICENCE_METRICS, OFFER_TECHS, OWNERSHIPS, SITE_KINDS, SITE_REGIONS, SITE_TIERS } from '../studies/catalogs';
 import { toCellKey } from './state';
 
 /** The dimension holding a tenant's benchmark overrides (BMK-02). */
@@ -40,13 +43,21 @@ export const CAPACITY_ROLE_DIM = 'capacity_role';
 /** The dimension holding a tenant's own demand profile per lever (CAP-01). */
 export const LEVER_DEMAND_DIM = 'lever_demand';
 
+/** The dimensions of the shared inventory (INV-01), one per kind of file. */
+export const INV_SITE_DIM = 'inv_site';
+export const INV_ASSET_DIM = 'inv_asset';
+export const INV_LICENCE_DIM = 'inv_licence';
+export const INV_USAGE_DIM = 'inv_usage';
+export const INV_OFFER_DIM = 'inv_offer';
+export const INVENTORY_DIMENSIONS = [INV_SITE_DIM, INV_ASSET_DIM, INV_LICENCE_DIM, INV_USAGE_DIM, INV_OFFER_DIM] as const;
+
 /** Months of the plan year a capacity calendar covers (`lev.start` is 1..12). */
 export const CAPACITY_MONTHS = 12;
 
 /** A role id: lower-case, starts with a letter, at most 40 characters. */
 export const CAPACITY_ROLE_ID = /^[a-z][a-z0-9_]{0,39}$/;
 
-/** Every data-only tenant dimension: the sourcing ones, `bmk_override`, `lever_quality`, `lever_overlap`, then the capacity ones. */
+/** Every data-only tenant dimension: the sourcing ones, `bmk_override`, `lever_quality`, `lever_overlap`, the capacity ones, then the inventory ones. */
 export const DATA_DIMENSIONS: readonly string[] = [
   ...SOURCING_DIMENSIONS,
   BMK_OVERRIDE_DIM,
@@ -54,6 +65,7 @@ export const DATA_DIMENSIONS: readonly string[] = [
   LEVER_OVERLAP_DIM,
   CAPACITY_ROLE_DIM,
   LEVER_DEMAND_DIM,
+  ...INVENTORY_DIMENSIONS,
 ];
 
 const DATA = new Set<string>(DATA_DIMENSIONS);
@@ -169,7 +181,101 @@ export function leverDemandRowEntries(dim: string, memberKey: string, row: JsonO
   return [{ rule: 'VR04', severity: 'error', cells: [cell], message: `${cell}: ${problems.join('; ')}` }];
 }
 
-/** The problems of one data-dimension row as it will be stored (sourcing parameters, benchmark, quality, overlap and capacity rows). */
+const SITE_KIND_IDS: readonly string[] = SITE_KINDS.map((k) => k.id);
+const ASSET_CLASS_IDS_: readonly string[] = ASSET_CLASSES.map((c) => c.id);
+const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * The problems of one inventory row (INV-01) as it will be stored, as VR04 errors. `inv_site`: label, kind (a site kind
+ * id), region, users ≥ 0 required; lat/lon/utc_offset/mbps numbers; tier a tier; circuits at most 10 of
+ * `{ carrier, tech, mbps, monthly, term_end? }`. `inv_asset`: class (a class id), year, count ≥ 0, unit_cost ≥ 0,
+ * ownership required. `inv_licence`: publisher, product, edition, metric, owned ≥ 0, unit_price ≥ 0 required.
+ * `inv_usage`: publisher, a needs list, active and inactive counts ≥ 0. `inv_offer`: carrier, tech, region, mbps,
+ * monthly required. Empty for a valid row or another dimension.
+ */
+export function inventoryRowEntries(dim: string, memberKey: string, row: JsonObject): ValidationEntry[] {
+  if (!(INVENTORY_DIMENSIONS as readonly string[]).includes(dim)) return [];
+  const attrs = isObject(row.attrs) ? row.attrs : {};
+  const p: string[] = [];
+  const num = (k: string, min = 0, required = true): void => {
+    const v = attrs[k];
+    if (v === undefined || v === null) {
+      if (required) p.push(`${k} is missing`);
+      return;
+    }
+    if (!isNum(v) || v < min) p.push(`${k} must be a number of at least ${min}`);
+  };
+  const oneOf = (k: string, allowed: readonly string[], required = true): void => {
+    const v = attrs[k];
+    if (v === undefined || v === null) {
+      if (required) p.push(`${k} is missing`);
+      return;
+    }
+    if (typeof v !== 'string' || !allowed.includes(v)) p.push(`${k} must be one of ${allowed.join(', ')}`);
+  };
+  const text = (k: string): void => {
+    if (!isText(attrs[k])) p.push(`${k} must be a non-empty string`);
+  };
+  if (dim === INV_SITE_DIM) {
+    if (!/^[A-Za-z0-9._-]{1,40}$/.test(memberKey)) p.push('the key must be a site id (1-40 letters, digits, . _ -)');
+    text('label');
+    oneOf('kind', SITE_KIND_IDS);
+    oneOf('region', SITE_REGIONS);
+    num('users');
+    for (const k of ['mbps']) num(k, 0, false);
+    for (const k of ['lat', 'lon', 'utc_offset']) num(k, -1000, false);
+    oneOf('tier', SITE_TIERS, false);
+    const c = attrs.circuits;
+    if (c !== undefined) {
+      if (!Array.isArray(c) || c.length > 10) p.push('circuits must be a list of at most 10');
+      else
+        c.forEach((x, i) => {
+          const o = isObject(x as JsonValue) ? (x as JsonObject) : null;
+          if (o === null || !isText(o.carrier) || typeof o.tech !== 'string' || !(OFFER_TECHS as readonly string[]).includes(o.tech) || !isNum(o.mbps) || o.mbps < 0 || !isNum(o.monthly) || o.monthly < 0 || (o.term_end !== undefined && !(typeof o.term_end === 'string' && MONTH.test(o.term_end))))
+            p.push(`circuits[${i}] must be { carrier, tech, mbps, monthly, term_end? }`);
+        });
+    }
+  } else if (dim === INV_ASSET_DIM) {
+    oneOf('class', ASSET_CLASS_IDS_);
+    num('year', 1900);
+    num('count');
+    num('unit_cost');
+    oneOf('ownership', OWNERSHIPS);
+    for (const k of ['monthly', 'nbv', 'tax_wdv', 'tickets']) num(k, 0, false);
+    if (attrs.class !== undefined && attrs.year !== undefined && attrs.ownership !== undefined && memberKey !== `${String(attrs.class)}|${String(attrs.year)}|${String(attrs.ownership)}`) p.push('the key must be class|year|ownership');
+  } else if (dim === INV_LICENCE_DIM) {
+    text('publisher');
+    text('product');
+    text('edition');
+    oneOf('metric', LICENCE_METRICS);
+    num('owned');
+    num('unit_price');
+    num('cores', 0, false);
+    if (attrs.renewal !== undefined && !(typeof attrs.renewal === 'string' && MONTH.test(attrs.renewal))) p.push('renewal must be YYYY-MM');
+  } else if (dim === INV_USAGE_DIM) {
+    text('publisher');
+    num('active');
+    num('inactive');
+    const n = attrs.needs;
+    if (!Array.isArray(n) || n.length === 0) p.push('needs must be a non-empty list of { product, edition }');
+    else if (!n.every((x) => isObject(x as JsonValue) && isText((x as JsonObject).product) && isText((x as JsonObject).edition))) p.push('every need must be { product, edition }');
+    for (const k of Object.keys(attrs)) if (!['publisher', 'needs', 'active', 'inactive'].includes(k)) p.push(`${k} is not a usage attribute (no person-level data is kept)`);
+  } else {
+    text('carrier');
+    oneOf('tech', OFFER_TECHS);
+    oneOf('region', SITE_REGIONS);
+    num('mbps');
+    num('monthly');
+    for (const k of ['install', 'latency_ms']) num(k, 0, false);
+    if (attrs.backup_only !== undefined && typeof attrs.backup_only !== 'boolean') p.push('backup_only must be true or false');
+  }
+  if (p.length === 0) return [];
+  const cell = toCellKey(dim, memberKey);
+  return [{ rule: 'VR04', severity: 'error', cells: [cell], message: `${cell}: ${p.join('; ')}` }];
+}
+
+/** The problems of one data-dimension row as it will be stored (sourcing parameters, benchmark, quality, overlap, capacity and inventory rows). */
 export function dataRowEntries(dim: string, memberKey: string, row: JsonObject): ValidationEntry[] {
   return [
     ...sourcingRowEntries(dim, memberKey, row),
@@ -178,5 +284,6 @@ export function dataRowEntries(dim: string, memberKey: string, row: JsonObject):
     ...leverOverlapRowEntries(dim, memberKey, row),
     ...capacityRoleRowEntries(dim, memberKey, row),
     ...leverDemandRowEntries(dim, memberKey, row),
+    ...inventoryRowEntries(dim, memberKey, row),
   ];
 }

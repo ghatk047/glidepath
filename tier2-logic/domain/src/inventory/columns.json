@@ -1,0 +1,76 @@
+{
+  "$comment": "INV-01: the column catalog of the shared importer, product data and not business numbers. Per kind, its fields {id, label, type, required, synonyms, enum?, hint?}. A header matches a field when its lower-case letters and digits equal the field id, label or a synonym (then by prefix). `required` fields decide what a file looks like (kind detection) and must be mapped before saving; the others are optional. `example` fills the two illustrative rows of the downloadable template.",
+  "kinds": {
+    "site": {
+      "label": "Sites",
+      "fields": [
+        { "id": "id", "label": "Site ID", "type": "text", "required": true, "synonyms": ["site id", "site code", "id", "code", "location id"], "example": ["S-001", "S-002"] },
+        { "id": "label", "label": "Site name", "type": "text", "required": true, "synonyms": ["site name", "name", "label", "location"], "example": ["Main campus", "North depot"] },
+        { "id": "kind", "label": "Type", "type": "enum", "required": true, "synonyms": ["type", "site type", "kind", "facility type", "category"], "example": ["hq", "warehouse"] },
+        { "id": "region", "label": "Region", "type": "enum", "required": true, "enum": ["na", "latam", "eu", "mea", "in", "apac"], "synonyms": ["region", "area", "geo", "geography"], "example": ["na", "eu"] },
+        { "id": "users", "label": "Users", "type": "number", "required": true, "synonyms": ["users", "headcount", "staff", "seats", "employees", "people"], "example": ["1200", "85"] },
+        { "id": "lat", "label": "Latitude", "type": "number", "required": false, "synonyms": ["latitude", "lat"], "example": ["40.7", "51.5"] },
+        { "id": "lon", "label": "Longitude", "type": "number", "required": false, "synonyms": ["longitude", "lon", "lng", "long"], "example": ["-74.0", "-0.1"] },
+        { "id": "utc_offset", "label": "UTC offset", "type": "number", "required": false, "synonyms": ["utc offset", "timezone offset", "gmt offset"] },
+        { "id": "mbps", "label": "Need (Mbps)", "type": "number", "required": false, "synonyms": ["need mbps", "bandwidth need", "required mbps", "mbps need"] },
+        { "id": "tier", "label": "Tier", "type": "enum", "required": false, "enum": ["gold", "silver", "bronze"], "synonyms": ["tier", "service tier", "criticality"] },
+        { "id": "carrier", "label": "Carrier", "type": "text", "required": false, "synonyms": ["carrier", "provider", "telco", "isp"] },
+        { "id": "tech", "label": "Circuit type", "type": "enum", "required": false, "enum": ["mpls", "dia", "broadband", "lte", "wave"], "synonyms": ["circuit type", "technology", "tech", "link type"] },
+        { "id": "circuit_mbps", "label": "Circuit Mbps", "type": "number", "required": false, "synonyms": ["circuit mbps", "bandwidth", "speed", "capacity mbps", "mbps"] },
+        { "id": "circuit_monthly", "label": "Circuit monthly", "type": "number", "required": false, "synonyms": ["circuit monthly", "monthly cost", "monthly charge", "mrc"] },
+        { "id": "term_end", "label": "Term end", "type": "date", "required": false, "synonyms": ["term end", "contract end", "expiry", "end date"] }
+      ]
+    },
+    "asset": {
+      "label": "Assets",
+      "fields": [
+        { "id": "class", "label": "Asset class", "type": "enum", "required": true, "synonyms": ["asset class", "device type", "category", "model type", "class", "type"], "example": ["laptop", "phone"] },
+        { "id": "year", "label": "Purchase year", "type": "date", "required": true, "synonyms": ["purchase year", "year", "purchased", "purchase date", "acquired", "bought", "in service"], "example": ["2023", "2024"] },
+        { "id": "unit_cost", "label": "Unit cost", "type": "number", "required": true, "synonyms": ["unit cost", "cost", "price", "purchase price", "unit price", "cost each"], "example": ["1100", "700"] },
+        { "id": "count", "label": "Count", "type": "number", "required": false, "synonyms": ["count", "quantity", "qty", "units", "number of devices"], "example": ["300", "150"] },
+        { "id": "ownership", "label": "Ownership", "type": "enum", "required": false, "enum": ["own", "lease", "daas"], "synonyms": ["ownership", "owned or leased", "acquisition", "financing", "model"], "example": ["own", "lease"] },
+        { "id": "monthly", "label": "Monthly fee", "type": "number", "required": false, "synonyms": ["monthly fee", "monthly", "lease payment", "monthly payment", "rental"] },
+        { "id": "nbv", "label": "Net book value", "type": "number", "required": false, "synonyms": ["net book value", "nbv", "book value"] },
+        { "id": "tax_wdv", "label": "Tax value", "type": "number", "required": false, "synonyms": ["tax value", "tax wdv", "written down value", "wdv"] },
+        { "id": "tickets", "label": "Tickets per device-year", "type": "number", "required": false, "synonyms": ["tickets per device year", "tickets", "incidents", "support tickets"] }
+      ]
+    },
+    "licence": {
+      "label": "Licences",
+      "fields": [
+        { "id": "publisher", "label": "Publisher", "type": "text", "required": true, "synonyms": ["publisher", "vendor", "supplier", "manufacturer"], "example": ["Publisher A", "Publisher B"] },
+        { "id": "product", "label": "Product", "type": "text", "required": true, "synonyms": ["product", "suite", "application", "software"], "example": ["Suite", "Voice"] },
+        { "id": "edition", "label": "Edition", "type": "text", "required": true, "synonyms": ["edition", "sku", "plan", "licence type", "license type", "tier"], "example": ["S3", "std"] },
+        { "id": "metric", "label": "Metric", "type": "enum", "required": true, "enum": ["user", "device", "core", "subscription"], "synonyms": ["metric", "licence metric", "license metric", "unit", "counted by"], "example": ["user", "user"] },
+        { "id": "owned", "label": "Owned", "type": "number", "required": true, "synonyms": ["owned", "entitled", "entitlement", "quantity", "purchased", "licences owned", "licenses owned"], "example": ["5000", "5000"] },
+        { "id": "unit_price", "label": "Unit price per year", "type": "number", "required": true, "synonyms": ["unit price per year", "unit price", "price per unit", "cost per unit", "price"], "example": ["300", "120"] },
+        { "id": "renewal", "label": "Renewal", "type": "date", "required": false, "synonyms": ["renewal", "renewal date", "term end", "expiry"] },
+        { "id": "cores", "label": "Cores deployed", "type": "number", "required": false, "synonyms": ["cores deployed", "cores", "deployed cores"] }
+      ]
+    },
+    "usage": {
+      "label": "Usage",
+      "fields": [
+        { "id": "publisher", "label": "Publisher", "type": "text", "required": true, "synonyms": ["publisher", "vendor", "supplier"], "example": ["Publisher A", "Publisher A"] },
+        { "id": "product", "label": "Product", "type": "text", "required": true, "synonyms": ["product", "suite", "application", "software"], "example": ["Suite", "Voice"] },
+        { "id": "edition", "label": "Assigned edition", "type": "text", "required": true, "synonyms": ["assigned edition", "edition", "sku", "plan", "licence", "license"], "example": ["S5", "std"] },
+        { "id": "user", "label": "User", "type": "text", "required": true, "synonyms": ["user", "user id", "userid", "employee", "person", "account"], "example": ["u1", "u1"] },
+        { "id": "last_active", "label": "Last active", "type": "date", "required": true, "synonyms": ["last active", "last used", "last login", "last seen", "last activity"], "example": ["2026-11-20", "2026-11-18"] },
+        { "id": "needed_edition", "label": "Needed edition", "type": "text", "required": false, "synonyms": ["needed edition", "required edition", "used edition", "needs"] }
+      ]
+    },
+    "offer": {
+      "label": "Prices",
+      "fields": [
+        { "id": "carrier", "label": "Carrier", "type": "text", "required": true, "synonyms": ["carrier", "provider", "telco", "isp", "supplier"], "example": ["Carrier A", "Carrier B"] },
+        { "id": "tech", "label": "Circuit type", "type": "enum", "required": true, "enum": ["mpls", "dia", "broadband", "lte", "wave"], "synonyms": ["circuit type", "technology", "tech", "link type", "type"], "example": ["dia", "broadband"] },
+        { "id": "region", "label": "Region", "type": "enum", "required": true, "enum": ["na", "latam", "eu", "mea", "in", "apac"], "synonyms": ["region", "area", "geo"], "example": ["na", "eu"] },
+        { "id": "mbps", "label": "Mbps", "type": "number", "required": true, "synonyms": ["mbps", "bandwidth", "speed", "capacity"], "example": ["100", "500"] },
+        { "id": "monthly", "label": "Monthly price", "type": "number", "required": true, "synonyms": ["monthly price", "monthly", "monthly cost", "price per month", "mrc", "price"], "example": ["900", "1500"] },
+        { "id": "install", "label": "Install fee", "type": "number", "required": false, "synonyms": ["install fee", "installation", "install", "setup fee", "nrc"] },
+        { "id": "latency_ms", "label": "Latency (ms)", "type": "number", "required": false, "synonyms": ["latency ms", "latency"] },
+        { "id": "backup_only", "label": "Backup only", "type": "enum", "required": false, "enum": ["yes", "no"], "synonyms": ["backup only", "backup", "secondary"] }
+      ]
+    }
+  }
+}

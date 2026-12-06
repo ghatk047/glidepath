@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { STUDY_KINDS, buildStudiesView, parseStudyNote, runNote, studyOf, studyOfProblem } from './index';
+import type { RunFact, StudyKind, StudyWrite } from './index';
+
+const inv = (rows: Record<string, number>) => new Map(Object.entries(rows).map(([k, n]) => [k as never, { rows: n, at: n > 0 ? '2026-12-01T00:00:00.000Z' : null }]));
+
+describe('study registry (STU-01)', () => {
+  it('declares five studies, each with a problem, and only leaseback is not savings', () => {
+    expect(STUDY_KINDS.map((s) => s.id)).toEqual(['tel', 'dev', 'lic', 'slb', 'loc']);
+    expect(new Set(STUDY_KINDS.map((s) => s.problem)).size).toBe(5);
+    expect(STUDY_KINDS.filter((s) => !s.savings).map((s) => s.id)).toEqual(['slb']);
+    expect(studyOf('dev')?.problem).toBe('device_lifecycle');
+    expect(studyOfProblem('network_design')?.id).toBe('tel');
+  });
+  it('notes round-trip: study:<id>:<run> for a study, solver:<problem>:<run> otherwise', () => {
+    expect(runNote('device_lifecycle', 'r1')).toBe('study:dev:r1');
+    expect(runNote('goal_seek', 'r1')).toBe('solver:goal_seek:r1');
+    expect(parseStudyNote('study:dev:r1')).toEqual({ study: 'dev', runId: 'r1' });
+    expect(parseStudyNote('solver:goal_seek:r1')).toBeNull();
+    expect(parseStudyNote(undefined)).toBeNull();
+  });
+});
+
+describe('buildStudiesView (STU-01)', () => {
+  const toy: StudyKind[] = [
+    { id: 'dev', problem: 'device_lifecycle', title: 'Devices', reads: ['asset'], requires: ['asset'], basis: null, savings: true, handoff: { savings: [{ id: 'eu', lever: 'L14', var: 'lev.L14.pct', target: 'lev.rr[L14]' }, { id: 'dc', lever: 'L12', var: 'lev.L12.life', target: 'x' }], cash: [] } },
+    { id: 'slb', problem: 'leaseback', title: 'Leaseback', reads: ['asset'], requires: ['asset'], basis: null, savings: false, handoff: { savings: [], cash: [{ var: 'corp.slb', member: 'fy27' }] } },
+  ];
+  const run: RunFact = { runId: 'r1', at: '2026-12-02T00:00:00.000Z', status: 'done', scenarioVersion: 3, sample: false, hashes: { inv_asset: 'h1' }, headline: { value: 4.2, unit: '$M/yr', label: 'Run-rate' } };
+  const values = new Map<string, number>([['lev.L14.pct|', 0.2], ['lev.L12.life|', 7]]);
+  const base = {
+    studies: toy,
+    problems: new Set(['device_lifecycle']),
+    inventory: inv({ asset: 12 }),
+    runs: new Map([['device_lifecycle', run]]),
+    scenarioVersion: 3,
+    hashes: { inv_asset: 'h1' },
+    valueOf: (v: string, m: string) => values.get(`${v}|${m}`),
+    runRate: (l: string) => ({ L14: 5, L12: 2 })[l] ?? 0,
+    totalRunRate: 143,
+  };
+  const write = (value: number): StudyWrite => ({ study: 'dev', runId: 'r1', at: '2026-12-03T00:00:00.000Z', writes: [{ var: 'lev.L14.pct', member: '', value }, { var: 'lev.L12.life', member: '', value: 7 }] });
+
+  it('reports data, readiness, availability and a fresh run', () => {
+    const v = buildStudiesView({ ...base, writes: [] });
+    expect(v.tiles[0]).toMatchObject({ study: 'dev', available: true, ready: true, inPlan: false, run: { runId: 'r1', stale: false } });
+    expect(v.tiles[1]).toMatchObject({ study: 'slb', available: false, run: null });
+    expect(v.backed).toEqual({ amount: 0, of: 143, levers: [] });
+  });
+  it('a run is stale when the scenario version or the data hash moved', () => {
+    expect(buildStudiesView({ ...base, scenarioVersion: 4, writes: [] }).tiles[0]?.run?.stale).toBe(true);
+    expect(buildStudiesView({ ...base, hashes: { inv_asset: 'h2' }, writes: [] }).tiles[0]?.run?.stale).toBe(true);
+    const sample = new Map([['device_lifecycle', { ...run, sample: true }]]);
+    expect(buildStudiesView({ ...base, runs: sample, hashes: { inv_asset: 'h2' }, writes: [] }).tiles[0]?.run?.stale).toBe(false);
+  });
+  it('inPlan holds while the written values hold; backed.amount is the sum of those levers\' run-rates', () => {
+    const v = buildStudiesView({ ...base, writes: [write(0.2)] });
+    expect(v.tiles[0]?.inPlan).toBe(true);
+    expect(v.backed.levers.map((l) => l.lever)).toEqual(['L14', 'L12']);
+    expect(v.backed.amount).toBe(7);
+  });
+  it('inPlan clears when a later change moves the var, and nothing is backed then', () => {
+    values.set('lev.L14.pct|', 0.25);
+    const v = buildStudiesView({ ...base, writes: [write(0.2)] });
+    expect(v.tiles[0]?.inPlan).toBe(false);
+    expect(v.backed).toEqual({ amount: 0, of: 143, levers: [] });
+    values.set('lev.L14.pct|', 0.2);
+  });
+  it('a cash study (leaseback) is in plan but never study-backed', () => {
+    const w: StudyWrite = { study: 'slb', runId: 'r2', at: '2026-12-03T00:00:00.000Z', writes: [{ var: 'corp.slb', member: 'fy27', value: 12 }] };
+    const v = buildStudiesView({ ...base, valueOf: (a, b) => (a === 'corp.slb' ? 12 : values.get(`${a}|${b}`)), writes: [w] });
+    expect(v.tiles[1]?.inPlan).toBe(true);
+    expect(v.backed.amount).toBe(0);
+  });
+  it('a missing required kind is not ready', () => {
+    expect(buildStudiesView({ ...base, inventory: inv({ asset: 0 }), writes: [] }).tiles[0]?.ready).toBe(false);
+  });
+});
