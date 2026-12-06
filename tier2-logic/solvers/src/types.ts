@@ -15,9 +15,10 @@ import type { ProblemId as SpecProblemId } from '@glidepath/spec/generated';
 /**
  * Problems the product adds beyond `solvers.json` (read-only), as in the contract's `extensionProblems`:
  * `wave_plan`, the SRC epic's wave planner (SRC-14), then the QNT epic's `cvar_frontier` (QNT-02) and `sobol`
- * (QNT-03), then the CNF epic's `robust_plan` (bad-year plan) and `confidence` (target confidence test) (CNF-01).
+ * (QNT-03), then the CNF epic's `robust_plan` (bad-year plan) and `confidence` (target confidence test) (CNF-01),
+ * then `why_not` (WHY-01): re-runs a chosen plan's problem with a decision forced and explains the cost.
  */
-export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence'] as const;
+export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not'] as const;
 
 /** `solvers.json` problem ids, then {@link EXTENSION_PROBLEMS}. */
 export type ProblemId = SpecProblemId | (typeof EXTENSION_PROBLEMS)[number];
@@ -332,6 +333,35 @@ export interface ConfidenceParams {
   readonly grid?: number;
 }
 
+/** The problems whose result is a chosen plan, so a "why not" can be asked of it (WHY-01). */
+export const WHY_NOT_PROBLEMS = ['min_risk_mix', 'vp_feasible', 'wave_plan', 'robust_plan'] as const;
+export type WhyNotProblemId = (typeof WHY_NOT_PROBLEMS)[number];
+
+/** A decision the user would rather have: one input cell at a value, or a lever at a level of its decision range. */
+export type ForcedDecision =
+  | { readonly kind: 'cell'; readonly cell: CellKey; readonly value: number }
+  /** `level` 0 = the lever's lever-intensity inputs at their floor (off), 1 = at the solver's cap for each input. */
+  | { readonly kind: 'lever'; readonly lever: string; readonly level: number };
+
+/** What the caller already holds of the original run, so `why_not` need not repeat it. */
+export interface WhyNotOriginal {
+  readonly status: Exclude<SolverStatus, 'cancelled'>;
+  readonly changes: readonly Change[];
+  readonly metrics: Readonly<Record<string, number>>;
+}
+
+/**
+ * `why_not` (WHY-01; contract `WhyNotParams`): re-runs `base` (one of {@link WHY_NOT_PROBLEMS}) with `forced`
+ * decisions pinned and reports what the alternative costs against the original. Without `original`, the original
+ * is run too (same spec, same seed).
+ */
+export type WhyNotBase = { [P in WhyNotProblemId]: { readonly problem: P; readonly params: SolverParamsMap[P] } }[WhyNotProblemId];
+export interface WhyNotParams {
+  readonly base: WhyNotBase;
+  readonly forced: readonly ForcedDecision[];
+  readonly original?: WhyNotOriginal;
+}
+
 /** Parameters of each problem id. */
 export interface SolverParamsMap {
   readonly goal_seek: GoalSeekParams;
@@ -348,6 +378,7 @@ export interface SolverParamsMap {
   readonly sobol: SobolParams;
   readonly robust_plan: RobustPlanParams;
   readonly confidence: ConfidenceParams;
+  readonly why_not: WhyNotParams;
 }
 
 /** One problem and its parameters (`solver_run.spec`). */
@@ -487,6 +518,19 @@ export interface SolverDetailMap {
     /** One line: what the plan clears in a bad year. */
     readonly sentence: string;
   };
+  readonly why_not: {
+    readonly inner: WhyNotProblemId;
+    /** False when the forced decision breaks a limit of the problem. */
+    readonly possible: boolean;
+    /** The limit it breaks, one phrase; null when possible. */
+    readonly breach: string | null;
+    readonly forced: readonly { readonly key: string; readonly label: string; readonly from: number; readonly to: number; readonly text: string }[];
+    readonly rows: readonly WhyNotRow[];
+    /** The largest moves of other decisions against the original plan, largest first. */
+    readonly shifts: readonly WhyNotShift[];
+    /** One line: what the alternative costs. */
+    readonly sentence: string;
+  };
   readonly confidence: {
     readonly output: CellKey;
     readonly samples: number;
@@ -507,6 +551,29 @@ export interface SolverDetailMap {
     /** Every family's indices. */
     readonly families: readonly DriverRow[];
   };
+}
+
+/** One headline figure of a why-not: original, alternative and their difference, raw and formatted for its unit. */
+export interface WhyNotRow {
+  readonly id: string;
+  readonly label: string;
+  readonly unit: string;
+  readonly original: number | null;
+  readonly alternative: number | null;
+  readonly delta: number | null;
+  readonly originalText: string;
+  readonly alternativeText: string;
+  readonly deltaText: string;
+}
+
+/** A decision the solver moved to make up for the forced one. */
+export interface WhyNotShift {
+  readonly cell: CellKey;
+  readonly label: string;
+  readonly from: number;
+  readonly to: number;
+  readonly fromText: string;
+  readonly toText: string;
 }
 
 /** What a lever mix delivers over the scenario set ($M). */

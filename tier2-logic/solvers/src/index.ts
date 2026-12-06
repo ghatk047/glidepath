@@ -143,3 +143,8 @@ export type { RobustPlanDefaults, ConfidenceDefaults } from './quant/defaults';
 export { robustPlanProblem, sentenceOf } from './quant/robust-plan';
 export { confidenceProblem, exceedanceCurve, rankDrivers } from './quant/confidence';
 export { STRESS_PRIORS, resolvePriors } from './quant/stress-priors';
+// WHY-01: the "why not" explainer.
+export { whyNotProblem, pinModel } from './why-not/why-not';
+export { formatDelta, formatValue } from './why-not/format';
+export { WHY_NOT_PROBLEMS } from './types';
+export type { ForcedDecision, WhyNotBase, WhyNotOriginal, WhyNotParams, WhyNotProblemId, WhyNotRow, WhyNotShift } from './types';

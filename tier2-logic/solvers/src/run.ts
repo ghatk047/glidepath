@@ -152,6 +152,12 @@ export class SolverRun<P extends ProblemId = ProblemId> {
     return this.model.compiled.rerun(this.model.base, changes as readonly EngineChange[]);
   }
 
+  /** Options an inner run (WHY-01) inherits: abort, clock, yield and problem table; progress and trace are its own. */
+  get innerOptions(): Pick<RunOptions, 'signal' | 'clock' | 'yield' | 'problems'> {
+    const { signal, clock, yield: y, problems } = this.options;
+    return { signal, clock, yield: y, problems };
+  }
+
   decisionSet(set: DecisionSetId): DecisionVariable[] {
     return decisionSet(this.model, set);
   }
@@ -195,6 +201,8 @@ const MOVES: { readonly [P in ProblemId]: MovePolicy<P> } = {
   // CNF-01: the bad-year plan moves lever-intensity inputs; the confidence test moves nothing.
   robust_plan: (cell, _p, ctx) => ctx.movable().has(cell),
   confidence: () => false,
+  // WHY-01: the forced decisions and whatever the re-run moves; every decision set.
+  why_not: (cell, _p, ctx) => ctx.movable().has(cell),
 };
 
 /** Variable id of a cell key (`lev.start[L03]` → `lev.start`). */

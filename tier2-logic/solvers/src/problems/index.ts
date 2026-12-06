@@ -23,6 +23,7 @@ export const PENDING_PROBLEMS: Readonly<Record<ProblemId, string>> = {
   sobol: 'QNT-03',
   robust_plan: 'CNF-01',
   confidence: 'CNF-01',
+  why_not: 'WHY-01',
 };
 
 export const PROBLEMS: ProblemTable = {
@@ -40,4 +41,5 @@ export const PROBLEMS: ProblemTable = {
   sobol: async (run, params) => (await import('../quant/sobol')).sobolProblem(run, params),
   robust_plan: async (run, params) => (await import('../quant/robust-plan')).robustPlanProblem(run, params),
   confidence: async (run, params) => (await import('../quant/confidence')).confidenceProblem(run, params),
+  why_not: async (run, params) => (await import('../why-not/why-not')).whyNotProblem(run, params),
 };
