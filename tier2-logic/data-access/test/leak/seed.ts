@@ -87,6 +87,9 @@ async function seedTenant(owner: Db, t: 'A' | 'B'): Promise<void> {
     await tx.insert(dimension_member).values([
       { tenant_id: tenantId, dim_key: 'lever_quality', member_key: 'L03', label: 'L03', attrs: { hard: b ? 0.4187 : 0.3719 }, sort: 0, active: true },
       { tenant_id: tenantId, dim_key: 'lever_overlap', member_key: 'L03,L06', label: 'L03 × L06', attrs: { factor: b ? 0.6183 : 0.2917 }, sort: 0, active: true },
+      // CAP-01: the tenant's own capacity calendar and lever demand (data-only dimensions); B's FTE and demand are never A's
+      { tenant_id: tenantId, dim_key: 'capacity_role', member_key: 'architects', label: 'Architects', attrs: { label: 'Architects', fte: new Array<number>(12).fill(b ? 7.4173 : 2.5) }, sort: 0, active: true },
+      { tenant_id: tenantId, dim_key: 'lever_demand', member_key: 'L03', label: 'L03', attrs: { profile: { architects: { total: b ? 13.7291 : 4, months: 3, lag: 0 } } }, sort: 0, active: true },
     ]);
     await tx.insert(changeset).values({
       tenant_id: tenantId, id: ids.changeset, origin: 'api', scenario_id: null, base_scenario_version: 0, status: 'applied',

@@ -136,3 +136,6 @@ export type { SetLeverQualityInput } from './lever-quality';
 // LIX-01: a tenant's overlap dial per pair of levers (data-only dimension `lever_overlap`); inside withTenant.
 export { loadLeverOverlap, setLeverOverlap } from './lever-overlap';
 export type { SetLeverOverlapInput } from './lever-overlap';
+// CAP-01: a tenant's change-capacity calendar and lever demand (data-only dimensions `capacity_role`, `lever_demand`); inside withTenant.
+export { loadCapacityRoles, loadLeverDemand, setCapacityRole, setLeverDemand } from './capacity';
+export type { SetCapacityRoleInput, SetLeverDemandInput } from './capacity';

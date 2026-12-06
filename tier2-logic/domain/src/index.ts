@@ -80,13 +80,19 @@ export {
   sourcingRowEntries,
   // BMK-02: data-only tenant dimensions (sourcing ones and bmk_override).
   BMK_OVERRIDE_DIM,
+  CAPACITY_MONTHS,
+  CAPACITY_ROLE_DIM,
+  CAPACITY_ROLE_ID,
   DATA_DIMENSIONS,
+  LEVER_DEMAND_DIM,
   LEVER_OVERLAP_DIM,
   LEVER_QUALITY_DIM,
   QUALITY_AXES,
   benchmarkOverrideRowEntries,
+  capacityRoleRowEntries,
   dataRowEntries,
   isDataDimension,
+  leverDemandRowEntries,
   leverOverlapRowEntries,
   leverQualityRowEntries,
   // UAT-02: a baseline line's addressability and confidence, checked when a change moves them.
@@ -259,6 +265,8 @@ export * from './benchmarks';
 export * from './quality';
 // LIX-01: lever interaction effects (overlap dials per pair, adjusted net).
 export * from './interactions';
+// CAP-01: change-capacity calendar, lever demand and load (data-only dimensions capacity_role, lever_demand).
+export * from './capacity';
 // TEN-03: the tenant bundle (export, check, import plan and apply).
 export * from './bundle';
 

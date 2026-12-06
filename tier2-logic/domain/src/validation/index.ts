@@ -118,14 +118,20 @@ export {
 export type { SourcingDimension } from './sourcing';
 export {
   BMK_OVERRIDE_DIM,
+  CAPACITY_MONTHS,
+  CAPACITY_ROLE_DIM,
+  CAPACITY_ROLE_ID,
   DATA_DIMENSIONS,
+  LEVER_DEMAND_DIM,
   LEVER_OVERLAP_DIM,
   LEVER_QUALITY_DIM,
   QUALITY_AXES,
   benchmarkOverrideRowEntries,
+  capacityRoleRowEntries,
   dataRowEntries,
   isDataDimension,
   isIsoTimestamp,
+  leverDemandRowEntries,
   leverOverlapRowEntries,
   leverQualityRowEntries,
 } from './data-dimensions';

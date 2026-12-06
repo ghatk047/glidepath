@@ -1,0 +1,29 @@
+{
+  "$comment": "CAP-01: illustrative default change-capacity calendar and demand profiles, as data (docs/spec stays read-only; no number is written in code). roles: available FTE per month of the plan year (month 1..12, the `lev.start` domain) = perMonth, less the share in `reductions` for a month (holidays: '8' = August, '12' = December). profiles: FTE-months a lever needs of a role (`total`), spread evenly over `months` months starting `lag` months after the lever starts. A lever takes `default`, then the entry of its family (the lever `category`, verbatim), then of its own id; each layer replaces only the roles it names. Editable per tenant in the Plan capacity panel (dimensions `capacity_role`, `lever_demand`).",
+  "roles": [
+    { "id": "architects", "label": "Enterprise architects", "perMonth": 4 },
+    { "id": "sourcing", "label": "Sourcing managers", "perMonth": 3 },
+    { "id": "change_pmo", "label": "Change & PMO", "perMonth": 6 }
+  ],
+  "reductions": { "8": 0.25, "12": 0.25 },
+  "profiles": {
+    "default": {
+      "architects": { "total": 2, "months": 3, "lag": 0 },
+      "change_pmo": { "total": 3, "months": 3, "lag": 0 }
+    },
+    "families": {
+      "Labour (SI)": { "sourcing": { "total": 6, "months": 4, "lag": 0 }, "change_pmo": { "total": 2, "months": 4, "lag": 0 } },
+      "Labour (commercial)": { "sourcing": { "total": 6, "months": 4, "lag": 0 }, "change_pmo": { "total": 2, "months": 4, "lag": 0 } },
+      "Labour (price)": { "sourcing": { "total": 6, "months": 4, "lag": 0 }, "change_pmo": { "total": 2, "months": 4, "lag": 0 } },
+      "Labour (consulting)": { "sourcing": { "total": 6, "months": 4, "lag": 0 }, "change_pmo": { "total": 2, "months": 4, "lag": 0 } },
+      "Labour (location)": { "architects": { "total": 3, "months": 6, "lag": 0 }, "sourcing": { "total": 4, "months": 4, "lag": 0 }, "change_pmo": { "total": 9, "months": 6, "lag": 0 } },
+      "Labour (sourcing)": { "architects": { "total": 3, "months": 6, "lag": 0 }, "sourcing": { "total": 4, "months": 4, "lag": 0 }, "change_pmo": { "total": 9, "months": 6, "lag": 0 } },
+      "Labour (internal)": { "architects": { "total": 3, "months": 6, "lag": 0 }, "sourcing": { "total": 4, "months": 4, "lag": 0 }, "change_pmo": { "total": 9, "months": 6, "lag": 0 } },
+      "Technology": { "architects": { "total": 6, "months": 6, "lag": 0 }, "sourcing": { "total": 2, "months": 3, "lag": 0 }, "change_pmo": { "total": 6, "months": 6, "lag": 0 } },
+      "Mostly locked": { "sourcing": { "total": 3, "months": 3, "lag": 0 } },
+      "Cross-cutting": { "change_pmo": { "total": 2, "months": 6, "lag": 0 } },
+      "Cross-cutting (avoidance)": { "change_pmo": { "total": 2, "months": 6, "lag": 0 } }
+    },
+    "levers": {}
+  }
+}

@@ -193,6 +193,14 @@ const overlapAsA = async (tx: TenantTx): Promise<unknown> => {
   await tx.execute(sql`update line_item set active = false`);
   return dataAccess.setLeverOverlap(tx, { a: 'L06', b: 'L03', factor: 0.4, actor: ANA as UserId, bundle: emptyBundle });
 };
+const capacityAsA = async (tx: TenantTx): Promise<unknown> => {
+  await tx.execute(sql`update line_item set active = false`);
+  return dataAccess.setCapacityRole(tx, { role: 'architects', fte: new Array<number>(12).fill(3), actor: ANA as UserId, bundle: emptyBundle });
+};
+const demandAsA = async (tx: TenantTx): Promise<unknown> => {
+  await tx.execute(sql`update line_item set active = false`);
+  return dataAccess.setLeverDemand(tx, { lever: 'L03', label: 'L03', role: 'architects', effective: null, patch: { total: 5, months: 2, lag: 1 }, actor: ANA as UserId, bundle: emptyBundle });
+};
 
 /**
  * TEN-03: tenant A's own export imported back into tenant A (a plan with nothing to write). The bundle is built from
@@ -305,6 +313,11 @@ const CASES: Record<string, Entry> = {
   setLeverQuality: tenant(write(qualityAsA)),
   loadLeverOverlap: tenant(read([])),
   setLeverOverlap: tenant(write(overlapAsA)),
+  // CAP-01: a tenant's own capacity_role and lever_demand members; B's never show, B's keys write nothing of A's
+  loadCapacityRoles: tenant(read([])),
+  setCapacityRole: tenant(write(capacityAsA)),
+  loadLeverDemand: tenant(read([])),
+  setLeverDemand: tenant(write(demandAsA)),
   // TEN-03: the tenant bundle. Rows carry keys, never ids, so there is nothing of B to aim at by id; the crossed call
   // (B's scope over A's connection) must find no tenant to read or import into.
   loadTenantBundleState: tenant(read([])),

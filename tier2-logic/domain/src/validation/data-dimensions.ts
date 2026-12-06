@@ -12,6 +12,10 @@
  *   `hard`, `recurring`, `capex`, `avoid` (fractions 0..1); an axis it does not name keeps its default.
  * - `lever_overlap` (LIX-01): a tenant's own overlap factor for a pair of levers. member_key = the two lever ids,
  *   sorted and comma-joined (`L03,L06`), attrs `{ factor }` (a fraction 0..1).
+ * - `capacity_role` (CAP-01): a role of the change-capacity calendar. member_key = the role id, attrs `{ label, fte }`:
+ *   `fte` the 12 available FTE per month of the plan year (month 1..12), each finite and ≥ 0.
+ * - `lever_demand` (CAP-01): what a lever needs of each role. member_key = the lever id, attrs `{ profile }`,
+ *   `profile[role]` = `{ total, months, lag }` (FTE-months, 1..12 months, 0..11 months after the start).
  */
 import type { JsonObject, JsonValue } from '../changeset';
 import type { ValidationEntry } from './catalog';
@@ -30,8 +34,27 @@ export const QUALITY_AXES = ['hard', 'recurring', 'capex', 'avoid'] as const;
 /** The dimension holding a tenant's overlap dial per pair of levers (LIX-01). */
 export const LEVER_OVERLAP_DIM = 'lever_overlap';
 
-/** Every data-only tenant dimension: the sourcing ones, `bmk_override`, `lever_quality`, then `lever_overlap`. */
-export const DATA_DIMENSIONS: readonly string[] = [...SOURCING_DIMENSIONS, BMK_OVERRIDE_DIM, LEVER_QUALITY_DIM, LEVER_OVERLAP_DIM];
+/** The dimension holding a tenant's change-capacity calendar, one member per role (CAP-01). */
+export const CAPACITY_ROLE_DIM = 'capacity_role';
+
+/** The dimension holding a tenant's own demand profile per lever (CAP-01). */
+export const LEVER_DEMAND_DIM = 'lever_demand';
+
+/** Months of the plan year a capacity calendar covers (`lev.start` is 1..12). */
+export const CAPACITY_MONTHS = 12;
+
+/** A role id: lower-case, starts with a letter, at most 40 characters. */
+export const CAPACITY_ROLE_ID = /^[a-z][a-z0-9_]{0,39}$/;
+
+/** Every data-only tenant dimension: the sourcing ones, `bmk_override`, `lever_quality`, `lever_overlap`, then the capacity ones. */
+export const DATA_DIMENSIONS: readonly string[] = [
+  ...SOURCING_DIMENSIONS,
+  BMK_OVERRIDE_DIM,
+  LEVER_QUALITY_DIM,
+  LEVER_OVERLAP_DIM,
+  CAPACITY_ROLE_DIM,
+  LEVER_DEMAND_DIM,
+];
 
 const DATA = new Set<string>(DATA_DIMENSIONS);
 
@@ -95,12 +118,65 @@ export function leverOverlapRowEntries(dim: string, memberKey: string, row: Json
   return [{ rule: 'VR04', severity: 'error', cells: [cell], message: `${cell}: ${problems.join('; ')}` }];
 }
 
-/** The problems of one data-dimension row as it will be stored (sourcing parameters, benchmark, quality and overlap rows). */
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * The problems of one `capacity_role` row as it will be stored, as VR04 errors: the key a role id, `label` a
+ * non-empty string, `fte` twelve finite numbers ≥ 0, nothing else.
+ */
+export function capacityRoleRowEntries(dim: string, memberKey: string, row: JsonObject): ValidationEntry[] {
+  if (dim !== CAPACITY_ROLE_DIM) return [];
+  const attrs = isObject(row.attrs) ? row.attrs : {};
+  const problems: string[] = [];
+  if (!CAPACITY_ROLE_ID.test(memberKey)) problems.push('the key must be a role id (lower case, letters, digits and _, at most 40)');
+  for (const k of Object.keys(attrs)) if (k !== 'label' && k !== 'fte') problems.push(`${k} is not a capacity attribute`);
+  if (typeof attrs.label !== 'string' || attrs.label.trim() === '') problems.push('label must be a non-empty string');
+  const fte = attrs.fte;
+  if (!Array.isArray(fte) || fte.length !== CAPACITY_MONTHS) problems.push(`fte must list ${CAPACITY_MONTHS} months`);
+  else if (!fte.every((x) => isNum(x) && x >= 0)) problems.push('fte must be finite numbers of at least 0');
+  if (problems.length === 0) return [];
+  const cell = toCellKey(dim, memberKey);
+  return [{ rule: 'VR04', severity: 'error', cells: [cell], message: `${cell}: ${problems.join('; ')}` }];
+}
+
+/**
+ * The problems of one `lever_demand` row as it will be stored, as VR04 errors: only `profile`, an object by role id
+ * whose values are null or `{ total ≥ 0, months 1..12 (whole), lag 0..11 (whole) }`.
+ */
+export function leverDemandRowEntries(dim: string, memberKey: string, row: JsonObject): ValidationEntry[] {
+  if (dim !== LEVER_DEMAND_DIM) return [];
+  const attrs = isObject(row.attrs) ? row.attrs : {};
+  const problems: string[] = [];
+  for (const k of Object.keys(attrs)) if (k !== 'profile') problems.push(`${k} is not a demand attribute`);
+  const profile = attrs.profile;
+  if (!isObject(profile)) problems.push('profile must be an object by role');
+  else {
+    for (const [role, p] of Object.entries(profile)) {
+      if (!CAPACITY_ROLE_ID.test(role)) problems.push(`${role} is not a role id`);
+      if (p === null) continue;
+      if (!isObject(p)) {
+        problems.push(`${role} must be { total, months, lag } or null`);
+        continue;
+      }
+      for (const k of Object.keys(p)) if (k !== 'total' && k !== 'months' && k !== 'lag') problems.push(`${role}.${k} is not a demand field`);
+      if (!isNum(p.total) || p.total < 0) problems.push(`${role}.total must be a number of at least 0`);
+      if (!isNum(p.months) || !Number.isInteger(p.months) || p.months < 1 || p.months > CAPACITY_MONTHS) problems.push(`${role}.months must be a whole number from 1 to ${CAPACITY_MONTHS}`);
+      if (!isNum(p.lag) || !Number.isInteger(p.lag) || p.lag < 0 || p.lag > CAPACITY_MONTHS - 1) problems.push(`${role}.lag must be a whole number from 0 to ${CAPACITY_MONTHS - 1}`);
+    }
+  }
+  if (problems.length === 0) return [];
+  const cell = toCellKey(dim, memberKey);
+  return [{ rule: 'VR04', severity: 'error', cells: [cell], message: `${cell}: ${problems.join('; ')}` }];
+}
+
+/** The problems of one data-dimension row as it will be stored (sourcing parameters, benchmark, quality, overlap and capacity rows). */
 export function dataRowEntries(dim: string, memberKey: string, row: JsonObject): ValidationEntry[] {
   return [
     ...sourcingRowEntries(dim, memberKey, row),
     ...benchmarkOverrideRowEntries(dim, memberKey, row),
     ...leverQualityRowEntries(dim, memberKey, row),
     ...leverOverlapRowEntries(dim, memberKey, row),
+    ...capacityRoleRowEntries(dim, memberKey, row),
+    ...leverDemandRowEntries(dim, memberKey, row),
   ];
 }
