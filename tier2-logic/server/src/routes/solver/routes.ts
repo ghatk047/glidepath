@@ -1,5 +1,6 @@
 import {
   QuickSolverRunRequest,
+  RobustSetQuery,
   SolverLookupQuery,
   SolverRunParams,
   SolverRunRequest,
@@ -8,12 +9,12 @@ import {
   problemTypes,
 } from '@glidepath/api-contract';
 import type { QuickSolverSpec, SolverLookup, SolverSpec } from '@glidepath/api-contract';
-import { createSolverRun, getScenario, getSolverRun, updateSolverRun } from '@glidepath/data-access';
+import { createSolverRun, getScenario, getSolverRun, latestBadYearPlan, updateSolverRun } from '@glidepath/data-access';
 import type { SolverRunRecord, TenantTx } from '@glidepath/data-access';
 import { applyChangeset, createScenario } from '@glidepath/domain';
 import type { Change as DomainChange, JsonValue } from '@glidepath/domain';
 import { EngineError } from '@glidepath/engine';
-import { MONTE_CARLO_DEFAULTS, STRESS_PRIORS, SolverError, runSolver } from '@glidepath/solvers';
+import { MONTE_CARLO_DEFAULTS, ROBUST_SET_DEFAULTS, STRESS_PRIORS, SolverError, resolveFamilies, runSolver } from '@glidepath/solvers';
 import type { Context, Hono } from 'hono';
 import { ApiError } from '../../app/problem';
 import type { AppEnv } from '../../app/tenant';
@@ -96,6 +97,17 @@ function solverProblem(err: unknown): unknown {
 const withRun = (spec: SolverSpec, run: RunMeta): SpecLike & { readonly run: RunMeta } => ({ ...spec, run });
 
 const noScenario = (): ApiError => ApiError.notFound('No such scenario in this tenant. Check the scenario id.');
+
+/**
+ * RMO-11: a worst-case plan is contrasted with the newest bad-year plan of the scenario. The request names it
+ * (a `compare` of the caller is replaced), so the stored spec and its cache key say which one.
+ */
+async function withContrast(tx: TenantTx, scenarioId: string, version: number, spec: SolverSpec): Promise<SolverSpec> {
+  if (spec.problem !== 'robust_plan' || spec.params.mode !== 'worst_case') return spec;
+  const rest = Object.fromEntries(Object.entries(spec.params).filter(([k]) => k !== 'compare'));
+  const latest = await latestBadYearPlan(tx, scenarioId, version);
+  return { ...spec, params: latest === null ? rest : { ...rest, compare: { runId: latest.run.id } } };
+}
 
 /** A short, readable name for a saved result: `Goal seek result`. */
 const resultLabel = (problem: string): string => {
@@ -250,7 +262,7 @@ export function registerSolverRoutes(app: Hono<AppEnv>, deps: SolverRoutesDeps):
       if (scenario === null) throw noScenario();
       const meta: RunMeta = { quick: false, save: req.save === true, scenarioVersion: scenario.version };
       // wave_plan: the tenant's caps fill what the request left out (SRC-15), so the stored spec says what was solved.
-      const spec = await withTenantDefaults(t.tx, req.spec);
+      const spec = await withContrast(t.tx, req.scenarioId, scenario.version, await withTenantDefaults(t.tx, req.spec));
       const submitted = await deps.submit({
         tenantId: t.tenantId,
         userId: t.userId,
@@ -287,6 +299,20 @@ export function registerSolverRoutes(app: Hono<AppEnv>, deps: SolverRoutesDeps):
         ...(spec.problem === 'confidence' ? { priors: STRESS_PRIORS.map(({ id, label, unit, min, mode, max, bounds }) => ({ id, label, unit, min, mode, max, bounds })) } : {}),
       };
       return c.json(answer, 200, { 'cache-control': 'private, no-cache' });
+    }),
+  );
+
+  // RMO-11: the worst-case families this tenant's model has, so the chips render before any run. Reads only.
+  app.get('/api/t/:tenant/quant/robust-set', (c) =>
+    guard(c, async () => {
+      TenantParams.parse(c.req.param());
+      const query = RobustSetQuery.parse(c.req.query());
+      const t = c.get('tenant');
+      const state = await deps.loader.load({ tenantId: t.tenantId, userId: t.userId }, query.scenarioId);
+      if (state === null) throw noScenario();
+      const model = { compiled: state.model.model, base: state.committed, bundle: state.model.bundle, members: state.model.members };
+      const families = resolveFamilies(model).map(({ id, label, unit, lo, hi, symmetric, bounds, reach, text }) => ({ id, label, unit, lo, hi, symmetric, bounds, reach, text }));
+      return c.json({ families, atOnce: ROBUST_SET_DEFAULTS.atOnce }, 200, { 'cache-control': 'private, no-cache' });
     }),
   );
 

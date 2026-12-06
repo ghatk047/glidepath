@@ -273,6 +273,8 @@ const CASES: Record<string, Entry> = {
   createSolverRun: tenant(write([{ kind: 'goal_seek', scenario_id: GC_A, spec: {} }], [[{ id: IDS.B.solverRun, kind: 'goal_seek', scenario_id: GC_A, spec: {} }]])),
   getSolverRun: tenant(read([IDS.A.solverRun], [[IDS.B.solverRun]])),
   listSolverRuns: tenant(read([], [[{ scenarioId: GC_B }]])),
+  // RMO-11: the newest bad-year plan of the caller's scenario; B's scenario finds nothing from A
+  latestBadYearPlan: tenant(read([GC_A], [[GC_B]], { ownMayBeEmpty: true })),
   updateSolverRun: tenant(write([IDS.A.solverRun, { progress: 0.5 }], [[IDS.B.solverRun, { cancel_requested: true }]])),
   deleteSolverRun: tenant(write([IDS.A.solverRun], [[IDS.B.solverRun]])),
   createExportJob: tenant(write(
@@ -342,6 +344,7 @@ const NOT_REPOSITORIES: Record<string, string> = {
   loadMarketBenchmarks: 'seed loader of the global market_benchmark table (owner role, BMK-02): no tenant rows',
   createJournalPort: 'composes the journal and read repositories (each has its own leak case above and checks the scope itself)',
   listMigrations: 'lists migration files',
+  robustMixOf: 'pure: reads the lever mix out of a solver run already loaded',
   poolConfig: 'configuration',
   connectionConfig: 'configuration',
   resolveDbOptions: 'configuration',

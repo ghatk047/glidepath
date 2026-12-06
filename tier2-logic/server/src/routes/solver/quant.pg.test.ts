@@ -276,3 +276,57 @@ describe('cvar_frontier points can be saved as scenarios (the builder accepts ev
     }
   }, 180_000);
 });
+
+describe('RMO-11 worst-case plan through /solver-runs', () => {
+  const BAD_YEAR = { problem: 'robust_plan', params: { scenarios: 40, levers: ['L01', 'L03'], bar: 20 } } as const;
+  const WORST = { problem: 'robust_plan', params: { mode: 'worst_case', set: { atOnce: 1 }, levers: ['L01', 'L03'] } } as const;
+  type Plan = Extract<NonNullable<SolverRun['result']>['detail'], { problem: 'robust_plan' }>;
+  const detailOf = async (id: string): Promise<Plan> => {
+    const run = await assertContract('solverRunGet', await get(`/api/t/aa/solver-runs/${id}`));
+    return run.result!.detail as Plan;
+  };
+
+  it('quant/robust-set lists the families the tenant\'s model has, with Γ and the reach as text', async () => {
+    const set = await assertContract('quantRobustSet', await get(`/api/t/aa/quant/robust-set?scenarioId=${C}`));
+    expect(set.atOnce).toBe(2);
+    expect(set.families.map((f) => f.id)).toEqual(['rates', 'adoption', 'delays', 'growth', 'one_time']);
+    expect(set.families.map((f) => f.reach)).toEqual([0.15, 0.2, 3, 0.02, 0.25]);
+    expect(set.families.map((f) => f.text)).toEqual(['±15%', '±20%', '+3 mo', '+2 pts', '+25%']);
+    expect((await get(`/api/t/aa/quant/robust-set?scenarioId=${ZZ_SCENARIO}`)).status).toBe(404);
+  });
+
+  it('a worst-case run reports against today, without a bad-year plan the contrast is empty; with one it is on the same set', async () => {
+    const first = await start(WORST);
+    await work(first.job);
+    const alone = await detailOf(first.run.id);
+    expect(alone.mode).toBe('worst_case');
+    expect(alone.worstCase!.badYear).toBeNull();
+    expect(alone.worstCase!.plan.worst).toBeGreaterThanOrEqual(alone.worstCase!.current.worst - 0.02 * Math.max(1, Math.abs(alone.worstCase!.current.worst)));
+
+    const bad = await start(BAD_YEAR);
+    await work(bad.job);
+    const second = await start(WORST);
+    expect(second.run.id).not.toBe(first.run.id); // the bad-year plan is part of the key: not answered from the earlier run
+    expect((second.run.spec as { params: { compare?: { runId: string } } }).params.compare).toEqual({ runId: bad.run.id });
+    await work(second.job);
+    const both = await detailOf(second.run.id);
+    expect(both.worstCase!.badYear).toMatchObject({ runId: bad.run.id });
+    expect(both.worstCase!.badYear!.worst).toBeLessThanOrEqual(both.worstCase!.plan.worst + 1e-6);
+  }, 120_000);
+
+  it('the lookup keeps the modes apart: a bad-year lookup never shows a worst-case run, and the other way round', async () => {
+    const look = async (params: object) =>
+      assertContract('solverRunLookup', await get(`/api/t/aa/solver-runs/lookup?scenarioId=${C}&problem=robust_plan&params=${encodeURIComponent(JSON.stringify(params))}`));
+    const bad = await look({});
+    expect(bad.run).not.toBeNull();
+    expect(bad.run!.spec.params).not.toHaveProperty('mode');
+    const worst = await look({ mode: 'worst_case' });
+    expect(worst.run).not.toBeNull();
+    expect(worst.run!.spec.params).toMatchObject({ mode: 'worst_case' });
+  });
+
+  it('another tenant\'s bad-year plan is never the contrast: tenant zz\'s worst-case run has none', async () => {
+    const run = await assertContract('solverRunStart', await post('/api/t/zz/solver-runs', { scenarioId: ZZ_SCENARIO, spec: WORST }, bob));
+    expect((run.spec as { params: object }).params).not.toHaveProperty('compare');
+  });
+});

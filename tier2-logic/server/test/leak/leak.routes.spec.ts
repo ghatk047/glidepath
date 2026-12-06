@@ -932,6 +932,12 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
       for (const t of OTHERS) await p.aimed(`${spec.problem} lookup`, 'GET', (s) => at(s, quant(other[t].fork)), undefined, t, [other[t].fork]);
     }
   },
+  'GET /api/t/:tenant/quant/robust-set': async (p) => {
+    // RMO-11: the worst-case families of the caller's own model; another tenant's scenario is never read.
+    await p.own('robust-set on its own scenario', 'ana', 'GET', own(`/quant/robust-set?scenarioId=${A.fork}`));
+    await p.own('robust-set by a member of the copy too', 'max', 'GET', own(`/quant/robust-set?scenarioId=${A.fork}`));
+    for (const t of OTHERS) for (const id of [other[t].fork, other[t].presetC]) await p.aimed('robust-set', 'GET', (s) => at(s, `/quant/robust-set?scenarioId=${id}`), undefined, t, [id]);
+  },
   'DELETE /api/t/:tenant/solver-runs/:id': async (p) => {
     await p.own('cancel', 'ana', 'DELETE', own(`/solver-runs/${A.queuedRun}`));
     for (const t of OTHERS) {

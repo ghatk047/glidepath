@@ -709,6 +709,17 @@ export const jobRouteFixtures = {
     query: { scenarioId: 'sc-custom-c', problem: 'monte_carlo' },
     response: { run: solverRun('monte_carlo', { cached: true }), current: true, trials: 2000 },
   },
+  quantRobustSet: {
+    params: { tenant },
+    query: { scenarioId: 'sc-custom-c' },
+    response: {
+      atOnce: 2,
+      families: [
+        { id: 'rates', label: 'Rates', unit: '%', lo: 0.85, hi: 1.15, symmetric: true, bounds: { lo: 0, hi: 0.5, step: 0.05 }, reach: 0.15, text: '±15%' },
+        { id: 'delays', label: 'Delays', unit: 'mo', lo: 0, hi: 3, symmetric: false, bounds: { lo: 0, hi: 9, step: 1 }, reach: 3, text: '+3 mo' },
+      ],
+    },
+  },
   solverRunGet: {
     params: { tenant, id: 'job-monte_carlo' },
     response: solverRun('monte_carlo', {

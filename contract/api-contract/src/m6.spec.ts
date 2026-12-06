@@ -237,6 +237,35 @@ describe('m6.spec: quant solvers and trace', () => {
     expect(solverProblemFixtures.confidence.result.detail.drivers.length).toBeLessThanOrEqual(3);
   });
 
+  it('robust_plan mode worst_case (RMO-11) takes a set and answers with a worstCase detail; the default mode is unchanged', () => {
+    const spec = { problem: 'robust_plan', params: { mode: 'worst_case', set: { atOnce: 2, families: { rates: { hi: 1.1 } } } } };
+    expect(ok(SolverSpec, spec)).toBe(true);
+    expect(ok(SolverSpec, { problem: 'robust_plan', params: { mode: 'nope' } })).toBe(false);
+    expect(ok(SolverSpec, { problem: 'robust_plan', params: { set: { atOnce: 4 } } })).toBe(false);
+    const base = solverProblemFixtures.robust_plan.result;
+    const figures = { worst: 74, average: 132, nominal: 142 };
+    const worst = {
+      ...base,
+      detail: {
+        ...base.detail,
+        mode: 'worst_case',
+        worstCase: {
+          families: [{ id: 'rates', label: 'Rates', unit: '%', lo: 0.85, hi: 1.15, symmetric: true, bounds: { lo: 0, hi: 0.5, step: 0.05 }, reach: 0.15, text: '±15%' }],
+          atOnce: 2,
+          points: 34,
+          checked: 18,
+          plan: figures,
+          current: { worst: 59, average: 110, nominal: 119 },
+          badYear: null,
+          worstPoint: [{ id: 'rates', label: 'Rates', at: 1.15, text: 'Rates +15%' }],
+          priceOfSafety: -23,
+        },
+      },
+    };
+    expectParses(SolverResult, worst, 'robust_plan.worst_case');
+    expect(Object.keys(base.detail)).not.toContain('worstCase');
+  });
+
   it('why_not (WHY-01) is a worker problem over the four plan problems, with spec, result and detail', () => {
     expect((quickProblems as readonly string[]).includes('why_not')).toBe(false);
     const fx = solverProblemFixtures.why_not;

@@ -44,6 +44,7 @@ import {
   TenantParams,
   TenantsResponse,
 } from './core';
+import { RobustSet, RobustSetQuery } from './quant';
 import {
   QuickSolverRunRequest,
   SolverLookup,
@@ -324,6 +325,15 @@ export const jobRoutes = {
     params: TenantParams,
     query: SolverLookupQuery,
     response: SolverLookup,
+  },
+  /** RMO-11: the worst-case families this tenant's model has, with their default reach and Γ. */
+  quantRobustSet: {
+    method: 'GET',
+    path: '/api/t/:tenant/quant/robust-set',
+    status: 200,
+    params: TenantParams,
+    query: RobustSetQuery,
+    response: RobustSet,
   },
   solverRunGet: {
     method: 'GET',

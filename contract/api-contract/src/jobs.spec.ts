@@ -113,6 +113,7 @@ describe('jobs.spec: CON-03 routes (04 §3, 04 §5)', () => {
         'POST /api/t/:tenant/solver-runs',
         'POST /api/t/:tenant/solver-runs/quick',
         'GET /api/t/:tenant/solver-runs/lookup',
+        'GET /api/t/:tenant/quant/robust-set',
         'GET /api/t/:tenant/solver-runs/:id',
         'DELETE /api/t/:tenant/solver-runs/:id',
         'POST /api/t/:tenant/exports',

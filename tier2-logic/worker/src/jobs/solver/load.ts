@@ -3,6 +3,8 @@ import {
   getSolverRun,
   getTenant,
   listScenarios,
+  latestBadYearPlan,
+  robustMixOf,
   loadMembers,
   loadModelDefs,
   loadResolvedInputs,
@@ -113,6 +115,22 @@ export function specOf(run: SolverRunRecord): SolverSpec {
   } as unknown as SolverSpec;
 }
 
+/**
+ * RMO-11: a worst-case run is contrasted with a bad-year plan. The server names it (`compare.runId`, so the cached
+ * result keys on it); its mix is read here, in the run's own tenant. A run enqueued without one takes the newest.
+ */
+async function badYearMix(tx: TenantTx, run: SolverRunRecord, spec: SolverSpec): Promise<{ runId: string; mix: { [key: string]: number } } | null> {
+  const named = (spec.params as { compare?: { runId?: string } }).compare?.runId;
+  if (typeof named === 'string') {
+    const found = await getSolverRun(tx, named);
+    const mix = found === null ? null : robustMixOf(found);
+    return found === null || mix === null ? null : { runId: found.id, mix: { ...mix } };
+  }
+  const version = (run.spec as { run?: { scenarioVersion?: number } } | null)?.run?.scenarioVersion;
+  const latest = await latestBadYearPlan(tx, run.scenario_id, version);
+  return latest === null ? null : { runId: latest.run.id, mix: { ...latest.mix } };
+}
+
 /** Resolved inputs of a scenario as the engine's cell maps (`v_inputs_resolved`). */
 async function resolvedMaps(
   tx: TenantTx,
@@ -135,7 +153,12 @@ async function resolvedMaps(
 export async function loadSolverInput(tx: TenantTx, runId: string, deps: SolverJobDeps): Promise<SolverJobInput> {
   const run = await getSolverRun(tx, runId);
   if (run === null) throw new SolverJobError('run_not_found', `No solver run ${runId} in this tenant.`);
-  const spec = specOf(run);
+  let spec = specOf(run);
+  if (spec.problem === 'robust_plan' && (spec.params as { mode?: string }).mode === 'worst_case') {
+    const contrast = await badYearMix(tx, run, spec);
+    const rest = Object.fromEntries(Object.entries(spec.params).filter(([k]) => k !== 'compare'));
+    spec = { ...spec, params: contrast === null ? rest : { ...rest, compare: contrast } } as unknown as SolverSpec;
+  }
   const start = await getScenario(tx, run.scenario_id);
   if (start === null) {
     throw new SolverJobError('scenario_not_found', `Start scenario ${run.scenario_id} is not visible to this job.`);
