@@ -79,8 +79,8 @@ describe('GET capacity', () => {
     expect(v.months[0]).toBe('Jan');
     expect(v.roles.map((r) => r.id)).toEqual(['architects', 'sourcing', 'change_pmo']);
     expect(v.roles.every((r) => r.source === 'default')).toBe(true);
-    expect(role(v, 'architects').available[0]).toBe(4);
-    expect(role(v, 'architects').available[7]).toBe(3);
+    expect(role(v, 'architects').available[0]).toBe(6);
+    expect(role(v, 'architects').available[7]).toBe(4.5);
     expect(v.levers).toHaveLength(17);
     const l = v.levers.find((x) => x.lever === 'L01')!;
     expect(l.on).toBe(true);
@@ -113,7 +113,7 @@ describe('writes (last: they change the tenant)', () => {
     expect(await countChanges()).toBe(n0 + 3); // one changeset, three rows (architects, sourcing, change_pmo)
     expect(v.roles.map((r) => r.source)).toEqual(['tenant', 'tenant', 'tenant']);
     expect(role(v, 'architects').available).toEqual(flat(1));
-    expect(role(v, 'sourcing').available[0]).toBe(3);
+    expect(role(v, 'sourcing').available[0]).toBe(5);
     expect(v.over.some((o) => o.role === 'architects')).toBe(true);
     // the calendar is tenant-wide: another scenario sees it
     expect(role(await parsed(await get(readPath(presetId('D')))), 'architects').available).toEqual(flat(1));

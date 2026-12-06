@@ -34,10 +34,10 @@ describe('demandSeries', () => {
 describe('defaults', () => {
   it('the default calendar reduces August and December by a quarter', () => {
     const [arch, , pmo] = defaultRoles();
-    expect(arch!.available[0]).toBe(4);
-    expect(arch!.available[7]).toBe(3);
-    expect(arch!.available[11]).toBe(3);
-    expect(pmo!.available[7]).toBe(4.5);
+    expect(arch!.available[0]).toBe(6);
+    expect(arch!.available[7]).toBe(4.5);
+    expect(arch!.available[11]).toBe(4.5);
+    expect(pmo!.available[7]).toBe(6.75);
     expect(arch!.source).toBe('default');
   });
   it('a lever takes default, then its family, then its own id, each layer per role', () => {
