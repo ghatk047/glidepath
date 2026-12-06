@@ -9,7 +9,7 @@ beforeEach(() => {
 describe('view store', () => {
   it('starts empty with the given theme and a zero edits counter', () => {
     const s = store.getState();
-    expect(s.selection).toEqual({ lever: null, group: null, key: null, node: null });
+    expect(s.selection).toEqual({ lever: null, group: null, key: null, node: null, study: null, step: null });
     expect(s.openPanels).toEqual([]);
     expect(s.drag).toBeNull();
     expect(s.theme).toBe('cruise');
@@ -23,6 +23,8 @@ describe('view store', () => {
       group: null,
       key: null,
       node: 'res.net',
+      study: null,
+      step: null,
     });
     store.getState().setSelection({ group: 'pool', key: 'software' });
     expect(store.getState().selection.lever).toBe('L10');
@@ -33,7 +35,7 @@ describe('view store', () => {
   it('syncs selection from the URL without changing the identity when equal', () => {
     store.getState().syncSelection({ lever: 'L10' });
     const first = store.getState().selection;
-    expect(first).toEqual({ lever: 'L10', group: null, key: null, node: null });
+    expect(first).toEqual({ lever: 'L10', group: null, key: null, node: null, study: null, step: null });
     store.getState().syncSelection({ lever: 'L10' });
     expect(store.getState().selection).toBe(first);
   });

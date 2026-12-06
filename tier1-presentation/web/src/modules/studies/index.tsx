@@ -1,13 +1,15 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { InventoryKind, StudyId } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
 import { GlassPanel, Grid } from '@glidepath/ui/glass';
+import { useViewStore, viewStore } from '../../app/view-store';
 import { useBindContext } from '../../bind';
 import { dataKeys, useServerState, useStudies, useTenants } from '../../data';
+import { Icon } from '../../global/shell/modules';
 import { DataSheet } from './DataSheet';
 import { COPY } from './copy';
 import { STUDY_KINDS } from './registry';
-import { StudyScreen } from './StudyScreen';
+import { StudyScreen, isStepId, type StepId } from './StudyScreen';
 import { studiesCss } from './styles';
 import { StudyTileCard } from './Tile';
 
@@ -24,7 +26,7 @@ const ALL_KINDS: readonly InventoryKind[] = ['site', 'asset', 'licence', 'usage'
 /**
  * Studies (STU-01, module `studies`): five evidence studies as tiles. Each tile is its own empty or sample state until
  * its data and solver are there; opening one starts the shared four-step flow. The one number on the home is how much of
- * the run-rate the studies back, from tier 2.
+ * the run-rate the studies back, from tier 2. A deep link (`?study=lic&step=result`) opens a study at a step.
  */
 export function Studies() {
   const { tenant, scenarioId } = useBindContext();
@@ -35,10 +37,19 @@ export function Studies() {
   const canWrite = role === 'owner' || role === 'editor';
   const [open, setOpen] = useState<StudyId | null>(null);
   const [sheet, setSheet] = useState<readonly InventoryKind[] | null>(null);
+  const linked = useViewStore((s) => s.selection.study);
+  const linkedStep = useViewStore((s) => s.selection.step);
+  const [step, setStep] = useState<StepId | undefined>(undefined);
+  useEffect(() => {
+    if (linked === null || !STUDY_KINDS.some((k) => k.id === linked)) return;
+    setOpen(linked as StudyId);
+    setStep(isStepId(linkedStep) ? linkedStep : undefined);
+    viewStore.getState().setSelection({ study: null, step: null });
+  }, [linked, linkedStep]);
 
   const tiles = view.data?.tiles ?? [];
   const tile = open === null ? undefined : tiles.find((t) => t.study === open);
-  const openSheet = useCallback((id: StudyId) => setSheet(tiles.find((t) => t.study === id)?.data.map((d) => d.kind) ?? ALL_KINDS), [tiles]);
+  const openSheet = useCallback((id?: StudyId) => setSheet(id === undefined ? ALL_KINDS : (tiles.find((t) => t.study === id)?.data.map((d) => d.kind) ?? ALL_KINDS)), [tiles]);
   const saved = useCallback(() => {
     void serverState.invalidate(dataKeys.inventory(tenant), { exact: true });
     void serverState.invalidate(dataKeys.studies(tenant, scenarioId));
@@ -53,15 +64,7 @@ export function Studies() {
           span={12}
           className="gp-st-panel"
           loading={view.isLoading}
-          header={{
-            label: COPY.screen,
-            status:
-              backed !== undefined && backed.of > 0 ? (
-                <span className="gp-st-chip" data-tone="pos" data-part="backed" title={COPY.backed}>
-                  {COPY.backed} · {COPY.backedOf(fmt.money(backed.amount), fmt.money(backed.of))}
-                </span>
-              ) : undefined,
-          }}
+          header={{ label: COPY.screen }}
         >
           {view.isError && (
             <p className="gp-st-problem" role="alert">
@@ -69,14 +72,31 @@ export function Studies() {
             </p>
           )}
           {tile !== undefined ? (
-            <StudyScreen tenant={tenant} scenarioId={scenarioId} tile={tile} canWrite={canWrite} onBack={() => setOpen(null)} onAddData={() => openSheet(tile.study)} />
+            <StudyScreen key={`${tile.study}:${step ?? ''}`} tenant={tenant} scenarioId={scenarioId} tile={tile} canWrite={canWrite} onBack={() => { setOpen(null); setStep(undefined); }} onAddData={() => openSheet(tile.study)} initialStep={step} />
           ) : (
-            <div className="gp-st-tiles" data-part="tiles">
-              {STUDY_KINDS.map((k) => {
-                const t = tiles.find((x) => x.study === k.id);
-                return t ? <StudyTileCard key={k.id} tile={t} canWrite={canWrite} onOpen={setOpen} onAddData={openSheet} /> : null;
-              })}
-            </div>
+            <>
+              <header className="gp-st-home" data-part="home">
+                {backed !== undefined && backed.of > 0 ? (
+                  <p className="gp-st-backed-hero" data-part="backed" title={COPY.backed}>
+                    <strong>
+                      {COPY.studyBacked} {fmt.money(backed.amount)}
+                    </strong>
+                    <span>{COPY.backedOf(fmt.money(backed.of))}</span>
+                  </p>
+                ) : (
+                  <span />
+                )}
+                <button type="button" className="gp-st-btn" data-part="add-data" disabled={!canWrite} onClick={() => openSheet()}>
+                  <Icon paths='<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>' /> {COPY.addData}
+                </button>
+              </header>
+              <div className="gp-st-tiles" data-part="tiles">
+                {STUDY_KINDS.map((k) => {
+                  const t = tiles.find((x) => x.study === k.id);
+                  return t ? <StudyTileCard key={k.id} tile={t} onOpen={setOpen} /> : null;
+                })}
+              </div>
+            </>
           )}
         </GlassPanel>
       </Grid>

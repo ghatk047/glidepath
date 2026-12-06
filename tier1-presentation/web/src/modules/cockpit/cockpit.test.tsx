@@ -342,7 +342,9 @@ describe('MOD-01 Cockpit hero', () => {
   it('STU-01 shows what the studies back as one chip on the net savings panel', async () => {
     const t = await mount();
     await loaded(t);
-    await t.until(() => expect(panel('cockpit-net').querySelector('[data-part="study-backed"]')?.textContent).toBe(fmt.money(studiesRouteFixtures.studiesView.response.backed.amount)));
+    await t.until(() => expect(panel('cockpit-net').querySelector('[data-part="study-backed"]')?.textContent).toBe(`Study-backed ${fmt.money(studiesRouteFixtures.studiesView.response.backed.amount)}`));
+    // the chip is a link to the Studies home
+    expect(panel('cockpit-net').querySelector('a[data-part="study-backed"]')!.getAttribute('href')).toMatch(/\/studies$/);
   });
 
   it('AC1 net savings panel binds res.net, res.bar, res.target, res.gap, res.risk, res.tot_rr, res.tot_ot_it to the mock-session values', async () => {

@@ -11,16 +11,24 @@ import { useApiClient } from '../../data';
 import { STUDY_KINDS } from '../../modules/studies/registry';
 import { MODULE_COPY } from '../shell/modules';
 
-/** STU-01: one row per study, opening the Studies screen (the person picks the tile there). */
-const STUDY_RESULTS: readonly SearchResult[] = STUDY_KINDS.map((k) => ({
-  kind: 'screen',
-  id: `studies.${k.id}`,
-  label: `${k.short} study`,
-  unit: null,
-  group: MODULE_COPY.studies.label,
-  module: 'studies',
-  hint: null,
-}));
+/** What ⌘K calls each study, in the tiles' order (Enter opens the study at its best step). */
+const STUDY_LABEL: Readonly<Record<string, string>> = { tel: 'Network design', dev: 'Device refresh', lic: 'Licence mix', slb: 'Asset leaseback', loc: 'Delivery footprint' };
+
+/** STU-01: one `screen` row per study, opening that study, and one for the worst-case plan. */
+const STUDY_RESULTS: readonly SearchResult[] = [
+  ...STUDY_KINDS.map(
+    (k): SearchResult => ({
+      kind: 'screen',
+      id: `studies.${k.id}`,
+      label: STUDY_LABEL[k.id] ?? k.short,
+      unit: null,
+      group: MODULE_COPY.studies.label,
+      module: 'studies',
+      hint: null,
+    }),
+  ),
+  { kind: 'screen', id: 'quant.worst', label: 'Worst-case plan', unit: null, group: MODULE_COPY.quant.label, module: 'quant', hint: null },
+];
 
 /** The screens, then the studies, listed before anything is typed (labels are the rail's copy). */
 export const SCREEN_RESULTS: readonly SearchResult[] = [

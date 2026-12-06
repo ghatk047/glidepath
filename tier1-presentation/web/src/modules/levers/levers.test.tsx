@@ -304,6 +304,10 @@ describe('AC1: categories and the category\'s levers (UAT-05)', () => {
     const t = await mount();
     await t.until(() => expect(row('L01').querySelector('[data-evidence="L01"]')).toBeTruthy());
     expect(document.querySelectorAll('[data-evidence]')).toHaveLength(1);
+    // the mark opens that study at its result
+    const href = row('L01').querySelector('a[data-evidence="L01"]')!.getAttribute('href')!;
+    expect(href).toContain('step=result');
+    expect(href).toMatch(/study=/);
   });
 
   it('lists the broad categories with tier 2\'s totals; the middle card shows the selected category\'s levers', async () => {

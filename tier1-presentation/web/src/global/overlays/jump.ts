@@ -59,7 +59,7 @@ export function waitForControl(id: string, waitMs = FOCUS_WAIT_MS): Promise<HTML
 
 /** URL selection a result jumps with (IA §5): levers select `?lever=`, outputs `?node=`. */
 const selectionOf = (r: SearchResult): ViewSearch | null =>
-  r.kind === 'lever' ? { lever: r.id } : r.kind === 'node' ? { node: r.id } : null;
+  r.kind === 'lever' ? { lever: r.id } : r.kind === 'node' ? { node: r.id } : r.kind === 'screen' && r.id.startsWith('studies.') ? { study: r.id.slice('studies.'.length) } : null;
 
 /**
  * Enter on a palette result: moves the URL to the result's module (same tenant and scenario;

@@ -535,7 +535,7 @@ export const solverProblemFixtures = {
       status: 'optimal',
       changes: [
         { target: 'variable', key: 'lev.on', member: 'L10', value: 1 },
-        { target: 'variable', key: 'lev.L10.shelf', member: '', value: 0.09 },
+        { target: 'variable', key: 'lev.L10.shelf', member: '', value: 0.15 },
       ],
       ranked: [],
       metrics: { saving: 1.9, in_year: 0.9, today: 8, best: 6.1 },
@@ -550,9 +550,9 @@ export const solverProblemFixtures = {
           { id: 'renewal', label: 'Next renewal', value: 7, unit: 'month' },
         ],
         handoff: {
-          rows: [{ lever: 'L10', var: 'lev.L10.shelf', label: 'Shelfware harvested', unit: '%', from: 0.02, to: 0.09, rate: true, rr: { from: 6, to: 8 }, capped: null, kept: false }],
-          net: { from: 119.3, to: 121.3 },
-          assumed: 6,
+          rows: [{ lever: 'L10', var: 'lev.L10.shelf', label: 'Shelfware harvested', unit: '%', from: 0.1, to: 0.15, rate: true, rr: { from: 33.5, to: 38.6 }, capped: 'max', kept: false }],
+          net: { from: 119.3, to: 124.4 },
+          assumed: 33.5,
           unmapped: [],
           warnings: [],
         },
@@ -591,7 +591,7 @@ export const solverProblemFixtures = {
       status: 'optimal',
       changes: [
         { target: 'variable', key: 'lev.on', member: 'L13', value: 1 },
-        { target: 'variable', key: 'lev.L13.pct', member: '', value: 0.18 },
+        { target: 'variable', key: 'lev.L13.pct', member: '', value: 0.07 },
       ],
       ranked: [],
       metrics: { designed: 7.9, bill: 10.4, gap: 2.5, one_time: 0.6 },
@@ -606,9 +606,9 @@ export const solverProblemFixtures = {
           { id: 'onetime', label: 'One-time', value: 0.6, unit: '$M' },
         ],
         handoff: {
-          rows: [{ lever: 'L13', var: 'lev.L13.pct', label: 'Network cost reduction', unit: '%', from: 0.22, to: 0.18, rate: true, rr: { from: 2.3, to: 1.9 }, capped: null, kept: false }],
-          net: { from: 119.3, to: 118.9 },
-          assumed: 2.3,
+          rows: [{ lever: 'L13', var: 'lev.L13.pct', label: 'Network cost reduction', unit: '%', from: 0.22, to: 0.07, rate: true, rr: { from: 8.3, to: 2.3 }, capped: null, kept: false }],
+          net: { from: 119.3, to: 113.3 },
+          assumed: 8.3,
           unmapped: [],
           warnings: [],
         },

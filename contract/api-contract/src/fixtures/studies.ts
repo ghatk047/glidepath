@@ -79,7 +79,10 @@ export const studiesRouteFixtures = {
         { study: 'lic', problem: 'licence_mix', title: 'Licences', available: true, data: [{ kind: 'licence', rows: 0, at: null }, { kind: 'usage', rows: 0, at: null }], ready: false,
           run: { runId: 'run-lic-1', at, status: 'done', sample: true, headline: { value: 1.9, unit: '$M/yr', label: 'Run-rate' }, stale: false }, inPlan: false,
         },
-        { study: 'slb', problem: 'leaseback', title: 'Leaseback', available: true, data: [{ kind: 'asset', rows: 0, at: null }], ready: false, run: null, inPlan: false },
+        {
+          study: 'slb', problem: 'leaseback', title: 'Leaseback', available: true, data: [{ kind: 'asset', rows: 0, at: null }], ready: false,
+          run: { runId: 'run-slb-1', at, status: 'done', sample: true, headline: { value: 89, unit: '$M', label: 'Cash' }, stale: false }, inPlan: false,
+        },
         { study: 'loc', problem: 'location_plan', title: 'Footprint', available: true, data: [], ready: true, run: null, inPlan: false },
       ],
       backed: { amount: 41, of: 143, levers: [{ lever: 'L14', study: 'dev', runId: 'run-dev-1' }] },
