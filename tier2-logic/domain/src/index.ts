@@ -81,9 +81,12 @@ export {
   // BMK-02: data-only tenant dimensions (sourcing ones and bmk_override).
   BMK_OVERRIDE_DIM,
   DATA_DIMENSIONS,
+  LEVER_QUALITY_DIM,
+  QUALITY_AXES,
   benchmarkOverrideRowEntries,
   dataRowEntries,
   isDataDimension,
+  leverQualityRowEntries,
   // UAT-02: a baseline line's addressability and confidence, checked when a change moves them.
   LINE_CONFIDENCE_GRADES,
   lineRowEntries,
@@ -251,6 +254,7 @@ export * from './plan';
 export * from './builder';
 // BMK-02: a tenant's override of a global market benchmark (data-only dimension bmk_override).
 export * from './benchmarks';
+export * from './quality';
 // TEN-03: the tenant bundle (export, check, import plan and apply).
 export * from './bundle';
 

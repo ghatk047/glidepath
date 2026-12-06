@@ -119,9 +119,12 @@ export type { SourcingDimension } from './sourcing';
 export {
   BMK_OVERRIDE_DIM,
   DATA_DIMENSIONS,
+  LEVER_QUALITY_DIM,
+  QUALITY_AXES,
   benchmarkOverrideRowEntries,
   dataRowEntries,
   isDataDimension,
   isIsoTimestamp,
+  leverQualityRowEntries,
 } from './data-dimensions';
 export { LINE_CONFIDENCE_GRADES, lineRowEntries } from './line-rows';
