@@ -90,6 +90,7 @@ interface Pin {
 }
 
 interface Forced {
+  readonly kind: 'cell' | 'lever';
   readonly key: string;
   readonly label: string;
   readonly from: number;
@@ -131,6 +132,7 @@ function resolveForced(model: SolverModel, names: Names, forced: readonly Forced
       const what = names.leverLabel(f.lever);
       const level = formatValue('%', f.level);
       out.push({
+        kind: 'lever',
         key: f.lever,
         label: what,
         from: leverLevel(model, f.lever, (c) => model.base.get(c)) ?? 0,
@@ -151,6 +153,7 @@ function resolveForced(model: SolverModel, names: Names, forced: readonly Forced
       const what = names.label(cell);
       const timing = idOf(cell) === START;
       out.push({
+        kind: 'cell',
         key: cell,
         label: what,
         from: model.base.get(cell),
@@ -345,7 +348,7 @@ export const whyNotProblem: ProblemSolver<'why_not'> = async (run, params) => {
       inner,
       possible,
       breach,
-      forced: forced.map((f) => ({ key: f.key, label: f.label, from: f.from, to: f.to, text: f.text })),
+      forced: forced.map((f) => ({ kind: f.kind, key: f.key, label: f.label, from: f.from, to: f.to, text: f.text })),
       rows,
       shifts,
       sentence,

@@ -132,7 +132,7 @@ describe('WHY-01 pins and the toy', () => {
     expect(net.delta!).toBeLessThan(0);
     expect(net.delta!).toBeCloseTo(-(free.detail!.plan.expectedNet - r.detail!.rows.find((x) => x.id === 'net')!.alternative!), 12);
     expect(d.sentence).toMatch(/^Keeping Alpha off costs \$[\d.,]+M of net savings/);
-    expect(d.forced).toEqual([{ key: 'L01', label: 'Alpha', from: 0.5, to: 0, text: 'Keeping Alpha off' }]);
+    expect(d.forced).toEqual([{ kind: 'lever', key: 'L01', label: 'Alpha', from: 0.5, to: 0, text: 'Keeping Alpha off' }]);
   });
 
   it('a given original is used as is (no second run)', async () => {

@@ -23,6 +23,8 @@ export const KIND_OF_PROBLEM: Readonly<Record<ProblemId, SolverRunKind>> = {
   // CNF-01: the bad-year plan is an optimiser, the confidence test a sensitivity of named stress families.
   robust_plan: 'optimize',
   confidence: 'sensitivity',
+  // WHY-01: a re-run of an optimiser with a decision pinned.
+  why_not: 'optimize',
 };
 
 export const solverKind = (problem: ProblemId): SolverRunKind => KIND_OF_PROBLEM[problem];

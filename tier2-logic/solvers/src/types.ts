@@ -524,7 +524,7 @@ export interface SolverDetailMap {
     readonly possible: boolean;
     /** The limit it breaks, one phrase; null when possible. */
     readonly breach: string | null;
-    readonly forced: readonly { readonly key: string; readonly label: string; readonly from: number; readonly to: number; readonly text: string }[];
+    readonly forced: readonly { readonly kind: 'cell' | 'lever'; readonly key: string; readonly label: string; readonly from: number; readonly to: number; readonly text: string }[];
     readonly rows: readonly WhyNotRow[];
     /** The largest moves of other decisions against the original plan, largest first. */
     readonly shifts: readonly WhyNotShift[];

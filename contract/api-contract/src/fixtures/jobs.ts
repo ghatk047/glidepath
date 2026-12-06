@@ -425,6 +425,45 @@ export const solverProblemFixtures = {
       },
     },
   },
+  why_not: {
+    spec: {
+      problem: 'why_not',
+      params: {
+        base: { problem: 'min_risk_mix', params: {} },
+        forced: [{ kind: 'lever', lever: 'L11', level: 0 }],
+      },
+    },
+    result: {
+      problem: 'why_not',
+      status: 'feasible',
+      changes: [{ target: 'variable', key: 'lev.L11.pct', member: '', value: 0 }],
+      ranked: [],
+      metrics: { net: 143.1, net_original: 147.3, net_delta: -4.2 },
+      diagnostics: { iterations: 40, ms: 1800, seed: 1 },
+      detail: {
+        problem: 'why_not',
+        inner: 'min_risk_mix',
+        possible: true,
+        breach: null,
+        forced: [{ kind: 'lever', key: 'L11', label: 'Cloud', from: 0.5, to: 0, text: 'Keeping Cloud off' }],
+        rows: [
+          {
+            id: 'net',
+            label: 'Net savings',
+            unit: '$M',
+            original: 147.3,
+            alternative: 143.1,
+            delta: -4.2,
+            originalText: '$147.3M',
+            alternativeText: '$143.1M',
+            deltaText: '-$4.2M',
+          },
+        ],
+        shifts: [{ cell: 'lev.L12.life[]', label: 'Data centre', from: 0.15, to: 0.3, fromText: '15%', toText: '30%' }],
+        sentence: 'Keeping Cloud off costs $4.2M of net savings; the solver compensates by turning up Data centre.',
+      },
+    },
+  },
 } satisfies { [P in ProblemId]: ProblemFixture<P> };
 
 const solverRun = (

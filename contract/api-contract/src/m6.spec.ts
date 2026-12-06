@@ -237,6 +237,17 @@ describe('m6.spec: quant solvers and trace', () => {
     expect(solverProblemFixtures.confidence.result.detail.drivers.length).toBeLessThanOrEqual(3);
   });
 
+  it('why_not (WHY-01) is a worker problem over the four plan problems, with spec, result and detail', () => {
+    expect((quickProblems as readonly string[]).includes('why_not')).toBe(false);
+    const fx = solverProblemFixtures.why_not;
+    expectParses(SolverSpec, fx.spec, 'why_not.spec');
+    expectParses(SolverResult, fx.result, 'why_not.result');
+    expect(ok(SolverSpec, { problem: 'why_not', params: { base: { problem: 'goal_seek', params: {} }, forced: [{ kind: 'lever', lever: 'L1', level: 0 }] } })).toBe(false);
+    expect(ok(SolverSpec, { problem: 'why_not', params: { base: { problem: 'wave_plan', params: {} }, forced: [] } })).toBe(false);
+    expect(ok(SolverSpec, { problem: 'why_not', params: { base: { problem: 'wave_plan', params: {} }, forced: [{ kind: 'cell', cell: 'lev.start[L03]', value: 1 }] } })).toBe(true);
+    expect(fx.result.detail.sentence).toMatch(/^Keeping Cloud off/);
+  });
+
   it('SolverTrace rides on the WS job message, optional', () => {
     const trace = {
       iter: 12,

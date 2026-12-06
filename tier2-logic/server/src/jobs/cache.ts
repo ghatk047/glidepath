@@ -30,7 +30,7 @@ export interface SpecLike {
  * inputs and params (same inputHash and params hash) therefore never answer each other; the route leak test proves it
  * on a copy of a tenant.
  */
-export const TENANT_KEYED_PROBLEMS: readonly string[] = ['cvar_frontier', 'sobol', 'robust_plan', 'confidence'];
+export const TENANT_KEYED_PROBLEMS: readonly string[] = ['cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not'];
 
 /** The key of `spec` on inputs `inputHash`; `tenantId` is bound into the params hash of a {@link TENANT_KEYED_PROBLEMS} problem. */
 export const cacheKeyOf = (spec: SpecLike, inputHash: string, tenantId?: string): CacheKey => ({

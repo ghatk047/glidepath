@@ -16,6 +16,7 @@ import {
   QUEUE_SOBOL,
   QUEUE_VP_FEASIBLE,
   QUEUE_WAVE_PLAN,
+  QUEUE_WHY_NOT,
   solverFlagsFromEnv,
 } from './types';
 import type { SolverFlags, SolverJobDeps, SolverJobPayload } from './types';
@@ -56,6 +57,8 @@ export const QUANT_QUEUES: readonly QueueDef[] = [
   // CNF-01
   { queue: QUEUE_ROBUST_PLAN, handler: { problem: 'robust_plan' } },
   { queue: QUEUE_CONFIDENCE, handler: { problem: 'confidence' } },
+  // WHY-01
+  { queue: QUEUE_WHY_NOT, handler: { problem: 'why_not' } },
 ];
 
 /** Queue names `registerQuantHandlers` registers. */

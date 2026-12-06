@@ -50,11 +50,26 @@ const WIRE_SCALAR = /^[^[\]\s]+\[\]$/;
 /** The engine's key of a cell (03 section 1): a scalar the wire names `id[]` is `id`; any other key is the same in both. */
 export const engineCellKey = (cell: string): string => (WIRE_SCALAR.test(cell) ? cell.slice(0, -2) : cell);
 
+/** WHY-01: the original plan a client sends is in the contract's change form (`key`, `member`); the solver takes engine cells. */
+function whyNotParams(params: { readonly [key: string]: JsonValue }): { readonly [key: string]: JsonValue } {
+  const original = params.original;
+  if (original === null || typeof original !== 'object' || Array.isArray(original)) return params;
+  const changes = (original as { readonly changes?: JsonValue }).changes;
+  if (!Array.isArray(changes)) return params;
+  const engine = changes.map((c) => {
+    if (c === null || typeof c !== 'object' || Array.isArray(c) || typeof c.key !== 'string') return c;
+    const member = typeof c.member === 'string' ? c.member : '';
+    return { target: 'variable', cell: member === '' ? c.key : `${c.key}[${member}]`, value: c.value ?? null };
+  });
+  return { ...params, original: { ...(original as { readonly [key: string]: JsonValue }), changes: engine } };
+}
+
 /**
  * QNT-04: a stored problem's parameters as the solvers take them, every cell-valued parameter in the engine's form
  * (as the server's `toEngineSpec` does for a quick run). Idempotent; everything else is passed as stored.
  */
 export function toEngineParams(problem: string, params: { readonly [key: string]: JsonValue }): { readonly [key: string]: JsonValue } {
+  if (problem === 'why_not') return whyNotParams(params);
   const cells = CELL_PARAMS[problem];
   if (cells === undefined) return params;
   const out: { [key: string]: JsonValue } = { ...params };
