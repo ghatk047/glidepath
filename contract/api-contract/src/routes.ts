@@ -2,6 +2,17 @@ import { z } from 'zod';
 import { DomainAccessKey, DomainAccessResponse, DomainAccessRule } from './admin';
 import { AdminUsersResponse, ProfileRequest } from './people';
 import { MagicLinkAccepted, MagicLinkRequest } from './auth';
+import {
+  AskApplyConflict,
+  AskApplyRequest,
+  AskApplyResponse,
+  AskJob,
+  AskListQuery,
+  AskListResponse,
+  AskParams,
+  AskRequest,
+  AskStatus,
+} from './ask';
 import { ChangesetId, TenantSlug } from './ids';
 import {
   ChangesetConflict,
@@ -803,6 +814,58 @@ export const capacityRoutes = {
 
 export type CapacityRouteId = keyof typeof capacityRoutes;
 
+/** Ask the model (ASK-01): a question in plain English, previewed on the engine, applied to the caller's own draft. */
+export const askRoutes = {
+  askStatus: {
+    method: 'GET',
+    path: '/api/t/:tenant/ask/status',
+    status: 200,
+    params: TenantParams,
+    response: AskStatus,
+  },
+  askCreate: {
+    method: 'POST',
+    path: '/api/t/:tenant/ask',
+    status: 201,
+    params: TenantParams,
+    body: AskRequest,
+    response: AskJob,
+  },
+  askList: {
+    method: 'GET',
+    path: '/api/t/:tenant/ask',
+    status: 200,
+    params: TenantParams,
+    query: AskListQuery,
+    response: AskListResponse,
+  },
+  askGet: {
+    method: 'GET',
+    path: '/api/t/:tenant/ask/:id',
+    status: 200,
+    params: AskParams,
+    response: AskJob,
+  },
+  askApply: {
+    method: 'POST',
+    path: '/api/t/:tenant/ask/:id/apply',
+    status: 200,
+    params: AskParams,
+    body: AskApplyRequest,
+    response: AskApplyResponse,
+    errors: { 409: AskApplyConflict },
+  },
+  askDiscard: {
+    method: 'POST',
+    path: '/api/t/:tenant/ask/:id/discard',
+    status: 200,
+    params: AskParams,
+    response: AskJob,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type AskRouteId = keyof typeof askRoutes;
+
 /** Scenario memory and decision journal (MUS-03). */
 export const journalRoutes = {
   runSave: {
@@ -867,6 +930,7 @@ export const apiRoutes = {
   ...qualityRoutes,
   ...interactionRoutes,
   ...capacityRoutes,
+  ...askRoutes,
   ...journalRoutes,
 } as const satisfies Record<
   string,

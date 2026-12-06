@@ -4,6 +4,7 @@ import type { ReconfigJob } from '../ai';
 import type { ProblemId, SolverResult, SolverRun, SolverSpec } from '../solvers';
 import type { ApiRouteId, apiRoutes, jobRoutes, JobRouteId } from '../routes';
 import { coreRouteFixtures, type RouteFixture } from './core';
+import { askRouteFixtures } from './ask';
 import { journalRouteFixtures } from './journal';
 import { planRouteFixtures, sourcingRouteFixtures } from './sourcing';
 import {
@@ -877,5 +878,6 @@ export const apiRouteFixtures = {
   ...qualityRouteFixtures,
   ...interactionRouteFixtures,
   ...capacityRouteFixtures,
+  ...askRouteFixtures,
   ...journalRouteFixtures,
 } satisfies ApiRouteFixtures;
