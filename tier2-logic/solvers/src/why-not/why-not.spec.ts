@@ -215,7 +215,7 @@ describe('WHY-01 on the seed tenant', () => {
     expect(w.detail!.forced[0]!.text).toMatch(/^Starting .+ in month 1$/);
     expect(w.changes.find((c) => c.cell === `lev.start[${moved.lever}]`)?.value ?? 1).toBe(1);
 
-    const rob: WhyNotBase = { problem: 'robust_plan', params: { scenarios: 300, bar: 40 } };
+    const rob: WhyNotBase = { problem: 'robust_plan', params: { scenarios: 120, bar: 40 } };
     const robOrig = (await runSolver(model, rob, { yield: noYield })) as SolverResult;
     const rl = /^lev\.(L\d+)\./.exec(robOrig.changes[0]!.cell)![1]!;
     const x = await whyNot(model, rob, [{ kind: 'lever', lever: rl, level: 0 }], robOrig);

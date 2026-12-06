@@ -353,7 +353,8 @@ describe('CNF-01 on the seed tenant (small samples)', () => {
 
   it('reports the same expected net as the bad-year plan for scenario C, within sampling noise', { timeout: 120_000 }, async () => {
     const model = await seedModel('C');
-    const plan = await robust(model, { scenarios: 2000, bar: 40 });
+    // Only the start figures are compared, so one lever keeps the plan search short (CI runs the seed specs in parallel).
+    const plan = await robust(model, { scenarios: 2000, bar: 40, levers: ['L01'] });
     const conf = await confidence(model, { samples: 1500 });
     const start = plan.detail!.current.expectedNet;
     const mean = conf.detail!.mean;
