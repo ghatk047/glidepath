@@ -144,6 +144,22 @@ describe('changeset: 409 body {serverVersion, changesSince[]}', () => {
     expect(ChangesetConflict.safeParse({ ...conflict, changesSince: [] }).success).toBe(true);
   });
 
+  it('carries tier 2\'s overlap classification (MUS-01), optional for older servers', () => {
+    const overlap = {
+      target: 'variable',
+      key: 'hc.us',
+      member: '',
+      mine: 9500,
+      theirs: 9100,
+      by: { id: '00000000-0000-4000-8000-000000000001', name: 'Joe' },
+      at: '2026-12-04T10:00:00.000Z',
+    };
+    const classified = { ...conflict, overlaps: [overlap], authors: [overlap.by] };
+    expect(ChangesetConflict.parse(classified)).toEqual(classified);
+    expect(ChangesetConflict.safeParse({ ...conflict, overlaps: [] }).success).toBe(true);
+    expect(ChangesetConflict.safeParse({ ...conflict, overlaps: [omit(overlap, 'at')] }).success).toBe(false);
+  });
+
   it('is declared as the 409 of the changeset routes', () => {
     expect(coreRoutes.changesetApply.errors[409]).toBe(ChangesetConflict);
     expect(coreRoutes.changesetRevert.errors[409]).toBe(ChangesetConflict);

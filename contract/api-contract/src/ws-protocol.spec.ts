@@ -58,7 +58,7 @@ describe('ws-protocol.spec: message union (04 §3, 03 §2)', () => {
     expect(SessionQuery.safeParse({ tenant: 'zz' }).success).toBe(false);
   });
 
-  it('client → server: subscribe, unsubscribe, subscribeView, unsubscribeView, preview, cancelPreview, open', () => {
+  it('client → server: subscribe, unsubscribe, subscribeView, unsubscribeView, preview, cancelPreview, open, presence', () => {
     expect([...clientMessageTypes].sort()).toEqual(
       [
         'subscribe',
@@ -68,14 +68,15 @@ describe('ws-protocol.spec: message union (04 §3, 03 §2)', () => {
         'preview',
         'cancelPreview',
         'open',
+        'presence',
       ].sort(),
     );
     expect(Object.keys(clientMessageFixtures).sort()).toEqual([...clientMessageTypes].sort());
   });
 
-  it('server → client: snapshot, delta, view, warnings, job, changeset, error', () => {
+  it('server → client: snapshot, delta, view, warnings, job, changeset, presence, error', () => {
     expect([...serverMessageTypes].sort()).toEqual(
-      ['snapshot', 'delta', 'view', 'warnings', 'job', 'changeset', 'error'].sort(),
+      ['snapshot', 'delta', 'view', 'warnings', 'job', 'changeset', 'presence', 'error'].sort(),
     );
     expect(Object.keys(serverMessageFixtures).sort()).toEqual([...serverMessageTypes].sort());
   });

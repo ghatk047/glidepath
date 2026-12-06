@@ -7,9 +7,11 @@ import {
   OneLine,
   ScenarioId,
   TenantSlug,
+  UserId,
   VarKey,
   Version,
 } from './ids';
+import { AppModule } from './core';
 import { Problem, Violation } from './problem';
 import { SolverTrace } from './quant';
 import {
@@ -309,6 +311,19 @@ export const CancelPreview = message('cancelPreview', { seq: Seq });
  */
 export const Open = message('open', { scenarioId: ScenarioId });
 
+/**
+ * MUS-01 presence: where this session is, sent on connect-time navigation (module change) and
+ * whenever the person starts or stops editing. Tier 2 keeps it per session, merges it with what
+ * it knows (recent commits count as editing) and answers every session of the tenant with a
+ * `presence` list. `module` is the `AppModule` id of the screen; `editing` is true while edits
+ * are pending in the commit queue. Additive to protocol v1: it adds two message types and
+ * changes none.
+ */
+export const PresenceFrame = message('presence', {
+  module: AppModule.nullable(),
+  editing: z.boolean().optional(),
+});
+
 export const ClientMessage = z.discriminatedUnion('type', [
   Subscribe,
   Unsubscribe,
@@ -317,6 +332,7 @@ export const ClientMessage = z.discriminatedUnion('type', [
   Preview,
   CancelPreview,
   Open,
+  PresenceFrame,
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 export type ClientMessageType = ClientMessage['type'];
@@ -328,6 +344,7 @@ export const clientMessageTypes = [
   'preview',
   'cancelPreview',
   'open',
+  'presence',
 ] as const satisfies readonly ClientMessageType[];
 
 // ---------------------------------------------------------------------------
@@ -417,6 +434,23 @@ export const ChangesetApplied = message('changeset', {
   author: ChangesetAuthor.nullable().optional(),
 });
 
+/** One person on the tenant, as tier 2 aggregates their live sessions (MUS-01). */
+export const PresenceEntry = z.object({
+  userId: UserId,
+  name: z.string(),
+  /** The screen they are on; `null` until their client says. */
+  module: AppModule.nullable(),
+  scenarioId: ScenarioId,
+  /** Committed or is editing within the editing window (`PRESENCE_EDITING_SEC`). */
+  editing: z.boolean(),
+  /** True while `editing` and on a screen whose edits change the tenant defaults (baseline, company inputs). */
+  editingTenantDefaults: z.boolean(),
+});
+export type PresenceEntry = z.infer<typeof PresenceEntry>;
+
+/** Everyone on the tenant now (one entry per person, their latest session), including the receiver. */
+export const PresenceList = message('presence', { people: z.array(PresenceEntry) });
+
 export const ServerMessage = z.discriminatedUnion('type', [
   Snapshot,
   Delta,
@@ -424,6 +458,7 @@ export const ServerMessage = z.discriminatedUnion('type', [
   Warnings,
   Job,
   ChangesetApplied,
+  PresenceList,
   ErrorMessage,
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;
@@ -435,6 +470,7 @@ export const serverMessageTypes = [
   'warnings',
   'job',
   'changeset',
+  'presence',
   'error',
 ] as const satisfies readonly ServerMessageType[];
 
