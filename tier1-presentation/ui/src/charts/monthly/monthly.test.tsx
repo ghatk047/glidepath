@@ -260,6 +260,40 @@ describe('UI-17 MonthlyCurve: accessibility and tooltip', () => {
   });
 });
 
+describe('LOC-24 MonthlyCurve: bars mode (counts by year)', () => {
+  const heads: LeversMonthlyView = {
+    families: [
+      { key: 'us', values: [3000, 2800, 2600] },
+      { key: 'in', values: [900, 1020, 1150] },
+    ],
+    levers: [],
+  };
+  const bars = () => render(<MonthlyCurve series={heads} mode="bars" unit="count" labels={{ us: 'US', in: 'IN' }} xLabels={['Today', 'Y1', 'Y2']} title="Heads by location" />);
+
+  it('draws one stacked bar per point, a band per location, and the year labels under the axis', () => {
+    bars();
+    expect(qa('rect.gp-monthly-bar')).toHaveLength(6);
+    expect(q('path.gp-monthly-area')).toBeNull();
+    expect(qa('[data-part="month"]').map((e) => e.textContent)).toEqual(['Today', 'Y1', 'Y2']);
+    expect(qa('rect.gp-monthly-bar[data-family="us"]').map((e) => e.getAttribute('data-slot'))).toEqual(['0', '0', '0']);
+    expect(qa('rect.gp-monthly-bar[data-family="in"]')[0]!.getAttribute('data-slot')).toBe('1');
+  });
+
+  it('stacks the second location on the first and names each bar with its count', () => {
+    bars();
+    const us = qa('rect.gp-monthly-bar[data-family="us"]')[0]!;
+    const inn = qa('rect.gp-monthly-bar[data-family="in"]')[0]!;
+    expect(num(inn, 'y') + num(inn, 'height')).toBeCloseTo(num(us, 'y'), 5);
+    expect(us.getAttribute('aria-label')).toBe('US Today 3,000');
+  });
+
+  it('has no axe violations', async () => {
+    bars();
+    const r = await axe.run(document.body, { rules: { 'color-contrast': { enabled: false } } });
+    expect(r.violations.map((v) => v.id)).toEqual([]);
+  });
+});
+
 describe('UI-17 MonthlyCurve: no formulas', () => {
   it('source has no formulas over prop values (lint guard: no arithmetic on values, no sums)', () => {
     const dir = dirname(fileURLToPath(import.meta.url));

@@ -34,12 +34,12 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
   const kind = studyKind(tile.study);
   const [step, setStep] = useState<StepId>(tile.available && tile.run?.status === 'done' ? 'result' : 'data');
   const plan = useAddToPlan(tenant);
-  const [added, setAdded] = useState<{ net: number | null } | null>(null);
+  const [added, setAdded] = useState<{ net: number | null; scenarioId: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const run = tile.run;
   const hasResult = tile.available && run?.status === 'done';
   const locked: Readonly<Record<StepId, boolean>> = { data: false, settings: !tile.available, result: !hasResult, plan: !hasResult };
-  const steps: FlowStep[] = ORDER.map((id) => ({ id, label: LABEL[id], disabled: locked[id] }));
+  const steps: FlowStep[] = ORDER.map((id) => ({ id, label: id === 'data' && kind.dataLabel !== undefined ? kind.dataLabel : LABEL[id], disabled: locked[id] }));
   const at = ORDER.indexOf(step);
   const next = ORDER.slice(at + 1).find((id) => !locked[id]);
   const state = tileState(tile);
@@ -48,13 +48,13 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
     if (!run) return;
     setProblem(null);
     const out = await plan.add(run.runId);
-    if (out.ok) setAdded({ net: out.response.net.from !== null && out.response.net.to !== null ? out.response.net.to - out.response.net.from : null });
+    if (out.ok) setAdded({ net: out.response.net.from !== null && out.response.net.to !== null ? out.response.net.to - out.response.net.from : null, scenarioId: out.response.scenarioId });
     else setProblem(out.conflict ? COPY.moved : out.detail);
   };
 
   const Body = step === 'settings' ? kind.Settings : step === 'result' ? kind.Result : undefined;
   const Plan = step === 'plan' ? kind.Plan : undefined;
-  const stepProps = { tile, scenarioId, go: setStep, canWrite };
+  const stepProps = { tile, scenarioId, go: setStep, canWrite, applied: added === null ? null : { scenarioId: added.scenarioId } };
   const sampleOnly = !tile.ready && tile.available && kind.Settings !== undefined;
   // Licences with no usage uploaded: the tenant's own licences against an illustrative usage picture.
   const usageOnly = tile.study === 'lic' && hasLicences(tile) && !hasUsage(tile);
@@ -103,7 +103,7 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
         }
       >
         <div className="gp-st-step" data-part={step}>
-          {step === 'data' && (
+          {step === 'data' && tile.data.length > 0 && (
             <ul className="gp-st-data" aria-label={COPY.stepData}>
               {tile.data.map((d) => (
                 <li key={d.kind} data-kind={d.kind} data-empty={d.rows === 0 || undefined}>

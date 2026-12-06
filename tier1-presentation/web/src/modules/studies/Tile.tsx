@@ -35,9 +35,11 @@ export function StudyTileCard({ tile, onOpen, onAddData, canWrite }: TileProps) 
           {h !== null && <small>{h.label}</small>}
         </span>
       </button>
+      {tile.data.length > 0 && (
       <button type="button" className="gp-st-add" disabled={!canWrite} onClick={() => onAddData(tile.study)} aria-label={`${COPY.addData}: ${kind.short}`} title={COPY.addData}>
         <Icon paths='<path d="M12 5v14M5 12h14"/>' />
       </button>
+      )}
     </article>
   );
 }

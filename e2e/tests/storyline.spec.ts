@@ -744,6 +744,23 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
     await expect(main.locator('[data-kpi]')).toHaveCount(3);
   });
 
+  // LOC-24: Studies, Footprint, Settings, Run: one saving hero, heads by location as bars (today and each year), three tiles; Check
+  // staffing waits for Add to plan (the write and the hand-off to the wave plan are covered by the route and screen tests).
+  test('q_footprint_study_run_shows_saving_bars_and_gcc_path', async () => {
+    await open(page, presetC, 'studies');
+    const main = page.getByRole('main', { name: 'Studies' });
+    await main.getByRole('button', { name: /^Open Footprint/ }).click();
+    await expect(main.locator('[data-part="today"] .gp-fp-stack').first()).toBeVisible();
+    await main.getByRole('button', { name: 'Settings' }).click();
+    await main.locator('[data-part="run"]').click();
+    await expect(main.locator('[data-part="hero"]')).toContainText(/^\$.*saved over \d years$/);
+    await expect(main.locator('rect.gp-monthly-bar').first()).toBeVisible();
+    await expect(main.locator('[data-kpi]')).toHaveCount(3);
+    await expect(main.locator('[data-part="gcc-path"]')).toBeVisible();
+    await main.getByRole('button', { name: 'Add to plan' }).first().click();
+    await expect(main.locator('[data-part="check-staffing"]')).toBeDisabled();
+  });
+
   // ASK-01 "Ask the model": a plain-English what-if answered from the recorded reply (a stack started with
   // AI_ASK_FIXTURES=1 and this run started with it too; never a real model), previewed, applied to the draft.
   // Not part of the smoke suite: skipped unless the run says the stack answers from recordings.

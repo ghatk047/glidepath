@@ -21,6 +21,7 @@ import { GlobalLayout } from '../../global/shell';
 import { createSessionClient } from '../../session';
 import Studies from './index';
 import { resetLicenceSettings } from './licences/params';
+import { resetFootprintSettings } from './footprint/params';
 import { resetLeasebackSettings } from './leaseback/params';
 import { resetNetworkSettings } from './network/params';
 
@@ -53,6 +54,7 @@ afterEach(() => {
   resetLicenceSettings();
   resetNetworkSettings();
   resetLeasebackSettings();
+  resetFootprintSettings();
   SLB_CARVE = true;
   SLB_MISSED = false;
   cleanup();
@@ -63,13 +65,14 @@ afterAll(() => server.close());
 
 interface Served {
   quick: unknown[];
+  starts: unknown[];
   applies: { id: string; body: unknown }[];
   uploads: { name: string; kind?: string }[];
   saves: number;
 }
 
 function serve(role: MembershipRole = 'owner', applyStatus = 200): Served {
-  const served: Served = { quick: [], applies: [], uploads: [], saves: 0 };
+  const served: Served = { quick: [], starts: [], applies: [], uploads: [], saves: 0 };
   server.use(
     http.get(`${BASE}${apiRoutes.me.path}`, () => HttpResponse.json(fx.me.response)),
     http.get(`${BASE}${apiRoutes.tenants.path}`, () => HttpResponse.json({ tenants: [{ ...ROW, slug: tenant, role }] })),
@@ -83,16 +86,23 @@ function serve(role: MembershipRole = 'owner', applyStatus = 200): Served {
     http.get(`${BASE}/api/t/:tenant/solver-runs/:id`, ({ params }) => {
       const id = String(params['id']);
       if (id.startsWith('run-slb')) return HttpResponse.json(slbRun(id));
+      if (id.startsWith('run-loc')) return HttpResponse.json({ ...solverRunFixtures.location_plan, id });
       return HttpResponse.json({ ...(id.startsWith('run-lic') ? solverRunFixtures.licence_mix : id.startsWith('run-tel') ? solverRunFixtures.network_design : solverRunFixtures.device_lifecycle), id });
     }),
     http.post(`${BASE}/api/t/:tenant/solver-runs/quick`, async ({ request }) => {
       const body = (await request.json()) as { spec: { problem: string } };
       served.quick.push(body);
+      if (body.spec.problem === 'location_plan') return HttpResponse.json({ ...solverRunFixtures.location_plan, id: 'run-loc-1' });
       if (body.spec.problem === 'leaseback') {
         SLB_CARVE = (body as unknown as { spec: { params: { carveOut?: { enabled: boolean } } } }).spec.params.carveOut?.enabled === true;
         return HttpResponse.json(slbRun('run-slb-1'));
       }
       return HttpResponse.json(body.spec.problem === 'licence_mix' ? solverRunFixtures.licence_mix : body.spec.problem === 'network_design' ? solverRunFixtures.network_design : solverRunFixtures.device_lifecycle);
+    }),
+    http.post(`${BASE}/api/t/:tenant/studies/footprint`, () => HttpResponse.json(studiesRouteFixtures.footprintToday.response)),
+    http.post(`${BASE}/api/t/:tenant/solver-runs`, async ({ request }) => {
+      served.starts.push(await request.json());
+      return HttpResponse.json({ ...solverRunFixtures.wave_plan, status: 'queued' });
     }),
     http.get(`${BASE}/api/t/:tenant/inventory`, () => HttpResponse.json(inventoryRouteFixtures.inventoryView.response)),
     http.post(`${BASE}/api/t/:tenant/solver-runs/:id/apply`, async ({ params, request }) => {
@@ -201,6 +211,8 @@ describe('STU-01: Studies home', () => {
   });
 
   it('a study not in this build keeps Result and Add to plan locked and says it arrives soon', async () => {
+    const base = studiesRouteFixtures.studiesView.response;
+    VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'loc' ? { ...x, available: false } : x)) };
     const t = await mount();
     await tiles(t);
     fireEvent.click(within(tile(t, 'loc')).getByRole('button', { name: /^Open/ }));
@@ -665,5 +677,112 @@ describe('SLB-15: the leaseback study', () => {
     fireEvent.click(t.main().querySelector<HTMLButtonElement>('[data-part="run"]')!);
     await waitFor(() => expect(t.served.quick).toHaveLength(1));
     expect((t.served.quick[0] as { spec: { params: unknown } }).spec.params).toEqual({ data: { source: 'sample' } });
+  });
+});
+
+describe('LOC-24: the footprint study', () => {
+  const at = '2026-12-01T00:00:00.000Z';
+  const withRun = () => {
+    const base = studiesRouteFixtures.studiesView.response;
+    VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'loc' ? { ...x, run: { runId: 'run-loc-1', at, status: 'done' as const, sample: false, headline: { value: 46, unit: '$M', label: 'Saved over 5 years' }, stale: false } } : x)) };
+  };
+  const openLoc = async (t: Mounted) => {
+    await tiles(t);
+    fireEvent.click(within(tile(t, 'loc')).getByRole('button', { name: /^Open/ }));
+    return within(t.main()).findByRole('list', { name: 'Study steps' });
+  };
+  const stepBtn = (steps: HTMLElement, name: string) => within(steps).getByRole('button', { name });
+
+  it('has no Add data button on its tile: the model is the data', async () => {
+    const t = await mount();
+    await tiles(t);
+    expect(within(tile(t, 'loc')).queryByRole('button', { name: /Add data/ })).toBeNull();
+  });
+
+  it('Today: the heads from the model as one stacked bar, a bar per family, and the first step is named Today', async () => {
+    const t = await mount();
+    const steps = await openLoc(t);
+    expect(stepBtn(steps, 'Today')).toBeTruthy();
+    await t.until(() => expect(t.main().querySelector('[data-part="today"]')).toBeTruthy());
+    expect(t.main().querySelector('[data-part="total"]')!.textContent).toBe('1,215heads');
+    expect(t.main().querySelectorAll('.gp-fp-stack')).toHaveLength(2);
+    expect(t.main().querySelectorAll('[data-part="families"] li')).toHaveLength(1);
+    expect(t.main().querySelector('.gp-st-data')).toBeNull();
+  });
+
+  it('opens at the result: the saving as the one hero, bars by location, and three tiles', async () => {
+    withRun();
+    const t = await mount();
+    await openLoc(t);
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+    expect(t.main().querySelector('[data-part="hero"]')!.textContent).toBe('$46.0Msaved over 5 years');
+    expect(t.main().querySelector('[data-part="sub"]')!.textContent).toBe('NPV $33.0M');
+    // today plus two years, two locations
+    expect(t.main().querySelectorAll('rect.gp-monthly-bar')).toHaveLength(6);
+    expect([...t.main().querySelectorAll('[data-part="legend"] li')].map((l) => l.textContent)).toEqual(['US', 'IN']);
+    expect([...t.main().querySelectorAll('[data-kpi]')].map((k) => k.getAttribute('data-kpi'))).toEqual(['gcc', 'year1', 'binding']);
+    expect(t.main().querySelector('[data-part="gcc-path"]')!.textContent).toBe('+120+8000−10');
+    expect(t.main().querySelector('[data-kpi="year1"] strong')!.textContent).toBe('$3.2M');
+    expect(t.main().querySelector('[data-kpi="binding"] strong')!.textContent).toBe('Talent · India GCC');
+  });
+
+  it('settings: the horizon, a location chip and the cap are sent, nothing else; the home location cannot be removed', async () => {
+    withRun();
+    const t = await mount();
+    const steps = await openLoc(t);
+    fireEvent.click(stepBtn(steps, 'Settings'));
+    await t.until(() => expect(t.main().querySelector('[data-part="locations"] button')).toBeTruthy());
+    const set = t.main().querySelector<HTMLElement>('[data-part="settings"]')!;
+    fireEvent.click(within(set).getByRole('button', { name: '3' }));
+    fireEvent.click(set.querySelector<HTMLButtonElement>('[data-loc="us"]')!);
+    expect(set.querySelector('[data-loc="us"]')!.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(set.querySelector<HTMLButtonElement>('[data-loc="in_gcc"]')!);
+    expect(set.querySelector('[data-loc="in_gcc"]')!.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(within(set).getByRole('button', { name: 'Max per location down' }));
+    fireEvent.click(set.querySelector<HTMLButtonElement>('[data-part="run"]')!);
+    await waitFor(() => expect(t.served.quick).toHaveLength(1));
+    const body = t.served.quick[0] as { spec: { problem: string; params: Record<string, unknown> } };
+    expect(body.spec.problem).toBe('location_plan');
+    expect(body.spec.params).toEqual({ horizon: 3, locations: ['us'], concentrationCap: 0.45 });
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+  });
+
+  it('Check staffing is locked until the study is in the plan, then starts the capacity-aware wave plan on the plan', async () => {
+    withRun();
+    const t = await mount();
+    const steps = await openLoc(t);
+    fireEvent.click(stepBtn(steps, 'Add to plan'));
+    await t.until(() => expect(t.main().querySelector('[data-part="handoff"]')).toBeTruthy());
+    const row = t.main().querySelector('[data-lever="L05"]')!;
+    expect(row.textContent).toContain('1.50%');
+    expect(row.textContent).toContain('0.75%');
+    expect(t.main().querySelector('[data-part="handoff"]')!.textContent).toContain('Moves to Poland stay in the study');
+    const check = () => t.main().querySelector<HTMLButtonElement>('[data-part="check-staffing"]')!;
+    expect(check().disabled).toBe(true);
+    fireEvent.click(footerAction(t));
+    await waitFor(() => expect(t.served.applies).toHaveLength(1));
+    await t.until(() => expect(check().disabled).toBe(false));
+    fireEvent.click(check());
+    await waitFor(() => expect(t.served.starts).toHaveLength(1));
+    expect(t.served.starts[0]).toEqual({ scenarioId: 'sc-custom-c', spec: { problem: 'wave_plan', params: { useCapacity: true } }, save: false });
+  });
+
+  it('has no serious or critical accessibility violation on Today, Settings, Result and Add to plan', async () => {
+    withRun();
+    const t = await mount();
+    const steps = await openLoc(t);
+    const bad = async () => (await axe.run(t.main(), { rules: { 'color-contrast': { enabled: false } } })).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.help}`);
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+    expect(await bad()).toEqual([]);
+    fireEvent.click(stepBtn(steps, 'Today'));
+    await t.until(() => expect(t.main().querySelector('[data-part="today"]')).toBeTruthy());
+    expect(await bad()).toEqual([]);
+    fireEvent.click(stepBtn(steps, 'Settings'));
+    await t.until(() => expect(t.main().querySelector('[data-part="locations"] button')).toBeTruthy());
+    t.main().querySelector<HTMLDetailsElement>('.gp-dv-more')!.open = true;
+    expect(await bad()).toEqual([]);
+    fireEvent.click(stepBtn(steps, 'Add to plan'));
+    await t.until(() => expect(t.main().querySelector('[data-part="handoff"]')).toBeTruthy());
+    expect(await bad()).toEqual([]);
   });
 });
