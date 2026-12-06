@@ -169,7 +169,8 @@ describe('schema.ts matches the migrated database', () => {
 
         const idx = await c.query<{ indexname: string }>(
           `SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = $1
-             AND indexname NOT IN (SELECT conname FROM pg_constraint WHERE conrelid = $2::regclass)`,
+             AND indexname NOT IN (SELECT conname FROM pg_constraint WHERE conrelid = $2::regclass)
+             AND indexname NOT IN (SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE i.indrelid = $2::regclass AND i.indexprs IS NOT NULL)`,
           [name, `public.${name}`],
         );
         expect(cfg.indexes.map((i) => i.config.name).sort(), `${name} indexes`).toEqual(idx.rows.map((r) => r.indexname).sort());
