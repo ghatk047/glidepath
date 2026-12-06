@@ -14,6 +14,8 @@ export * from './quality';
 export * from './interactions';
 export * from './capacity';
 export * from './ask';
+export * from './inventory';
+export * from './studies';
 export * from './onboarding';
 export * from './tenancy';
 export * from './auth';

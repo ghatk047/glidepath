@@ -5,6 +5,7 @@ import type { ProblemId, SolverResult, SolverRun, SolverSpec } from '../solvers'
 import type { ApiRouteId, apiRoutes, jobRoutes, JobRouteId } from '../routes';
 import { coreRouteFixtures, type RouteFixture } from './core';
 import { askRouteFixtures } from './ask';
+import { inventoryRouteFixtures, studiesRouteFixtures } from './studies';
 import { journalRouteFixtures } from './journal';
 import { planRouteFixtures, sourcingRouteFixtures } from './sourcing';
 import {
@@ -890,5 +891,7 @@ export const apiRouteFixtures = {
   ...interactionRouteFixtures,
   ...capacityRouteFixtures,
   ...askRouteFixtures,
+  ...inventoryRouteFixtures,
+  ...studiesRouteFixtures,
   ...journalRouteFixtures,
 } satisfies ApiRouteFixtures;

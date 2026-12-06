@@ -13,6 +13,19 @@ import {
   AskRequest,
   AskStatus,
 } from './ask';
+import {
+  InventoryApplyRequest,
+  InventoryApplyResponse,
+  InventoryImport,
+  InventoryImportParams,
+  InventoryImportRequest,
+  InventoryKindParams,
+  InventoryMappingRequest,
+  InventoryParams,
+  InventoryTemplate,
+  InventoryView,
+} from './inventory';
+import { SolverApplyConflict, SolverApplyRequest, SolverApplyResponse, SolverRunApplyParams, StudiesParams, StudiesQuery, StudiesView } from './studies';
 import { ChangesetId, TenantSlug } from './ids';
 import {
   ChangesetConflict,
@@ -876,6 +889,87 @@ export const askRoutes = {
 
 export type AskRouteId = keyof typeof askRoutes;
 
+/** Shared data upload (INV-01): sites, assets, licences, usage and price quotes, aggregates only. */
+export const inventoryRoutes = {
+  inventoryView: {
+    method: 'GET',
+    path: '/api/t/:tenant/inventory',
+    status: 200,
+    params: InventoryParams,
+    response: InventoryView,
+  },
+  inventoryTemplate: {
+    method: 'GET',
+    path: '/api/t/:tenant/inventory/:kind/template',
+    status: 200,
+    params: InventoryKindParams,
+    response: InventoryTemplate,
+  },
+  inventoryImportCreate: {
+    method: 'POST',
+    path: '/api/t/:tenant/inventory/imports',
+    status: 202,
+    params: InventoryParams,
+    body: InventoryImportRequest,
+    response: InventoryImport,
+  },
+  inventoryImportGet: {
+    method: 'GET',
+    path: '/api/t/:tenant/inventory/imports/:id',
+    status: 200,
+    params: InventoryImportParams,
+    response: InventoryImport,
+  },
+  inventoryImportMapping: {
+    method: 'POST',
+    path: '/api/t/:tenant/inventory/imports/:id/mapping',
+    status: 200,
+    params: InventoryImportParams,
+    body: InventoryMappingRequest,
+    response: InventoryImport,
+  },
+  inventoryImportApply: {
+    method: 'POST',
+    path: '/api/t/:tenant/inventory/imports/:id/apply',
+    status: 200,
+    params: InventoryImportParams,
+    body: InventoryApplyRequest,
+    response: InventoryApplyResponse,
+  },
+  inventoryImportDiscard: {
+    method: 'POST',
+    path: '/api/t/:tenant/inventory/imports/:id/discard',
+    status: 200,
+    params: InventoryImportParams,
+    response: InventoryImport,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type InventoryRouteId = keyof typeof inventoryRoutes;
+
+/** Studies (STU-01): the home view, and the one generic hand-off of any solver run into the caller's draft. */
+export const studiesRoutes = {
+  studiesView: {
+    method: 'GET',
+    path: '/api/t/:tenant/studies',
+    status: 200,
+    params: StudiesParams,
+    query: StudiesQuery,
+    response: StudiesView,
+  },
+  solverRunApply: {
+    method: 'POST',
+    path: '/api/t/:tenant/solver-runs/:id/apply',
+    status: 200,
+    params: SolverRunApplyParams,
+    body: SolverApplyRequest,
+    response: SolverApplyResponse,
+    errors: { 409: SolverApplyConflict },
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type StudiesRouteId = keyof typeof studiesRoutes;
+
 /** Scenario memory and decision journal (MUS-03). */
 export const journalRoutes = {
   runSave: {
@@ -941,6 +1035,8 @@ export const apiRoutes = {
   ...interactionRoutes,
   ...capacityRoutes,
   ...askRoutes,
+  ...inventoryRoutes,
+  ...studiesRoutes,
   ...journalRoutes,
 } as const satisfies Record<
   string,

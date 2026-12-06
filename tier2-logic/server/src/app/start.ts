@@ -163,6 +163,7 @@ export async function startServer(
     journal: journalOptions,
     tenancy: { maxBundleBytes: importMaxBytes(env), onReady: (who) => tenantJobs.startWarm(who) },
     solver: { loader, specBundle, submit: submitSolver, journal: journalOptions },
+    inventory: { objects: (who) => new PostgresObjectStore(db.db, who.tenantId, who.userId), enqueue: queue.enqueue, maxUploadBytes: importMaxBytes(env) },
     ask: { env, start: createAskStarter({ withTenant, enqueue: queue.enqueue, logger }), submit: submitSolver },
     ...deps,
   });

@@ -566,7 +566,8 @@ export type ExplainResponse = z.infer<typeof ExplainResponse>;
  * UAT-02: Baseline comes right after Cockpit, then Build (`wizard`), so the rail reads Cockpit, Baseline, Build, ...;
  * the in-tenant Airlines module is gone (the landing at `/` is the company switcher). NXT-02 appends the M6 modules:
  * `builder` (scenario builder, SCN-03), `quant` (Quant lab, QNT-05), `benchmarks` (BMK-04) and `data` (tenant data
- * export/import, TEN-05), and `journal` (scenario memory and decision journal, MUS-03).
+ * export/import, TEN-05), and `journal` (scenario memory and decision journal, MUS-03). STU-01 appends `studies`
+ * (append-only: the rail's order is a presentation list in tier 1, `RAIL_ORDER`).
  */
 export const AppModule = z.enum([
   'cockpit',
@@ -584,6 +585,7 @@ export const AppModule = z.enum([
   'benchmarks',
   'data',
   'journal',
+  'studies',
 ]);
 export type AppModule = z.infer<typeof AppModule>;
 

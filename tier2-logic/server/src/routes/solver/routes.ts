@@ -1,6 +1,7 @@
 import {
   QuickSolverRunRequest,
   RobustSetQuery,
+  SolverApplyRequest,
   SolverLookupQuery,
   SolverRunParams,
   SolverRunRequest,
@@ -8,10 +9,10 @@ import {
   TenantParams,
   problemTypes,
 } from '@glidepath/api-contract';
-import type { QuickSolverSpec, SolverLookup, SolverSpec } from '@glidepath/api-contract';
-import { createSolverRun, getScenario, getSolverRun, latestBadYearPlan, updateSolverRun } from '@glidepath/data-access';
+import type { QuickSolverSpec, SolverApplyResponse, SolverLookup, SolverSpec } from '@glidepath/api-contract';
+import { createSolverRun, getLatestCalcRun, getScenario, getSolverRun, latestBadYearPlan, updateSolverRun } from '@glidepath/data-access';
 import type { SolverRunRecord, TenantTx } from '@glidepath/data-access';
-import { applyChangeset, createScenario } from '@glidepath/domain';
+import { ChangesetConflictError, applyChangeset, createScenario, runNote, studyOfProblem } from '@glidepath/domain';
 import type { Change as DomainChange, JsonValue } from '@glidepath/domain';
 import { EngineError } from '@glidepath/engine';
 import { MONTE_CARLO_DEFAULTS, ROBUST_SET_DEFAULTS, STRESS_PRIORS, SolverError, resolveFamilies, runSolver } from '@glidepath/solvers';
@@ -23,6 +24,7 @@ import { cacheKeyOf, findLatestRun, latestCalcInputHash, withCacheKey } from '..
 import type { SpecLike, InputHashOf, SolverSubmit, SolverSubmitted } from '../../jobs';
 import { loadScenario, writeContext } from '../write/support';
 import { guarded } from '../write/errors';
+import { applyIntoDraft, intoDraftContext } from '../write/into-draft';
 import { journalContext, recordJournalRun } from '../write/journal';
 import type { JournalOptions } from '../write/journal';
 import { afterCommit } from '../write/hub';
@@ -35,6 +37,7 @@ import type { StressPresets } from './model';
 import { toEngineSpec } from './params';
 import { toContractResult } from './result';
 import { toSolverRun } from './run';
+import { metaOf } from './run';
 import type { RunMeta } from './run';
 import { withTenantDefaults } from './wave-plan';
 
@@ -95,6 +98,26 @@ function solverProblem(err: unknown): unknown {
 
 /** The spec a job is submitted with: the request's `{problem, params}` and its flags. */
 const withRun = (spec: SolverSpec, run: RunMeta): SpecLike & { readonly run: RunMeta } => ({ ...spec, run });
+
+/** The contract result of a finished run, or null when it holds none. */
+function toRunResult(run: SolverRunRecord) {
+  const r = toSolverRun(run).result;
+  return r ?? null;
+}
+
+/** 409 of an apply: the scenario moved since the run (`conflict: true`; the person runs the study again). */
+function applyConflict(c: Context<AppEnv>, err: ChangesetConflictError): Response {
+  const body = {
+    type: problemTypes.versionConflict,
+    title: 'Conflict',
+    status: 409,
+    detail: 'The plan changed after this run. Run again to see the answer on the latest version.',
+    instance: c.req.path,
+    conflict: true,
+    serverVersion: err.serverVersion,
+  };
+  return new Response(JSON.stringify(body), { status: 409, headers: { 'content-type': 'application/problem+json' } });
+}
 
 const noScenario = (): ApiError => ApiError.notFound('No such scenario in this tenant. Check the scenario id.');
 
@@ -325,6 +348,57 @@ export function registerSolverRoutes(app: Hono<AppEnv>, deps: SolverRoutesDeps):
 
   app.get('/api/t/:tenant/solver-runs/:id', (c) =>
     guard(c, async () => c.json(toSolverRun(await runOf(c)), 200, { 'cache-control': 'private, no-cache' })),
+  );
+
+  /**
+   * STU-01: the one hand-off of any finished run into the caller's own draft. The run's `changes` are written as one
+   * changeset (origin `api`, so a locked preset forks, MUS-02) on the version the run started from; a scenario that moved
+   * since is a 409 and nothing is written. The note is `study:<study>:<run>` (`solver:<problem>:<run>` for a run that is
+   * no study); the journal keeps a `solver` run. Answers the net before and after, read from the engine.
+   */
+  app.post('/api/t/:tenant/solver-runs/:id/apply', (c) =>
+    guard(c, async () => {
+      const run = await runOf(c);
+      const { clientRequestId } = SolverApplyRequest.parse(await c.req.json());
+      const t = c.get('tenant');
+      const result = toRunResult(run);
+      const nothing = (): ApiError => new ApiError({ status: 422, title: 'Validation failed', detail: 'Nothing to add: this run found no change to the plan.', type: problemTypes.validation });
+      if (run.status !== 'done' || result === null || (result.status !== 'optimal' && result.status !== 'feasible')) throw nothing();
+      const changes: DomainChange[] = result.changes.flatMap((ch) =>
+        ch.target === 'variable' ? [{ target: 'variable' as const, key: ch.key, member_key: ch.member, op: ch.value === null ? ('unset' as const) : ('set' as const), new_value: ch.value }] : [],
+      );
+      if (changes.length === 0) throw nothing();
+      const problem = result.problem;
+      const study = studyOfProblem(problem);
+      const ctx = await intoDraftContext(t.tx, t, { specBundle: deps.specBundle, cache });
+      const before = (await getLatestCalcRun(t.tx, run.scenario_id))?.outputs as Record<string, number> | undefined;
+      let into;
+      try {
+        into = await applyIntoDraft(ctx, { scenarioId: run.scenario_id, baseVersion: metaOf(run.spec).scenarioVersion, changes, note: runNote(problem, run.id), clientRequestId });
+      } catch (err) {
+        if (err instanceof ChangesetConflictError) return applyConflict(c, err);
+        throw err;
+      }
+      await recordJournalRun(
+        { tx: t.tx, actor: t.userId, bundle: ctx.bundle, options: deps.journal ?? {} },
+        {
+          scenarioId: into.scenarioId,
+          kind: 'solver',
+          note: study?.title ?? resultLabel(problem),
+          ...(into.res.recomputed ? { outputs: into.res.recomputed.outputs, inputHash: into.res.recomputed.inputHash } : {}),
+          changesetId: into.res.changesetId,
+        },
+      );
+      const hub = deps.hub;
+      if (hub) afterCommit(c, () => into.notice(hub));
+      const body: SolverApplyResponse = {
+        changesetId: into.res.changesetId as never,
+        scenarioId: into.scenarioId as never,
+        ...(into.res.forkedFrom === undefined ? {} : { forkedFrom: into.res.forkedFrom as never }),
+        net: { from: before?.['res.net[]'] ?? null, to: (into.result.outputs as Record<string, number>)['res.net[]'] ?? null },
+      };
+      return c.json(body, 200, { 'cache-control': 'private, no-cache' });
+    }),
   );
 
   app.delete('/api/t/:tenant/solver-runs/:id', (c) =>
