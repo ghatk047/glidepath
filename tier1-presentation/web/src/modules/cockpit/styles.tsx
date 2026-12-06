@@ -114,7 +114,7 @@ export const cockpitCss = [
   // The bridge cell (bridge + inputs) dissolves so its two panels take their own places, every
   // panel body is a flex column, and the charts (gauge, bridge, histogram) scale to their panel.
   `@media ${DESKTOP_QUERY} {`,
-  `  .gp-cockpit .gp-grid { grid-template-rows: minmax(0, 1fr) auto auto; }`,
+  `  .gp-cockpit .gp-grid { grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 0.8fr); }`,
   `  .gp-cockpit .gp-grid > .gp-stack { display: contents; }`,
   `  .gp-cockpit [data-testid="cockpit-net"] { grid-column: 1 / 5; grid-row: 1; }`,
   `  .gp-cockpit [data-testid="cockpit-bridge"] { grid-column: 5 / 10; grid-row: 1; }`,
@@ -123,6 +123,11 @@ export const cockpitCss = [
   `  .gp-cockpit [data-testid="cockpit-inputs"] { grid-column: 1 / 6; grid-row: 3; }`,
   `  .gp-cockpit [data-testid="cockpit-shareholder"] { grid-column: 6 / 10; grid-row: 3; }`,
   `  .gp-cockpit [data-testid="cockpit-odds"] { grid-column: 10 / 13; grid-row: 3; }`,
+  // Savings quality (SQW-01): the fourth row, full width; the waterfall scales to what is left of the
+  // screen like the bridge, so the rows above (and the Your inputs sliders) stay on screen
+  `  .gp-cockpit [data-testid="cockpit-quality"] { grid-column: 1 / -1; grid-row: 4; }`,
+  `  .gp-cockpit .gp-quality-body { flex: 1 1 auto; min-height: 0; }`,
+  `  .gp-cockpit .gp-quality-body .gp-cascade { flex: 1 1 0; min-height: 0; width: 100%; height: 100%; }`,
   `  .gp-cockpit .gp-grid .gp-panel { min-height: 0; display: flex; flex-direction: column; }`,
   `  .gp-cockpit .gp-grid .gp-panel > .gp-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }`,
   // the gauge is sized from the panel's height (a size container): the arc, hero and stats fit
@@ -146,7 +151,8 @@ export const cockpitCss = [
   `@media ${SHORT_DESKTOP_QUERY} {`,
   `  .gp-cockpit-move:nth-child(n + 4) { display: none; }`,
   `  .gp-cockpit-odds .gp-cockpit-spread > .gp-chip { display: none; }`,
-  `  .gp-cockpit .gp-grid { grid-template-rows: minmax(0, 1.5fr) auto minmax(0, 1fr); }`,
+  `  .gp-cockpit .gp-grid { grid-template-rows: minmax(0, 1.5fr) auto minmax(0, 1fr) minmax(0, 1fr); }`,
+  `  .gp-cockpit .gp-quality-facts { display: none; }`,
   `  .gp-cockpit .gp-grid .gp-cockpit-net > .gp-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: ${rem(12)}; }`,
   // a low target's label sits left of the arc (UI gauge): keep a gutter for it inside the panel
   `  .gp-cockpit-net .gp-gauge { width: min(calc(100% - ${rem(24)}), calc((100cqh - ${rem(76)}) * 1.13)); margin: 0 auto 0 ${rem(24)}; }`,

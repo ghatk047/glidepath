@@ -51,7 +51,7 @@ function CockpitQuality() {
   const { tenant, scenarioId } = useBindContext();
   const quality = useQuality(tenant, scenarioId);
   return (
-    <GridCell span={12}>
+    <GridCell span={12} stack>
       <style href="glidepath-web-quality" precedence="glidepath">
         {qualityCss}
       </style>
