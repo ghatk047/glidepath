@@ -206,6 +206,8 @@ export const serverMessageFixtures = {
     changesetId: 'cs-9',
     origin: 'ui',
     author,
+    changeCount: 3,
+    tenantDefaults: false,
   },
   error: {
     v: 1,
