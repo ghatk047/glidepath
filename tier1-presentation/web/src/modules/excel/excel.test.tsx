@@ -432,6 +432,8 @@ describe('AC3: take, new line, removals, validation, impact, apply', () => {
       },
     ]);
     await screen.findByText(/Applied as changeset/);
+    // MUS-02: the result says which draft it landed in
+    expect(await screen.findByText(/Landed in your draft Pat · from Plan C/)).toBeTruthy();
   });
 
   it('a conflict left on File is sent as take excel; rule violations replace the validation line', async () => {

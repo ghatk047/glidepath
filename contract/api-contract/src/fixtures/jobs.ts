@@ -673,7 +673,14 @@ export const jobRouteFixtures = {
       changesetId: 'cs-10',
       editsCount: 2,
       scenarios: [
-        { scenarioId: 'sc-custom-c', version: 4, editsCount: 3, forkedFrom: 'sc-preset-c' },
+        {
+          scenarioId: 'sc-custom-c',
+          version: 4,
+          editsCount: 3,
+          forkedFrom: 'sc-preset-c',
+          scenarioLabel: 'Pat · from Plan C',
+          draft: true,
+        },
       ],
       warnings: [],
     },

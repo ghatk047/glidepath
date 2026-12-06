@@ -117,6 +117,8 @@ interface ServeOptions {
   hold?: Promise<void>;
   /** Extra fields of the `GET /api/me` answer (NXT-05 feedback form). */
   me?: Record<string, unknown>;
+  /** The `GET /scenarios` list (MUS-02: drafts and shared scenarios); the default list otherwise. */
+  scenarios?: readonly object[];
 }
 
 function serve(opts: ServeOptions = {}) {
@@ -124,6 +126,7 @@ function serve(opts: ServeOptions = {}) {
   const reverts: string[] = [];
   const creates: CreateScenarioRequest[] = [];
   const patches: { id: string; body: unknown }[] = [];
+  const publishes: { id: string; body: unknown }[] = [];
   const hold = async () => {
     if (opts.hold) await opts.hold;
   };
@@ -136,7 +139,11 @@ function serve(opts: ServeOptions = {}) {
     http.get(`${BASE}${apiRoutes.bundle.path}`, () => HttpResponse.json(specFixtures.bundle)),
     http.get(`${BASE}${apiRoutes.scenarios.path}`, async () => {
       await hold();
-      return HttpResponse.json({ scenarios: scenarioList });
+      return HttpResponse.json({ scenarios: opts.scenarios ?? scenarioList });
+    }),
+    http.post(`${BASE}${apiRoutes.scenarioPublish.path}`, async ({ params, request }) => {
+      publishes.push({ id: String(params['id']), body: await request.json() });
+      return HttpResponse.json({ ...custom, visibility: 'shared', ownerId: null, ownerName: null });
     }),
     http.get(`${BASE}${apiRoutes.scenarioInputs.path}`, ({ params }) =>
       HttpResponse.json({
@@ -196,7 +203,7 @@ function serve(opts: ServeOptions = {}) {
       return HttpResponse.json({ ...custom, archived: true });
     }),
   );
-  return { posts, reverts, creates, patches };
+  return { posts, reverts, creates, patches, publishes };
 }
 
 const variable = (key: string, value: number): Change =>
@@ -431,11 +438,37 @@ describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', 
 
     fireEvent.click(within(group).getByRole('button', { name: /More scenarios/ }));
     const menu = screen.getByRole('menu', { name: 'More scenarios' });
-    expect(within(menu).getByRole('group', { name: 'Custom' }).textContent).toContain(custom.label);
+    expect(within(menu).getByRole('group', { name: 'Shared' }).textContent).toContain(custom.label);
     expect(within(menu).getByRole('group', { name: 'Paths' }).textContent).toContain(
       pathScenario.label,
     );
     expect(t.posts).toHaveLength(0);
+  });
+
+  it('MUS-02: my draft is grouped under My drafts with a chip and a Publish action; others\' work is grouped apart', async () => {
+    const me = fx.me.response.user;
+    const mine = { ...custom, visibility: 'draft' as const, ownerId: me.id, ownerName: me.name };
+    const theirs = {
+      ...custom,
+      id: SAVED,
+      key: 'user-2',
+      label: 'Ben · from C',
+      shortLabel: 'Ben · from C',
+      visibility: 'draft' as const,
+      ownerId: 'u-ben',
+      ownerName: 'Ben Smith',
+    };
+    const t = await mount(`/${tenant}/${CUSTOM}/cockpit`, { scenarios: [...presets, mine, theirs] });
+    const chip = await screen.findByTestId('draft-chip');
+    expect(chip.textContent).toBe(`Your draft · from ${presets.find((p) => p.id === PRESET_C)!.shortLabel}`);
+    fireEvent.click(await screen.findByRole('button', { name: /More scenarios/ }));
+    const menu = screen.getByRole('menu', { name: 'More scenarios' });
+    expect(within(menu).getByRole('group', { name: 'My drafts' }).textContent).toContain(custom.label);
+    const others = within(menu).getByRole('group', { name: "Others' drafts" });
+    expect(others.textContent).toContain('Ben · from C');
+    expect(within(others).getByTestId('scenario-owner').textContent).toBe('BS');
+    fireEvent.click(within(menu).getByRole('menuitem', { name: `Publish ${custom.label}` }));
+    await t.until(() => expect(t.publishes).toEqual([{ id: CUSTOM, body: {} }]));
   });
 
   it('switching updates the URL, opens the scenario on the session and every bound number rolls', async () => {

@@ -10,9 +10,15 @@ import {
 } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
 import { Aurora, GlassProvider, Skeleton, type GlassProviderProps } from '@glidepath/ui/glass';
-import { ConflictCard, NoticeBanner, PresenceAvatars, type PresencePerson } from '@glidepath/ui/hud';
+import {
+  ConflictCard,
+  NoticeBanner,
+  PresenceAvatars,
+  initialsOf,
+  type PresencePerson,
+} from '@glidepath/ui/hud';
 import { EditsTray } from '@glidepath/ui/overlays/palette';
-import { Rail, ScenarioBar, type TenantStatus } from '@glidepath/ui/shell';
+import { DraftChip, Rail, ScenarioBar, type TenantStatus } from '@glidepath/ui/shell';
 import { themeNames, type ThemeName } from '@glidepath/ui/tokens';
 import type { ModuleId } from '../../app/modules';
 import { useViewStore } from '../../app/view-store';
@@ -137,7 +143,6 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
   const tenantRow = tenants.data?.tenants.find((t) => t.slug === tenant);
   const list = useMemo(() => scenarios.data?.scenarios ?? [], [scenarios.data]);
   const current = list.find((s) => s.id === scenarioId);
-  const bar = useMemo(() => scenarioBarModel(list, scenarioId), [list, scenarioId]);
 
   // ---- session: switch on a scenario change (a fork is followed by the session itself)
   const shown = useRef(scenarioId);
@@ -234,6 +239,25 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
       }),
     [others, list],
   );
+  // MUS-02: the scenario picker groups My drafts / Shared / Others' drafts; initials of who is on each (presence)
+  const bar = useMemo(() => {
+    const here = new Map<string, string[]>();
+    for (const p of others) {
+      if (p.scenarioId) here.set(p.scenarioId, [...(here.get(p.scenarioId) ?? []), initialsOf(p.name)]);
+    }
+    return scenarioBarModel(list, scenarioId, meId, here);
+  }, [list, scenarioId, meId, others]);
+  const draftFrom =
+    current?.visibility === 'draft' && current.ownerId === meId
+      ? (list.find((s) => s.id === current.parentId)?.shortLabel ?? undefined)
+      : undefined;
+  const publish = (id: string) =>
+    run(async () => {
+      await queue.flush();
+      const published = await api.scenarioPublish({ params: { tenant, id }, body: {} });
+      await serverState.invalidate(dataKeys.scenarios(tenant), { exact: true });
+      toast(`Published ${published.label}`);
+    });
   // soft lock: they are editing the shared baseline on the screen I am on (never blocks; 409 + card is the net)
   const baselineEditor = others.find((p) => p.editingTenantDefaults && p.module === module);
   const conflict = useCommitState((s) => s.conflict);
@@ -367,15 +391,19 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
                 <ScenarioBar
                   scenarios={bar.scenarios}
                   customs={bar.customs}
+                  drafts={bar.drafts}
+                  others={bar.others}
                   paths={bar.paths}
                   current={scenarioId}
                   onSelect={(id) => nav.toScenario(id)}
+                  onPublish={publish}
                 />
               ) : (
                 <span className="gp-bar-skeleton" aria-busy="true" aria-label="Scenarios">
                   <Skeleton size="block" width="100%" />
                 </span>
               )}
+              {current?.visibility === 'draft' && current.ownerId === meId ? <DraftChip from={draftFrom} /> : null}
               <EditsTray
                 count={count}
                 changes={changes}
