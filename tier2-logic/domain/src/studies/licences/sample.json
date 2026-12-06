@@ -1,0 +1,146 @@
+{
+ "$comment": "LIC-20: an illustrative estate per 1,000 users, used only as the labelled Sample when a tenant has uploaded no licences. Counts are per 1,000 users and the solver scales the whole estate so its entitlement cost equals basisShare of the tenant's own software spend. renewal_month is the month of the plan year a product renews. `profile` builds a usage picture over a tenant's own licences when only its usage is missing: the share of seats nobody uses, how many editions below the assigned one the rest need (shift 0 = the assigned one) with their shares, and users per core for core-licensed products.",
+ "per": 1000,
+ "basisShare": 0.4,
+ "licences": [
+  {
+   "publisher": "Publisher A",
+   "product": "Suite",
+   "edition": "E5",
+   "metric": "user",
+   "owned": 600,
+   "renewal_month": 7
+  },
+  {
+   "publisher": "Publisher A",
+   "product": "Suite",
+   "edition": "E3",
+   "metric": "user",
+   "owned": 300,
+   "renewal_month": 7
+  },
+  {
+   "publisher": "Publisher A",
+   "product": "Voice",
+   "edition": "std",
+   "metric": "user",
+   "owned": 60
+  },
+  {
+   "publisher": "Publisher B",
+   "product": "Database",
+   "edition": "core",
+   "metric": "core",
+   "owned": 32,
+   "renewal_month": 3
+  },
+  {
+   "publisher": "Publisher C",
+   "product": "Design",
+   "edition": "Pro",
+   "metric": "user",
+   "owned": 110
+  }
+ ],
+ "usage": [
+  {
+   "publisher": "Publisher A",
+   "needs": [
+    {
+     "product": "Suite",
+     "edition": "E1"
+    }
+   ],
+   "active": 150,
+   "inactive": 0
+  },
+  {
+   "publisher": "Publisher A",
+   "needs": [
+    {
+     "product": "Suite",
+     "edition": "E3"
+    }
+   ],
+   "active": 150,
+   "inactive": 80
+  },
+  {
+   "publisher": "Publisher A",
+   "needs": [
+    {
+     "product": "Suite",
+     "edition": "E3"
+    },
+    {
+     "product": "Voice",
+     "edition": "std"
+    }
+   ],
+   "active": 60,
+   "inactive": 0
+  },
+  {
+   "publisher": "Publisher A",
+   "needs": [
+    {
+     "product": "Suite",
+     "edition": "E5"
+    }
+   ],
+   "active": 240,
+   "inactive": 220
+  },
+  {
+   "publisher": "Publisher B",
+   "needs": [
+    {
+     "product": "Database",
+     "edition": "core"
+    }
+   ],
+   "active": 80,
+   "inactive": 0
+  },
+  {
+   "publisher": "Publisher C",
+   "needs": [
+    {
+     "product": "Design",
+     "edition": "Basic"
+    }
+   ],
+   "active": 20,
+   "inactive": 0
+  },
+  {
+   "publisher": "Publisher C",
+   "needs": [
+    {
+     "product": "Design",
+     "edition": "Pro"
+    }
+   ],
+   "active": 90,
+   "inactive": 10
+  }
+ ],
+ "profile": {
+  "inactive": 0.12,
+  "shift": [
+   [
+    0,
+    0.6
+   ],
+   [
+    1,
+    0.3
+   ],
+   [
+    2,
+    0.1
+   ]
+  ],
+  "usersPerCore": 2.5
+ }
+}

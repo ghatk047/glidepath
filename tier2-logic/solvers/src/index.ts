@@ -186,3 +186,5 @@ export type {
 export { buildHandoff, type Current, type Figure, type Handoff, type HandoffRow, type HandoffTarget } from './studies/handoff';
 export { deviceLifecycleProblem, eacBuy, eacLease, eacDaas, bestOf, candidates, sparesFor, simulate, triangle } from './studies/devices';
 export type { AssetRow, DeviceCatalog, DeviceClass } from './studies/devices';
+export { analyseLicences, licenceMixProblem, sampleEstate } from './studies/licences';
+export type { Analysis as LicenceAnalysis, LicenceCatalog, LicenceRow, UsageRow } from './studies/licences';

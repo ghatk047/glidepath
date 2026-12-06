@@ -13,7 +13,7 @@ import {
 } from './ids';
 import { CapacityInput } from './capacity';
 import { Problem } from './problem';
-import { DeviceLifecycleDetail, DeviceLifecycleParams } from './studies';
+import { DeviceLifecycleDetail, DeviceLifecycleParams, LicenceMixDetail, LicenceMixParams } from './studies';
 import { Outputs, VariableChange } from './changeset';
 import { JobProgressFraction, JobStatus } from './ws';
 import {
@@ -44,7 +44,7 @@ import {
  * indices with confidence intervals; quant.ts, NXT-02), then the CNF epic's `robust_plan` (a plan that survives a bad year)
  * and `confidence` (target confidence test; quant.ts, CNF-01), then `why_not` (WHY-01). Listed after the spec's ids in `ProblemId`.
  */
-export const extensionProblems = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle'] as const;
+export const extensionProblems = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix'] as const;
 
 /** `solvers.json` `problems[].id`, in spec order, then `extensionProblems`. */
 export const ProblemId = z.enum([
@@ -343,6 +343,7 @@ export const SolverSpec = z.discriminatedUnion('problem', [
   spec('confidence', ConfidenceParams),
   spec('why_not', WhyNotParams),
   spec('device_lifecycle', DeviceLifecycleParams),
+  spec('licence_mix', LicenceMixParams),
 ]);
 export type SolverSpec = z.infer<typeof SolverSpec>;
 
@@ -358,6 +359,8 @@ export const quickProblems = [
   'stress_presets',
   // DEV-17: closed form, well under the quick limit.
   'device_lifecycle',
+  // LIC-20: a pure enumeration over segments, well under the quick limit.
+  'licence_mix',
 ] as const satisfies readonly ProblemId[];
 
 export const QuickSolverSpec = z.discriminatedUnion('problem', [
@@ -367,6 +370,7 @@ export const QuickSolverSpec = z.discriminatedUnion('problem', [
   spec('sensitivity', SensitivityParams.extend({ method: SensitivityMethod.exclude(['sobol']) })),
   spec('stress_presets', StressPresetsParams),
   spec('device_lifecycle', DeviceLifecycleParams),
+  spec('licence_mix', LicenceMixParams),
 ]);
 export type QuickSolverSpec = z.infer<typeof QuickSolverSpec>;
 
@@ -604,6 +608,7 @@ export const SolverDetail = z.discriminatedUnion('problem', [
   ConfidenceDetail,
   WhyNotDetail,
   DeviceLifecycleDetail,
+  LicenceMixDetail,
 ]);
 export type SolverDetail = z.infer<typeof SolverDetail>;
 

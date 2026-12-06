@@ -526,6 +526,60 @@ export const solverProblemFixtures = {
       },
     },
   },
+  licence_mix: {
+    spec: { problem: 'licence_mix', params: { data: { source: 'sample' }, buffer: 0.03, moves: ['harvest', 'downgrade', 'rebundle', 'metric'], respectRenewals: true } },
+    result: {
+      problem: 'licence_mix',
+      status: 'optimal',
+      changes: [
+        { target: 'variable', key: 'lev.on', member: 'L10', value: 1 },
+        { target: 'variable', key: 'lev.L10.shelf', member: '', value: 0.09 },
+      ],
+      ranked: [],
+      metrics: { saving: 1.9, in_year: 0.9, today: 8, best: 6.1 },
+      diagnostics: { iterations: 1, ms: 12, seed: 0 },
+      detail: {
+        problem: 'licence_mix',
+        sample: true,
+        headline: { value: 1.9, unit: '$M/yr', label: 'Run-rate' },
+        kpis: [
+          { id: 'unused', label: 'Unused seats', value: 1200, unit: 'units' },
+          { id: 'shortfall', label: 'Compliance gap', value: 0, unit: 'units' },
+          { id: 'renewal', label: 'Next renewal', value: 7, unit: 'month' },
+        ],
+        handoff: {
+          rows: [{ lever: 'L10', var: 'lev.L10.shelf', label: 'Shelfware harvested', unit: '%', from: 0.02, to: 0.09 }],
+          unmapped: [],
+          warnings: [],
+        },
+        basis: { node: 'lev.L09.sw9', label: 'Software spend', value: 20, covered: 0.4 },
+        today: 8,
+        best: 6.1,
+        steps: [
+          { move: 'harvest', saving: 0.9 },
+          { move: 'downgrade', saving: 0.6 },
+          { move: 'rebundle', saving: 0.1 },
+          { move: 'metric', saving: 0.4 },
+          { move: 'compliance', saving: -0.1 },
+        ],
+        complianceGap: { seats: 20, cost: 0.1 },
+        inYear: 0.9,
+        products: [
+          {
+            publisher: 'Publisher A',
+            product: 'Suite',
+            owned: [{ item: 'E5', kind: 'edition', n: 6000 }],
+            best: [
+              { item: 'E1', kind: 'edition', n: 600 },
+              { item: 'E3+Voice', kind: 'bundle', n: 400 },
+            ],
+            saving: 1.6,
+            renewal: '2027-07',
+          },
+        ],
+      },
+    },
+  },
 } satisfies { [P in ProblemId]: ProblemFixture<P> };
 
 const solverRun = (

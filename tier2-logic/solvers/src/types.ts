@@ -18,7 +18,7 @@ import type { ProblemId as SpecProblemId } from '@glidepath/spec/generated';
  * (QNT-03), then the CNF epic's `robust_plan` (bad-year plan) and `confidence` (target confidence test) (CNF-01),
  * then `why_not` (WHY-01): re-runs a chosen plan's problem with a decision forced and explains the cost.
  */
-export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle'] as const;
+export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix'] as const;
 
 /** `solvers.json` problem ids, then {@link EXTENSION_PROBLEMS}. */
 export type ProblemId = SpecProblemId | (typeof EXTENSION_PROBLEMS)[number];
@@ -396,6 +396,22 @@ export interface DeviceLifecycleParams {
   readonly seed?: number;
 }
 
+/**
+ * `licence_mix` (LIC-20): the licence entitlement study. `catalog` (products, defaults, hand-off map, sample estate) and
+ * `basis` are tier 2's to fill; `data` says where the estate comes from.
+ */
+export interface LicenceMixParams {
+  readonly data: { readonly source: 'tenant' | 'sample'; readonly hashes?: Readonly<Record<string, string>> };
+  readonly catalog?: object;
+  readonly basis?: { readonly node: string; readonly label: string };
+  readonly buffer?: number;
+  readonly moves?: readonly ('harvest' | 'downgrade' | 'rebundle' | 'metric')[];
+  readonly respectRenewals?: boolean;
+  /** Read the tenant's licences against an illustrative usage picture (no usage uploaded). */
+  readonly sampleUsage?: boolean;
+  readonly planYear?: number;
+}
+
 /** The problems whose result is a chosen plan, so a "why not" can be asked of it (WHY-01). */
 export const WHY_NOT_PROBLEMS = ['min_risk_mix', 'vp_feasible', 'wave_plan', 'robust_plan'] as const;
 export type WhyNotProblemId = (typeof WHY_NOT_PROBLEMS)[number];
@@ -443,6 +459,7 @@ export interface SolverParamsMap {
   readonly confidence: ConfidenceParams;
   readonly why_not: WhyNotParams;
   readonly device_lifecycle: DeviceLifecycleParams;
+  readonly licence_mix: LicenceMixParams;
 }
 
 /** One problem and its parameters (`solver_run.spec`). */
@@ -639,6 +656,34 @@ export interface SolverDetailMap {
     readonly years: readonly { readonly year: number; readonly today: number; readonly best: number }[];
     /** P10, P50 and P90 of the saving per year, $M. */
     readonly range: { readonly p10: number; readonly p50: number; readonly p90: number };
+  };
+  readonly licence_mix: {
+    readonly sample: boolean;
+    readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
+    readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
+    readonly handoff: {
+      readonly rows: readonly { readonly lever: string; readonly var: string; readonly label: string; readonly unit: string; readonly from: number; readonly to: number }[];
+      readonly unmapped: readonly string[];
+      readonly warnings: readonly string[];
+    };
+    readonly basis: { readonly node: string; readonly label: string; readonly value: number; readonly covered: number } | null;
+    /** Entitlement cost today and at the cheapest compliant mix, $M a year. */
+    readonly today: number;
+    readonly best: number;
+    /** Each move's share of the saving, $M; `compliance` is the (negative) cost of the seats the estate lacks. */
+    readonly steps: readonly { readonly move: 'harvest' | 'downgrade' | 'rebundle' | 'metric' | 'compliance'; readonly saving: number }[];
+    readonly complianceGap: { readonly seats: number; readonly cost: number };
+    /** The saving that lands in the plan year at each product's renewal, $M. */
+    readonly inYear: number;
+    /** By saving, largest first. */
+    readonly products: readonly {
+      readonly publisher: string;
+      readonly product: string;
+      readonly owned: readonly { readonly item: string; readonly kind: 'edition' | 'bundle' | 'metric'; readonly n: number }[];
+      readonly best: readonly { readonly item: string; readonly kind: 'edition' | 'bundle' | 'metric'; readonly n: number }[];
+      readonly saving: number;
+      readonly renewal: string | null;
+    }[];
   };
   readonly confidence: {
     readonly output: CellKey;

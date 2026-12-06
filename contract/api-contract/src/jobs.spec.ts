@@ -167,7 +167,7 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
 
   it('solver-runs params for every problem id in solvers.json and SolverResult as in 03 §3 (one fixture per problem id)', () => {
     // solvers.json's ids in spec order, then the product's own problems (SRC-03: wave_plan; NXT-02: quant).
-    expect([...extensionProblems]).toEqual(['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle']);
+    expect([...extensionProblems]).toEqual(['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix']);
     expect([...ProblemId.options]).toEqual([...ids, ...extensionProblems]);
     expect(keys(solverProblemFixtures)).toEqual([...ids, ...extensionProblems].sort());
     const { solverRunStart, solverRunQuick, solverRunGet, solverRunCancel } = jobRoutes;
@@ -282,6 +282,7 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
       'sensitivity',
       'stress_presets',
       'device_lifecycle',
+      'licence_mix',
     ]);
   });
 
@@ -294,6 +295,15 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
     expect(run({ data: { source: 'sample' }, options: [] })).toBe(false);
     expect(run({ data: { source: 'sample' }, fill: 0.5 })).toBe(false);
     expect(run({ data: { source: 'sample' }, cycles: { laptop: 9 } })).toBe(false);
+  });
+
+  it('licence_mix (LIC-20) takes the study params and rejects values outside the screen\'s choices', () => {
+    const run = (params: unknown) => ok(QuickSolverRunRequest, { scenarioId: 'sc-1', spec: { problem: 'licence_mix', params } });
+    expect(run({ data: { source: 'sample' } })).toBe(true);
+    expect(run({ data: { source: 'tenant', hashes: { inv_licence: 'sha256:1', inv_usage: 'sha256:2' } }, buffer: 0.05, moves: ['harvest', 'metric'], respectRenewals: false, sampleUsage: true })).toBe(true);
+    expect(run({})).toBe(false);
+    expect(run({ data: { source: 'sample' }, buffer: 0.5 })).toBe(false);
+    expect(run({ data: { source: 'sample' }, moves: ['shred'] })).toBe(false);
   });
 
   it('rejects malformed params (unknown problem, bad cell, bad bounds, blank preset name, scale out of range)', () => {

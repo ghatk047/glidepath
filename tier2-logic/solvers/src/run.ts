@@ -205,6 +205,8 @@ const MOVES: { readonly [P in ProblemId]: MovePolicy<P> } = {
   why_not: (cell, _p, ctx) => ctx.movable().has(cell),
   // DEV-17: the lever inputs the study's saving is matched to (its hand-off map); any input the model has.
   device_lifecycle: (cell, _p, ctx) => ctx.input(cell),
+  // LIC-20: the software lever's inputs, as its hand-off map says; any input the model has.
+  licence_mix: (cell, _p, ctx) => ctx.input(cell),
 };
 
 /** Variable id of a cell key (`lev.start[L03]` → `lev.start`). */

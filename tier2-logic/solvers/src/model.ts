@@ -57,6 +57,23 @@ export interface SolverModel {
       readonly monthly?: number;
       readonly tickets?: number;
     }[];
+    /** LIC-20: the licence lines and the usage segments (counts only; no person). */
+    readonly licences?: readonly {
+      readonly publisher: string;
+      readonly product: string;
+      readonly edition: string;
+      readonly metric: 'user' | 'device' | 'core' | 'subscription';
+      readonly owned: number;
+      readonly unit_price: number;
+      readonly renewal?: string;
+      readonly cores?: number;
+    }[];
+    readonly usage?: readonly {
+      readonly publisher: string;
+      readonly needs: readonly { readonly product: string; readonly edition: string }[];
+      readonly active: number;
+      readonly inactive: number;
+    }[];
   };
 }
 

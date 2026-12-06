@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASSET_CLASSES, DEVICE_DEFAULTS, DEVICE_SAMPLE, STUDY_KINDS, deviceCatalog, buildStudiesView, parseStudyNote, runNote, studyOf, studyOfProblem } from './index';
+import { ASSET_CLASSES, DEVICE_DEFAULTS, DEVICE_SAMPLE, LICENCE_PRODUCTS, LICENCE_SAMPLE, STUDY_KINDS, deviceCatalog, licenceCatalog, licenceRowsOf, usageRowsOf, buildStudiesView, parseStudyNote, runNote, studyOf, studyOfProblem } from './index';
 import type { RunFact, StudyKind, StudyWrite } from './index';
 
 const inv = (rows: Record<string, number>) => new Map(Object.entries(rows).map(([k, n]) => [k as never, { rows: n, at: n > 0 ? '2026-12-01T00:00:00.000Z' : null }]));
@@ -96,5 +96,36 @@ describe('device catalog (DEV-17)', () => {
     }
     expect(deviceCatalog().handoff.end_user).toMatchObject({ lever: 'L14', var: 'lev.L14.pct', target: 'lev.rr[L14]', ot: 'lev.L14.ot_pct' });
     expect(studyOf('dev')?.handoff.savings.map((e) => e.lever)).toEqual(['L14', 'L12']);
+  });
+});
+
+describe('licence catalog (LIC-20)', () => {
+  it('every product has unique ranks, the sample and includes name known products and editions, and the registry maps the software lever', () => {
+    const editions = new Map(LICENCE_PRODUCTS.map((p) => [`${p.publisher}|${p.product}`, new Set(p.editions.map((e) => e.id))]));
+    for (const p of LICENCE_PRODUCTS) {
+      expect(new Set(p.editions.map((e) => e.rank)).size, p.product).toBe(p.editions.length);
+      for (const e of p.editions) for (const inc of e.includes ?? []) expect(editions.get(`${p.publisher}|${inc.product}`)?.has(inc.edition), `${p.product} ${e.id}`).toBe(true);
+      for (const b of p.bundles ?? []) for (const c of b.covers) expect(editions.get(`${p.publisher}|${c.product}`)?.has(c.edition), b.id).toBe(true);
+      if (p.metric === 'core') expect(p.metrics?.alt).toBe('user');
+    }
+    for (const l of LICENCE_SAMPLE.licences) expect(editions.get(`${l.publisher}|${l.product}`)?.has(l.edition), l.product).toBe(true);
+    for (const u of LICENCE_SAMPLE.usage) for (const n of u.needs) expect(editions.get(`${u.publisher}|${n.product}`)?.has(n.edition), n.product).toBe(true);
+    expect(licenceCatalog().handoff).toMatchObject({ lever: 'L10', var: 'lev.L10.shelf', target: 'lev.rr[L10]', ot: 'lev.L10.ot_pct' });
+    expect(studyOf('lic')?.handoff.savings.map((e) => e.lever)).toEqual(['L10']);
+    expect(licenceCatalog().defaults).not.toHaveProperty('samOneTime');
+  });
+
+  it('licence and usage members become study rows with counts only; a broken member is left out', () => {
+    const lic = licenceRowsOf([
+      { key: 'a', label: 'a', attrs: { publisher: 'P', product: 'Suite', edition: 'E5', metric: 'user', owned: 10, unit_price: 400, renewal: '2027-07' } },
+      { key: 'b', label: 'b', attrs: { publisher: 'P', product: 'Suite', edition: 'E3', metric: 'weird', owned: 10, unit_price: 250 } },
+    ]);
+    expect(lic).toEqual([{ publisher: 'P', product: 'Suite', edition: 'E5', metric: 'user', owned: 10, unit_price: 400, renewal: '2027-07' }]);
+    const use = usageRowsOf([
+      { key: 'a', label: 'a', attrs: { publisher: 'P', needs: [{ product: 'Suite', edition: 'E3' }, { product: 'Voice', edition: 'std' }], active: 5, inactive: 2, user: 'u1' } },
+      { key: 'b', label: 'b', attrs: { publisher: 'P', needs: [], active: 1, inactive: 0 } },
+    ]);
+    expect(use).toEqual([{ publisher: 'P', needs: [{ product: 'Suite', edition: 'E3' }, { product: 'Voice', edition: 'std' }], active: 5, inactive: 2 }]);
+    expect(JSON.stringify(use)).not.toContain('u1');
   });
 });

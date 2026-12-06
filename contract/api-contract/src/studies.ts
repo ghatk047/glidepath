@@ -172,3 +172,61 @@ export const DeviceLifecycleDetail = StudyDetailBase.extend({
   range: z.object({ p10: z.number(), p50: z.number(), p90: z.number() }),
 });
 export type DeviceLifecycleDetail = z.infer<typeof DeviceLifecycleDetail>;
+
+// ---------------------------------------------------------------------------
+// LIC-20 · Licence entitlement (`licence_mix`)
+// ---------------------------------------------------------------------------
+
+export const LicenceMove = z.enum(['harvest', 'downgrade', 'rebundle', 'metric']);
+export type LicenceMove = z.infer<typeof LicenceMove>;
+
+/**
+ * Params of the licence study. `catalog` and `basis` are tier 2's to fill (the study's data files and registry: the stored
+ * spec then pins them); tier 1 sends what the person chose. `sampleUsage` reads the tenant's licences against an
+ * illustrative usage picture when it has uploaded no usage.
+ */
+export const LicenceMixParams = z.object({
+  data: StudyData,
+  catalog: z.record(z.string(), z.unknown()).optional(),
+  basis: z.object({ node: z.string(), label: z.string() }).optional(),
+  /** Share of seats kept above what is used. */
+  buffer: z.number().min(0).max(0.2).optional(),
+  moves: z.array(LicenceMove).max(4).optional(),
+  respectRenewals: z.boolean().optional(),
+  sampleUsage: z.boolean().optional(),
+  /** Calendar year of the plan (tier 2 fills it): a renewal after it lands next year. */
+  planYear: z.number().int().optional(),
+});
+export type LicenceMixParams = z.infer<typeof LicenceMixParams>;
+
+export const LicenceStepMove = z.enum(['harvest', 'downgrade', 'rebundle', 'metric', 'compliance']);
+export type LicenceStepMove = z.infer<typeof LicenceStepMove>;
+
+const LicenceCount = z.object({ item: z.string(), kind: z.enum(['edition', 'bundle', 'metric']), n: z.number() });
+
+/** What one product owns and the cheapest compliant mix holds: money in $M a year, seats as counts. */
+export const LicenceProductRow = z.object({
+  publisher: z.string(),
+  product: z.string(),
+  owned: z.array(LicenceCount),
+  best: z.array(LicenceCount),
+  saving: z.number(),
+  /** `YYYY-MM` of the next renewal, null when none is known. */
+  renewal: z.string().nullable(),
+});
+export type LicenceProductRow = z.infer<typeof LicenceProductRow>;
+
+export const LicenceMixDetail = StudyDetailBase.extend({
+  problem: z.literal('licence_mix'),
+  /** Entitlement cost today and at the cheapest compliant mix, $M a year. */
+  today: z.number(),
+  best: z.number(),
+  /** Each move's share of the saving, $M; `compliance` is the cost of the seats the estate lacks (negative). */
+  steps: z.array(z.object({ move: LicenceStepMove, saving: z.number() })),
+  complianceGap: z.object({ seats: z.number(), cost: z.number() }),
+  /** The saving that lands in the plan year at each product's renewal, $M. */
+  inYear: z.number(),
+  /** By saving, largest first. */
+  products: z.array(LicenceProductRow),
+});
+export type LicenceMixDetail = z.infer<typeof LicenceMixDetail>;

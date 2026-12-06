@@ -7,6 +7,10 @@ import kindsFile from './network/site-kinds.json';
 import deviceDefaultsFile from './devices/defaults.json';
 import deviceHandoffFile from './devices/handoff.json';
 import deviceSampleFile from './devices/sample.json';
+import licenceCatalogFile from './licences/catalog.json';
+import licenceDefaultsFile from './licences/defaults.json';
+import licenceHandoffFile from './licences/handoff.json';
+import licenceSampleFile from './licences/sample.json';
 
 export interface SiteKind {
   readonly id: string;
@@ -104,4 +108,46 @@ export const DEVICE_SAMPLE = deviceSampleFile as { readonly per: number; readonl
  */
 export function deviceCatalog(): { classes: readonly AssetClass[]; defaults: typeof DEVICE_DEFAULTS; handoff: typeof DEVICE_HANDOFF; sample: typeof DEVICE_SAMPLE } {
   return { classes: ASSET_CLASSES, defaults: DEVICE_DEFAULTS, handoff: DEVICE_HANDOFF, sample: DEVICE_SAMPLE };
+}
+
+export interface LicenceNeed {
+  readonly product: string;
+  readonly edition: string;
+}
+export interface LicenceProduct {
+  readonly publisher: string;
+  readonly product: string;
+  readonly metric: LicenceMetric;
+  readonly editions: readonly { readonly id: string; readonly rank: number; readonly price: number; readonly includes?: readonly LicenceNeed[] }[];
+  readonly bundles?: readonly { readonly id: string; readonly covers: readonly LicenceNeed[]; readonly price: number }[];
+  readonly metrics?: { readonly alt: 'user'; readonly userPrice: number; readonly basePrice: number };
+}
+
+/** LIC-20: the illustrative licence catalog (`licences/catalog.json`): ranks, includes, bundles and metric alternatives. */
+export const LICENCE_PRODUCTS = (licenceCatalogFile as unknown as { products: readonly LicenceProduct[] }).products;
+
+/** LIC-20: illustrative defaults of the licence study (`licences/defaults.json`). */
+export const LICENCE_DEFAULTS = licenceDefaultsFile as unknown as {
+  readonly buffer: number;
+  readonly moves: readonly ('harvest' | 'downgrade' | 'rebundle' | 'metric')[];
+  readonly respectRenewals: boolean;
+  /** Software-asset-management tooling one-time cost, $M. Absent: the hand-off sets no one-time input. */
+  readonly samOneTime?: number;
+};
+
+/** LIC-20: the lever input the study's saving is matched to (`licences/handoff.json`). */
+export const LICENCE_HANDOFF = licenceHandoffFile as unknown as { id: string; lever: string; var: string; target: string; ot?: string; member?: string };
+
+/** LIC-20: the illustrative estate per 1,000 users used as the labelled Sample (`licences/sample.json`). */
+export const LICENCE_SAMPLE = licenceSampleFile as unknown as {
+  readonly per: number;
+  readonly basisShare: number;
+  readonly licences: readonly { readonly publisher: string; readonly product: string; readonly edition: string; readonly metric: LicenceMetric; readonly owned: number; readonly renewal_month?: number }[];
+  readonly usage: readonly { readonly publisher: string; readonly needs: readonly LicenceNeed[]; readonly active: number; readonly inactive: number }[];
+  readonly profile: { readonly inactive: number; readonly shift: readonly (readonly [number, number])[]; readonly usersPerCore: number };
+};
+
+/** The licence study's catalog as run params carry it (`params.catalog`): products, defaults, hand-off map and sample. */
+export function licenceCatalog(): { products: readonly LicenceProduct[]; defaults: typeof LICENCE_DEFAULTS; handoff: typeof LICENCE_HANDOFF; sample: typeof LICENCE_SAMPLE } {
+  return { products: LICENCE_PRODUCTS, defaults: LICENCE_DEFAULTS, handoff: LICENCE_HANDOFF, sample: LICENCE_SAMPLE };
 }
