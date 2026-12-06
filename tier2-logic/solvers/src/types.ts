@@ -219,6 +219,15 @@ export interface WavePlanParams {
   readonly objective?: 'net' | 'risk_adjusted';
   /** `lever` members the planner may move; absent = every active lever. */
   readonly levers?: readonly string[];
+  /**
+   * CAP-01: the change-capacity limit. `roles[].available` is FTE per month of the plan year (12 values, month 1..12);
+   * each `demand` row is a lever's need of a role: `total` FTE-months spread evenly over `months` months, from `lag`
+   * months after the lever starts. Absent = no capacity constraint (the result is as before CAP-01, byte for byte).
+   */
+  readonly capacity?: {
+    readonly roles: readonly { readonly id: string; readonly available: readonly number[] }[];
+    readonly demand: readonly { readonly lever: string; readonly role: string; readonly total: number; readonly months: number; readonly lag: number }[];
+  };
 }
 
 /** `cvar_frontier` inner solver: Rockafellar–Uryasev LP (cutting planes) or projected subgradient. */
@@ -482,6 +491,20 @@ export interface SolverDetailMap {
     /** CY27 net (`res.net`), $M, at the start point and under the plan. */
     readonly netBefore: number;
     readonly netAfter: number;
+    /** CAP-01: present only when the run had a `capacity`. */
+    readonly capacity?: {
+      /** Levers that start later than in the same search without capacity (`from` = that month, `to` = the plan's). */
+      readonly slips: readonly { readonly lever: string; readonly from: number; readonly to: number }[];
+      /** Levers whose own load sits in a breached cell of an infeasible plan. */
+      readonly unstaffable: readonly string[];
+      /** Cells over the calendar under the plan: `month` 1..12. */
+      readonly over: readonly { readonly role: string; readonly month: number; readonly load: number; readonly available: number }[];
+      /** FTE-months past month 12 that the calendar does not cover: reported, not counted. */
+      readonly spill: readonly { readonly lever: string; readonly role: string; readonly fteMonths: number }[];
+      /** The objective of the plan found without the capacity constraint, and what the constraint costs: that less the plan's. */
+      readonly objectiveUnconstrained: number;
+      readonly costOfCapacity: number;
+    };
   };
   readonly cvar_frontier: {
     readonly alpha: number;

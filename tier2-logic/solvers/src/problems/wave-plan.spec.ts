@@ -13,7 +13,7 @@ import { SolverError } from '../errors';
 import type { SolverModel } from '../model';
 import { runSolver, type RunOptions } from '../run';
 import type { SolverResult, WavePlanParams } from '../types';
-import { MAX_PASSES, QUARTERS, WAVE_CONSTRAINTS, leverOneTime, quarterOf } from './wave-plan';
+import { MAX_PASSES, QUARTERS, WAVE_CONSTRAINTS, capacityConstraint, demandMonths, leverOneTime, quarterOf } from './wave-plan';
 
 const noYield = () => Promise.resolve();
 const TOL = 1e-9;
@@ -306,5 +306,96 @@ describe('Seed preset C with the seed defaults (report)', () => {
     // The quarters add up to the CY27 one-time charged to IT.
     expect(r.detail!.quarters.reduce((s, q) => s + q.oneTime, 0)).toBeCloseTo(model.base.get('res.tot_ot_it'), 9);
     expect(ms).toBeLessThan(10_000);
+  });
+});
+
+/**
+ * CAP-01: the capacity limit, on the seed model with two named levers. Both prefer month 1 (head start 1: months 1 and 2
+ * are equally good); L02 loses far less per month of delay than L01 (0.5 against 2.1 $M of net). One role, 2 FTE a month;
+ * each lever needs {6 FTE-months over 3 months, no lag} = 2 a month, so together they do not fit in months 1-3.
+ */
+describe('CAP-01 capacity limit', () => {
+  const demand = (a: string, b: string) => [a, b].map((lever) => ({ lever, role: 'r', total: 6, months: 3, lag: 0 }));
+  const calendar = (fte: number) => [{ id: 'r', available: new Array<number>(12).fill(fte) }];
+  const two = (fte: number): WavePlanParams => ({ levers: ['L01', 'L02'], capacity: { roles: calendar(fte), demand: demand('L01', 'L02') } });
+  const start = (r: SolverResult<'wave_plan'>, l: string) => r.detail!.levers.find((x) => x.lever === l)!.to;
+
+  it('demandMonths: 6 over 3 months with lag 1 from month 11 puts 2 in month 12 and 4 FTE-months in the spill', () => {
+    const d = demandMonths({ total: 6, months: 3, lag: 1 }, 11);
+    expect(d.series[11]).toBe(2);
+    expect(d.spill).toBe(4);
+  });
+
+  it('the lever that loses less slips past the other: L01 stays in month 1, L02 goes to month 4, at a cost', async () => {
+    const r = await plan(two(2));
+    expect(r.status).not.toBe('infeasible');
+    expect(start(r, 'L01')).toBe(1);
+    expect(start(r, 'L02')).toBe(4);
+    const c = r.detail!.capacity!;
+    expect(c.slips).toEqual([{ lever: 'L02', from: 1, to: 4 }]);
+    expect(c.unstaffable).toEqual([]);
+    expect(c.over).toEqual([]);
+    expect(c.costOfCapacity).toBeGreaterThan(0);
+    expect(c.costOfCapacity).toBeCloseTo(c.objectiveUnconstrained - r.metrics.objective!, 9);
+    // the unconstrained plan is what the same run without capacity finds
+    expect(c.objectiveUnconstrained).toBeCloseTo((await plan({ levers: ["L01", "L02"] })).metrics.objective!, 9);
+    // months 1-3 are full, month 4 on is L02 alone: the load never passes 2
+    expect(r.metrics.violation).toBe(0);
+  });
+
+  it('the capacity of month 1 blocks the move of L02 into months 1-3, and is priced', async () => {
+    const r = await plan(two(2));
+    const b = r.binding!.find((x) => x.constraint === capacityConstraint('r', 1));
+    expect(b).toBeDefined();
+    expect(b!.shadowPrice).toBeGreaterThan(0);
+    expect(Number.isFinite(b!.shadowPrice)).toBe(true);
+  });
+
+  it('with 1 FTE a month each lever alone breaches: infeasible, both unstaffable, the breached cells binding', async () => {
+    const r = await plan(two(1));
+    expect(r.status).toBe('infeasible');
+    expect(r.metrics.violation).toBeGreaterThan(0);
+    expect(r.detail!.capacity!.unstaffable).toEqual(['L01', 'L02']);
+    expect(r.detail!.capacity!.over.length).toBeGreaterThan(0);
+    expect(r.binding!.map((x) => x.constraint)).toContain(capacityConstraint('r', 1));
+  });
+
+  it('demand past month 12 is spill: reported, not constrained', async () => {
+    const params: WavePlanParams = { window: { from: 11, to: 12 }, levers: ['L01'], capacity: { roles: calendar(100), demand: [{ lever: 'L01', role: 'r', total: 6, months: 3, lag: 1 }] } };
+    const r = await plan(params);
+    expect(r.status).not.toBe('infeasible');
+    expect(r.detail!.capacity!.spill).toEqual([{ lever: 'L01', role: 'r', fteMonths: expect.any(Number) }]);
+    expect(r.detail!.capacity!.spill[0]!.fteMonths).toBeGreaterThan(0);
+  });
+
+  it('a lever that is off needs nothing', async () => {
+    const off: SolverModel = { ...model, base: model.compiled.rerun(model.base, [{ target: 'variable', cell: 'lev.on[L02]', value: 0 }]) };
+    const r = await plan(two(2), { yield: noYield }, off);
+    expect(r.detail!.capacity!.slips).toEqual([]);
+    expect(start(r, 'L01')).toBe(1);
+  });
+
+  it('with no capacity, or one nothing can exceed, the result is today\'s, byte for byte', async () => {
+    for (const params of [{}, { quarterlyOneTimeCap: 10, maxLaunchesPerQuarter: 5 }, { levers: ['L01', 'L02', 'L05'], quarterlyOneTimeCap: 6 }] as WavePlanParams[]) {
+      const without = await plan(params);
+      expect(Object.keys(without.detail!)).toEqual(['levers', 'quarters', 'netBefore', 'netAfter']);
+      const unlimited = await plan({ ...params, capacity: { roles: calendar(1e9), demand: demand('L01', 'L02') } });
+      const { capacity, ...rest } = unlimited.detail!;
+      expect(capacity!.slips).toEqual([]);
+      expect(capacity!.costOfCapacity).toBeCloseTo(0, 9);
+      expect({ ...unlimited, detail: rest, diagnostics: undefined }).toEqual({ ...without, diagnostics: undefined });
+    }
+  });
+
+  it('rejects a malformed capacity', async () => {
+    const bad: WavePlanParams['capacity'][] = [
+      { roles: [{ id: 'r', available: [1, 2] }], demand: [] },
+      { roles: [{ id: 'r', available: new Array<number>(12).fill(-1) }], demand: [] },
+      { roles: calendar(1), demand: [{ lever: 'L01', role: 'nope', total: 1, months: 1, lag: 0 }] },
+      { roles: calendar(1), demand: [{ lever: 'L01', role: 'r', total: 1, months: 0, lag: 0 }] },
+      { roles: calendar(1), demand: [{ lever: 'L01', role: 'r', total: 1, months: 1, lag: 12 }] },
+      { roles: [...calendar(1), ...calendar(1)], demand: [] },
+    ];
+    for (const capacity of bad) await expect(plan({ capacity })).rejects.toBeInstanceOf(SolverError);
   });
 });
