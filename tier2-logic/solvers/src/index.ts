@@ -188,3 +188,5 @@ export { deviceLifecycleProblem, eacBuy, eacLease, eacDaas, bestOf, candidates, 
 export type { AssetRow, DeviceCatalog, DeviceClass } from './studies/devices';
 export { analyseLicences, licenceMixProblem, sampleEstate } from './studies/licences';
 export type { Analysis as LicenceAnalysis, LicenceCatalog, LicenceRow, UsageRow } from './studies/licences';
+export { designNetwork, networkDesignProblem, sampleNetwork, setCount, expandBook, MAX_CARRIER_POOL, MAX_SETS } from './studies/network';
+export type { NetworkCatalog, NetworkOffer, NetworkSite, NetworkDesign } from './studies/network';

@@ -1,0 +1,9 @@
+{
+ "$comment": "TEL-16: how the study's gap reaches the plan. The gap between today's bill and the designed run cost is matched to the network lever's run-rate (lev.rr[L13]) by setting its reduction share; the install cost of the new links becomes the lever's one-time share of run-rate. Members are blank: the inputs are scalar.",
+ "id": "network",
+ "lever": "L13",
+ "var": "lev.L13.pct",
+ "target": "lev.rr[L13]",
+ "ot": "lev.L13.ot_pct",
+ "member": ""
+}

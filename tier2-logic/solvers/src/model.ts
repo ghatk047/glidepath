@@ -74,6 +74,29 @@ export interface SolverModel {
       readonly active: number;
       readonly inactive: number;
     }[];
+    /** TEL-16: the site list (with its current circuits) and the price quotes. */
+    readonly sites?: readonly {
+      readonly id: string;
+      readonly label: string;
+      readonly kind: string;
+      readonly region: string;
+      readonly users: number;
+      readonly lat?: number;
+      readonly lon?: number;
+      readonly mbps?: number;
+      readonly tier?: 'gold' | 'silver' | 'bronze';
+      readonly circuits: readonly { readonly carrier: string; readonly tech: string; readonly mbps: number; readonly monthly: number; readonly term_end?: string }[];
+    }[];
+    readonly offers?: readonly {
+      readonly carrier: string;
+      readonly tech: string;
+      readonly region: string;
+      readonly mbps: number;
+      readonly monthly: number;
+      readonly install?: number;
+      readonly latency_ms?: number;
+      readonly backup_only?: boolean;
+    }[];
   };
 }
 

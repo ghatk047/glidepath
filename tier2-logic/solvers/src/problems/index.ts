@@ -26,6 +26,7 @@ export const PENDING_PROBLEMS: Readonly<Record<ProblemId, string>> = {
   why_not: 'WHY-01',
   device_lifecycle: 'DEV-17',
   licence_mix: 'LIC-20',
+  network_design: 'TEL-16',
 };
 
 export const PROBLEMS: ProblemTable = {
@@ -46,4 +47,5 @@ export const PROBLEMS: ProblemTable = {
   why_not: async (run, params) => (await import('../why-not/why-not')).whyNotProblem(run, params),
   device_lifecycle: async (run, params) => (await import('../studies/devices')).deviceLifecycleProblem(run, params),
   licence_mix: async (run, params) => (await import('../studies/licences')).licenceMixProblem(run, params),
+  network_design: async (run, params) => (await import('../studies/network')).networkDesignProblem(run, params),
 };

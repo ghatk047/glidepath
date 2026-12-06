@@ -1,0 +1,7 @@
+{
+ "$comment": "TEL-16: illustrative defaults of the network design study. maxCarriers is the most carriers one design may use (a mobile backup network never counts); backupShare is the share of a site's bandwidth its backup link must carry; coreShare sizes each core link as that share of the access bandwidth behind its two hubs; carrierCap is the largest share of spend one carrier may take when two or more are used.",
+ "maxCarriers": 3,
+ "backupShare": 0.25,
+ "coreShare": 0.3,
+ "carrierCap": 0.7
+}

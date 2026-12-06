@@ -18,7 +18,7 @@ import type { ProblemId as SpecProblemId } from '@glidepath/spec/generated';
  * (QNT-03), then the CNF epic's `robust_plan` (bad-year plan) and `confidence` (target confidence test) (CNF-01),
  * then `why_not` (WHY-01): re-runs a chosen plan's problem with a decision forced and explains the cost.
  */
-export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix'] as const;
+export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design'] as const;
 
 /** `solvers.json` problem ids, then {@link EXTENSION_PROBLEMS}. */
 export type ProblemId = SpecProblemId | (typeof EXTENSION_PROBLEMS)[number];
@@ -412,6 +412,22 @@ export interface LicenceMixParams {
   readonly planYear?: number;
 }
 
+/**
+ * `network_design` (TEL-16): the network design study. `catalog` (kinds, price book, defaults, hand-off map, sample mix) and
+ * `basis` are tier 2's to fill; `data` says where the sites come from.
+ */
+export interface NetworkDesignParams {
+  readonly data: { readonly source: 'tenant' | 'sample'; readonly hashes?: Readonly<Record<string, string>> };
+  readonly catalog?: object;
+  readonly basis?: { readonly node: string; readonly label: string };
+  readonly tiers?: Readonly<Record<string, 'gold' | 'silver' | 'bronze'>>;
+  readonly maxCarriers?: number;
+  readonly latencyMs?: Readonly<Record<string, number>>;
+  readonly latencyScale?: number;
+  readonly mbpsPerUser?: Readonly<Record<string, number>>;
+  readonly carrierCap?: number;
+}
+
 /** The problems whose result is a chosen plan, so a "why not" can be asked of it (WHY-01). */
 export const WHY_NOT_PROBLEMS = ['min_risk_mix', 'vp_feasible', 'wave_plan', 'robust_plan'] as const;
 export type WhyNotProblemId = (typeof WHY_NOT_PROBLEMS)[number];
@@ -460,6 +476,7 @@ export interface SolverParamsMap {
   readonly why_not: WhyNotParams;
   readonly device_lifecycle: DeviceLifecycleParams;
   readonly licence_mix: LicenceMixParams;
+  readonly network_design: NetworkDesignParams;
 }
 
 /** One problem and its parameters (`solver_run.spec`). */
@@ -684,6 +701,39 @@ export interface SolverDetailMap {
       readonly saving: number;
       readonly renewal: string | null;
     }[];
+  };
+  readonly network_design: {
+    readonly sample: boolean;
+    readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
+    readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
+    readonly handoff: {
+      readonly rows: readonly { readonly lever: string; readonly var: string; readonly label: string; readonly unit: string; readonly from: number; readonly to: number }[];
+      readonly unmapped: readonly string[];
+      readonly warnings: readonly string[];
+    };
+    readonly basis: { readonly node: string; readonly label: string; readonly value: number; readonly covered: number } | null;
+    readonly prices: 'tenant' | 'sample';
+    /** Today's bill, the designed run cost, the gap and the install cost of the new links: $M a year (install: $M once). */
+    readonly bill: number;
+    readonly designed: number;
+    readonly gap: number;
+    readonly oneTime: number;
+    readonly atRisk: readonly { readonly site: string; readonly label: string; readonly reason: string }[];
+    readonly unserved: readonly { readonly site: string; readonly label: string }[];
+    readonly carriers: readonly { readonly carrier: string; readonly share: number; readonly cost: number }[];
+    readonly kinds: readonly { readonly kind: string; readonly label: string; readonly tier: 'gold' | 'silver' | 'bronze'; readonly sites: number }[];
+    readonly sites: readonly {
+      readonly site: string;
+      readonly label: string;
+      readonly kind: string;
+      readonly region: string;
+      readonly lat?: number;
+      readonly lon?: number;
+      readonly tier: 'gold' | 'silver' | 'bronze';
+      readonly links: readonly { readonly carrier: string; readonly tech: string; readonly mbps: number; readonly monthly: number; readonly role: 'primary' | 'backup' | 'second' }[];
+    }[];
+    readonly siteTotal: number;
+    readonly core: readonly { readonly from: string; readonly to: string; readonly carrier: string; readonly tech: string; readonly mbps: number }[];
   };
   readonly confidence: {
     readonly output: CellKey;

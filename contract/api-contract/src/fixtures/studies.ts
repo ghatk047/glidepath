@@ -71,7 +71,7 @@ export const studiesRouteFixtures = {
     query: { scenarioId: 'sc-preset-c' },
     response: {
       tiles: [
-        { study: 'tel', problem: 'network_design', title: 'Network', available: false, data: [{ kind: 'site', rows: 405, at }, { kind: 'offer', rows: 0, at: null }], ready: true, run: null, inPlan: false },
+        { study: 'tel', problem: 'network_design', title: 'Network', available: true, data: [{ kind: 'site', rows: 405, at }, { kind: 'offer', rows: 0, at: null }], ready: true, run: null, inPlan: false },
         {
           study: 'dev', problem: 'device_lifecycle', title: 'Devices', available: true, data: [{ kind: 'asset', rows: 0, at: null }], ready: false,
           run: { runId: 'run-dev-1', at, status: 'done', sample: true, headline: { value: 4.2, unit: '$M/yr', label: 'Run-rate' }, stale: false }, inPlan: true,

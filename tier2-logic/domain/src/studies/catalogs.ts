@@ -11,6 +11,11 @@ import licenceCatalogFile from './licences/catalog.json';
 import licenceDefaultsFile from './licences/defaults.json';
 import licenceHandoffFile from './licences/handoff.json';
 import licenceSampleFile from './licences/sample.json';
+import networkBookFile from './network/offers.json';
+import networkDefaultsFile from './network/defaults.json';
+import networkHandoffFile from './network/handoff.json';
+import networkProfilesFile from './network/profiles.json';
+import networkSampleFile from './network/sample.json';
 
 export interface SiteKind {
   readonly id: string;
@@ -150,4 +155,60 @@ export const LICENCE_SAMPLE = licenceSampleFile as unknown as {
 /** The licence study's catalog as run params carry it (`params.catalog`): products, defaults, hand-off map and sample. */
 export function licenceCatalog(): { products: readonly LicenceProduct[]; defaults: typeof LICENCE_DEFAULTS; handoff: typeof LICENCE_HANDOFF; sample: typeof LICENCE_SAMPLE } {
   return { products: LICENCE_PRODUCTS, defaults: LICENCE_DEFAULTS, handoff: LICENCE_HANDOFF, sample: LICENCE_SAMPLE };
+}
+
+/** TEL-16: what the network study needs to know of a site kind: its default tier, bandwidth and latency needs, and whether it is a hub. */
+export interface NetworkKind {
+  readonly id: string;
+  readonly label: string;
+  readonly tier: SiteTier;
+  readonly mbpsPerUser: number;
+  readonly minMbps: number;
+  readonly latencyMs: number;
+  readonly hub: boolean;
+}
+
+const PROFILES = (networkProfilesFile as unknown as { profiles: Readonly<Record<string, Omit<NetworkKind, 'id' | 'label' | 'tier'>>> }).profiles;
+
+/** TEL-16: every site kind with its network profile (`network/profiles.json`); a kind without one is left out. */
+export const NETWORK_KINDS: readonly NetworkKind[] = SITE_KINDS.flatMap((k) => {
+  const p = PROFILES[k.id];
+  return p === undefined ? [] : [{ id: k.id, label: k.label, tier: k.tier, ...p }];
+});
+
+/** TEL-16: the illustrative price book (`network/offers.json`): carriers with volume tiers, region factors and offers by region and technology. */
+export interface NetworkBook {
+  readonly regionFactor: Readonly<Record<string, number>>;
+  readonly carriers: readonly { readonly id: string; readonly tiers: readonly { readonly minMonthly: number; readonly discount: number }[] }[];
+  readonly offers: readonly {
+    readonly carrier: string;
+    readonly tech: OfferTech;
+    readonly regions: readonly string[];
+    readonly latency_ms: number;
+    readonly backup_only: boolean;
+    /** `[Mbps, monthly price, install]` before the region factor. */
+    readonly steps: readonly (readonly [number, number, number])[];
+  }[];
+}
+export const NETWORK_BOOK = networkBookFile as unknown as NetworkBook;
+
+/** TEL-16: illustrative defaults of the network design study (`network/defaults.json`). */
+export const NETWORK_DEFAULTS = networkDefaultsFile as unknown as { readonly maxCarriers: number; readonly backupShare: number; readonly coreShare: number; readonly carrierCap: number };
+
+/** TEL-16: the lever input the study's gap is matched to (`network/handoff.json`). */
+export const NETWORK_HANDOFF = networkHandoffFile as unknown as { id: string; lever: string; var: string; target: string; ot?: string; member?: string };
+
+/** TEL-16: the illustrative site mix used as the labelled Sample (`network/sample.json`). */
+export const NETWORK_SAMPLE = networkSampleFile as unknown as {
+  readonly per: number;
+  readonly copies: number;
+  readonly headroom: number;
+  readonly premium: number;
+  readonly legacy: { readonly carrier: string; readonly tech: OfferTech };
+  readonly sites: readonly { readonly kind: string; readonly region: string; readonly n: number; readonly users: number }[];
+};
+
+/** The network study's catalog as run params carry it (`params.catalog`): kinds, price book, defaults, hand-off map and sample mix. */
+export function networkCatalog(): { kinds: readonly NetworkKind[]; book: NetworkBook; defaults: typeof NETWORK_DEFAULTS; handoff: typeof NETWORK_HANDOFF; sample: typeof NETWORK_SAMPLE } {
+  return { kinds: NETWORK_KINDS, book: NETWORK_BOOK, defaults: NETWORK_DEFAULTS, handoff: NETWORK_HANDOFF, sample: NETWORK_SAMPLE };
 }

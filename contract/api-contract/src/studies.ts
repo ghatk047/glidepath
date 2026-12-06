@@ -230,3 +230,74 @@ export const LicenceMixDetail = StudyDetailBase.extend({
   products: z.array(LicenceProductRow),
 });
 export type LicenceMixDetail = z.infer<typeof LicenceMixDetail>;
+
+// ---------------------------------------------------------------------------
+// TEL-16 · Network design (`network_design`)
+// ---------------------------------------------------------------------------
+
+export const NetworkTier = z.enum(['gold', 'silver', 'bronze']);
+export type NetworkTier = z.infer<typeof NetworkTier>;
+
+/**
+ * Params of the network design study. `catalog` and `basis` are tier 2's to fill (the study's data files and registry: the
+ * stored spec then pins them); tier 1 sends what the person chose. `latencyScale` is the screen's Tight | Normal | Relaxed
+ * (× 0.75, × 1, × 1.5 of each site kind's target); `latencyMs` sets a kind's target outright.
+ */
+export const NetworkDesignParams = z.object({
+  data: StudyData,
+  catalog: z.record(z.string(), z.unknown()).optional(),
+  basis: z.object({ node: z.string(), label: z.string() }).optional(),
+  /** Redundancy per site kind (the kind's id): it overrides a site's own and the kind's default tier. */
+  tiers: z.record(z.string(), NetworkTier).optional(),
+  maxCarriers: z.number().int().min(1).max(5).optional(),
+  latencyMs: z.record(z.string(), z.number().min(1).max(1000)).optional(),
+  latencyScale: z.union([z.literal(0.75), z.literal(1), z.literal(1.5)]).optional(),
+  mbpsPerUser: z.record(z.string(), z.number().min(0).max(100)).optional(),
+  carrierCap: z.number().min(0.2).max(1).optional(),
+});
+export type NetworkDesignParams = z.infer<typeof NetworkDesignParams>;
+
+export const NetworkRole = z.enum(['primary', 'backup', 'second']);
+export type NetworkRole = z.infer<typeof NetworkRole>;
+
+/** One link of a site's design: `monthly` is dollars a month after the carrier's volume discount. */
+export const NetworkLink = z.object({ carrier: z.string(), tech: z.string(), mbps: z.number(), monthly: z.number(), role: NetworkRole });
+export type NetworkLink = z.infer<typeof NetworkLink>;
+
+export const NetworkSiteRow = z.object({
+  site: z.string(),
+  label: z.string(),
+  kind: z.string(),
+  region: z.string(),
+  lat: z.number().optional(),
+  lon: z.number().optional(),
+  tier: NetworkTier,
+  links: z.array(NetworkLink),
+});
+export type NetworkSiteRow = z.infer<typeof NetworkSiteRow>;
+
+/** Money in `NetworkDesignDetail` is $M a year, except a link's `monthly` (dollars a month). */
+export const NetworkDesignDetail = StudyDetailBase.extend({
+  problem: z.literal('network_design'),
+  /** Where the prices come from: the tenant's quotes or the illustrative book. */
+  prices: z.enum(['tenant', 'sample']),
+  /** Today's bill, the designed run cost, the gap between them and the install cost of the new links. */
+  bill: z.number(),
+  designed: z.number(),
+  gap: z.number(),
+  oneTime: z.number(),
+  /** Sites whose circuits today fail their tier, with a short reason. */
+  atRisk: z.array(z.object({ site: z.string(), label: z.string(), reason: z.string() })),
+  /** Sites no design could serve with the carriers allowed. */
+  unserved: z.array(z.object({ site: z.string(), label: z.string() })),
+  /** Each carrier's share of the designed spend and its cost, largest first. */
+  carriers: z.array(z.object({ carrier: z.string(), share: z.number(), cost: z.number() })),
+  /** The site kinds present, with the redundancy used for each. */
+  kinds: z.array(z.object({ kind: z.string(), label: z.string(), tier: NetworkTier, sites: z.number().int() })),
+  /** At most the first 1,000 sites, largest first; `siteTotal` counts them all. */
+  sites: z.array(NetworkSiteRow),
+  siteTotal: z.number().int(),
+  /** The core mesh between hubs. */
+  core: z.array(z.object({ from: z.string(), to: z.string(), carrier: z.string(), tech: z.string(), mbps: z.number() })),
+});
+export type NetworkDesignDetail = z.infer<typeof NetworkDesignDetail>;

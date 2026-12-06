@@ -580,6 +580,63 @@ export const solverProblemFixtures = {
       },
     },
   },
+  network_design: {
+    spec: { problem: 'network_design', params: { data: { source: 'sample' }, tiers: { airport: 'gold' }, maxCarriers: 3, latencyScale: 1 } },
+    result: {
+      problem: 'network_design',
+      status: 'optimal',
+      changes: [
+        { target: 'variable', key: 'lev.on', member: 'L13', value: 1 },
+        { target: 'variable', key: 'lev.L13.pct', member: '', value: 0.18 },
+      ],
+      ranked: [],
+      metrics: { designed: 7.9, bill: 10.4, gap: 2.5, one_time: 0.6 },
+      diagnostics: { iterations: 1, ms: 20, seed: 0 },
+      detail: {
+        problem: 'network_design',
+        sample: true,
+        headline: { value: 7.9, unit: '$M/yr', label: 'Designed' },
+        kpis: [
+          { id: 'risk', label: 'Sites at risk', value: 3, unit: 'units', tone: 'warn' },
+          { id: 'carriers', label: 'Carriers', value: 2, unit: 'units' },
+          { id: 'onetime', label: 'One-time', value: 0.6, unit: '$M' },
+        ],
+        handoff: {
+          rows: [{ lever: 'L13', var: 'lev.L13.pct', label: 'Network cost reduction', unit: '%', from: 0.22, to: 0.18 }],
+          unmapped: [],
+          warnings: [],
+        },
+        basis: { node: 'lv.net', label: 'Network spend', value: 10.4, covered: 1 },
+        prices: 'sample',
+        bill: 10.4,
+        designed: 7.9,
+        gap: 2.5,
+        oneTime: 0.6,
+        atRisk: [{ site: 'S-001', label: 'Airport NA 1', reason: 'One carrier' }],
+        unserved: [],
+        carriers: [
+          { carrier: 'Carrier B', share: 0.6, cost: 4.7 },
+          { carrier: 'Carrier C', share: 0.4, cost: 3.2 },
+        ],
+        kinds: [{ kind: 'airport', label: 'Airport', tier: 'gold', sites: 6 }],
+        sites: [
+          {
+            site: 'S-001',
+            label: 'Airport NA 1',
+            kind: 'airport',
+            region: 'na',
+            tier: 'gold',
+            links: [
+              { carrier: 'Carrier B', tech: 'dia', mbps: 100, monthly: 700, role: 'primary' },
+              { carrier: 'Carrier C', tech: 'dia', mbps: 100, monthly: 720, role: 'second' },
+            ],
+          },
+        ],
+        siteTotal: 1,
+        core: [],
+      },
+    },
+  },
 } satisfies { [P in ProblemId]: ProblemFixture<P> };
 
 const solverRun = (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASSET_CLASSES, DEVICE_DEFAULTS, DEVICE_SAMPLE, LICENCE_PRODUCTS, LICENCE_SAMPLE, STUDY_KINDS, deviceCatalog, licenceCatalog, licenceRowsOf, usageRowsOf, buildStudiesView, parseStudyNote, runNote, studyOf, studyOfProblem } from './index';
+import { ASSET_CLASSES, DEVICE_DEFAULTS, DEVICE_SAMPLE, LICENCE_PRODUCTS, LICENCE_SAMPLE, NETWORK_BOOK, NETWORK_KINDS, NETWORK_SAMPLE, SITE_KINDS, STUDY_KINDS, deviceCatalog, licenceCatalog, licenceRowsOf, networkCatalog, offerRowsOf, siteRowsOf, usageRowsOf, buildStudiesView, parseStudyNote, runNote, studyOf, studyOfProblem } from './index';
 import type { RunFact, StudyKind, StudyWrite } from './index';
 
 const inv = (rows: Record<string, number>) => new Map(Object.entries(rows).map(([k, n]) => [k as never, { rows: n, at: n > 0 ? '2026-12-01T00:00:00.000Z' : null }]));
@@ -127,5 +127,36 @@ describe('licence catalog (LIC-20)', () => {
     ]);
     expect(use).toEqual([{ publisher: 'P', needs: [{ product: 'Suite', edition: 'E3' }, { product: 'Voice', edition: 'std' }], active: 5, inactive: 2 }]);
     expect(JSON.stringify(use)).not.toContain('u1');
+  });
+});
+
+describe('network catalog (TEL-16)', () => {
+  it('every site kind has a profile, the book and the sample name known carriers, regions and kinds, and the registry maps the network lever', () => {
+    expect(NETWORK_KINDS.map((k) => k.id)).toEqual(SITE_KINDS.map((k) => k.id));
+    expect(NETWORK_KINDS.some((k) => k.hub)).toBe(true);
+    const carriers = new Set(NETWORK_BOOK.carriers.map((c) => c.id));
+    for (const o of NETWORK_BOOK.offers) {
+      expect(carriers.has(o.carrier), o.carrier).toBe(true);
+      for (const r of o.regions) expect(NETWORK_BOOK.regionFactor[r], r).toBeGreaterThan(0);
+      expect(o.steps.map((s) => s[0])).toEqual([...o.steps.map((s) => s[0])].sort((a, b) => a - b));
+    }
+    for (const c of NETWORK_BOOK.carriers) expect(c.id).toMatch(/^(Carrier [A-E]|Mobile)$/);
+    const kinds = new Set(NETWORK_KINDS.map((k) => k.id));
+    for (const s of NETWORK_SAMPLE.sites) expect(kinds.has(s.kind), s.kind).toBe(true);
+    expect(networkCatalog().handoff).toMatchObject({ lever: 'L13', var: 'lev.L13.pct', target: 'lev.rr[L13]', ot: 'lev.L13.ot_pct' });
+    expect(studyOf('tel')?.handoff.savings.map((e) => e.lever)).toEqual(['L13']);
+  });
+
+  it('site and offer members become study rows; a broken member is left out and no person is kept', () => {
+    const sites = siteRowsOf([
+      { key: 'S-1', label: 'Main', attrs: { label: 'Main', kind: 'hq', region: 'na', users: 120, lat: 40.7, lon: -74, tier: 'gold', circuits: [{ carrier: 'Carrier A', tech: 'mpls', mbps: 100, monthly: 900 }, { carrier: 'x' }] } },
+      { key: 'S-2', label: 'Bad', attrs: { kind: 'hq', region: 'na' } },
+    ]);
+    expect(sites).toEqual([{ id: 'S-1', label: 'Main', kind: 'hq', region: 'na', users: 120, lat: 40.7, lon: -74, tier: 'gold', circuits: [{ carrier: 'Carrier A', tech: 'mpls', mbps: 100, monthly: 900 }] }]);
+    const offers = offerRowsOf([
+      { key: 'a', label: 'a', attrs: { carrier: 'Carrier A', tech: 'dia', region: 'eu', mbps: 100, monthly: 700, install: 400, backup_only: false } },
+      { key: 'b', label: 'b', attrs: { carrier: 'Carrier A', tech: 'dia', region: 'eu', mbps: 0, monthly: 1 } },
+    ]);
+    expect(offers).toEqual([{ carrier: 'Carrier A', tech: 'dia', region: 'eu', mbps: 100, monthly: 700, install: 400 }]);
   });
 });

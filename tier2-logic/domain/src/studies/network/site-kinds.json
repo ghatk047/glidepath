@@ -3,6 +3,7 @@
   "kinds": [
     { "id": "hq", "label": "Headquarters", "tier": "gold", "synonyms": ["head office", "headquarter", "campus"] },
     { "id": "office", "label": "Office", "tier": "silver", "synonyms": ["regional office", "branch office", "site office"] },
+    { "id": "airport", "label": "Airport", "tier": "silver", "synonyms": ["station", "terminal", "airfield", "gate area"] },
     { "id": "plant", "label": "Plant", "tier": "silver", "synonyms": ["factory", "manufacturing", "hangar", "workshop"] },
     { "id": "warehouse", "label": "Warehouse", "tier": "bronze", "synonyms": ["depot", "distribution", "logistics", "cargo"] },
     { "id": "store", "label": "Store", "tier": "bronze", "synonyms": ["shop", "retail", "outlet", "kiosk", "counter"] },

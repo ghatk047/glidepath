@@ -5,7 +5,7 @@
  * hand-off map, its basis node). Nothing here holds a business number.
  */
 import type { InventoryKind } from '../inventory/types';
-import { DEVICE_HANDOFF, LICENCE_HANDOFF } from './catalogs';
+import { DEVICE_HANDOFF, LICENCE_HANDOFF, NETWORK_HANDOFF } from './catalogs';
 
 export const STUDY_IDS = ['tel', 'dev', 'lic', 'slb', 'loc'] as const;
 export type StudyId = (typeof STUDY_IDS)[number];
@@ -44,7 +44,7 @@ export interface StudyKind {
 
 /** The five studies, in the order of the tiles. Hand-off maps are filled by each study's own item. */
 export const STUDY_KINDS: readonly StudyKind[] = [
-  { id: 'tel', problem: 'network_design', title: 'Network', reads: ['site', 'offer'], requires: ['site'], basis: { node: 'lv.net', label: 'Network spend' }, savings: true, handoff: { savings: [], cash: [] } },
+  { id: 'tel', problem: 'network_design', title: 'Network', reads: ['site', 'offer'], requires: ['site'], basis: { node: 'lv.net', label: 'Network spend' }, savings: true, handoff: { savings: [NETWORK_HANDOFF], cash: [] } },
   { id: 'dev', problem: 'device_lifecycle', title: 'Devices', reads: ['asset'], requires: ['asset'], basis: { node: 'lv.euc', label: 'End-user spend' }, savings: true, handoff: { savings: [DEVICE_HANDOFF.end_user, DEVICE_HANDOFF.dc], cash: [] } },
   { id: 'lic', problem: 'licence_mix', title: 'Licences', reads: ['licence', 'usage'], requires: ['licence', 'usage'], basis: { node: 'lev.L09.sw9', label: 'Software spend' }, savings: true, handoff: { savings: [LICENCE_HANDOFF], cash: [] } },
   { id: 'slb', problem: 'leaseback', title: 'Leaseback', reads: ['asset'], requires: ['asset'], basis: null, savings: false, handoff: { savings: [], cash: [] } },

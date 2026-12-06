@@ -102,3 +102,91 @@ export function usageRowsOf(members: readonly InvMember[]): StudyUsageRow[] {
   }
   return rows;
 }
+
+/** One site of the site list (`inv_site`): what the network study reads. */
+export interface StudySiteRow {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: string;
+  readonly region: string;
+  readonly users: number;
+  readonly lat?: number;
+  readonly lon?: number;
+  readonly mbps?: number;
+  readonly tier?: 'gold' | 'silver' | 'bronze';
+  readonly circuits: readonly { readonly carrier: string; readonly tech: string; readonly mbps: number; readonly monthly: number; readonly term_end?: string }[];
+}
+
+/** One price quote (`inv_offer`): a carrier's price for a technology, region and bandwidth. */
+export interface StudyOfferRow {
+  readonly carrier: string;
+  readonly tech: string;
+  readonly region: string;
+  readonly mbps: number;
+  readonly monthly: number;
+  readonly install?: number;
+  readonly latency_ms?: number;
+  readonly backup_only?: boolean;
+}
+
+const TIERS = ['gold', 'silver', 'bronze'] as const;
+
+/** The site members as study rows; a member the importer's validators would have rejected is left out. */
+export function siteRowsOf(members: readonly InvMember[]): StudySiteRow[] {
+  const rows: StudySiteRow[] = [];
+  for (const m of members) {
+    const a = m.attrs;
+    const kind = text(a.kind);
+    const region = text(a.region);
+    const users = num(a.users);
+    if (kind === undefined || region === undefined || users === undefined || users < 0) continue;
+    const circuits: { carrier: string; tech: string; mbps: number; monthly: number; term_end?: string }[] = [];
+    if (Array.isArray(a.circuits)) {
+      for (const c of a.circuits) {
+        const o = c as { carrier?: unknown; tech?: unknown; mbps?: unknown; monthly?: unknown; term_end?: unknown } | null;
+        const carrier = text(o?.carrier);
+        const tech = text(o?.tech);
+        const mbps = num(o?.mbps);
+        const monthly = num(o?.monthly);
+        if (carrier === undefined || tech === undefined || mbps === undefined || monthly === undefined || mbps < 0 || monthly < 0) continue;
+        const end = text(o?.term_end);
+        circuits.push({ carrier, tech, mbps, monthly, ...(end === undefined ? {} : { term_end: end }) });
+      }
+    }
+    const tier = TIERS.find((t) => t === a.tier);
+    const lat = num(a.lat);
+    const lon = num(a.lon);
+    const mbps = num(a.mbps);
+    rows.push({
+      id: m.key,
+      label: text(a.label) ?? m.label,
+      kind,
+      region,
+      users,
+      ...(lat === undefined ? {} : { lat }),
+      ...(lon === undefined ? {} : { lon }),
+      ...(mbps === undefined ? {} : { mbps }),
+      ...(tier === undefined ? {} : { tier }),
+      circuits,
+    });
+  }
+  return rows;
+}
+
+/** The price quotes as study rows. */
+export function offerRowsOf(members: readonly InvMember[]): StudyOfferRow[] {
+  const rows: StudyOfferRow[] = [];
+  for (const m of members) {
+    const a = m.attrs;
+    const carrier = text(a.carrier);
+    const tech = text(a.tech);
+    const region = text(a.region);
+    const mbps = num(a.mbps);
+    const monthly = num(a.monthly);
+    if (carrier === undefined || tech === undefined || region === undefined || mbps === undefined || monthly === undefined || mbps <= 0 || monthly < 0) continue;
+    const install = num(a.install);
+    const latency = num(a.latency_ms);
+    rows.push({ carrier, tech, region, mbps, monthly, ...(install === undefined ? {} : { install }), ...(latency === undefined ? {} : { latency_ms: latency }), ...(a.backup_only === true ? { backup_only: true } : {}) });
+  }
+  return rows;
+}

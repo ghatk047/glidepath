@@ -1,0 +1,14 @@
+{
+ "$comment": "TEL-16: illustrative network profile of each site kind (keys are the ids of site-kinds.json): bandwidth per user and a floor (Mbps), the latency a non-backup link must meet (ms), and whether the kind is a hub that joins the core mesh. Method data, illustrative until a tenant overrides it in the study's More. No airline or carrier names.",
+ "profiles": {
+  "hq": { "mbpsPerUser": 2.0, "minMbps": 100, "latencyMs": 60, "hub": true },
+  "office": { "mbpsPerUser": 2.0, "minMbps": 50, "latencyMs": 60, "hub": false },
+  "airport": { "mbpsPerUser": 1.5, "minMbps": 100, "latencyMs": 60, "hub": false },
+  "plant": { "mbpsPerUser": 1.5, "minMbps": 50, "latencyMs": 60, "hub": false },
+  "warehouse": { "mbpsPerUser": 1.0, "minMbps": 30, "latencyMs": 80, "hub": false },
+  "store": { "mbpsPerUser": 1.0, "minMbps": 20, "latencyMs": 80, "hub": false },
+  "datacenter": { "mbpsPerUser": 0, "minMbps": 1000, "latencyMs": 35, "hub": true },
+  "branch": { "mbpsPerUser": 0.8, "minMbps": 20, "latencyMs": 80, "hub": false },
+  "lab": { "mbpsPerUser": 2.0, "minMbps": 50, "latencyMs": 60, "hub": false }
+ }
+}
