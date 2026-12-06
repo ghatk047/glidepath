@@ -25,6 +25,7 @@ import { registerTenancyRoutes } from '../routes/tenancy';
 import type { TenancyRoutesDeps } from '../routes/tenancy';
 import type { SolverRoutesDeps } from '../routes/solver';
 import { afterCommitMiddleware, registerWriteRoutes } from '../routes/write';
+import type { JournalOptions } from '../routes/write';
 import type { SessionHub as CommitNotifier } from '../routes/write';
 import { specBundleFromDir } from '../routes/read/spec-source';
 import type { SpecBundleSource } from '../routes/read/spec-source';
@@ -64,6 +65,8 @@ export interface AppDeps {
   onboarding?: OnboardingDeps;
   /** Tenant bundle export and import (TEN-03): the import body cap (default the Excel upload cap); the warm when an import makes a tenant ready. */
   tenancy?: Pick<TenancyRoutesDeps, 'maxBundleBytes' | 'onReady'>;
+  /** MUS-03: the decision journal's settings (edit-burst gap, headline nodes); default the domain's. */
+  journal?: JournalOptions;
   /** Health probe timeout in ms. */
   healthTimeoutMs?: number;
   /** What-if sessions (API-06): mounts the `GET /ws/session` handshake; `listen` wires the upgrades. */
@@ -159,7 +162,11 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   registerReadRoutes(app, { specBundle });
   // Committed writes reach the open sessions (API-07): the session hub, unless a test hands its own.
   const hub = deps.hub ?? deps.sessions;
-  registerWriteRoutes(app, { specBundle, ...(hub ? { hub } : {}) });
+  registerWriteRoutes(app, {
+    specBundle,
+    ...(hub ? { hub } : {}),
+    ...(deps.journal ? { journal: deps.journal } : {}),
+  });
   registerExplainRoutes(app, { specBundle });
   registerMarketRoutes(app, { specBundle });
   // SRC-05: sourcing and plan routers (stubs until SRC-07 / SRC-17 fill their folders).

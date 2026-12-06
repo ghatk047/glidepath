@@ -138,6 +138,10 @@ export async function startServer(
     logger,
   });
   // `sessions` is also the write routes' hub: committed changesets reach every open session (API-07).
+  const journalOptions = {
+    burstGapMs: config.JOURNAL_BURST_GAP_MIN * MS_PER_MIN,
+    ...(config.JOURNAL_HEADLINE_NODES.length === 0 ? {} : { headlineNodes: config.JOURNAL_HEADLINE_NODES }),
+  };
   const app = createApp({
     logger,
     db,
@@ -154,8 +158,9 @@ export async function startServer(
       jobs: aiJobsOverQueue(queue),
       objects: (who) => new PostgresObjectStore(db.db, who.tenantId, who.userId),
     },
+    journal: journalOptions,
     tenancy: { maxBundleBytes: importMaxBytes(env), onReady: (who) => tenantJobs.startWarm(who) },
-    solver: { loader, specBundle, submit: createSolverSubmitter({ withTenant, enqueue: queue.enqueue, logger }) },
+    solver: { loader, specBundle, submit: createSolverSubmitter({ withTenant, enqueue: queue.enqueue, logger }), journal: journalOptions },
     ...deps,
   });
 

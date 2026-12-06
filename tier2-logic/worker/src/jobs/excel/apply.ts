@@ -5,6 +5,7 @@ import type { ApplyOptions, JsonObject, JsonValue, RecomputeResult } from '@glid
 import { toChangeset } from '@glidepath/excel';
 import type { BuiltReport, ChangesetOptions } from '@glidepath/excel';
 import type { ExcelJobDeps } from './deps';
+import { recordJournalRun } from '../../journal';
 import { ExcelJobError, loadTenantState } from './state';
 import type { TenantState } from './state';
 import type { AppliedImport, ApplyPayload, ExcelJobContext, StoredImportReport } from './types';
@@ -152,6 +153,17 @@ export async function runApply(
       results.push(await applyChangeset(store, draft, options));
     }
 
+    // MUS-03: each scenario the import wrote is a journal run.
+    for (const r of results) {
+      if (r.scenarioId === null) continue;
+      await recordJournalRun(tx, {
+        scenarioId: r.scenarioId,
+        actor: ctx.userId,
+        kind: 'excel_import',
+        bundle: state.bundle,
+        ...(r.recomputed ? { outputs: r.recomputed.outputs, inputHash: r.recomputed.inputHash } : {}),
+      });
+    }
     const landed = await Promise.all(results.map((r) => (r.scenarioId === null ? null : getScenario(tx, r.scenarioId))));
     const applied: AppliedImport = {
       changesetIds: results.map((r) => r.changesetId),

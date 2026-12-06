@@ -9,6 +9,7 @@ import {
   listScenarios,
   loadResolvedInputs,
   withTenant,
+  listScenarioRuns,
 } from '@glidepath/data-access';
 import type { DbHandle, SolverRunRecord, TenantTx } from '@glidepath/data-access';
 import { start, stop } from '@glidepath/pg-local';
@@ -191,6 +192,10 @@ describe('JOB-03 solver job handlers (pg-local, seeded tenant)', () => {
       expect(origins).toContain('solver');
       const solverSet = history.find((h) => h.origin === 'solver' && h.changes.length === moves.size);
       expect(solverSet).toBeDefined();
+      // MUS-03: a saved solver result is a journal run of its scenario
+      const journal = await inTenant((tx) => listScenarioRuns(tx, { scenarioId: saved.id, kind: 'solver' }));
+      expect(journal.runs).toHaveLength(1);
+      expect(Object.keys(journal.runs[0]!.headline)).toContain('res.net[]');
     }
   }, 240_000);
 

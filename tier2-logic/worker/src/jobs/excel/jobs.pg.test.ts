@@ -12,6 +12,7 @@ import {
   listScenarios,
   sql,
   withTenant,
+  listScenarioRuns,
 } from '@glidepath/data-access';
 import type { DbHandle, TenantTx } from '@glidepath/data-access';
 import { ChangesetConflictError, applyChangeset } from '@glidepath/domain';
@@ -275,6 +276,12 @@ describe('XL-08 Excel jobs', () => {
 
     const job = await inTenant((tx) => getImportJob(tx, editImportId));
     expect(job).toMatchObject({ status: 'applied', changeset_id: applied.applied.changesetIds[0] });
+
+    // MUS-03: the scenario the import wrote is in the decision journal, by the importer, with its headline
+    const journal = await inTenant((tx) => listScenarioRuns(tx, { scenarioId: fork.scenarioId!, kind: 'excel_import' }));
+    expect(journal.runs).toHaveLength(1);
+    expect(journal.runs[0]).toMatchObject({ created_by: userId });
+    expect(Object.keys(journal.runs[0]!.headline)).toContain('res.net[]');
 
     // the previewed 'after' is what the written state evaluates to
     const stored = await importReport(editImportId);

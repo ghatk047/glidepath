@@ -39,6 +39,8 @@ import type { AppEnv } from '../../app/tenant';
 import { checked } from '../read/mappers';
 import type { SpecBundleSource } from '../read/spec-source';
 import { conflictResponse, guarded } from './errors';
+import { journalContext, recordJournalRun, registerJournalRoutes } from './journal';
+import type { JournalOptions } from './journal';
 import { afterCommit, noSessionHub } from './hub';
 import type { SessionHub } from './hub';
 import { LruModelCache } from './model-cache';
@@ -57,6 +59,8 @@ export interface WriteRoutesDeps {
   specBundle: SpecBundleSource;
   /** Told after each commit (the WS session hub, API-07); `noSessionHub` by default. */
   hub?: SessionHub;
+  /** MUS-03: the decision journal's edit-burst gap and headline nodes; the domain's defaults when absent. */
+  journal?: JournalOptions;
 }
 
 const RevertParams = z.object({ tenant: TenantSlug, id: ChangesetId });
@@ -144,6 +148,7 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
   const hub = deps.hub ?? noSessionHub;
   const cache = new LruModelCache();
   const ctxOf = (c: Context<AppEnv>) => writeContext(c, { specBundle: deps.specBundle, cache });
+  const journal = deps.journal ?? {};
 
   // Apply a changeset: one write path, then recompute and store calc_run; a locked preset is forked.
   app.post('/api/t/:tenant/changesets', (c) =>
@@ -176,6 +181,14 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
       }
       const result = await toChangesetResult(t.tx, applied);
       if (!applied.replayed) {
+        // MUS-03: nothing is lost without a click: one automatic journal run per person per scenario per edit burst.
+        await recordJournalRun(journalContext(c, ctx, journal), {
+          scenarioId: result.scenarioId,
+          kind: 'auto',
+          outputs: result.outputs,
+          inputHash: result.inputHash,
+          changesetId: result.changesetId,
+        });
         afterCommit(c, () =>
           hub.changeApplied({
             tenantId: t.tenantId,
@@ -227,6 +240,13 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
       const base = await toChangesetResult(t.tx, applied);
       const result = checked('revert result', RevertResult, { ...base, reverts: id });
       const author = await authorOf(t.tx, t.userId);
+      await recordJournalRun(journalContext(c, ctx, journal), {
+        scenarioId: result.scenarioId,
+        kind: 'auto',
+        outputs: result.outputs,
+        inputHash: result.inputHash,
+        changesetId: result.changesetId,
+      });
       afterCommit(c, () =>
         hub.changeApplied({
           tenantId: t.tenantId,
@@ -305,6 +325,8 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
         ...(req.label === undefined ? {} : { label: req.label }),
       });
       const scenario = await loadScenario(t.tx, id);
+      const ctx = await ctxOf(c);
+      await recordJournalRun(journalContext(c, ctx, journal), { scenarioId: id, kind: 'publish' });
       afterCommit(c, () =>
         hub.scenarioChanged({ tenantId: t.tenantId, change: 'updated', scenario }),
       );
@@ -334,6 +356,9 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
       return c.json(scenario, 200);
     }),
   );
+
+  // MUS-03: scenario memory and decision journal.
+  registerJournalRoutes(app, { ctxOf, options: journal, hub });
 
   // Latest stored calc_run: cold start, printing, export. `stale` when it predates the scenario or the pinned model.
   app.get('/api/t/:tenant/scenarios/:id/calc', async (c) => {

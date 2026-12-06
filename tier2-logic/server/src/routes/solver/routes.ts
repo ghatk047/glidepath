@@ -22,6 +22,8 @@ import { cacheKeyOf, findLatestRun, latestCalcInputHash, withCacheKey } from '..
 import type { SpecLike, InputHashOf, SolverSubmit, SolverSubmitted } from '../../jobs';
 import { loadScenario, writeContext } from '../write/support';
 import { guarded } from '../write/errors';
+import { journalContext, recordJournalRun } from '../write/journal';
+import type { JournalOptions } from '../write/journal';
 import { afterCommit } from '../write/hub';
 import type { SessionHub as CommitNotifier } from '../write/hub';
 import { LruModelCache } from '../write/model-cache';
@@ -60,6 +62,8 @@ export interface SolverRoutesDeps {
   readonly solve?: typeof runSolver;
   /** Wall clock in ms (tests). */
   readonly now?: () => number;
+  /** MUS-03: the decision journal's settings, for the run a saved result records. */
+  readonly journal?: JournalOptions;
 }
 
 const SOLVER_STATUS: Readonly<Record<string, number>> = {
@@ -154,11 +158,17 @@ export function registerSolverRoutes(app: Hono<AppEnv>, deps: SolverRoutesDeps):
       op: ch.value === null ? 'unset' : 'set',
       new_value: ch.value,
     }));
-    await applyChangeset(
+    const applied = await applyChangeset(
       ctx.store,
       { origin: 'solver', scenario_id: created.scenario.id, base_scenario_version: created.scenario.version, changes: draft },
       { actor: t.userId, bundle: ctx.bundle, recompute: ctx.recompute },
     );
+    // MUS-03: a solver result kept as a scenario is a journal run.
+    await recordJournalRun(journalContext(c, ctx, deps.journal ?? {}), {
+      scenarioId: created.scenario.id,
+      kind: 'solver',
+      ...(applied.recomputed ? { outputs: applied.recomputed.outputs, inputHash: applied.recomputed.inputHash } : {}),
+    });
     const scenario = await loadScenario(t.tx, created.scenario.id);
     if (deps.hub) {
       const hub = deps.hub;
