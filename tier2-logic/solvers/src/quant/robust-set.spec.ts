@@ -169,6 +169,7 @@ describe('RMO-11 linear min-max toy', () => {
     expect(w.current.worst).toBeCloseTo(-4.6, 6);
     expect(w.current.nominal).toBeCloseTo(3.5, 6);
     expect(w.priceOfSafety).toBeGreaterThan(1.9);
+    expect(w.worstGain).toBeCloseTo(w.plan.worst - w.current.worst, 12);
     expect(w.checked).toBeGreaterThan(0);
     expect(w.badYear).toBeNull();
     expect(w.worstPoint.length).toBeGreaterThan(0);

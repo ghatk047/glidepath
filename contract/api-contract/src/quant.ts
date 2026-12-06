@@ -188,6 +188,8 @@ export const WorstCaseDetail = z.object({
   badYear: z.object({ runId: z.string().min(1), worst: z.number(), nominal: z.number() }).nullable(),
   /** The point of the set where the plan does worst: the families off centre and where. */
   worstPoint: z.array(z.object({ id: z.string().min(1), label: OneLine, at: z.number(), text: OneLine })),
+  /** Worst of the plan minus worst of today: what the plan lifts the worst case by. */
+  worstGain: z.number(),
   /** Nominal of today minus nominal of the plan; negative when the plan is also better in the expected case. */
   priceOfSafety: z.number(),
 });

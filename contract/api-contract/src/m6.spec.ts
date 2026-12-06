@@ -258,6 +258,7 @@ describe('m6.spec: quant solvers and trace', () => {
           current: { worst: 59, average: 110, nominal: 119 },
           badYear: null,
           worstPoint: [{ id: 'rates', label: 'Rates', at: 1.15, text: 'Rates +15%' }],
+          worstGain: 15,
           priceOfSafety: -23,
         },
       },

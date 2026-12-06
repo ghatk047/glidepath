@@ -328,7 +328,7 @@ export interface RobustPlanParams {
   /** RMO-11: the uncertainty set of the worst-case mode. */
   readonly set?: RobustSetParams;
   /** RMO-11, set by the worker (not the caller): the newest bad-year plan on this scenario, to contrast with. */
-  readonly compare?: { readonly runId: string; readonly mix: Readonly<Record<string, number>> };
+  readonly compare?: { readonly runId: string; readonly mix?: Readonly<Record<string, number>> };
 }
 
 /** How a stress family moves one variable: multiplies every cell by the draw, or adds it (a month, a growth point). */
@@ -654,6 +654,8 @@ export interface WorstCaseDetail {
   readonly current: WorstCaseFigures;
   readonly badYear: { readonly runId: string; readonly worst: number; readonly nominal: number } | null;
   readonly worstPoint: readonly { readonly id: string; readonly label: string; readonly at: number; readonly text: string }[];
+  /** Worst of the plan minus worst of today: what the plan lifts the worst case by. */
+  readonly worstGain: number;
   /** Nominal of today minus nominal of the plan; negative when the plan is also better in the expected case. */
   readonly priceOfSafety: number;
 }

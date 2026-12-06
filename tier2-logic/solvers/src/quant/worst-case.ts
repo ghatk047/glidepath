@@ -165,8 +165,9 @@ export async function worstCasePlan(run: SolverRun<'robust_plan'>, p: RobustPlan
   const plan = figuresOf(f, planEv);
   const cur = figuresOf(f, curEv);
   let badYear: WorstCaseDetail['badYear'] = null;
-  if (p?.compare !== undefined) {
-    const k = Float64Array.from(levers, (l) => p.compare!.mix[l.lever] ?? 1);
+  if (p?.compare?.mix !== undefined) {
+    const mix = p.compare.mix;
+    const k = Float64Array.from(levers, (l) => mix[l.lever] ?? 1);
     const bev = await f.evaluate(k, savedValue);
     lanes += f.size + 1;
     const b = figuresOf(f, bev);
@@ -194,6 +195,7 @@ export async function worstCasePlan(run: SolverRun<'robust_plan'>, p: RobustPlan
     current: cur,
     badYear,
     worstPoint,
+    worstGain: plan.worst - cur.worst,
     priceOfSafety,
   };
   run.trace(
