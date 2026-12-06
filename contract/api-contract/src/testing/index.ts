@@ -6,6 +6,7 @@ export * from './specFixtures';
 export * from './mockSession';
 export {
   changesetConflictFixture,
+  changesetOverlapFixture,
   coreRouteFixtures,
   type CoreRouteFixtures,
 } from '../fixtures/core';

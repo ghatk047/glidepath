@@ -1,4 +1,5 @@
 import type {
+  PresenceEntry,
   CellValues,
   ServerMessage,
   ViewName,
@@ -71,6 +72,8 @@ export interface SessionState {
   readonly jobs: ReadonlyMap<string, JobMessage>;
   /** Last changeset applied to the session's scenario (version, edits count, fork). */
   readonly changeset: ChangesetMessage | null;
+  /** MUS-01: who is on the company now, as tier 2 last listed them (including this session's user). */
+  readonly presence: readonly PresenceEntry[];
   /** Problem of the last `error` tier 2 sent, for the error chip (`problem.detail`). */
   readonly lastError: SessionProblem | null;
 }
@@ -86,6 +89,7 @@ export const initialSessionState = (): SessionState => ({
   warnings: null,
   jobs: new Map(),
   changeset: null,
+  presence: [],
   lastError: null,
 });
 
@@ -157,7 +161,7 @@ export function applyMessages(
   const cells = cow(state.cells);
   const views = cow(state.views);
   const jobs = cow(state.jobs);
-  let { scenarioId, version, editsCount, opening, warnings, changeset, lastError } = state;
+  let { scenarioId, version, editsCount, opening, warnings, changeset, presence, lastError } = state;
   let lastSeq = ctx.lastSeq;
 
   const current = (seq: number | null) => {
@@ -226,6 +230,9 @@ export function applyMessages(
           editsCount = m.editsCount;
         }
         break;
+      case 'presence':
+        presence = m.people;
+        break;
       case 'error':
         lastError = m.problem;
         opening = null;
@@ -242,6 +249,7 @@ export function applyMessages(
       opening,
       warnings,
       changeset,
+      presence,
       lastError,
       cells: cells.result(),
       views: views.result(),

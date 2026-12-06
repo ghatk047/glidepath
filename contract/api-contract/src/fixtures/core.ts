@@ -368,4 +368,26 @@ export const changesetConflictFixture = {
       newValue: 9100,
     },
   ],
+  // MUS-01: tier 2 found no pending cell among the changes since: a safe merge.
+  overlaps: [],
+  authors: [{ id: 'u-2', name: 'Joe' }],
+} satisfies z.input<typeof ChangesetConflict>;
+
+/**
+ * MUS-01: the same 409 when the pending edit sets `hc.us`, which Joe changed to 9100 meanwhile:
+ * tier 1 must not re-send; it shows who, when, their value and the pending one.
+ */
+export const changesetOverlapFixture = {
+  ...changesetConflictFixture,
+  overlaps: [
+    {
+      target: 'variable',
+      key: 'hc.us',
+      member: '',
+      mine: 9500,
+      theirs: 9100,
+      by: { id: 'u-2', name: 'Joe' },
+      at: '2026-12-04T10:42:00.000Z',
+    },
+  ],
 } satisfies z.input<typeof ChangesetConflict>;
