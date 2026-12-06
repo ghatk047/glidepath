@@ -70,6 +70,17 @@ export class ConflictDroppedError extends Error {
   }
 }
 
+/**
+ * `flush()` was called while a conflict card waits for the person: the edits are neither saved nor lost, so the
+ * caller (navigation, publish, unload) is told instead of waiting for a decision that may never come.
+ */
+export class ConflictPendingError extends Error {
+  constructor(readonly conflict: PendingConflict) {
+    super('Your edits overlap with changes others saved; choose which to keep first.');
+    this.name = 'ConflictPendingError';
+  }
+}
+
 export interface CommitState {
   /** Scenario the queue commits to: the screen's, or the fork tier 2 moved it to. */
   readonly scenarioId: ScenarioId;
@@ -121,7 +132,10 @@ export interface CommitQueue {
   readonly store: StoreApi<CommitState>;
   /** Queue one change; resolves with the answer of the batch it went out in. */
   commit(change: Change): Promise<ChangesetResult>;
-  /** Post the pending edits now; resolves once everything queued so far has settled. */
+  /**
+   * Post the pending edits now; resolves once everything queued so far has settled. Rejects with
+   * {@link ConflictPendingError} while a conflict card is open (the card stays; nothing is dropped).
+   */
   flush(): Promise<void>;
   /** Revert the latest edit (or redo) of this session; `null` when there is none. */
   undo(): Promise<RevertResult | null>;
@@ -348,7 +362,8 @@ export function createCommitQueue(options: CommitQueueOptions): CommitQueue {
     });
   }
 
-  function flush(): Promise<void> {
+  /** Posts what is pending; the promise is the chain, which waits on an open conflict. */
+  function drain(): Promise<void> {
     if (timer !== undefined) {
       clearTimeout(timer);
       timer = undefined;
@@ -367,6 +382,32 @@ export function createCommitQueue(options: CommitQueueOptions): CommitQueue {
     return chain.then(() => undefined);
   }
 
+  function flush(): Promise<void> {
+    const settled = drain();
+    return new Promise<void>((resolve, reject) => {
+      const waiting = (): boolean => {
+        const open = store.getState().conflict;
+        if (open === null) return false;
+        off();
+        reject(new ConflictPendingError(open));
+        return true;
+      };
+      // The send is async: the card may open a moment after this call, so watch until the chain settles.
+      const off = store.subscribe(() => void waiting());
+      settled.then(
+        () => {
+          off();
+          resolve();
+        },
+        (e: unknown) => {
+          off();
+          reject(e);
+        },
+      );
+      void waiting();
+    });
+  }
+
   function commit(change: Change): Promise<ChangesetResult> {
     return new Promise<ChangesetResult>((resolve, reject) => {
       const key = cellOf(change);
@@ -377,7 +418,7 @@ export function createCommitQueue(options: CommitQueueOptions): CommitQueue {
       if (timer !== undefined) clearTimeout(timer);
       timer = setTimeout(() => {
         timer = undefined;
-        void flush();
+        void drain();
       }, debounceMs);
     });
   }
@@ -408,7 +449,7 @@ export function createCommitQueue(options: CommitQueueOptions): CommitQueue {
   function setScenario(scenarioId: ScenarioId) {
     const s = store.getState();
     if (s.scenarioId === scenarioId) return;
-    void flush(); // pending edits belong to the scenario they were made on
+    void drain(); // pending edits belong to the scenario they were made on
     void chain.then(() => {
       if (store.getState().scenarioId === scenarioId) return;
       undoStack = [];
@@ -450,6 +491,6 @@ export function createCommitQueue(options: CommitQueueOptions): CommitQueue {
     attach,
     resolveConflict: (choice) => decision?.(choice),
     clearError: () => store.setState({ error: null }),
-    dispose: () => void flush(),
+    dispose: () => void drain(),
   };
 }

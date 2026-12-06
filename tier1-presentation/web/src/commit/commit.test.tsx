@@ -37,6 +37,7 @@ import {
   COMMIT_DEBOUNCE_MS,
   CommitProvider,
   ConflictDroppedError,
+  ConflictPendingError,
   createCommitQueue,
   useCommit,
   useCommitState,
@@ -332,7 +333,7 @@ describe("MUS-01: a stale save never silently overwrites someone else's change",
     const done = q.commit(edit());
     const outcome = vi.fn();
     void done.then(outcome, outcome);
-    void q.flush();
+    void q.flush().catch(() => undefined);
     await waitFor(() => expect(q.store.getState().conflict).not.toBeNull());
     expect(q.store.getState().conflict).toMatchObject({
       scenarioId: PRESET,
@@ -347,11 +348,31 @@ describe("MUS-01: a stale save never silently overwrites someone else's change",
     await done;
   });
 
+  it('flush() does not hang behind an open conflict card: it rejects with the conflict, and the card stays', async () => {
+    const t = serve(conflictAnswer(changesetOverlapFixture));
+    const { q } = queue();
+    const done = q.commit(edit());
+    void done.catch(() => undefined);
+    // Called before the 409 is known, the way navigation or publish calls it.
+    const flushed = q.flush();
+    await expect(flushed).rejects.toBeInstanceOf(ConflictPendingError);
+    await expect(flushed).rejects.toMatchObject({ conflict: { scenarioId: PRESET, overlaps: changesetOverlapFixture.overlaps } });
+    expect(q.store.getState().conflict).not.toBeNull();
+    // And once it is already open.
+    await expect(q.flush()).rejects.toBeInstanceOf(ConflictPendingError);
+    expect(t.posts).toHaveLength(1);
+    // After the person chooses, flush settles normally and the edits went through.
+    q.resolveConflict('mine');
+    await done;
+    await expect(q.flush()).resolves.toBeUndefined();
+    expect(q.store.getState().conflict).toBeNull();
+  });
+
   it('Keep mine: re-sends the same edits on the server version, with a new request id', async () => {
     const t = serve(conflictAnswer(changesetOverlapFixture));
     const { q, session } = queue();
     const done = q.commit(edit());
-    void q.flush();
+    void q.flush().catch(() => undefined);
     await waitFor(() => expect(q.store.getState().conflict).not.toBeNull());
     q.resolveConflict('mine');
     const result = await done;
@@ -394,7 +415,7 @@ describe("MUS-01: a stale save never silently overwrites someone else's change",
     const t = serve(conflictAnswer(plain));
     const { q } = queue();
     const done = q.commit(edit());
-    void q.flush();
+    void q.flush().catch(() => undefined);
     await waitFor(() => expect(q.store.getState().conflict).toMatchObject({ overlaps: null }));
     expect(t.posts).toHaveLength(1);
     q.resolveConflict('mine');
@@ -406,10 +427,10 @@ describe("MUS-01: a stale save never silently overwrites someone else's change",
     const t = serve(conflictAnswer(changesetOverlapFixture));
     const { q } = queue();
     const a = q.commit(edit());
-    void q.flush();
+    void q.flush().catch(() => undefined);
     await waitFor(() => expect(q.store.getState().conflict).not.toBeNull());
     const b = q.commit(variable(LEVER, leverD));
-    void q.flush();
+    void q.flush().catch(() => undefined);
     await new Promise((r) => setTimeout(r, 30));
     expect(t.posts).toHaveLength(1);
     q.resolveConflict('mine');

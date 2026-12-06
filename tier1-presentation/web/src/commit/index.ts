@@ -1,6 +1,7 @@
 export {
   COMMIT_DEBOUNCE_MS,
   ConflictDroppedError,
+  ConflictPendingError,
   MAX_CONFLICT_RESENDS,
   createCommitQueue,
   type CommitClient,
