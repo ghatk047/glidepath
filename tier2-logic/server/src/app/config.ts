@@ -28,6 +28,9 @@ const intFromEnv = (name: string, def: number, min = 1) =>
 export const MIN_AUTH_SECRET_LENGTH = 16;
 export const DEFAULT_PORT = 8080;
 export const DEFAULT_SESSION_IDLE_MIN = 30;
+/** MUS-01: how long a person shows as editing after their last edit, and how long presence changes are collected. */
+export const DEFAULT_PRESENCE_EDITING_SEC = 60;
+export const DEFAULT_PRESENCE_DEBOUNCE_MS = 250;
 export const DEFAULT_AI_MAX_TOKENS_PER_JOB = 200_000;
 export const DEFAULT_AUTH_LINK_TTL_MIN = 15;
 /** Days a tenant invite stays valid (ONB-03). */
@@ -132,6 +135,8 @@ export const ConfigSchema = z.object({
   ),
   PUBLIC_BASE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url('PUBLIC_BASE_URL must be a URL').optional()),
   SESSION_IDLE_MIN: intFromEnv('SESSION_IDLE_MIN', DEFAULT_SESSION_IDLE_MIN),
+  PRESENCE_EDITING_SEC: intFromEnv('PRESENCE_EDITING_SEC', DEFAULT_PRESENCE_EDITING_SEC),
+  PRESENCE_DEBOUNCE_MS: intFromEnv('PRESENCE_DEBOUNCE_MS', DEFAULT_PRESENCE_DEBOUNCE_MS),
   AI_MAX_TOKENS_PER_JOB: intFromEnv('AI_MAX_TOKENS_PER_JOB', DEFAULT_AI_MAX_TOKENS_PER_JOB),
   /** Mail provider: `smtp` (SMTP_URL, default), `log` (subject and recipient to the log) or `memory` (tests). */
   MAIL_PROVIDER: z.preprocess(

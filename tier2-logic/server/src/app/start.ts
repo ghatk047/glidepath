@@ -18,6 +18,7 @@ import { importMaxBytes } from '../routes/excel';
 import { createBrewEstimator, createIndustryDetector, loadKeywordTable } from '../routes/onboarding';
 import type { KeywordTable } from '../routes/onboarding';
 import { specBundleFromDir } from '../routes/read/spec-source';
+import { authorOf } from '../routes/write/support';
 import { createSessionHub, dbScenarioLoader } from '../session';
 import type { SessionHub } from '../session';
 import { createApp } from './app';
@@ -96,6 +97,9 @@ export async function startServer(
     allowedOrigin: (url) => allowedOrigin(auth.settings, url),
     loader,
     idleMs: config.SESSION_IDLE_MIN * MS_PER_MIN,
+    presenceEditingMs: config.PRESENCE_EDITING_SEC * 1000,
+    presenceDebounceMs: config.PRESENCE_DEBOUNCE_MS,
+    userName: async (tenantId, userId) => (await withTenant(tenantId, userId, (tx) => authorOf(tx, userId)))?.name ?? null,
   });
   // The job queue (pg-boss, direct DATABASE_URL, connects on first job): solver jobs and the Excel jobs go through it.
   const queue = queueOverride ?? createJobQueue({ databaseUrl: config.DATABASE_URL, schema: config.JOB_QUEUE_SCHEMA, logger });

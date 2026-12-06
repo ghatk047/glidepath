@@ -95,6 +95,8 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://localhost}
       SMTP_URL: ${SMTP_URL:-smtp://mail:1025}
       SESSION_IDLE_MIN: ${SESSION_IDLE_MIN:-}
+      PRESENCE_EDITING_SEC: ${PRESENCE_EDITING_SEC:-}
+      PRESENCE_DEBOUNCE_MS: ${PRESENCE_DEBOUNCE_MS:-}
       AUTH_LINK_TTL_MIN: ${AUTH_LINK_TTL_MIN:-}
     depends_on:
       devdeps: { condition: service_completed_successfully }

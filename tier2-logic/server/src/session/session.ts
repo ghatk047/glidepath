@@ -92,6 +92,10 @@ export interface SessionDeps {
   readonly clock?: Clock;
   /** Reruns per second (token bucket); default the contract's `PREVIEW_MAX_PER_SECOND`. */
   readonly maxRerunsPerSecond?: number;
+  /** MUS-01: the client sent a `presence` frame (where it is, whether edits are pending). */
+  readonly onPresence?: (frame: PresenceClientMessage) => void;
+  /** MUS-01: the session is on another scenario now (an `open` was answered). */
+  readonly onScenario?: () => void;
 }
 
 /** The WS `changeset` message. */
@@ -133,6 +137,7 @@ interface QueuedPreview {
 }
 
 type Of<T extends ClientMessage['type']> = Extract<ClientMessage, { type: T }>;
+export type PresenceClientMessage = Of<'presence'>;
 
 type InboxItem =
   | { readonly frame: unknown }
@@ -200,6 +205,9 @@ export class Session {
   private draining = false;
   private closed = false;
 
+  private readonly onPresence: SessionDeps['onPresence'];
+  private readonly onScenario: SessionDeps['onScenario'];
+
   constructor(deps: SessionDeps) {
     this.userId = deps.userId;
     this.tenant = deps.tenant;
@@ -208,6 +216,8 @@ export class Session {
     this.out = deps.send;
     this.schedule = deps.schedule ?? ((run) => void setImmediate(run));
     this.log = deps.logger;
+    this.onPresence = deps.onPresence;
+    this.onScenario = deps.onScenario;
     this.maxCells = deps.maxSubscribedCells ?? MAX_SUBSCRIBED_CELLS;
     this.clock = deps.clock ?? systemClock;
     this.rate = Math.max(1, deps.maxRerunsPerSecond ?? PREVIEW_MAX_PER_SECOND);
@@ -319,6 +329,8 @@ export class Session {
         return this.cancel(m);
       case 'open':
         return this.open(m);
+      case 'presence':
+        return this.onPresence?.(m);
       case 'subscribe':
         this.runQueue();
         return this.subscribe(m.cells);
@@ -650,6 +662,7 @@ export class Session {
       });
     }
     this.state = next;
+    this.onScenario?.();
     this.scratch = null;
     this.queue = [];
     this.warned = []; // the client drops the old scenario's warnings with this snapshot

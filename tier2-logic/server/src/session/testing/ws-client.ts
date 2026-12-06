@@ -25,7 +25,9 @@ export class TestSocket {
       if (!parsed.ok) this.fail(new Error(`server frame breaks the contract: ${parsed.detail}`));
       else {
         this.received.push(parsed.message);
-        this.queue.push(parsed.message);
+        // MUS-01: presence is ambient (it follows joins, leaves and timers), so it stays out of the ordered queue.
+        if (parsed.message.type === 'presence') this.lastPresence = parsed.message;
+        else this.queue.push(parsed.message);
       }
       this.wake();
     });
@@ -34,6 +36,9 @@ export class TestSocket {
       this.wake();
     });
   }
+
+  /** The latest `presence` message received, if any. */
+  lastPresence: Extract<ServerMessage, { type: 'presence' }> | null = null;
 
   get closeCode(): number | null {
     return this.closedWith;
