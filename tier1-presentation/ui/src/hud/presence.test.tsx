@@ -82,7 +82,9 @@ describe('ConflictCard (MUS-01)', () => {
         />,
       ),
     );
-    expect(screen.getByRole('alertdialog').textContent).toContain('Joe set Net target to $120M at 10:42. Yours: $130M.');
+    expect(screen.getByRole('alertdialog').textContent).toContain(
+      'Joe set Net target to $120M at 10:42. Yours: $130M.',
+    );
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(keep).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Take theirs' }));

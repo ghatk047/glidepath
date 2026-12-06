@@ -34,7 +34,9 @@ export interface ChangeLabels {
   me: string | undefined;
 }
 
-type Described = Pick<ChangeRecord, 'target' | 'key' | 'oldValue' | 'newValue'> & { member: string };
+type Described = Pick<ChangeRecord, 'target' | 'key' | 'oldValue' | 'newValue'> & {
+  member: string;
+};
 
 function describe(change: Described, bundle: BundleResponse | undefined) {
   const def =
@@ -62,7 +64,13 @@ export function cellLabel(
   bundle: BundleResponse | undefined,
 ): string {
   return describe(
-    { target: change.target as ChangeRecord['target'], key: change.key, member: change.member, oldValue: null, newValue: null },
+    {
+      target: change.target as ChangeRecord['target'],
+      key: change.key,
+      member: change.member,
+      oldValue: null,
+      newValue: null,
+    },
     bundle,
   ).what;
 }
@@ -74,7 +82,13 @@ export function cellValueText(
   bundle: BundleResponse | undefined,
 ): string {
   return describe(
-    { target: change.target as ChangeRecord['target'], key: change.key, member: change.member, oldValue: null, newValue: value as ChangeRecord['newValue'] },
+    {
+      target: change.target as ChangeRecord['target'],
+      key: change.key,
+      member: change.member,
+      oldValue: null,
+      newValue: value as ChangeRecord['newValue'],
+    },
     bundle,
   ).to;
 }
@@ -83,15 +97,10 @@ const NAME_FALLBACK = 'Someone';
 const names = (authors: readonly { name: string }[]): string =>
   authors.length === 0 ? NAME_FALLBACK : authors.map((a) => a.name).join(' and ');
 const labelList = (labels: readonly string[]): string =>
-  labels.length <= 2
-    ? labels.join(' and ')
-    : `${labels[0]!} and ${String(labels.length - 1)} more`;
+  labels.length <= 2 ? labels.join(' and ') : `${labels[0]!} and ${String(labels.length - 1)} more`;
 
 /** "Joe changed Net target. Merged." (a stale save went through on the new version). */
-export function mergedToast(
-  merged: MergedNotice,
-  bundle: BundleResponse | undefined,
-): string {
+export function mergedToast(merged: MergedNotice, bundle: BundleResponse | undefined): string {
   const labels = [...new Set(merged.changes.map((c) => cellLabel(c, bundle)))];
   const what = labels.length === 0 ? 'this scenario' : labelList(labels);
   return `${names(merged.authors)} changed ${what}. Merged.`;
@@ -111,7 +120,9 @@ export function othersChangeToast(m: {
 
 const clock = (at: string): string => {
   const d = new Date(at);
-  return Number.isNaN(d.getTime()) ? at : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return Number.isNaN(d.getTime())
+    ? at
+    : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
 
 /** Lines of the conflict card: "Joe set Net target to $120M at 10:42. Yours: $130M." */
@@ -130,9 +141,11 @@ export function conflictTitle(conflict: PendingConflict): string {
   const who =
     conflict.overlaps === null
       ? names(conflict.authors)
-      : names(
-          [...new Map(conflict.overlaps.flatMap((o) => (o.by ? [[o.by.id, o.by] as const] : []))).values()],
-        );
+      : names([
+          ...new Map(
+            conflict.overlaps.flatMap((o) => (o.by ? [[o.by.id, o.by] as const] : [])),
+          ).values(),
+        ]);
   return conflict.overlaps === null
     ? `${who} saved changes to this scenario first. Your edit is on hold.`
     : `${who} changed the same numbers. Your edit is on hold.`;

@@ -216,7 +216,10 @@ export function createCommitQueue(options: CommitQueueOptions): CommitQueue {
   /** The decision the person has yet to make (one conflict at a time: the queue is serial). */
   let decision: ((choice: 'mine' | 'theirs') => void) | null = null;
 
-  const askPerson = (scenarioId: ScenarioId, problem: ChangesetConflict): Promise<'mine' | 'theirs'> =>
+  const askPerson = (
+    scenarioId: ScenarioId,
+    problem: ChangesetConflict,
+  ): Promise<'mine' | 'theirs'> =>
     new Promise((resolve) => {
       decision = (choice) => {
         decision = null;
@@ -254,7 +257,8 @@ export function createCommitQueue(options: CommitQueueOptions): CommitQueue {
       } catch (e) {
         if (isChangesetConflict(e) && conflicts < MAX_CONFLICT_RESENDS) {
           conflicts += 1;
-          if (onConflict && (await onConflict(e.problem)) === 'drop') throw new ConflictDroppedError();
+          if (onConflict && (await onConflict(e.problem)) === 'drop')
+            throw new ConflictDroppedError();
           base = e.problem.serverVersion;
           requestId = newRequestId();
           continue;

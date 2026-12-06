@@ -299,7 +299,7 @@ describe('AC2: 409 → pending edits re-sent on the server version', () => {
   });
 });
 
-describe('MUS-01: a stale save never silently overwrites someone else\'s change', () => {
+describe("MUS-01: a stale save never silently overwrites someone else's change", () => {
   const conflictAnswer = (body: object) => (n: number) =>
     n === 1 ? problemJson(body, 409) : HttpResponse.json(fx.changesetApply.response);
   const edit = () => variable(TARGET.key, TARGET.value as number);
@@ -308,7 +308,13 @@ describe('MUS-01: a stale save never silently overwrites someone else\'s change'
     const t = serve(conflictAnswer(changesetConflictFixture));
     const onMerged = vi.fn();
     const session = fakeSession(PRESET, presetC!.version);
-    const q = createCommitQueue({ tenant, scenarioId: PRESET, client: client(), session, onMerged });
+    const q = createCommitQueue({
+      tenant,
+      scenarioId: PRESET,
+      client: client(),
+      session,
+      onMerged,
+    });
     const done = q.commit(edit());
     await q.flush();
     await done;
@@ -320,7 +326,7 @@ describe('MUS-01: a stale save never silently overwrites someone else\'s change'
     });
   });
 
-  it('overlap: sends nothing more, holds tier 2\'s list and waits for the person', async () => {
+  it("overlap: sends nothing more, holds tier 2's list and waits for the person", async () => {
     const t = serve(conflictAnswer(changesetOverlapFixture));
     const { q, session } = queue();
     const done = q.commit(edit());
@@ -362,7 +368,13 @@ describe('MUS-01: a stale save never silently overwrites someone else\'s change'
     const t = serve(conflictAnswer(changesetOverlapFixture));
     const onTakeTheirs = vi.fn();
     const session = fakeSession(PRESET, presetC!.version);
-    const q = createCommitQueue({ tenant, scenarioId: PRESET, client: client(), session, onTakeTheirs });
+    const q = createCommitQueue({
+      tenant,
+      scenarioId: PRESET,
+      client: client(),
+      session,
+      onTakeTheirs,
+    });
     const done = q.commit(edit());
     const rejected = expect(done).rejects.toBeInstanceOf(ConflictDroppedError);
     void q.flush().catch(() => undefined);

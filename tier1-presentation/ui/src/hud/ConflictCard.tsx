@@ -52,7 +52,12 @@ export function ConflictCard({
           </ul>
         ) : null}
         <div className="gp-conflict-actions">
-          <button type="button" className="gp-conflict-btn" data-kind="primary" onClick={onKeepMine}>
+          <button
+            type="button"
+            className="gp-conflict-btn"
+            data-kind="primary"
+            onClick={onKeepMine}
+          >
             {keepLabel}
           </button>
           <button type="button" className="gp-conflict-btn" onClick={onTakeTheirs}>
