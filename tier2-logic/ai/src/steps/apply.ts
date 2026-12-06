@@ -6,6 +6,7 @@ import {
   type JsonObject,
   patchScenario,
   PRESET_KIND,
+  publishDraft,
   type Recompute,
   type ScenarioId,
   type ScenarioRow,
@@ -151,6 +152,9 @@ export async function applyDraft<R = undefined>(
         locked: false,
         created_by: request.actor,
         created_at: now(),
+        // MUS-02: the creator's draft while the first values go in (written in place), published before it is locked.
+        owner_id: request.actor,
+        visibility: 'draft' as const,
       }));
       await store.transaction(async (tx) => {
         for (const row of rows) await tx.createScenario(row);
@@ -194,8 +198,10 @@ export async function applyDraft<R = undefined>(
       for (const [n, part] of parts.entries()) await applyPart('lever_tuning', part, n);
     }
     if (withSeed) {
-      for (const id of Object.values(presets))
+      for (const id of Object.values(presets)) {
+        await publishDraft(store, id, { actor: request.actor, role: CREATOR_ROLE, now });
         await patchScenario(store, id, { locked: true }, { actor: request.actor, role: CREATOR_ROLE, now });
+      }
     }
     return { tenantId: tenant.tenantId, applied, presets };
   });

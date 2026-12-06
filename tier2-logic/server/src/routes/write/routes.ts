@@ -278,7 +278,6 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
     guarded(c, async () => {
       const { id } = ScenarioParams.parse(c.req.param());
       const t = c.get('tenant');
-      const ctx = await ctxOf(c);
       const author = await authorOf(t.tx, t.userId);
       const made = await makeDraft(scenarioStore(t.tx), id, {
         actor: t.userId,

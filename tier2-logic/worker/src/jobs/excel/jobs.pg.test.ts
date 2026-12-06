@@ -5,10 +5,12 @@ import {
   changesetTx,
   createDb,
   createImportJob,
+  createChangesetStore,
   createTenantChangesetStore,
   getExportJob,
   getImportJob,
   listScenarios,
+  sql,
   withTenant,
 } from '@glidepath/data-access';
 import type { DbHandle, TenantTx } from '@glidepath/data-access';
@@ -267,6 +269,8 @@ describe('XL-08 Excel jobs', () => {
     expect(cAfter.version).toBe(C.version);
     const fork = applied.applied.scenarios.find((s) => s.scenarioId !== null)!;
     expect(fork.forkedFrom).toBe(C.id);
+    // MUS-02: the result says which draft it landed in (the importer's own, named from their first name)
+    expect(fork).toMatchObject({ draft: true, label: expect.stringMatching(/^Seed · from /) });
     expect(await ownOf(fork.scenarioId!, 'lev.L01.cut')).toBe(newCut);
 
     const job = await inTenant((tx) => getImportJob(tx, editImportId));
@@ -375,6 +379,40 @@ describe('XL-08 Excel jobs', () => {
     );
     expect(changed.every((c) => c.export === null)).toBe(true);
     expect(stored.base.scenarios[A.label]).toMatchObject({ id: A.id });
+  }, 120_000);
+
+  it('foreign import: a cell someone else changed in the app since is a conflict that names them, not pre-accepted (MUS-02)', async () => {
+    const dana = '00000000-0000-4000-8000-00000000da0a';
+    const owner = createDb(asRole(instance.url, 'glidepath_owner'));
+    try {
+      await owner.db.execute(sql`insert into app_user (id, email, name) values (${dana}::uuid, 'dana@example.test', 'Dana Lee')`);
+    } finally {
+      await owner.close();
+    }
+    // the file still holds the old default; Dana moves it in the app
+    const old = await defaultOf('g.target_net');
+    const moved = await inBounds('g.target_net', old);
+    await inTenant(async (tx) => {
+      const state = await loadTenantState(tx, deps, []);
+      await applyChangeset(
+        createChangesetStore(tx),
+        { origin: 'ui', scenario_id: null, base_scenario_version: state.defaultsVersion, changes: [{ target: 'variable', key: 'g.target_net', member_key: '', op: 'set', new_value: moved }] },
+        { actor: dana, bundle: state.bundle },
+      );
+    });
+    const exp = await inTenant((tx) => getExportJob(tx, exportId));
+    const book = await loadBook(exp!.file_uri);
+    book.removeWorksheet('_meta');
+    const cell = cellOf(book, defs, 'Targets', 'default', 'g.target_net');
+    cell.value = old;
+    const id = await saveUpload(book, 'foreign-others');
+    await runImport(ctx, { tenantId, userId, importJobId: id }, deps);
+    const stored = await importReport(id);
+    const hit = stored.report.changes.find((c) => c.key === 'g.target_net' && c.scenario === null)!;
+    expect(hit).toMatchObject({ status: 'conflict', workbook: old, current: moved });
+    expect(hit.messages.join(' ')).toMatch(/changed by Dana Lee at \d{4}-\d\d-\d\dT/);
+    // a conflict is not pre-accepted: applying without a decision is refused
+    await expect(runApply(ctx, { tenantId, userId, importJobId: id, accept: 'all', decisions: [] }, deps)).rejects.toThrow(ToChangesetError);
   }, 120_000);
 
   it('a file that is not a workbook fails the import with the reason on the job', async () => {
