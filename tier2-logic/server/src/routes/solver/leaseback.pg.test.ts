@@ -62,10 +62,10 @@ const asset = (cls: string, year: number, count: number, unit_cost: number, extr
 type Detail = {
   sample: boolean;
   headline: { value: number };
-  plans: { hold: { cashNow: number }; leaseback: { cashNow: number; npv: number; pnlY1: number; headroom: number | null }; carveOut?: { cashNow: number } };
-  covenant: { before: number; after: number } | null;
+  plans: { hold: { cashNow: number }; leaseback: { cashNow: number; npv: number; pnlY1: number; leverage: number | null }; carveOut?: { cashNow: number } };
+  leverage: { before: number; after: number; cap: number | null } | null;
   cohorts: { class: string; choice: { option: string } }[];
-  finance: { ebitda: { source: string }; netDebt: { source: string } };
+  finance: { ebitdar: { source: string }; netDebt: { source: string } };
 };
 
 describe('leaseback on the seed tenant', () => {
@@ -81,12 +81,13 @@ describe('leaseback on the seed tenant', () => {
     const d = r.result!.detail as unknown as Detail;
     expect(d.sample).toBe(true);
     expect(d.headline.value).toBeGreaterThan(0);
-    expect(d.finance.ebitda.source).toBe('model');
+    expect(d.finance.ebitdar.source).toBe('model');
     expect(d.finance.netDebt.source).toBe('model');
-    expect(d.covenant).not.toBeNull();
+    expect(d.leverage).not.toBeNull();
+    expect(d.leverage!.cap).toBeNull();
     expect(d.plans.carveOut).toBeDefined();
     expect(r.result!.changes.map((c) => c.key)).toEqual(['corp.slb']);
-    console.info('SLB-15 seed sample', JSON.stringify({ cash: d.plans.leaseback.cashNow, npv: d.plans.leaseback.npv, pnl: d.plans.leaseback.pnlY1, headroom: d.plans.leaseback.headroom, covenant: d.covenant, carve: d.plans.carveOut?.cashNow }));
+    console.info('SLB-15 seed sample', JSON.stringify({ cash: d.plans.leaseback.cashNow, npv: d.plans.leaseback.npv, pnl: d.plans.leaseback.pnlY1, leverage: d.leverage, carve: d.plans.carveOut?.cashNow }));
   });
 
   it('Add to plan adds the proceeds to corp.slb in the caller\'s draft, as study:slb, and the Studies home never counts it as savings', async () => {
@@ -112,15 +113,15 @@ describe('leaseback on the seed tenant', () => {
     const save = (members: InvMember[]) =>
       inAa((tx) => replaceInventory(tx, { kind: 'asset', members, fileName: 'assets.csv', actor: ANA as string as DomainUserId, bundle }));
     await save([asset('server_x86', 2023, 200, 12000, { nbv: 1_200_000, tax_wdv: 900_000 }), asset('storage_array', 2022, 20, 90000), asset('laptop', 2024, 3000, 1500)]);
-    const res = await run({ data: { source: 'tenant' }, terms: [36], ends: ['buyback'], covenant: { ebitda: 4000, netDebt: 10000 } });
+    const res = await run({ data: { source: 'tenant' }, terms: [36], ends: ['buyback'], covenant: { ebitdar: 4000, netDebt: 10000 }, families: ['dc', 'network', 'facility', 'end_user'] });
     expect(res.status, await res.clone().text()).toBe(200);
     const r = SolverRun.parse(await res.json());
     const spec = r.spec as unknown as { params: { data: { source: string; hashes: { inv_asset: string } } } };
     expect(spec.params.data.hashes.inv_asset).toMatch(/^sha256:/);
     const d = r.result!.detail as unknown as Detail;
     expect(d.sample).toBe(false);
-    expect(d.finance.ebitda.source).toBe('set');
-    expect(d.covenant!.before).toBeCloseTo(2000, 6);
+    expect(d.finance.ebitdar.source).toBe('set');
+    expect(d.leverage!.before).toBeCloseTo(2.5, 9);
     expect(new Set(d.cohorts.map((c) => c.class))).toEqual(new Set(['server_x86', 'storage_array', 'laptop']));
     const before = StudiesView.parse(await (await get(`/api/t/aa/studies?scenarioId=${C}`)).json()).tiles.find((t) => t.study === 'slb')!;
     expect(before).toMatchObject({ ready: true, run: { sample: false, stale: false } });

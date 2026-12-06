@@ -77,7 +77,7 @@ type Detail = {
   npv: number;
   cumulative: number;
   binding: { label: string }[];
-  handoff: { rows: { lever: string }[]; unmapped: string[] };
+  handoff: { rows: { lever: string; kept: boolean }[]; unmapped: string[] };
 };
 
 describe('location_plan on the seed tenant', () => {
@@ -94,7 +94,7 @@ describe('location_plan on the seed tenant', () => {
     expect(d.years).toHaveLength(5);
     expect(d.today['us']).toBeCloseTo(3000, 6);
     expect(d.today['in_gcc']).toBeCloseTo(900, 6);
-    expect(d.headline.label).toBe('Saved over 5 years');
+    expect(d.headline).toMatchObject({ label: 'Run-rate', unit: '$M/yr' });
     expect(d.cumulative).toBeGreaterThan(0);
     expect(d.handoff.rows.length).toBeGreaterThan(0);
     const spec = r.spec as unknown as { params: { catalog: { locations: { id: string; rate: Record<string, unknown> }[] } } };
@@ -125,7 +125,8 @@ describe('location_plan on the seed tenant', () => {
 
   it('Add to plan writes year 1 into the location levers of the caller\'s draft, as study:loc, and the Studies home counts those levers as backed', async () => {
     const r = SolverRun.parse(await (await run({ horizon: 3 })).json());
-    const levers = (r.result!.detail as unknown as Detail).handoff.rows.map((x) => x.lever);
+    // a kept row (a route the study did not pick) is shown, not written: it is not backed
+    const levers = (r.result!.detail as unknown as Detail).handoff.rows.filter((x) => !x.kept).map((x) => x.lever);
     const res = await post(`/api/t/aa/solver-runs/${r.id}/apply`, { clientRequestId: 'loc-apply-1' });
     expect(res.status, await res.clone().text()).toBe(200);
     const out = SolverApplyResponse.parse(await res.json());
@@ -137,7 +138,7 @@ describe('location_plan on the seed tenant', () => {
     const tile = view.tiles.find((t) => t.study === 'loc')!;
     expect(tile).toMatchObject({ available: true, ready: true, inPlan: true });
     const ran = StudiesView.parse(await (await get(`/api/t/aa/studies?scenarioId=${C}`)).json()).tiles.find((t) => t.study === 'loc')!;
-    expect(ran.run).toMatchObject({ status: 'done', sample: false, headline: { unit: '$M', label: 'Saved over 3 years' } });
+    expect(ran.run).toMatchObject({ status: 'done', sample: false, headline: { unit: '$M/yr', label: 'Run-rate' } });
     for (const l of new Set(levers)) expect(view.backed.levers.map((b) => b.lever)).toContain(l);
     console.info('LOC-24 seed apply', JSON.stringify({ levers: [...new Set(levers)], net: out.net, backed: view.backed.amount }));
   });
