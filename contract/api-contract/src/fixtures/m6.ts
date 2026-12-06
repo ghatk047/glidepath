@@ -456,7 +456,7 @@ export const builderRouteFixtures = {
 
 const benchmark = {
   id: 'cloud.vcpu_hour.general.us',
-  category: 'compute',
+  category: 'compute_cloud',
   name: 'General-purpose vCPU-hour, on demand',
   value: 0.048,
   unit: 'USD/vCPU-hour',
@@ -464,6 +464,9 @@ const benchmark = {
   source: { title: 'Example public price list', url: 'https://example.org/pricing/compute' },
   asOf: '2026-11-30',
   confidence: 'M',
+  facets: {},
+  method: 'published',
+  derivation: null,
   override: null,
   effective: 0.048,
 } as const;
@@ -471,22 +474,23 @@ const benchmark = {
 export const benchmarkRouteFixtures = {
   benchmarksList: {
     params: { tenant },
-    query: { category: 'compute' },
+    query: { category: 'compute_cloud' },
     response: {
       asOf: '2026-11-30',
-      categories: ['compute', 'labor'],
+      categories: ['compute_cloud', 'labor_fte'],
       benchmarks: [
         benchmark,
         {
           ...benchmark,
           id: 'labor.sw_dev.median.us',
-          category: 'labor',
+          category: 'labor_fte',
           name: 'Software developer, median annual wage',
           value: 132000,
           unit: 'USD/year',
           region: 'US',
           source: { title: 'Example wage statistics', url: 'https://example.org/wages/sw-dev' },
           confidence: 'H',
+          facets: { country: 'US', role: 'app_dev', level: 'mid', component: 'base' },
           override: { value: 125000, by: 'Pat Owner', at },
           effective: 125000,
         },

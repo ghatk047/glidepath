@@ -37,6 +37,12 @@ export function parseMarketBenchmarks(raw: unknown, where = MARKET_BENCHMARKS_FI
     const source = r.source;
     if (!isObject(source) || !text(source.title) || !text(source.url)) fail(`${at}.source needs a title and a url`);
     if (r.note !== undefined && r.note !== null && typeof r.note !== 'string') fail(`${at}.note must be a string`);
+    if (r.facets !== undefined && (!isObject(r.facets) || !Object.values(r.facets).every(text))) {
+      fail(`${at}.facets must be an object of non-empty strings`);
+    }
+    if (r.method !== undefined && r.method !== 'published' && r.method !== 'derived') fail(`${at}.method must be published or derived`);
+    if (r.derivation !== undefined && r.derivation !== null && !text(r.derivation)) fail(`${at}.derivation must be a non-empty string`);
+    if (r.method === 'derived' && !text(r.derivation)) fail(`${at}: a derived value needs a derivation`);
     const s = source as { title: string; url: string };
     return {
       id: r.id as string,
@@ -49,6 +55,9 @@ export function parseMarketBenchmarks(raw: unknown, where = MARKET_BENCHMARKS_FI
       asOf: r.asOf as string,
       confidence: r.confidence as string,
       note: typeof r.note === 'string' ? r.note : null,
+      facets: isObject(r.facets) ? (r.facets as Record<string, string>) : {},
+      method: typeof r.method === 'string' ? r.method : 'published',
+      derivation: typeof r.derivation === 'string' ? r.derivation : null,
     };
   });
 }

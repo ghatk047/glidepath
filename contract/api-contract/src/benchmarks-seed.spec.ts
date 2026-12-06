@@ -40,12 +40,47 @@ describe('tier3-data/seed/benchmarks/market.json (BMK-01)', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('covers compute, storage, network, labor, offshore, software and spend_ratio', () => {
+  it('covers the cost taxonomy: DC and cloud compute and storage, facilities, network, end-user, software, AI, FTE, rate card, spend ratios', () => {
     const present = new Set(snapshot.benchmarks.map((b) => b.category));
-    for (const c of ['compute', 'storage', 'network', 'labor', 'offshore', 'software', 'spend_ratio'] as const) {
+    for (const c of ['compute_cloud', 'storage_cloud', 'dc_facilities', 'network', 'euc', 'software', 'ai', 'labor_fte', 'labor_contingent', 'spend_ratio'] as const) {
       expect(present.has(c), c).toBe(true);
     }
     for (const c of present) expect(MarketBenchmarkCategory.safeParse(c).success).toBe(true);
+  });
+
+  it('contingent rate card: 25 role families x 4 levels x 4 countries (US, CA, MX, IN), hourly USD, each derived with its derivation', () => {
+    const card = snapshot.benchmarks.filter((b) => b.id.startsWith('rate-'));
+    expect(card).toHaveLength(400);
+    const roles = new Set(card.map((b) => b.facets.role));
+    expect(roles.size).toBe(25);
+    for (const country of ['US', 'CA', 'MX', 'IN']) {
+      for (const role of roles) {
+        const levels = card.filter((b) => b.facets.country === country && b.facets.role === role).map((b) => b.facets.level).sort();
+        expect(levels, `${country} ${role}`).toEqual(['junior', 'lead', 'mid', 'senior']);
+      }
+    }
+    for (const b of card) {
+      expect(b.category, b.id).toBe('labor_contingent');
+      expect(b.unit, b.id).toBe('USD/hour');
+      expect(b.method, b.id).toBe('derived');
+    }
+  });
+
+  it('FTE benchmark: base and fully loaded annual cost per role and level in every country; loaded is above base', () => {
+    const fte = snapshot.benchmarks.filter((b) => b.category === 'labor_fte' && b.facets.role !== undefined);
+    for (const country of ['US', 'CA', 'MX', 'IN']) {
+      const base = fte.filter((b) => b.facets.country === country && b.facets.component === 'base');
+      const loaded = new Map(fte.filter((b) => b.facets.country === country && b.facets.component === 'loaded').map((b) => [`${b.facets.role}/${b.facets.level}`, b.value]));
+      expect(base.length, country).toBe(100);
+      for (const b of base) expect(loaded.get(`${b.facets.role}/${b.facets.level}`)!, b.id).toBeGreaterThan(b.value);
+    }
+  });
+
+  it('every derived value says how it was derived; published values carry no derivation', () => {
+    for (const b of snapshot.benchmarks) {
+      if (b.method === 'derived') expect(b.derivation?.trim().length ?? 0, b.id).toBeGreaterThan(0);
+      else expect(b.derivation, b.id).toBeNull();
+    }
   });
 
   it('ids are lowercase kebab-case or dotted instance names', () => {

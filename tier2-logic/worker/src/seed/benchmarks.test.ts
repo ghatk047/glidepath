@@ -6,7 +6,7 @@ import { findTier3Data } from './files';
 /** BMK-02: the market benchmark snapshot as the migrate step reads it. */
 
 const row = {
-  id: 'b1', category: 'compute', name: 'B one', value: 0.5, unit: 'USD/hour', region: 'us-east-1',
+  id: 'b1', category: 'compute_cloud', name: 'B one', value: 0.5, unit: 'USD/hour', region: 'us-east-1',
   source: { title: 'Price list', url: 'https://example.test/p' }, asOf: '2026-12-01', confidence: 'H', note: 'doc',
 };
 
@@ -24,7 +24,12 @@ describe('market benchmark snapshot', () => {
   });
 
   it('parses a row and refuses a malformed one with its index and id', () => {
-    expect(parseMarketBenchmarks({ benchmarks: [row] })).toEqual([row]);
+    expect(parseMarketBenchmarks({ benchmarks: [row] })).toEqual([{ ...row, facets: {}, method: 'published', derivation: null }]);
+    const derived = { ...row, facets: { country: 'IN', role: 'app_dev', level: 'mid' }, method: 'derived', derivation: 'salary x 1.6' };
+    expect(parseMarketBenchmarks({ benchmarks: [derived] })).toEqual([derived]);
+    expect(() => parseMarketBenchmarks({ benchmarks: [{ ...row, method: 'derived' }] })).toThrow(/derived value needs a derivation/);
+    expect(() => parseMarketBenchmarks({ benchmarks: [{ ...row, method: 'guessed' }] })).toThrow(/method must be published or derived/);
+    expect(() => parseMarketBenchmarks({ benchmarks: [{ ...row, facets: { country: 1 } }] })).toThrow(/facets must be an object/);
     expect(parseMarketBenchmarks({ benchmarks: [{ ...row, note: undefined }] })[0]!.note).toBeNull();
     expect(() => parseMarketBenchmarks([])).toThrow(/"benchmarks" array/);
     expect(() => parseMarketBenchmarks({ benchmarks: [{ ...row, value: 'cheap' }] })).toThrow(/benchmarks\[0\] \(b1\)\.value must be a finite number/);

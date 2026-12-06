@@ -2,12 +2,19 @@ import type { Confidence, MarketBenchmarkCategory } from '@glidepath/api-contrac
 
 /** Benchmarks screen copy: short, one line each. */
 export const CATEGORY_LABEL: Readonly<Record<MarketBenchmarkCategory, string>> = {
-  compute: 'Compute',
-  storage: 'Storage',
+  compute_dc: 'DC compute',
+  compute_cloud: 'Cloud compute',
+  storage_dc: 'DC storage',
+  storage_cloud: 'Cloud storage',
+  dc_facilities: 'DC facilities',
   network: 'Network',
-  labor: 'Labor',
-  offshore: 'Offshore',
+  euc: 'End-user',
   software: 'Software',
+  ai: 'AI',
+  labor_fte: 'FTE cost',
+  labor_contingent: 'Rate card',
+  managed_services: 'Managed services',
+  depreciation: 'Asset lives',
   spend_ratio: 'Spend ratio',
   other: 'Other',
 };

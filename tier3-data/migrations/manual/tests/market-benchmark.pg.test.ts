@@ -20,7 +20,7 @@ afterAll(async () => {
 });
 
 const ROW = {
-  id: 'aws-ec2-m7i-xlarge-ondemand-linux', category: 'compute', name: 'AWS EC2 m7i.xlarge on-demand (Linux)', value: '0.2016',
+  id: 'aws-ec2-m7i-xlarge-ondemand-linux', category: 'compute_cloud', name: 'AWS EC2 m7i.xlarge on-demand (Linux)', value: '0.2016',
   unit: 'USD/hour', region: 'us-east-1', source_title: 'AWS Price List API', source_url: 'https://pricing.us-east-1.amazonaws.com/offers',
   as_of: '2026-12-03', confidence: 'H', note: null as string | null,
 };
@@ -73,6 +73,10 @@ describe('0009_market_benchmark (BMK-02)', () => {
       ['confidence', 'text', 'NO'],
       ['note', 'text', 'YES'],
       ['updated_at', 'timestamp with time zone', 'NO'],
+      // manual 0013_market_benchmark_taxonomy.sql
+      ['facets', 'jsonb', 'NO'],
+      ['method', 'text', 'NO'],
+      ['derivation', 'text', 'YES'],
     ]);
     const pk = await db.query(`select 1 from pg_constraint where conname = 'market_benchmark_pkey' and contype = 'p'`);
     expect(pk.rowCount).toBe(1);

@@ -134,6 +134,11 @@ describe('listBenchmarks / setBenchmarkOverride (tenant, through applyChangeset)
       override: null, effective: SNAPSHOT[0]!.value,
     });
     expect(await asA((tx) => getBenchmark(tx, 'no-such-benchmark'))).toBeNull();
+    // facets, method and derivation round-trip (a derived rate-card row)
+    const derived = SNAPSHOT.find((b) => b.method === 'derived' && b.facets?.role !== undefined)!;
+    expect(rows.find((x) => x.id === derived.id)).toMatchObject({
+      facets: derived.facets, method: 'derived', derivation: derived.derivation,
+    });
   });
 
   it("sets A's override as a bmk_override member, audited, origin ui; tenant B never sees it and keeps its own", async () => {

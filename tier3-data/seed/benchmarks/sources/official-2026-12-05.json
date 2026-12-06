@@ -1,0 +1,318 @@
+{
+ "retrieved": "2026-12-05",
+ "note": "Official statistics pulled on 2026-12-05 through the BLS Public Data API and the Job Bank open-data CSV (see each source). Values as published.",
+ "us_oews": {
+  "source": {
+   "title": "BLS OEWS May 2025 national estimates (BLS Public Data API, series OEUN0000000000000<SOC><datatype>)",
+   "url": "https://www.bls.gov/oes/current/oes_nat.htm",
+   "period": "May 2025",
+   "retrieved": "2026-12-05"
+  },
+  "occupations": {
+   "11-3021": {
+    "title": "Computer and Information Systems Managers",
+    "p25": 138060,
+    "median": 175140,
+    "p75": 220730,
+    "p90": 297510
+   },
+   "15-1211": {
+    "title": "Computer Systems Analysts",
+    "p25": 82860,
+    "median": 105850,
+    "p75": 134110,
+    "p90": 167710
+   },
+   "15-1212": {
+    "title": "Information Security Analysts",
+    "p25": 97810,
+    "median": 129180,
+    "p75": 163500,
+    "p90": 199850
+   },
+   "15-1221": {
+    "title": "Computer and Information Research Scientists",
+    "p25": 103570,
+    "median": 140300,
+    "p75": 188700,
+    "p90": 230630
+   },
+   "15-1231": {
+    "title": "Computer Network Support Specialists",
+    "p25": 58240,
+    "median": 76220,
+    "p75": 98750,
+    "p90": 127780
+   },
+   "15-1232": {
+    "title": "Computer User Support Specialists",
+    "p25": 49000,
+    "median": 61860,
+    "p75": 79040,
+    "p90": 100540,
+    "p10": 40980
+   },
+   "15-1241": {
+    "title": "Computer Network Architects",
+    "p25": 104620,
+    "median": 134050,
+    "p75": 168200,
+    "p90": 202680
+   },
+   "15-1242": {
+    "title": "Database Administrators",
+    "p25": 79610,
+    "median": 104620,
+    "p75": 135460,
+    "p90": 163320
+   },
+   "15-1243": {
+    "title": "Database Architects",
+    "p25": 109370,
+    "median": 139500,
+    "p75": 169290,
+    "p90": 204000
+   },
+   "15-1244": {
+    "title": "Network and Computer Systems Administrators",
+    "p25": 78010,
+    "median": 99130,
+    "p75": 126640,
+    "p90": 155050
+   },
+   "15-1251": {
+    "title": "Computer Programmers",
+    "p25": 75850,
+    "median": 100390,
+    "p75": 130680,
+    "p90": 160460
+   },
+   "15-1252": {
+    "title": "Software Developers",
+    "p25": 105210,
+    "median": 135980,
+    "p75": 171980,
+    "p90": 214670
+   },
+   "15-1253": {
+    "title": "Software Quality Assurance Analysts and Testers",
+    "p25": 80310,
+    "median": 104300,
+    "p75": 133180,
+    "p90": 167010,
+    "p10": 61440
+   },
+   "15-1254": {
+    "title": "Web Developers",
+    "p25": 64230,
+    "median": 92650,
+    "p75": 126230,
+    "p90": 162290
+   },
+   "15-1255": {
+    "title": "Web and Digital Interface Designers",
+    "p25": 73290,
+    "median": 104000,
+    "p75": 158820,
+    "p90": 201550
+   },
+   "15-1299": {
+    "title": "Computer Occupations, All Other",
+    "p25": 79370,
+    "median": 116580,
+    "p75": 157500,
+    "p90": 188470
+   },
+   "15-2031": {
+    "title": "Operations Research Analysts",
+    "p25": 68360,
+    "median": 88940,
+    "p75": 125990,
+    "p90": 159910
+   },
+   "15-2051": {
+    "title": "Data Scientists",
+    "p25": 85660,
+    "median": 120230,
+    "p75": 158880,
+    "p90": 199130
+   },
+   "13-1082": {
+    "title": "Project Management Specialists",
+    "p25": 78440,
+    "median": 102320,
+    "p75": 133100,
+    "p90": 167970
+   },
+   "13-1111": {
+    "title": "Management Analysts",
+    "p25": 77950,
+    "median": 101860,
+    "p75": 133370,
+    "p90": 171640
+   },
+   "27-3042": {
+    "title": "Technical Writers",
+    "p25": 70880,
+    "median": 90390,
+    "p75": 115510,
+    "p90": 145270
+   }
+  }
+ },
+ "us_ecec": {
+  "source": {
+   "title": "BLS Employer Costs for Employee Compensation, June 2026 (BLS Public Data API, series CMU2...100000), private industry, management, professional and related",
+   "url": "https://www.bls.gov/news.release/ecec.t04.htm"
+  },
+  "period": "June 2026",
+  "mgmt_prof": {
+   "wages": 54.06,
+   "supplemental_pay": 3.59,
+   "insurance": 5.87,
+   "health_insurance": 5.5,
+   "retirement": 2.92,
+   "legally_required": 5.07,
+   "total_comp": 78.88
+  }
+ },
+ "ca_jobbank": {
+  "source": {
+   "title": "ESDC Job Bank wages open data, 2026 release (revised 2026-11-18), national rows",
+   "url": "https://open.canada.ca/data/en/dataset/adad580f-76b0-4502-bd05-20c125de9116",
+   "period": "2024-2025 LFS",
+   "retrieved": "2026-12-05"
+  },
+  "unit": "CAD/hour",
+  "occupations": {
+   "11201": {
+    "title": "Professional occupations in business management consulting",
+    "low": 29.35,
+    "q1": 36.06,
+    "median": 46.7,
+    "q3": 58.24,
+    "high": 72.12
+   },
+   "20012": {
+    "title": "Computer and information systems managers",
+    "low": 45.0,
+    "q1": 55.0,
+    "median": 68.27,
+    "q3": 86.54,
+    "high": 106.67
+   },
+   "21211": {
+    "title": "Data scientists",
+    "low": 31.3,
+    "q1": 39.45,
+    "median": 49.66,
+    "q3": 62.02,
+    "high": 76.92
+   },
+   "21220": {
+    "title": "Cybersecurity specialists",
+    "low": 31.0,
+    "q1": 40.0,
+    "median": 52.88,
+    "q3": 65.0,
+    "high": 80.82
+   },
+   "21221": {
+    "title": "Business systems specialists",
+    "low": 31.87,
+    "q1": 38.98,
+    "median": 48.08,
+    "q3": 57.69,
+    "high": 67.03
+   },
+   "21222": {
+    "title": "Information systems specialists",
+    "low": 30.0,
+    "q1": 38.46,
+    "median": 48.08,
+    "q3": 60.0,
+    "high": 72.6
+   },
+   "21223": {
+    "title": "Database analysts and data administrators",
+    "low": 25.0,
+    "q1": 33.65,
+    "median": 41.0,
+    "q3": 51.0,
+    "high": 62.5
+   },
+   "21230": {
+    "title": "Computer systems developers and programmers",
+    "low": 31.25,
+    "q1": 38.54,
+    "median": 50.0,
+    "q3": 61.54,
+    "high": 82.84
+   },
+   "21231": {
+    "title": "Software engineers and designers",
+    "low": 36.06,
+    "q1": 45.19,
+    "median": 57.69,
+    "q3": 73.08,
+    "high": 96.15
+   },
+   "21232": {
+    "title": "Software developers and programmers",
+    "low": 30.87,
+    "q1": 39.9,
+    "median": 50.0,
+    "q3": 62.69,
+    "high": 79.33
+   },
+   "21233": {
+    "title": "Web designers",
+    "low": 20.03,
+    "q1": 28.0,
+    "median": 36.32,
+    "q3": 47.6,
+    "high": 57.69
+   },
+   "21234": {
+    "title": "Web developers and programmers",
+    "low": 25.13,
+    "q1": 32.0,
+    "median": 40.38,
+    "q3": 48.08,
+    "high": 61.54
+   },
+   "21311": {
+    "title": "Computer engineers (except software engineers and designers)",
+    "low": 35.58,
+    "q1": 48.08,
+    "median": 57.69,
+    "q3": 69.74,
+    "high": 98.68
+   },
+   "22220": {
+    "title": "Computer network and web technicians",
+    "low": 23.0,
+    "q1": 32.0,
+    "median": 39.91,
+    "q3": 49.74,
+    "high": 59.04
+   },
+   "22221": {
+    "title": "User support technicians",
+    "low": 20.91,
+    "q1": 25.69,
+    "median": 33.78,
+    "q3": 43.67,
+    "high": 54.4
+   },
+   "22222": {
+    "title": "Information systems testing technicians",
+    "low": 20.0,
+    "q1": 25.0,
+    "median": 35.77,
+    "q3": 48.0,
+    "high": 61.99
+   }
+  }
+ }
+}

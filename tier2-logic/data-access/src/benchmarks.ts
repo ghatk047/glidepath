@@ -35,6 +35,12 @@ export interface MarketBenchmarkSeedRow {
   readonly source: { readonly title: string; readonly url: string };
   readonly asOf: string;
   readonly confidence: string;
+  /** Filter facets (country, role, level, delivery, component); empty object when absent. */
+  readonly facets?: Readonly<Record<string, string>>;
+  /** `published` (default) or `derived`. */
+  readonly method?: string;
+  /** How a derived value was computed; null for published values. */
+  readonly derivation?: string | null;
   /** Documentation of the row; not in the contract. */
   readonly note?: string | null;
 }
@@ -67,6 +73,9 @@ export interface MarketBenchmarkRecord {
   readonly asOf: string;
   readonly confidence: string;
   readonly note: string | null;
+  readonly facets: Readonly<Record<string, string>>;
+  readonly method: string;
+  readonly derivation: string | null;
   readonly override: BenchmarkOverrideRecord | null;
   /** The override's value when set, else `value`. */
   readonly effective: number;
@@ -102,20 +111,25 @@ export async function loadMarketBenchmarks(db: Db, rows: readonly MarketBenchmar
   const values = sql.join(
     rows.map(
       (r) =>
-        sql`(${r.id}, ${r.category}, ${r.name}, ${String(r.value)}::numeric, ${r.unit}, ${r.region}, ${r.source.title}, ${r.source.url}, ${r.asOf}::date, ${r.confidence}, ${r.note ?? null}::text)`,
+        sql`(${r.id}, ${r.category}, ${r.name}, ${String(r.value)}::numeric, ${r.unit}, ${r.region}, ${r.source.title}, ${r.source.url}, ${r.asOf}::date, ${r.confidence}, ${r.note ?? null}::text, ${JSON.stringify(r.facets ?? {})}::jsonb, ${r.method ?? 'published'}, ${r.derivation ?? null}::text)`,
     ),
     sql`, `,
   );
   const res = await db.execute<{ inserted: boolean }>(sql`
-    insert into market_benchmark as b (id, category, name, value, unit, region, source_title, source_url, as_of, confidence, note)
+    insert into market_benchmark as b
+      (id, category, name, value, unit, region, source_title, source_url, as_of, confidence, note, facets, method, derivation)
     values ${values}
     on conflict (id) do update set
-      (category, name, value, unit, region, source_title, source_url, as_of, confidence, note, updated_at) =
+      (category, name, value, unit, region, source_title, source_url, as_of, confidence, note, facets, method, derivation,
+       updated_at) =
       (excluded.category, excluded.name, excluded.value, excluded.unit, excluded.region, excluded.source_title,
-       excluded.source_url, excluded.as_of, excluded.confidence, excluded.note, now())
-    where (b.category, b.name, b.value, b.unit, b.region, b.source_title, b.source_url, b.as_of, b.confidence, b.note)
+       excluded.source_url, excluded.as_of, excluded.confidence, excluded.note, excluded.facets, excluded.method,
+       excluded.derivation, now())
+    where (b.category, b.name, b.value, b.unit, b.region, b.source_title, b.source_url, b.as_of, b.confidence, b.note,
+           b.facets, b.method, b.derivation)
       is distinct from (excluded.category, excluded.name, excluded.value, excluded.unit, excluded.region,
-                        excluded.source_title, excluded.source_url, excluded.as_of, excluded.confidence, excluded.note)
+                        excluded.source_title, excluded.source_url, excluded.as_of, excluded.confidence, excluded.note,
+                        excluded.facets, excluded.method, excluded.derivation)
     returning (xmax = 0) as inserted`);
   const inserted = res.rows.filter((r) => r.inserted).length;
   return { total: rows.length, inserted, updated: res.rows.length - inserted };
@@ -135,6 +149,9 @@ interface Raw extends Record<string, unknown> {
   as_of: string;
   confidence: string;
   note: string | null;
+  facets: Record<string, string> | null;
+  method: string;
+  derivation: string | null;
   override: JsonObject | null;
   author: string | null;
 }
@@ -142,7 +159,7 @@ interface Raw extends Record<string, unknown> {
 async function select(tx: TenantTx, tenantId: string, where: SQL): Promise<MarketBenchmarkRecord[]> {
   const res = await tx.execute<Raw>(sql`
     select b.id, b.category, b.name, b.value::text as value, b.unit, b.region, b.source_title, b.source_url,
-           to_char(b.as_of, 'YYYY-MM-DD') as as_of, b.confidence, b.note, m.attrs as override, u.name as author
+           to_char(b.as_of, 'YYYY-MM-DD') as as_of, b.confidence, b.note, b.facets, b.method, b.derivation, m.attrs as override, u.name as author
       from market_benchmark b
       left join dimension_member m
         on m.tenant_id = ${tenantId}::uuid and m.dim_key = ${BMK_OVERRIDE_DIM} and m.member_key = b.id and m.active
@@ -164,6 +181,9 @@ async function select(tx: TenantTx, tenantId: string, where: SQL): Promise<Marke
       asOf: r.as_of,
       confidence: r.confidence,
       note: r.note,
+      facets: r.facets ?? {},
+      method: r.method,
+      derivation: r.derivation,
       override,
       effective: effectiveBenchmarkValue(value, override),
     };

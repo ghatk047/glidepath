@@ -1,0 +1,58 @@
+{
+  "note": "Public anchors read on 2026-12-05 for the FTE benchmark and the contingent rate card. Each block cites the page it came from.",
+  "fx": {
+    "source": {"title": "Federal Reserve H.10 Foreign Exchange Rates, release of 23 Nov 2026 (daily rates for 20 Nov 2026)", "url": "https://www.federalreserve.gov/releases/h10/20261123/"},
+    "asOf": "2026-11-20",
+    "per_usd": {"CAD": 1.4323, "INR": 92.67, "MXN": 19.038}
+  },
+  "india_salaries": {
+    "source": {"title": "Randstad India, Annual Salary Trends Report 2024-25, Information Technology (Hyderabad unless noted)", "url": "https://info.randstad.in/hubfs/Thought%20leadership%20reports/Annual%20salary%20trends%20report%202024-%2025.pdf"},
+    "asOf": "2025-01-01",
+    "unit": "INR lakh per annum (CTC)",
+    "levels": "junior 0-5 years, middle 6-14 years, senior 15+ years",
+    "roles": {
+      "dotnet_hyd": [8.83, 23.30, 43.14],
+      "java_hyd": [7.22, 21.16, 38.64],
+      "javascript_hyd": [6.83, 20.00, 36.53],
+      "frontend_hyd": [9.01, 26.39, 48.20],
+      "data_scientist_hyd": [9.38, 24.77, 45.85],
+      "data_scientist_blr": [13.05, 34.41, 65.89],
+      "dba_hyd": [8.84, 25.90, 47.30],
+      "cloud_hyd": [7.12, 18.81, 34.81],
+      "functional_consultant_hyd": [6.98, 18.42, 34.10],
+      "infosec_hyd": [11.23, 18.36, 33.98],
+      "networking_hyd": [6.12, 16.16, 29.92],
+      "project_mgmt_blr": [7.03, 22.56, 43.20],
+      "salesforce_hyd": [5.85, 15.44, 28.58],
+      "sap_hyd": [9.98, 26.35, 48.78],
+      "windows_hyd": [6.53, 17.23, 31.90]
+    }
+  },
+  "mexico_salaries": {
+    "source": {"title": "DevsData, IT salaries in Mexico by role, seniority and city (Glassdoor-based), updated 28 Oct 2026", "url": "https://devsdata.com/it-salaries-mexico-by-role-seniority-city-report/"},
+    "asOf": "2026-10-28",
+    "unit": "USD per month, gross",
+    "roles": {
+      "software_developer": [1160, 1810, 3950],
+      "web_developer": [890, 1490, 2745],
+      "ux_designer": [1050, 1690, 3055],
+      "data_scientist": [1265, 2315, 4285],
+      "devops_cloud": [1755, 3045, 5165]
+    }
+  },
+  "employer_cost": {
+    "US": {"source": {"title": "BLS ECEC June 2026, private industry, management, professional and related: insurance + retirement + legally required benefits over wages", "url": "https://www.bls.gov/news.release/ecec.t04.htm"}, "asOf": "2026-06-30", "confidence": "H"},
+    "CA": {"source": {"title": "Deel, Employer costs for an employee in Canada (statutory CPP, EI, EHT about 5.8% of gross), updated 9 Jun 2026", "url": "https://www.deel.com/blog/employer-costs-for-an-employee-in-canada/"}, "asOf": "2026-06-09", "statutory_pct": 5.8, "confidence": "L"},
+    "MX": {"source": {"title": "Start-Ops Mexico labor cost calculator, updated for 2026 (employer burden 30% to 40% on top of gross salary)", "url": "https://start-ops.com.mx/tools/mexico-labor-cost-calculator.html"}, "asOf": "2026-01-01", "low_pct": 30, "high_pct": 40, "confidence": "M"},
+    "IN": {"source": {"title": "Patron Accounting, India employee total cost calculator (true cost 13% to 22% above CTC for a 15 LPA role), updated 8 May 2026", "url": "https://www.patronaccounting.com/tools/india-employee-total-cost-calculator"}, "asOf": "2026-05-08", "low_pct": 13, "high_pct": 22, "confidence": "M"}
+  },
+  "rate_anchors": {
+    "source": {"title": "Trio, Nearshore software development rates (US onshore, Mexico nearshore, India offshore hourly rates by seniority), updated 9 Nov 2026", "url": "https://trio.dev/nearshore-software-development-rates/"},
+    "asOf": "2026-11-09",
+    "unit": "USD/hour",
+    "mid_developer": {"US": [120, 160], "MX": [40, 60], "IN": [25, 45]},
+    "junior_developer": {"US": [80, 120], "MX": [25, 40], "IN": [15, 30]},
+    "senior_developer": {"US": [150, 200], "MX": [60, 85], "IN": [40, 70]}
+  },
+  "productive_hours": {"value": 1880, "note": "2,080 paid hours less about 200 hours of leave and holidays; editable"}
+}
