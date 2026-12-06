@@ -24,7 +24,7 @@
     "asset": {
       "label": "Assets",
       "fields": [
-        { "id": "class", "label": "Asset class", "type": "enum", "required": true, "synonyms": ["asset class", "device type", "category", "model type", "class", "type"], "example": ["laptop", "phone"] },
+        { "id": "class", "label": "Asset class", "type": "enum", "required": true, "synonyms": ["asset class", "device type", "category", "model type", "class", "type"], "example": ["laptop", "mobile"] },
         { "id": "year", "label": "Purchase year", "type": "date", "required": true, "synonyms": ["purchase year", "year", "purchased", "purchase date", "acquired", "bought", "in service"], "example": ["2023", "2024"] },
         { "id": "unit_cost", "label": "Unit cost", "type": "number", "required": true, "synonyms": ["unit cost", "cost", "price", "purchase price", "unit price", "cost each"], "example": ["1100", "700"] },
         { "id": "count", "label": "Count", "type": "number", "required": false, "synonyms": ["count", "quantity", "qty", "units", "number of devices"], "example": ["300", "150"] },

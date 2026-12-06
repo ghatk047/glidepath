@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STUDY_KINDS, buildStudiesView, parseStudyNote, runNote, studyOf, studyOfProblem } from './index';
+import { ASSET_CLASSES, DEVICE_DEFAULTS, DEVICE_SAMPLE, STUDY_KINDS, deviceCatalog, buildStudiesView, parseStudyNote, runNote, studyOf, studyOfProblem } from './index';
 import type { RunFact, StudyKind, StudyWrite } from './index';
 
 const inv = (rows: Record<string, number>) => new Map(Object.entries(rows).map(([k, n]) => [k as never, { rows: n, at: n > 0 ? '2026-12-01T00:00:00.000Z' : null }]));
@@ -74,5 +74,27 @@ describe('buildStudiesView (STU-01)', () => {
   });
   it('a missing required kind is not ready', () => {
     expect(buildStudiesView({ ...base, inventory: inv({ asset: 0 }), writes: [] }).tiles[0]?.ready).toBe(false);
+  });
+});
+
+describe('device catalog (DEV-17)', () => {
+  it('every class carries a full illustrative curve set, the sample names known classes, and the registry maps both families', () => {
+    expect(ASSET_CLASSES.map((c) => c.id)).toEqual([
+      'laptop', 'desktop', 'thin_client', 'mobile', 'tablet', 'rugged_handheld', 'printer', 'kiosk', 'server_x86', 'server_hci', 'storage_array', 'backup_appliance', 'mainframe', 'switch_router', 'wan_appliance', 'wifi_ap', 'ups_power', 'cooling',
+    ]);
+    for (const c of ASSET_CLASSES) {
+      expect(c.residual, c.id).toHaveLength(11);
+      expect(c.residual[0]).toBe(1);
+      expect(Object.keys(c.lease.lrf), c.id).toEqual(['24', '36', '48']);
+      expect(c.current_cycle).toBeGreaterThanOrEqual(DEVICE_DEFAULTS.cycles[0]);
+      expect(c.current_cycle).toBeLessThanOrEqual(DEVICE_DEFAULTS.cycles[1]);
+    }
+    const ids = new Set(ASSET_CLASSES.map((c) => c.id));
+    for (const s of DEVICE_SAMPLE.classes) {
+      expect(ids.has(s.class), s.class).toBe(true);
+      expect(s.ages.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
+    }
+    expect(deviceCatalog().handoff.end_user).toMatchObject({ lever: 'L14', var: 'lev.L14.pct', target: 'lev.rr[L14]', ot: 'lev.L14.ot_pct' });
+    expect(studyOf('dev')?.handoff.savings.map((e) => e.lever)).toEqual(['L14', 'L12']);
   });
 });

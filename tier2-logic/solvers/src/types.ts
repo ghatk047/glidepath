@@ -18,7 +18,7 @@ import type { ProblemId as SpecProblemId } from '@glidepath/spec/generated';
  * (QNT-03), then the CNF epic's `robust_plan` (bad-year plan) and `confidence` (target confidence test) (CNF-01),
  * then `why_not` (WHY-01): re-runs a chosen plan's problem with a decision forced and explains the cost.
  */
-export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not'] as const;
+export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle'] as const;
 
 /** `solvers.json` problem ids, then {@link EXTENSION_PROBLEMS}. */
 export type ProblemId = SpecProblemId | (typeof EXTENSION_PROBLEMS)[number];
@@ -375,6 +375,27 @@ export interface ConfidenceParams {
   readonly grid?: number;
 }
 
+/**
+ * `device_lifecycle` (DEV-17): the device refresh study. `catalog` (classes, defaults, hand-off map, sample mix) and
+ * `basis` are tier 2's to fill from the study's data files and registry; `data` says where the fleet comes from.
+ */
+export interface DeviceLifecycleParams {
+  readonly data: { readonly source: 'tenant' | 'sample'; readonly hashes?: Readonly<Record<string, string>> };
+  readonly catalog?: object;
+  readonly basis?: { readonly node: string; readonly label: string };
+  readonly horizon?: number;
+  readonly options?: readonly ('buy' | 'lease' | 'daas')[];
+  readonly fill?: number;
+  readonly maxRefreshShare?: number;
+  /** Today's refresh cycle per class (years), replacing the catalog's. */
+  readonly cycles?: Readonly<Record<string, number>>;
+  readonly discountRate?: number;
+  readonly energyPrice?: number;
+  readonly loadedHourly?: number;
+  readonly draws?: number;
+  readonly seed?: number;
+}
+
 /** The problems whose result is a chosen plan, so a "why not" can be asked of it (WHY-01). */
 export const WHY_NOT_PROBLEMS = ['min_risk_mix', 'vp_feasible', 'wave_plan', 'robust_plan'] as const;
 export type WhyNotProblemId = (typeof WHY_NOT_PROBLEMS)[number];
@@ -421,6 +442,7 @@ export interface SolverParamsMap {
   readonly robust_plan: RobustPlanParams;
   readonly confidence: ConfidenceParams;
   readonly why_not: WhyNotParams;
+  readonly device_lifecycle: DeviceLifecycleParams;
 }
 
 /** One problem and its parameters (`solver_run.spec`). */
@@ -589,6 +611,34 @@ export interface SolverDetailMap {
     readonly shifts: readonly WhyNotShift[];
     /** One line: what the alternative costs. */
     readonly sentence: string;
+  };
+  readonly device_lifecycle: {
+    readonly sample: boolean;
+    readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
+    readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
+    readonly handoff: {
+      readonly rows: readonly { readonly lever: string; readonly var: string; readonly label: string; readonly unit: string; readonly from: number; readonly to: number }[];
+      readonly unmapped: readonly string[];
+      readonly warnings: readonly string[];
+    };
+    readonly basis: { readonly node: string; readonly label: string; readonly value: number; readonly covered: number } | null;
+    /** By saving, largest first; money in dollars (a class's cost is per device-year, its saving per year). */
+    readonly classes: readonly {
+      readonly class: string;
+      readonly label: string;
+      readonly icon: string;
+      readonly family: string;
+      readonly count: number;
+      readonly today: { readonly option: 'buy' | 'lease' | 'daas'; readonly cycle: number; readonly eac: number };
+      readonly best: { readonly option: 'buy' | 'lease' | 'daas'; readonly cycle: number; readonly eac: number };
+      readonly saving: number;
+      readonly spares: number;
+      readonly sparesCost: number;
+    }[];
+    /** Fleet cost by year, $M, today's policy against the best. */
+    readonly years: readonly { readonly year: number; readonly today: number; readonly best: number }[];
+    /** P10, P50 and P90 of the saving per year, $M. */
+    readonly range: { readonly p10: number; readonly p50: number; readonly p90: number };
   };
   readonly confidence: {
     readonly output: CellKey;

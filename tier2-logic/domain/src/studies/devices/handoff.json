@@ -1,0 +1,18 @@
+{
+ "$comment": "DEV-17: how the study's saving reaches the plan. End-user classes set lever L14 (run-rate saving matched to lev.rr[L14]); data-centre classes set lever L12 (annual capex saving matched to lev.L12.capex_saving). Members are blank: the inputs are scalar.",
+ "end_user": {
+  "id": "end_user",
+  "lever": "L14",
+  "var": "lev.L14.pct",
+  "target": "lev.rr[L14]",
+  "ot": "lev.L14.ot_pct",
+  "member": ""
+ },
+ "dc": {
+  "id": "dc",
+  "lever": "L12",
+  "var": "lev.L12.life",
+  "target": "lev.L12.capex_saving",
+  "member": ""
+ }
+}

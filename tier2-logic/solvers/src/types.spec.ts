@@ -57,6 +57,7 @@ const fixtures = {
   robust_plan: { problem: 'robust_plan', params: { bar: 90, scenarios: 500, seed: 1, alpha: 0.95, levers: ['L01', 'L03'], method: 'lp' } },
   confidence: { problem: 'confidence', params: { priors: { slippage: { max: 4 } }, samples: 256, seed: 1, bar: 90, grid: 21 } },
   why_not: { problem: 'why_not', params: { base: { problem: 'min_risk_mix', params: {} }, forced: [{ kind: 'lever', lever: 'L03', level: 0.8 }] } },
+  device_lifecycle: { problem: 'device_lifecycle', params: { data: { source: 'sample' }, horizon: 5, options: ['buy', 'lease'] } },
 } as const satisfies { [P in ProblemId]: Extract<SolverSpec, { problem: P }> };
 
 const result: SolverResult<'goal_seek'> = {
@@ -76,7 +77,7 @@ describe('SOL-01 types: SolverResult, Change and per-problem params for every so
     const ids = spec.problems.map((p) => p.id);
     expect([...ProblemIds]).toEqual(ids);
     // solvers.json's problems, then the product's own (SRC-03: wave_plan; QNT-02: cvar_frontier; QNT-03: sobol; CNF-01: robust_plan, confidence), as in the contract's ProblemId.
-    expect([...EXTENSION_PROBLEMS]).toEqual(['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not']);
+    expect([...EXTENSION_PROBLEMS]).toEqual(['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle']);
     expect([...PROBLEM_IDS]).toEqual([...ids, ...EXTENSION_PROBLEMS]);
     expect(Object.keys(fixtures)).toEqual([...ids, ...EXTENSION_PROBLEMS]);
     for (const [id, f] of Object.entries(fixtures)) expect(f.problem).toBe(id);

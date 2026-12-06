@@ -184,3 +184,5 @@ export type {
 
 // STU-01: the shared study hand-off (a study's figures onto the lever inputs they replace).
 export { buildHandoff, type Current, type Figure, type Handoff, type HandoffRow, type HandoffTarget } from './studies/handoff';
+export { deviceLifecycleProblem, eacBuy, eacLease, eacDaas, bestOf, candidates, sparesFor, simulate, triangle } from './studies/devices';
+export type { AssetRow, DeviceCatalog, DeviceClass } from './studies/devices';

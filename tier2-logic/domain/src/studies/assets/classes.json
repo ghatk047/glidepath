@@ -1,15 +1,1013 @@
 {
-  "$comment": "INV-01: illustrative asset classes (generic words, no maker names). `book_life` and `tax_life` (years) are the straight-line lives used only when a register gives no net book or tax value; method data, not a tenant's figures. `synonyms` are matched after lower-casing and dropping non-alphanumerics.",
-  "classes": [
-    { "id": "laptop", "label": "Laptop", "book_life": 4, "tax_life": 5, "synonyms": ["notebook", "ultrabook", "portable computer"] },
-    { "id": "desktop", "label": "Desktop", "book_life": 5, "tax_life": 5, "synonyms": ["workstation", "pc", "tower"] },
-    { "id": "phone", "label": "Phone", "book_life": 3, "tax_life": 3, "synonyms": ["mobile", "smartphone", "handset", "cell phone"] },
-    { "id": "tablet", "label": "Tablet", "book_life": 3, "tax_life": 3, "synonyms": ["ipad", "slate"] },
-    { "id": "thin_client", "label": "Thin client", "book_life": 6, "tax_life": 6, "synonyms": ["kiosk terminal", "zero client", "terminal"] },
-    { "id": "server", "label": "Server", "book_life": 5, "tax_life": 5, "synonyms": ["host", "blade", "compute node"] },
-    { "id": "storage", "label": "Storage", "book_life": 5, "tax_life": 5, "synonyms": ["san", "nas", "disk array", "storage array"] },
-    { "id": "network", "label": "Network", "book_life": 6, "tax_life": 6, "synonyms": ["switch", "router", "firewall", "access point", "wifi"] },
-    { "id": "printer", "label": "Printer", "book_life": 5, "tax_life": 5, "synonyms": ["mfp", "copier", "multifunction"] },
-    { "id": "peripheral", "label": "Peripheral", "book_life": 4, "tax_life": 4, "synonyms": ["monitor", "display", "dock", "headset", "accessory"] }
-  ]
+ "$comment": "DEV-17 / INV-01: illustrative asset classes (generic words, no maker names, no tenant figures). Prices in dollars per unit; Weibull (k, lambda in years) failure curves; residual = share of price by age 0..10 (also the market value curve); lease lrf = monthly lease rate factor per dollar of price by term in months; DaaS monthly_share = monthly fee as a share of price. book_life and tax_life (years) are the straight-line lives used when a register gives no net book or tax value. Every value is editable in the study and replaced by a tenant's own upload or price list. synonyms are matched after lower-casing and dropping non-alphanumerics.",
+ "classes": [
+  {
+   "id": "laptop",
+   "label": "Laptop",
+   "family": "end_user",
+   "icon": "<path d=\"M5 6h14v9H5z\"/><path d=\"M3 18h18\"/>",
+   "synonyms": [
+    "notebook",
+    "ultrabook",
+    "portable computer"
+   ],
+   "price": 1400,
+   "book_life": 4,
+   "tax_life": 5,
+   "current_cycle": 6,
+   "weibull": {
+    "k": 2.6,
+    "lambda": 4.3
+   },
+   "repair_cost": 260,
+   "tickets": {
+    "base": 1.6,
+    "growth": 0.2
+   },
+   "ticket_cost": 28,
+   "energy": {
+    "kwh": 90,
+    "growth": 0.03
+   },
+   "downtime_hours": 6,
+   "residual": [
+    1.0,
+    0.65,
+    0.468,
+    0.337,
+    0.243,
+    0.175,
+    0.126,
+    0.091,
+    0.065,
+    0.047,
+    0.034
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0305,
+     "36": 0.0258,
+     "48": 0.0224
+    },
+    "return_cost": 25
+   },
+   "daas": {
+    "monthly_share": 0.0289,
+    "ticket_reduction": 0.35
+   },
+   "tat_days": 6
+  },
+  {
+   "id": "desktop",
+   "label": "Desktop",
+   "family": "end_user",
+   "icon": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"1.5\"/><path d=\"M8 20h8M12 16v4\"/>",
+   "synonyms": [
+    "workstation",
+    "pc",
+    "tower"
+   ],
+   "price": 1000,
+   "book_life": 5,
+   "tax_life": 5,
+   "current_cycle": 4,
+   "weibull": {
+    "k": 2.4,
+    "lambda": 6.2
+   },
+   "repair_cost": 200,
+   "tickets": {
+    "base": 1.1,
+    "growth": 0.2
+   },
+   "ticket_cost": 28,
+   "energy": {
+    "kwh": 220,
+    "growth": 0.02
+   },
+   "downtime_hours": 5,
+   "residual": [
+    1.0,
+    0.65,
+    0.481,
+    0.356,
+    0.263,
+    0.195,
+    0.144,
+    0.107,
+    0.079,
+    0.058,
+    0.043
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0299,
+     "36": 0.0252,
+     "48": 0.022
+    },
+    "return_cost": 20
+   },
+   "daas": {
+    "monthly_share": 0.0282,
+    "ticket_reduction": 0.3
+   },
+   "tat_days": 5
+  },
+  {
+   "id": "thin_client",
+   "label": "Thin client",
+   "family": "end_user",
+   "icon": "<rect x=\"7\" y=\"4\" width=\"10\" height=\"14\" rx=\"1.5\"/><path d=\"M10 21h4M12 18v3\"/>",
+   "synonyms": [
+    "zero client",
+    "terminal",
+    "kiosk terminal"
+   ],
+   "price": 450,
+   "book_life": 6,
+   "tax_life": 6,
+   "current_cycle": 8,
+   "weibull": {
+    "k": 2.2,
+    "lambda": 6.9
+   },
+   "repair_cost": 90,
+   "tickets": {
+    "base": 0.5,
+    "growth": 0.2
+   },
+   "ticket_cost": 28,
+   "energy": {
+    "kwh": 40,
+    "growth": 0.01
+   },
+   "downtime_hours": 3,
+   "residual": [
+    1.0,
+    0.7,
+    0.546,
+    0.426,
+    0.332,
+    0.259,
+    0.202,
+    0.158,
+    0.123,
+    0.096,
+    0.075
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.027,
+     "36": 0.0232,
+     "48": 0.0206
+    },
+    "return_cost": 10
+   },
+   "daas": {
+    "monthly_share": 0.026,
+    "ticket_reduction": 0.25
+   },
+   "tat_days": 4
+  },
+  {
+   "id": "mobile",
+   "label": "Mobile",
+   "family": "end_user",
+   "icon": "<rect x=\"8\" y=\"3\" width=\"8\" height=\"18\" rx=\"2\"/><path d=\"M11 18h2\"/>",
+   "synonyms": [
+    "phone",
+    "smartphone",
+    "handset",
+    "cell phone"
+   ],
+   "price": 800,
+   "book_life": 3,
+   "tax_life": 3,
+   "current_cycle": 4,
+   "weibull": {
+    "k": 2.2,
+    "lambda": 2.9
+   },
+   "repair_cost": 150,
+   "tickets": {
+    "base": 0.9,
+    "growth": 0.2
+   },
+   "ticket_cost": 22,
+   "energy": {
+    "kwh": 8,
+    "growth": 0.02
+   },
+   "downtime_hours": 3,
+   "residual": [
+    1.0,
+    0.6,
+    0.42,
+    0.294,
+    0.206,
+    0.144,
+    0.101,
+    0.071,
+    0.049,
+    0.035,
+    0.024
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0292,
+     "36": 0.0241,
+     "48": 0.0207
+    },
+    "return_cost": 15
+   },
+   "daas": {
+    "monthly_share": 0.027,
+    "ticket_reduction": 0.35
+   },
+   "tat_days": 4
+  },
+  {
+   "id": "tablet",
+   "label": "Tablet",
+   "family": "end_user",
+   "icon": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><path d=\"M11 18h2\"/>",
+   "synonyms": [
+    "ipad",
+    "slate"
+   ],
+   "price": 650,
+   "book_life": 3,
+   "tax_life": 3,
+   "current_cycle": 2,
+   "weibull": {
+    "k": 2.3,
+    "lambda": 3.2
+   },
+   "repair_cost": 130,
+   "tickets": {
+    "base": 0.8,
+    "growth": 0.2
+   },
+   "ticket_cost": 22,
+   "energy": {
+    "kwh": 12,
+    "growth": 0.02
+   },
+   "downtime_hours": 3,
+   "residual": [
+    1.0,
+    0.6,
+    0.42,
+    0.294,
+    0.206,
+    0.144,
+    0.101,
+    0.071,
+    0.049,
+    0.035,
+    0.024
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0301,
+     "36": 0.0249,
+     "48": 0.0214
+    },
+    "return_cost": 15
+   },
+   "daas": {
+    "monthly_share": 0.0279,
+    "ticket_reduction": 0.3
+   },
+   "tat_days": 4
+  },
+  {
+   "id": "rugged_handheld",
+   "label": "Rugged handheld",
+   "family": "end_user",
+   "icon": "<rect x=\"8\" y=\"3\" width=\"8\" height=\"18\" rx=\"1\"/><path d=\"M6 8v8M18 8v8M10 6h4\"/>",
+   "synonyms": [
+    "scanner",
+    "handheld",
+    "rugged tablet"
+   ],
+   "price": 1200,
+   "book_life": 4,
+   "tax_life": 4,
+   "current_cycle": 3,
+   "weibull": {
+    "k": 2.5,
+    "lambda": 5.1
+   },
+   "repair_cost": 230,
+   "tickets": {
+    "base": 1.0,
+    "growth": 0.2
+   },
+   "ticket_cost": 30,
+   "energy": {
+    "kwh": 10,
+    "growth": 0.02
+   },
+   "downtime_hours": 4,
+   "residual": [
+    1.0,
+    0.7,
+    0.525,
+    0.394,
+    0.295,
+    0.221,
+    0.166,
+    0.125,
+    0.093,
+    0.07,
+    0.053
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0262,
+     "36": 0.0226,
+     "48": 0.02
+    },
+    "return_cost": 20
+   },
+   "daas": {
+    "monthly_share": 0.0253,
+    "ticket_reduction": 0.3
+   },
+   "tat_days": 5
+  },
+  {
+   "id": "printer",
+   "label": "Printer",
+   "family": "end_user",
+   "icon": "<path d=\"M7 9V4h10v5M7 17H5v-7h14v7h-2\"/><path d=\"M7 14h10v6H7z\"/>",
+   "synonyms": [
+    "mfp",
+    "copier",
+    "multifunction"
+   ],
+   "price": 1800,
+   "book_life": 5,
+   "tax_life": 5,
+   "current_cycle": 8,
+   "weibull": {
+    "k": 2.2,
+    "lambda": 4.6
+   },
+   "repair_cost": 320,
+   "tickets": {
+    "base": 0.7,
+    "growth": 0.2
+   },
+   "ticket_cost": 35,
+   "energy": {
+    "kwh": 150,
+    "growth": 0.02
+   },
+   "downtime_hours": 4,
+   "residual": [
+    1.0,
+    0.7,
+    0.525,
+    0.394,
+    0.295,
+    0.221,
+    0.166,
+    0.125,
+    0.093,
+    0.07,
+    0.053
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0287,
+     "36": 0.0248,
+     "48": 0.0219
+    },
+    "return_cost": 40
+   },
+   "daas": {
+    "monthly_share": 0.0278,
+    "ticket_reduction": 0.3
+   },
+   "tat_days": 6
+  },
+  {
+   "id": "kiosk",
+   "label": "Kiosk",
+   "family": "end_user",
+   "icon": "<rect x=\"6\" y=\"3\" width=\"12\" height=\"11\" rx=\"1.5\"/><path d=\"M12 14v5M8 21h8\"/>",
+   "synonyms": [
+    "self service",
+    "check-in kiosk",
+    "vending terminal"
+   ],
+   "price": 3200,
+   "book_life": 6,
+   "tax_life": 6,
+   "current_cycle": 5,
+   "weibull": {
+    "k": 2.3,
+    "lambda": 5.3
+   },
+   "repair_cost": 420,
+   "tickets": {
+    "base": 0.6,
+    "growth": 0.2
+   },
+   "ticket_cost": 40,
+   "energy": {
+    "kwh": 180,
+    "growth": 0.02
+   },
+   "downtime_hours": 8,
+   "residual": [
+    1.0,
+    0.75,
+    0.585,
+    0.456,
+    0.356,
+    0.278,
+    0.217,
+    0.169,
+    0.132,
+    0.103,
+    0.08
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.027,
+     "36": 0.0239,
+     "48": 0.0215
+    },
+    "return_cost": 60
+   },
+   "daas": {
+    "monthly_share": 0.0268,
+    "ticket_reduction": 0.3
+   },
+   "tat_days": 7
+  },
+  {
+   "id": "server_x86",
+   "label": "Server x86",
+   "family": "dc",
+   "icon": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"6\" rx=\"1\"/><rect x=\"4\" y=\"14\" width=\"16\" height=\"6\" rx=\"1\"/><path d=\"M8 7h.01M8 17h.01\"/>",
+   "synonyms": [
+    "server",
+    "host",
+    "blade",
+    "compute node"
+   ],
+   "price": 12000,
+   "book_life": 5,
+   "tax_life": 5,
+   "current_cycle": 7,
+   "weibull": {
+    "k": 2.8,
+    "lambda": 3.8
+   },
+   "repair_cost": 1400,
+   "tickets": {
+    "base": 0.3,
+    "growth": 0.2
+   },
+   "ticket_cost": 60,
+   "energy": {
+    "kwh": 3000,
+    "growth": 0.03
+   },
+   "downtime_hours": 10,
+   "residual": [
+    1.0,
+    0.75,
+    0.54,
+    0.389,
+    0.28,
+    0.202,
+    0.145,
+    0.104,
+    0.075,
+    0.054,
+    0.039
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0268,
+     "36": 0.0238,
+     "48": 0.0213
+    },
+    "return_cost": 150
+   },
+   "daas": {
+    "monthly_share": 0.0252,
+    "ticket_reduction": 0.2
+   },
+   "tat_days": 3
+  },
+  {
+   "id": "server_hci",
+   "label": "Server HCI",
+   "family": "dc",
+   "icon": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"5\" rx=\"1\"/><rect x=\"4\" y=\"10\" width=\"16\" height=\"5\" rx=\"1\"/><rect x=\"4\" y=\"17\" width=\"16\" height=\"4\" rx=\"1\"/>",
+   "synonyms": [
+    "hci",
+    "hyperconverged",
+    "hyper-converged"
+   ],
+   "price": 32000,
+   "book_life": 5,
+   "tax_life": 5,
+   "current_cycle": 4,
+   "weibull": {
+    "k": 2.8,
+    "lambda": 3.3
+   },
+   "repair_cost": 3200,
+   "tickets": {
+    "base": 0.3,
+    "growth": 0.2
+   },
+   "ticket_cost": 60,
+   "energy": {
+    "kwh": 5500,
+    "growth": 0.03
+   },
+   "downtime_hours": 10,
+   "residual": [
+    1.0,
+    0.75,
+    0.54,
+    0.389,
+    0.28,
+    0.202,
+    0.145,
+    0.104,
+    0.075,
+    0.054,
+    0.039
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0268,
+     "36": 0.0238,
+     "48": 0.0213
+    },
+    "return_cost": 300
+   },
+   "daas": {
+    "monthly_share": 0.0252,
+    "ticket_reduction": 0.2
+   },
+   "tat_days": 3
+  },
+  {
+   "id": "storage_array",
+   "label": "Storage array",
+   "family": "dc",
+   "icon": "<path d=\"M5 7c0-1.700 3-3 7-3s7 1.300 7 3-3 3-7 3-7-1.300-7-3z\"/><path d=\"M5 7v10c0 1.700 3 3 7 3s7-1.300 7-3V7\"/>",
+   "synonyms": [
+    "storage",
+    "san",
+    "nas",
+    "disk array"
+   ],
+   "price": 90000,
+   "book_life": 5,
+   "tax_life": 5,
+   "current_cycle": 8,
+   "weibull": {
+    "k": 2.7,
+    "lambda": 3.5
+   },
+   "repair_cost": 8000,
+   "tickets": {
+    "base": 0.2,
+    "growth": 0.2
+   },
+   "ticket_cost": 80,
+   "energy": {
+    "kwh": 9000,
+    "growth": 0.02
+   },
+   "downtime_hours": 20,
+   "residual": [
+    1.0,
+    0.75,
+    0.555,
+    0.411,
+    0.304,
+    0.225,
+    0.166,
+    0.123,
+    0.091,
+    0.067,
+    0.05
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0261,
+     "36": 0.0232,
+     "48": 0.0208
+    },
+    "return_cost": 800
+   },
+   "daas": {
+    "monthly_share": 0.0246,
+    "ticket_reduction": 0.15
+   },
+   "tat_days": 3
+  },
+  {
+   "id": "backup_appliance",
+   "label": "Backup appliance",
+   "family": "dc",
+   "icon": "<rect x=\"4\" y=\"6\" width=\"16\" height=\"12\" rx=\"1.5\"/><path d=\"M12 15v-5M9.500 12.500L12 10l2.500 2.500\"/>",
+   "synonyms": [
+    "backup",
+    "dedupe appliance"
+   ],
+   "price": 45000,
+   "book_life": 5,
+   "tax_life": 5,
+   "current_cycle": 4,
+   "weibull": {
+    "k": 2.6,
+    "lambda": 3.3
+   },
+   "repair_cost": 4000,
+   "tickets": {
+    "base": 0.2,
+    "growth": 0.2
+   },
+   "ticket_cost": 70,
+   "energy": {
+    "kwh": 4000,
+    "growth": 0.02
+   },
+   "downtime_hours": 12,
+   "residual": [
+    1.0,
+    0.75,
+    0.547,
+    0.4,
+    0.292,
+    0.213,
+    0.155,
+    0.114,
+    0.083,
+    0.06,
+    0.044
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0265,
+     "36": 0.0235,
+     "48": 0.021
+    },
+    "return_cost": 400
+   },
+   "daas": {
+    "monthly_share": 0.0249,
+    "ticket_reduction": 0.15
+   },
+   "tat_days": 3
+  },
+  {
+   "id": "mainframe",
+   "label": "Mainframe",
+   "family": "dc",
+   "icon": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"1.5\"/><path d=\"M9 7h6M9 11h6M9 15h2\"/>",
+   "synonyms": [
+    "zseries",
+    "central system"
+   ],
+   "price": 1500000,
+   "book_life": 8,
+   "tax_life": 8,
+   "current_cycle": 8,
+   "weibull": {
+    "k": 3.2,
+    "lambda": 5.0
+   },
+   "repair_cost": 90000,
+   "tickets": {
+    "base": 0.1,
+    "growth": 0.2
+   },
+   "ticket_cost": 120,
+   "energy": {
+    "kwh": 60000,
+    "growth": 0.01
+   },
+   "downtime_hours": 60,
+   "residual": [
+    1.0,
+    0.85,
+    0.722,
+    0.614,
+    0.522,
+    0.444,
+    0.377,
+    0.321,
+    0.272,
+    0.232,
+    0.197
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0187,
+     "36": 0.0174,
+     "48": 0.0163
+    },
+    "return_cost": 10000
+   },
+   "daas": {
+    "monthly_share": 0.0184,
+    "ticket_reduction": 0.1
+   },
+   "tat_days": 2
+  },
+  {
+   "id": "switch_router",
+   "label": "Switch or router",
+   "family": "network",
+   "icon": "<rect x=\"3\" y=\"9\" width=\"18\" height=\"7\" rx=\"1.5\"/><path d=\"M7 12.500h.01M11 12.500h.01M15 12.500h.01\"/>",
+   "synonyms": [
+    "switch",
+    "router",
+    "network",
+    "firewall"
+   ],
+   "price": 6000,
+   "book_life": 6,
+   "tax_life": 6,
+   "current_cycle": 5,
+   "weibull": {
+    "k": 2.4,
+    "lambda": 4.0
+   },
+   "repair_cost": 700,
+   "tickets": {
+    "base": 0.2,
+    "growth": 0.2
+   },
+   "ticket_cost": 45,
+   "energy": {
+    "kwh": 400,
+    "growth": 0.01
+   },
+   "downtime_hours": 4,
+   "residual": [
+    1.0,
+    0.75,
+    0.562,
+    0.422,
+    0.316,
+    0.237,
+    0.178,
+    0.133,
+    0.1,
+    0.075,
+    0.056
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0258,
+     "36": 0.0229,
+     "48": 0.0205
+    },
+    "return_cost": 80
+   },
+   "daas": {
+    "monthly_share": 0.0243,
+    "ticket_reduction": 0.2
+   },
+   "tat_days": 3
+  },
+  {
+   "id": "wan_appliance",
+   "label": "WAN appliance",
+   "family": "network",
+   "icon": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16\"/>",
+   "synonyms": [
+    "sd-wan",
+    "edge appliance"
+   ],
+   "price": 9000,
+   "book_life": 5,
+   "tax_life": 5,
+   "current_cycle": 8,
+   "weibull": {
+    "k": 2.4,
+    "lambda": 3.4
+   },
+   "repair_cost": 1000,
+   "tickets": {
+    "base": 0.2,
+    "growth": 0.2
+   },
+   "ticket_cost": 45,
+   "energy": {
+    "kwh": 350,
+    "growth": 0.01
+   },
+   "downtime_hours": 4,
+   "residual": [
+    1.0,
+    0.75,
+    0.555,
+    0.411,
+    0.304,
+    0.225,
+    0.166,
+    0.123,
+    0.091,
+    0.067,
+    0.05
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0261,
+     "36": 0.0232,
+     "48": 0.0208
+    },
+    "return_cost": 90
+   },
+   "daas": {
+    "monthly_share": 0.0246,
+    "ticket_reduction": 0.2
+   },
+   "tat_days": 3
+  },
+  {
+   "id": "wifi_ap",
+   "label": "Wi-Fi access point",
+   "family": "network",
+   "icon": "<path d=\"M5 10a10 10 0 0 1 14 0M8 13a6 6 0 0 1 8 0\"/><circle cx=\"12\" cy=\"17\" r=\"1.500\"/>",
+   "synonyms": [
+    "access point",
+    "wifi",
+    "wireless ap"
+   ],
+   "price": 700,
+   "book_life": 5,
+   "tax_life": 5,
+   "current_cycle": 4,
+   "weibull": {
+    "k": 2.3,
+    "lambda": 4.2
+   },
+   "repair_cost": 110,
+   "tickets": {
+    "base": 0.3,
+    "growth": 0.2
+   },
+   "ticket_cost": 30,
+   "energy": {
+    "kwh": 30,
+    "growth": 0.01
+   },
+   "downtime_hours": 1,
+   "residual": [
+    1.0,
+    0.7,
+    0.518,
+    0.383,
+    0.284,
+    0.21,
+    0.155,
+    0.115,
+    0.085,
+    0.063,
+    0.047
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0278,
+     "36": 0.024,
+     "48": 0.0212
+    },
+    "return_cost": 10
+   },
+   "daas": {
+    "monthly_share": 0.0254,
+    "ticket_reduction": 0.2
+   },
+   "tat_days": 4
+  },
+  {
+   "id": "ups_power",
+   "label": "UPS and power",
+   "family": "facility",
+   "icon": "<path d=\"M13 3L6 13h5l-1 8 7-10h-5z\"/>",
+   "synonyms": [
+    "ups",
+    "power",
+    "battery"
+   ],
+   "price": 15000,
+   "book_life": 8,
+   "tax_life": 8,
+   "current_cycle": 8,
+   "weibull": {
+    "k": 3.0,
+    "lambda": 5.8
+   },
+   "repair_cost": 1800,
+   "tickets": {
+    "base": 0.1,
+    "growth": 0.2
+   },
+   "ticket_cost": 60,
+   "energy": {
+    "kwh": 500,
+    "growth": 0.01
+   },
+   "downtime_hours": 6,
+   "residual": [
+    1.0,
+    0.8,
+    0.656,
+    0.538,
+    0.441,
+    0.362,
+    0.297,
+    0.243,
+    0.199,
+    0.164,
+    0.134
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0226,
+     "36": 0.0205,
+     "48": 0.0188
+    },
+    "return_cost": 150
+   },
+   "daas": {
+    "monthly_share": 0.0217,
+    "ticket_reduction": 0.05
+   },
+   "tat_days": 4
+  },
+  {
+   "id": "cooling",
+   "label": "Cooling",
+   "family": "facility",
+   "icon": "<path d=\"M12 3v18M4.500 7.500l15 9M19.500 7.500l-15 9\"/>",
+   "synonyms": [
+    "cooler",
+    "crac",
+    "hvac"
+   ],
+   "price": 40000,
+   "book_life": 10,
+   "tax_life": 10,
+   "current_cycle": 8,
+   "weibull": {
+    "k": 3.0,
+    "lambda": 5.8
+   },
+   "repair_cost": 4500,
+   "tickets": {
+    "base": 0.1,
+    "growth": 0.2
+   },
+   "ticket_cost": 80,
+   "energy": {
+    "kwh": 6000,
+    "growth": 0.01
+   },
+   "downtime_hours": 12,
+   "residual": [
+    1.0,
+    0.8,
+    0.672,
+    0.564,
+    0.474,
+    0.398,
+    0.335,
+    0.281,
+    0.236,
+    0.198,
+    0.167
+   ],
+   "lease": {
+    "lrf": {
+     "24": 0.0219,
+     "36": 0.0197,
+     "48": 0.0181
+    },
+    "return_cost": 300
+   },
+   "daas": {
+    "monthly_share": 0.0209,
+    "ticket_reduction": 0.05
+   },
+   "tat_days": 5
+  }
+ ]
 }

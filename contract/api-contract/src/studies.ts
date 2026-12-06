@@ -115,3 +115,60 @@ export const SolverApplyConflict = Problem.extend({
   serverVersion: Version,
 });
 export type SolverApplyConflict = z.infer<typeof SolverApplyConflict>;
+
+// ---------------------------------------------------------------------------
+// DEV-17 · Device lifecycle (`device_lifecycle`)
+// ---------------------------------------------------------------------------
+
+export const DeviceOption = z.enum(['buy', 'lease', 'daas']);
+export type DeviceOption = z.infer<typeof DeviceOption>;
+
+/**
+ * Params of the device lifecycle study. `catalog` and `basis` are tier 2's to fill (the study's data files and registry:
+ * the stored spec then pins them); tier 1 sends what the person chose. Absent fields take the catalog's illustrative defaults.
+ */
+export const DeviceLifecycleParams = z.object({
+  data: StudyData,
+  catalog: z.record(z.string(), z.unknown()).optional(),
+  basis: z.object({ node: z.string(), label: z.string() }).optional(),
+  horizon: z.union([z.literal(3), z.literal(5)]).optional(),
+  options: z.array(DeviceOption).min(1).max(3).optional(),
+  fill: z.union([z.literal(0.9), z.literal(0.95), z.literal(0.99)]).optional(),
+  maxRefreshShare: z.number().min(0.1).max(1).optional(),
+  /** Today's refresh cycle per class, in years. */
+  cycles: z.record(z.string(), z.number().int().min(2).max(8)).optional(),
+  discountRate: z.number().min(0).max(0.3).optional(),
+  energyPrice: z.number().min(0).max(5).optional(),
+  loadedHourly: z.number().min(0).max(10_000).optional(),
+  draws: z.number().int().min(0).max(5000).optional(),
+  seed: z.number().int().optional(),
+});
+export type DeviceLifecycleParams = z.infer<typeof DeviceLifecycleParams>;
+
+const DevicePolicy = z.object({ option: DeviceOption, cycle: z.number(), eac: z.number() });
+
+/** What one class costs and saves: money in dollars (`eac` per device-year, `saving` and `sparesCost` per year). */
+export const DeviceClassRow = z.object({
+  class: z.string(),
+  label: z.string(),
+  icon: z.string(),
+  family: z.string(),
+  count: z.number(),
+  today: DevicePolicy,
+  best: DevicePolicy,
+  saving: z.number(),
+  spares: z.number().int().min(0),
+  sparesCost: z.number(),
+});
+export type DeviceClassRow = z.infer<typeof DeviceClassRow>;
+
+export const DeviceLifecycleDetail = StudyDetailBase.extend({
+  problem: z.literal('device_lifecycle'),
+  /** By saving, largest first. */
+  classes: z.array(DeviceClassRow),
+  /** Fleet cost by year in $M, today's policy against the best. */
+  years: z.array(z.object({ year: z.number().int(), today: z.number(), best: z.number() })),
+  /** P10, P50 and P90 of the saving a year, $M. */
+  range: z.object({ p10: z.number(), p50: z.number(), p90: z.number() }),
+});
+export type DeviceLifecycleDetail = z.infer<typeof DeviceLifecycleDetail>;

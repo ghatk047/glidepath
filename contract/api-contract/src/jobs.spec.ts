@@ -167,7 +167,7 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
 
   it('solver-runs params for every problem id in solvers.json and SolverResult as in 03 §3 (one fixture per problem id)', () => {
     // solvers.json's ids in spec order, then the product's own problems (SRC-03: wave_plan; NXT-02: quant).
-    expect([...extensionProblems]).toEqual(['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not']);
+    expect([...extensionProblems]).toEqual(['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle']);
     expect([...ProblemId.options]).toEqual([...ids, ...extensionProblems]);
     expect(keys(solverProblemFixtures)).toEqual([...ids, ...extensionProblems].sort());
     const { solverRunStart, solverRunQuick, solverRunGet, solverRunCancel } = jobRoutes;
@@ -281,7 +281,19 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
       'scenario_blend',
       'sensitivity',
       'stress_presets',
+      'device_lifecycle',
     ]);
+  });
+
+  it('device_lifecycle (DEV-17) takes the study params and rejects values outside the screen\'s choices', () => {
+    const run = (params: unknown) => ok(QuickSolverRunRequest, { scenarioId: 'sc-1', spec: { problem: 'device_lifecycle', params } });
+    expect(run({ data: { source: 'sample' } })).toBe(true);
+    expect(run({ data: { source: 'tenant', hashes: { inv_asset: 'sha256:1' } }, horizon: 3, options: ['buy', 'daas'], fill: 0.99, maxRefreshShare: 0.5, cycles: { laptop: 4 } })).toBe(true);
+    expect(run({})).toBe(false);
+    expect(run({ data: { source: 'sample' }, horizon: 4 })).toBe(false);
+    expect(run({ data: { source: 'sample' }, options: [] })).toBe(false);
+    expect(run({ data: { source: 'sample' }, fill: 0.5 })).toBe(false);
+    expect(run({ data: { source: 'sample' }, cycles: { laptop: 9 } })).toBe(false);
   });
 
   it('rejects malformed params (unknown problem, bad cell, bad bounds, blank preset name, scale out of range)', () => {

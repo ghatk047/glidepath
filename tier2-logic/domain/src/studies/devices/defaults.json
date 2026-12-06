@@ -1,0 +1,27 @@
+{
+ "$comment": "DEV-17: illustrative defaults of the device lifecycle study (method defaults, not a tenant's figures). Prices are dollars; energyPrice is dollars per kWh; loadedHourly is dollars per hour of downtime; spread is the plus or minus share applied to k, lambda and ticket cost in the uncertainty draws.",
+ "horizon": 5,
+ "options": [
+  "buy",
+  "lease",
+  "daas"
+ ],
+ "fill": 0.95,
+ "maxRefreshShare": 0.4,
+ "discountRate": 0.08,
+ "energyPrice": 0.15,
+ "loadedHourly": 60,
+ "draws": 500,
+ "seed": 1,
+ "spread": 0.2,
+ "cycles": [
+  2,
+  8
+ ],
+ "terms": [
+  24,
+  36,
+  48
+ ],
+ "daasTerm": 36
+}

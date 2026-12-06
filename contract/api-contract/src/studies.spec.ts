@@ -38,8 +38,9 @@ describe('studies contract (STU-01)', () => {
   it('five studies map to five distinct problems', () => {
     expect(StudyId.options).toHaveLength(5);
     expect(new Set(Object.values(STUDY_PROBLEM)).size).toBe(5);
-    // a study is available once its problem is a ProblemId: none of the five is yet
-    for (const p of Object.values(STUDY_PROBLEM)) expect((ProblemId.options as readonly string[]).includes(p)).toBe(false);
+    // a study is available once its problem is a ProblemId: devices (DEV-17) is the first
+    const available = Object.values(STUDY_PROBLEM).filter((p) => (ProblemId.options as readonly string[]).includes(p));
+    expect(available).toEqual(['device_lifecycle']);
   });
   it('the apply conflict is a 409 problem with conflict: true', () => {
     const base = { type: 'about:blank', title: 'Changed', status: 409, detail: 'x', conflict: true, serverVersion: 4 };

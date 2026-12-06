@@ -43,6 +43,21 @@ export interface SolverModel {
    * reports `net[<key>]` and `risk_exposure[<key>]` for each, and for `allvps` (the all-VP plan).
    */
   readonly references?: ReadonlyMap<string, ReferenceScenario>;
+  /**
+   * STU-01: the tenant's inventory rows a study reads (tier 2 loads them, a solver never reads tier 3). `device_lifecycle`
+   * takes the asset register: one aggregated cohort per class, purchase year and ownership.
+   */
+  readonly studyData?: {
+    readonly assets?: readonly {
+      readonly class: string;
+      readonly year: number;
+      readonly count: number;
+      readonly unit_cost: number;
+      readonly ownership: 'own' | 'lease' | 'daas';
+      readonly monthly?: number;
+      readonly tickets?: number;
+    }[];
+  };
 }
 
 /** Resolved inputs of one reference scenario (`v_inputs_resolved`: values, and pinned overrides). */

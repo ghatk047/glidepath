@@ -4,6 +4,9 @@
  */
 import classesFile from './assets/classes.json';
 import kindsFile from './network/site-kinds.json';
+import deviceDefaultsFile from './devices/defaults.json';
+import deviceHandoffFile from './devices/handoff.json';
+import deviceSampleFile from './devices/sample.json';
 
 export interface SiteKind {
   readonly id: string;
@@ -19,7 +22,25 @@ export interface AssetClass {
   readonly book_life: number;
   readonly tax_life: number;
   readonly synonyms: readonly string[];
+  /** DEV-17: the family, the icon and the illustrative price, failure and service curves of the class (see `classes.json`). */
+  readonly family: AssetFamily;
+  readonly icon: string;
+  readonly price: number;
+  readonly current_cycle: number;
+  readonly weibull: { readonly k: number; readonly lambda: number };
+  readonly repair_cost: number;
+  readonly tickets: { readonly base: number; readonly growth: number };
+  readonly ticket_cost: number;
+  readonly energy: { readonly kwh: number; readonly growth: number };
+  readonly downtime_hours: number;
+  readonly residual: readonly number[];
+  readonly lease: { readonly lrf: Readonly<Record<string, number>>; readonly return_cost: number };
+  readonly daas: { readonly monthly_share: number; readonly ticket_reduction: number };
+  readonly tat_days: number;
 }
+
+export const ASSET_FAMILIES = ['end_user', 'dc', 'network', 'facility'] as const;
+export type AssetFamily = (typeof ASSET_FAMILIES)[number];
 
 export const SITE_TIERS = ['gold', 'silver', 'bronze'] as const;
 export type SiteTier = (typeof SITE_TIERS)[number];
@@ -53,3 +74,34 @@ const resolver = <T extends { id: string; label: string; synonyms: readonly stri
 export const siteKindOf = resolver(SITE_KINDS);
 /** The asset class a word names (id, label or synonym), or undefined. */
 export const assetClassOf = resolver(ASSET_CLASSES);
+
+/** DEV-17: illustrative defaults of the device lifecycle study (`devices/defaults.json`). */
+export const DEVICE_DEFAULTS = deviceDefaultsFile as unknown as {
+  readonly horizon: number;
+  readonly options: readonly string[];
+  readonly fill: number;
+  readonly maxRefreshShare: number;
+  readonly discountRate: number;
+  readonly energyPrice: number;
+  readonly loadedHourly: number;
+  readonly draws: number;
+  readonly seed: number;
+  readonly spread: number;
+  readonly cycles: readonly [number, number];
+  readonly terms: readonly number[];
+  readonly daasTerm: number;
+};
+
+/** DEV-17: family → the lever input the study's saving is matched to (`devices/handoff.json`). */
+export const DEVICE_HANDOFF = deviceHandoffFile as unknown as Readonly<Record<'end_user' | 'dc', { id: string; lever: string; var: string; target: string; ot?: string; member?: string }>>;
+
+/** DEV-17: the illustrative fleet per 1,000 users used as the labelled Sample (`devices/sample.json`). */
+export const DEVICE_SAMPLE = deviceSampleFile as { readonly per: number; readonly classes: readonly { readonly class: string; readonly count: number; readonly ages: readonly number[] }[] };
+
+/**
+ * The device study's catalog as run params carry it (`params.catalog`): the classes, the defaults, the hand-off map and
+ * the sample mix. The stored spec and its cache key then pin the exact data a run was solved on.
+ */
+export function deviceCatalog(): { classes: readonly AssetClass[]; defaults: typeof DEVICE_DEFAULTS; handoff: typeof DEVICE_HANDOFF; sample: typeof DEVICE_SAMPLE } {
+  return { classes: ASSET_CLASSES, defaults: DEVICE_DEFAULTS, handoff: DEVICE_HANDOFF, sample: DEVICE_SAMPLE };
+}

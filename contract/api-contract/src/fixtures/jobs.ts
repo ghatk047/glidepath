@@ -477,6 +477,55 @@ export const solverProblemFixtures = {
       },
     },
   },
+  device_lifecycle: {
+    spec: { problem: 'device_lifecycle', params: { data: { source: 'sample' }, horizon: 5, options: ['buy', 'lease', 'daas'] } },
+    result: {
+      problem: 'device_lifecycle',
+      status: 'optimal',
+      changes: [
+        { target: 'variable', key: 'lev.on', member: 'L14', value: 1 },
+        { target: 'variable', key: 'lev.L14.pct', member: '', value: 0.17 },
+      ],
+      ranked: [],
+      metrics: { saving: 4.9, p10: 4.1, p50: 4.9, p90: 5.7, capex_y1: 8.2 },
+      diagnostics: { iterations: 3, ms: 40, seed: 1 },
+      detail: {
+        problem: 'device_lifecycle',
+        sample: true,
+        headline: { value: 4.9, unit: '$M/yr', label: 'Run-rate' },
+        kpis: [
+          { id: 'capex_y1', label: 'Refresh capex Y1', value: 8.2, unit: '$M' },
+          { id: 'spares', label: 'Spares', value: 140, unit: 'units' },
+          { id: 'tickets', label: 'Tickets', value: -0.12, unit: 'pct', tone: 'pos' },
+        ],
+        handoff: {
+          rows: [{ lever: 'L14', var: 'lev.L14.pct', label: 'End-user cost reduction', unit: '%', from: 0.15, to: 0.17 }],
+          unmapped: [],
+          warnings: [],
+        },
+        basis: { node: 'lv.euc', label: 'End-user spend', value: 29, covered: 1 },
+        classes: [
+          {
+            class: 'mobile',
+            label: 'Mobile',
+            icon: '<rect x="8" y="3" width="8" height="18" rx="2"/>',
+            family: 'end_user',
+            count: 12000,
+            today: { option: 'buy', cycle: 4, eac: 398 },
+            best: { option: 'daas', cycle: 3, eac: 277 },
+            saving: 1_450_000,
+            spares: 60,
+            sparesCost: 3800,
+          },
+        ],
+        years: [
+          { year: 1, today: 30, best: 31 },
+          { year: 2, today: 30, best: 27 },
+        ],
+        range: { p10: 4.1, p50: 4.9, p90: 5.7 },
+      },
+    },
+  },
 } satisfies { [P in ProblemId]: ProblemFixture<P> };
 
 const solverRun = (

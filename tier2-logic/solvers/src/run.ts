@@ -203,6 +203,8 @@ const MOVES: { readonly [P in ProblemId]: MovePolicy<P> } = {
   confidence: () => false,
   // WHY-01: the forced decisions and whatever the re-run moves; every decision set.
   why_not: (cell, _p, ctx) => ctx.movable().has(cell),
+  // DEV-17: the lever inputs the study's saving is matched to (its hand-off map); any input the model has.
+  device_lifecycle: (cell, _p, ctx) => ctx.input(cell),
 };
 
 /** Variable id of a cell key (`lev.start[L03]` → `lev.start`). */
