@@ -192,6 +192,9 @@ const MOVES: { readonly [P in ProblemId]: MovePolicy<P> } = {
   cvar_frontier: (cell, _p, ctx) => ctx.movable().has(cell),
   // QNT-03: Sobol indices move nothing.
   sobol: () => false,
+  // CNF-01: the bad-year plan moves lever-intensity inputs; the confidence test moves nothing.
+  robust_plan: (cell, _p, ctx) => ctx.movable().has(cell),
+  confidence: () => false,
 };
 
 /** Variable id of a cell key (`lev.start[L03]` → `lev.start`). */

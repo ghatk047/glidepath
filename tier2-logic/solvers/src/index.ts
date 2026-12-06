@@ -137,3 +137,9 @@ export { bootstrapIntervals, inputLabel, jansen, sobolProblem } from './quant/so
 export type { SaltelliOutputs, SobolEstimate, SobolInput } from './quant/sobol';
 export { ScrambledHalton, primes } from './quant/halton';
 export { cellQuantile } from './problems/monte-carlo/draw';
+// CNF-01: the bad-year plan and the target confidence test.
+export { ROBUST_PLAN_DEFAULTS, CONFIDENCE_DEFAULTS } from './quant/defaults';
+export type { RobustPlanDefaults, ConfidenceDefaults } from './quant/defaults';
+export { robustPlanProblem, sentenceOf } from './quant/robust-plan';
+export { confidenceProblem, exceedanceCurve, rankDrivers } from './quant/confidence';
+export { STRESS_PRIORS, resolvePriors } from './quant/stress-priors';

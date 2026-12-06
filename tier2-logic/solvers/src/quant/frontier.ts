@@ -167,8 +167,14 @@ export function leverIntensities(model: SolverModel, levers?: readonly string[])
 // Parameters
 // ---------------------------------------------------------------------------------------------------
 
-interface Settings {
+export interface Settings {
   readonly points: number;
+  /**
+   * What a scenario's loss is: `shortfall` (the frontier: the plan's own value less the scenario's output) or
+   * `absolute` (CNF-01, `robust_plan`: minus the output, so CVaR of the loss is minus the average of the worst
+   * 1 − α of the outputs and a bar X on that average is the budget −X).
+   */
+  readonly loss?: 'shortfall' | 'absolute';
   readonly scenarios: number;
   readonly seed: number;
   readonly alpha: number;
@@ -200,12 +206,12 @@ function settings(run: SolverRun<'cvar_frontier'>, params: CvarFrontierParams | 
 // ---------------------------------------------------------------------------------------------------
 
 /** One mix evaluated on every scenario and on the plan lane. */
-interface PointEval {
+export interface PointEval {
   readonly net: Float64Array;
   readonly plan: number;
 }
 
-interface Iterate {
+export interface Iterate {
   readonly k: Float64Array;
   readonly ev: PointEval;
   readonly risk: CvarRisk;
@@ -215,7 +221,7 @@ type Goal = { readonly kind: 'min_risk' } | { readonly kind: 'max_gain'; readonl
 
 type Value = (c: IntensityCell, k: number) => number;
 
-class Frontier {
+export class Frontier {
   /** Scenarios in the set. */
   readonly size: number;
   /** 0 for a scenario a lane of which the engine failed; it is left out of every measure from then on. */
@@ -230,7 +236,7 @@ class Frontier {
   private readonly range: Float64Array;
 
   constructor(
-    private readonly run: SolverRun<'cvar_frontier'>,
+    private readonly run: SolverRun<'cvar_frontier' | 'robust_plan'>,
     readonly levers: readonly LeverIntensity[],
     readonly s: Settings,
   ) {
@@ -252,6 +258,11 @@ class Frontier {
     this.lo = Float64Array.from(levers, (l) => l.lo);
     this.hi = Float64Array.from(levers, (l) => l.hi);
     this.range = Float64Array.from(levers, (l) => l.hi - l.lo);
+  }
+
+  /** True when a scenario's loss is minus its output (see `Settings.loss`). */
+  get absolute(): boolean {
+    return this.s.loss === 'absolute';
   }
 
   get scenarios(): number {
@@ -295,7 +306,7 @@ class Frontier {
     let sum = 0;
     for (let i = 0; i < this.size; i++) {
       if (this.alive[i] !== 1) continue;
-      losses.push(ev.plan - ev.net[i]!);
+      losses.push(this.absolute ? -ev.net[i]! : ev.plan - ev.net[i]!);
       sum += ev.net[i]!;
     }
     const t = tailRisk(losses, this.s.alpha);
@@ -334,7 +345,7 @@ class Frontier {
       kp[j] = kp[j]! + h;
       const ev = await this.evaluate(kp);
       dNet.push(ev.net.map((v, i) => (v - cur.ev.net[i]!) / h));
-      dPlan.push((ev.plan - cur.ev.plan) / h);
+      dPlan.push(this.absolute ? 0 : (ev.plan - cur.ev.plan) / h);
     }
     const live: number[] = [];
     for (let i = 0; i < S; i++) if (this.alive[i] === 1) live.push(i);
@@ -344,7 +355,7 @@ class Frontier {
     const gainGrad = new Float64Array(n);
     let gain0 = 0;
     live.forEach((i, a) => {
-      loss0[a] = cur.ev.plan - cur.ev.net[i]!;
+      loss0[a] = (this.absolute ? 0 : cur.ev.plan) - cur.ev.net[i]!;
       gain0 += cur.ev.net[i]!;
       for (let j = 0; j < n; j++) {
         lossGrad[a * n + j] = dPlan[j]! - dNet[j]![i]!;
@@ -472,7 +483,7 @@ export function efficientFlags(points: readonly CvarRisk[]): boolean[] {
 }
 
 /** The moves of mix `k` from the start point: each moved input at its saved value. */
-function changesOf(levers: readonly LeverIntensity[], k: ArrayLike<number>): Change[] {
+export function changesOf(levers: readonly LeverIntensity[], k: ArrayLike<number>): Change[] {
   const out: Change[] = [];
   levers.forEach((l, j) => {
     for (const c of l.cells) {

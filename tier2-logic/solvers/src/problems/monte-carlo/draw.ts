@@ -76,7 +76,7 @@ export function validateDist(d: unknown, where: string): MonteCarloDist {
 }
 
 /** The draw `d` of `dist` at uniform `u` (before basis, rounding and clipping). */
-function inverse(dist: Exclude<MonteCarloDist, { type: 'confidence_beta' }>, u: number, cum: Float64Array | undefined): number {
+export function inverse(dist: Exclude<MonteCarloDist, { type: 'confidence_beta' }>, u: number, cum: Float64Array | undefined): number {
   switch (dist.type) {
     case 'triangular': {
       const { min, mode, max } = dist;

@@ -21,6 +21,8 @@ export const PENDING_PROBLEMS: Readonly<Record<ProblemId, string>> = {
   wave_plan: 'SRC-14',
   cvar_frontier: 'QNT-02',
   sobol: 'QNT-03',
+  robust_plan: 'CNF-01',
+  confidence: 'CNF-01',
 };
 
 export const PROBLEMS: ProblemTable = {
@@ -36,4 +38,6 @@ export const PROBLEMS: ProblemTable = {
   wave_plan: async (run, params) => (await import('./wave-plan')).wavePlanProblem(run, params),
   cvar_frontier: async (run, params) => (await import('../quant/frontier')).cvarFrontierProblem(run, params),
   sobol: async (run, params) => (await import('../quant/sobol')).sobolProblem(run, params),
+  robust_plan: async (run, params) => (await import('../quant/robust-plan')).robustPlanProblem(run, params),
+  confidence: async (run, params) => (await import('../quant/confidence')).confidenceProblem(run, params),
 };
