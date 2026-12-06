@@ -1,6 +1,6 @@
 import { CapacityDemandRequest, CapacityLeverParams, CapacityQuery, CapacityRoleParams, CapacityRoleRequest, CapacityView, TenantParams, capacityRoutes } from '@glidepath/api-contract';
 import { loadCapacityRoles, loadLeverDemand, loadMembers, loadModelDefs, loadResolvedInputs, setCapacityRole, setLeverDemand } from '@glidepath/data-access';
-import { LEVER_FAMILY_ATTRIBUTE, MONTH_NAMES, loadView, resolveCapacity } from '@glidepath/domain';
+import { LEVER_FAMILY_ATTRIBUTE, MONTH_NAMES, loadView, resolveCapacity, topLevers } from '@glidepath/domain';
 import type { UserId } from '@glidepath/domain';
 import type { Context, Hono } from 'hono';
 import { ApiError } from '../../app/problem';
@@ -72,7 +72,7 @@ export function registerCapacityRoutes(app: Hono<AppEnv>, deps: CapacityRoutesDe
         on: on[l.id]!,
         profile: capacity.demand.filter((d) => d.lever === l.id).map(({ role, total, months, lag, source }) => ({ role, total, months, lag, source })),
       })),
-      load: load.load.map((r) => ({ role: r.role, load: r.load, byLever: r.byLever })),
+      load: load.load.map((r) => ({ role: r.role, load: r.load, scale: r.scale, ...topLevers(r) })),
       over: load.over,
       spill: load.spill,
     });

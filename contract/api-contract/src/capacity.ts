@@ -79,12 +79,16 @@ export const CapacityView = z.object({
   months: z.array(OneLine).length(CAPACITY_MONTHS),
   roles: z.array(CapacityRole),
   levers: z.array(CapacityLever),
-  /** Load per role and month under the scenario's starts, with the part each lever that is on adds. */
+  /** Load per role and month under the scenario's starts, with the part the biggest levers that are on add. */
   load: z.array(
     z.object({
       role: CapacityRoleId,
       load: Months,
-      byLever: z.array(z.object({ lever: MemberKey, load: Months })),
+      /** The largest of this role's load and calendar in any month: the scale a chart draws both against. */
+      scale: z.number().min(0),
+      /** The levers that load the role most (at most 6, largest first), and all the rest added up. */
+      byLever: z.array(z.object({ lever: MemberKey, load: Months })).max(6),
+      other: Months,
     }),
   ),
   /** The cells where the load exceeds the calendar. */

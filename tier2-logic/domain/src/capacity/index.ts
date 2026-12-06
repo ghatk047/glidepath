@@ -2,6 +2,7 @@ export {
   CAPACITY_DEFAULTS,
   MONTH_NAMES,
   OVER_TOL,
+  TOP_LEVERS,
   capacityInputOf,
   capacityRoleChanges,
   defaultRoles,
@@ -12,6 +13,7 @@ export {
   loadView,
   resolveCapacity,
   roleOf,
+  topLevers,
 } from './capacity';
 export type { CapacityDefaults, CapacityRoleChangeInput, LeverDemandChangeInput } from './capacity';
 export type {

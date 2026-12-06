@@ -645,10 +645,12 @@ const capacityView: z.input<typeof CapacityView> = {
     {
       role: 'architects',
       load: [2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0],
+      scale: 4,
       byLever: [
         { lever: 'lv_a', load: [2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
         { lever: 'lv_b', load: [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0] },
       ],
+      other: flat(0),
     },
   ],
   over: [],

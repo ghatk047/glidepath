@@ -10,6 +10,7 @@ import {
   leverDemandDefaults,
   loadView,
   resolveCapacity,
+  topLevers,
 } from './capacity';
 
 const lever = (id: string, category?: string): Member => ({ id, label: `Lever ${id}`, ...(category ? { category } : {}) });
@@ -82,6 +83,7 @@ describe('loadView', () => {
     // each lever: 2 total over 3 months in architects = 2/3 per month; both from month 1 -> 4/3 < 3
     const ok = loadView(r, { A: 1, B: 1 }, { A: true, B: true });
     expect(ok.over).toEqual([]);
+    expect(ok.load[0]!.scale).toBe(3); // the calendar is the larger of the two
     expect(ok.load[0]!.load[0]).toBeCloseTo(4 / 3);
     // a lever that is off adds nothing
     expect(loadView(r, { A: 1, B: 1 }, { A: true, B: false }).load[0]!.byLever.map((x) => x.lever)).toEqual(['A']);
@@ -94,6 +96,16 @@ describe('loadView', () => {
     const r = resolveCapacity([lever('A')], [{ id: 'architects', label: 'Arch', fte: flat(9) }], []);
     const v = loadView(r, { A: 11 }, { A: true });
     expect(v.spill).toEqual([{ lever: 'A', role: 'architects', fteMonths: 2 / 3 }]);
+  });
+});
+
+describe('topLevers', () => {
+  it('names the largest levers and adds the rest into other', () => {
+    const role = { role: 'r', load: flat(0), scale: 0, byLever: [{ lever: 'A', load: flat(1) }, { lever: 'B', load: flat(3) }, { lever: 'C', load: flat(2) }, { lever: 'D', load: flat(0.5) }] };
+    const t = topLevers(role, 2);
+    expect(t.byLever.map((l) => l.lever)).toEqual(['B', 'C']);
+    expect(t.other).toEqual(flat(1.5));
+    expect(topLevers(role).other).toEqual(flat(0));
   });
 });
 

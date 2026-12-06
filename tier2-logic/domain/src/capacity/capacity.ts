@@ -176,13 +176,28 @@ export function loadView(resolved: ResolvedCapacity, starts: Readonly<Record<str
       byLever.push({ lever: row.lever, load: [...s.series] });
       if (s.spill > 0) spill.push({ lever: row.lever, role: role.id, fteMonths: s.spill });
     }
-    load.push({ role: role.id, load: total, byLever });
+    load.push({ role: role.id, load: total, scale: Math.max(...total, ...role.available), byLever });
     total.forEach((x, i) => {
       const a = role.available[i]!;
       if (x - a > OVER_TOL * Math.max(1, a)) over.push({ role: role.id, month: i + 1, load: x, available: a });
     });
   }
   return { load, over, spill };
+}
+
+/** How many levers a role's load chart names before the rest are one `Other` (a display choice). */
+export const TOP_LEVERS = 6;
+
+/**
+ * The `top` levers of a role by total load (ties by id), each with its months, and the months of all the others added up
+ * (`other`, zeros when there are no more): what the capacity chart stacks.
+ */
+export function topLevers(role: RoleLoad, top: number = TOP_LEVERS): { byLever: RoleLoad['byLever']; other: number[] } {
+  const total = (l: { load: readonly number[] }) => l.load.reduce((a, b) => a + b, 0);
+  const sorted = [...role.byLever].sort((a, b) => total(b) - total(a) || a.lever.localeCompare(b.lever));
+  const other = new Array<number>(CAPACITY_MONTHS).fill(0);
+  for (const l of sorted.slice(top)) l.load.forEach((x, i) => (other[i] = other[i]! + x));
+  return { byLever: sorted.slice(0, top), other };
 }
 
 // ---------------------------------------------------------------------------------- the changes

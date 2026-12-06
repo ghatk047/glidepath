@@ -88,7 +88,8 @@ describe('GET capacity', () => {
     expect(l.profile.find((p) => p.role === 'sourcing')).toMatchObject({ total: 6, months: 4, lag: 0, source: 'default' });
     // the by-lever load adds up to the role's load
     const arch = loadOf(v, 'architects');
-    arch.load.forEach((x, i) => expect(x).toBeCloseTo(arch.byLever.reduce((s, b) => s + b.load[i]!, 0), 9));
+    expect(arch.byLever.length).toBeLessThanOrEqual(6);
+    arch.load.forEach((x, i) => expect(x).toBeCloseTo(arch.byLever.reduce((s, b) => s + b.load[i]!, 0) + arch.other[i]!, 9));
     for (const o of v.over) expect(o.load).toBeGreaterThan(o.available);
   });
 

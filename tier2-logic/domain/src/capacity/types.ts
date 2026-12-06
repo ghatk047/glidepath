@@ -46,6 +46,8 @@ export interface DemandSeries {
 export interface RoleLoad {
   readonly role: string;
   readonly load: readonly number[];
+  /** The largest of the role's load and calendar in any month: the scale a chart draws both against. */
+  readonly scale: number;
   readonly byLever: readonly { readonly lever: string; readonly load: readonly number[] }[];
 }
 

@@ -599,7 +599,8 @@ function capacityDetail(s: Setup, x: readonly number[], load: Load, feasible: bo
     over: cells.map((k) => ({ role: role(k), month: month(k), load: load.cap![k]!, available: cap.avail[k]! })),
     spill,
     objectiveUnconstrained,
-    costOfCapacity: objectiveUnconstrained - objective,
+    // the two searches are local: a plan that came out better than the free one costs nothing, never a negative cost
+    costOfCapacity: Math.max(0, objectiveUnconstrained - objective),
   };
 }
 
