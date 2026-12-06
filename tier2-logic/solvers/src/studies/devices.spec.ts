@@ -181,6 +181,12 @@ describe('DEV-17 seed smoke on the sample (seed tenant)', () => {
     const eu = d.classes.filter((c) => c.family === 'end_user').reduce((s, c) => s + c.saving, 0);
     if (pct!.value < def.max!) expect(after.get('lev.rr[L14]')).toBeCloseTo(eu, 4);
     expect(d.kpis).toHaveLength(3);
+    // data-centre kit is shown, not written: no change touches lever L12
+    expect(r.changes.some((c) => /^lev\.L12\./.test(String(c.cell)))).toBe(false);
+    expect(d.handoff.unmapped).toContain('Data-centre kit is shown, not written');
+    // the hand-off is priced on the engine and never lowers the plan here
+    expect(d.handoff.net!.to).toBeCloseTo(after.get('res.net' as never), 9);
+    expect(d.handoff.net!.to).toBeGreaterThanOrEqual(d.handoff.net!.from);
     console.info('DEV-17 seed sample', JSON.stringify({ headline: d.headline.value, best: d.classes.slice(0, 3).map((c) => `${c.class}:${c.best.option}${c.best.cycle}`), rows: d.handoff.rows.map((x) => `${x.var} ${x.from}->${x.to}`), warnings: d.handoff.warnings }));
   });
 });

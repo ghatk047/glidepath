@@ -5,7 +5,7 @@
  *
  * Closed form per class (minimal repair: expected failures in age year a are `H(a + 1) - H(a)` with the Weibull
  * cumulative hazard `H(t) = (t / lambda)^k`), then a small fleet simulation for the year-by-year view and the one-time
- * refresh capex, then the hand-off of the saving onto the lever inputs it replaces (matched with `seek`).
+ * refresh capex, then the hand-off of the saving onto the lever inputs it replaces.
  *
  * Pure: the model, its catalog (in the params) and its asset rows (`model.studyData`) only. Every number a class
  * carries comes from the catalog; the code holds method constants (tolerances, unit conversions) only.
@@ -14,10 +14,9 @@ import type { CellKey } from '@glidepath/engine';
 import { SolverError } from '../errors';
 import { Stream } from '../problems/monte-carlo/rng';
 import { lnGamma, percentile } from '../problems/monte-carlo/stats';
-import { seek } from '../problems/seek';
 import type { SolverRun } from '../run';
 import type { Change, DeviceLifecycleParams, SolverDetailMap, SolverOutcome } from '../types';
-import { buildHandoff } from './handoff';
+import { buildHandoff, priceHandoff, rateFigure } from './handoff';
 import type { Figure, HandoffTarget } from './handoff';
 
 /** Dollars in a model $M (a unit conversion, not a business number). */
@@ -32,7 +31,6 @@ const SPARES_MAX = 1_000_000;
 const P_LO = 10;
 const P_MID = 50;
 const P_HI = 90;
-/** The hand-off only matches a figure within this relative distance (the seek is exact to far less). */
 const HALF = 0.5;
 
 // ------------------------------------------------------------------------------------------------ shapes
@@ -363,29 +361,8 @@ type Detail = SolverDetailMap['device_lifecycle'];
 
 const bad = (message: string): SolverError => new SolverError('BAD_PARAMS', `device_lifecycle: ${message}`);
 
-/** A seek of one input so that the `output` cell equals `target`, evaluated lane by lane on the engine. */
-async function seekInput(
-  run: SolverRun<'device_lifecycle'>,
-  input: CellKey,
-  output: CellKey,
-  target: number,
-  range: readonly [number, number],
-  fixed: ReadonlyMap<CellKey, number>,
-): Promise<{ value: number; reachable: boolean }> {
-  const gen = seek(range[0], range[1], target);
-  let step = gen.next([]);
-  while (!step.done) {
-    const xs = step.value;
-    const lanes = new Map<CellKey, Float64Array>([[input, Float64Array.from(xs)]]);
-    for (const [cell, v] of fixed) lanes.set(cell, new Float64Array(xs.length).fill(v));
-    const batch = await run.evaluateBatch({ size: xs.length, values: lanes });
-    for (const err of batch.errors.values()) throw err;
-    const ys = batch.values.get(output);
-    if (ys === undefined) throw bad(`the model has no output ${output}`);
-    step = gen.next(Array.from(ys));
-  }
-  return { value: step.value.value, reachable: step.value.reachable };
-}
+/** How a family without a lever is named in the hand-off's `shown, not written` line. */
+const FAMILY_KIT: Readonly<Record<string, string>> = { dc: 'Data-centre', network: 'Network', facility: 'Facility' };
 
 const labelOf = (run: SolverRun<'device_lifecycle'>, variable: string): { label: string; unit: string } => {
   const v = run.model.bundle.variables.find((d) => d.id === variable);
@@ -505,33 +482,35 @@ export async function deviceLifecycleProblem(run: SolverRun<'device_lifecycle'>,
   const ticketsBest = sum(rows.map((r) => r.fleet.count * ticketsOf(curveOf(r.fleet), r.best)));
   const ticketChange = ticketsToday > 0 ? ticketsBest / ticketsToday - 1 : 0;
 
-  // Hand-off: the saving of each mapped family onto its lever input, matched on the engine.
+  // Hand-off: the rate the study measured on the spend it covered (saving / current cost), onto its lever input.
   const entries: HandoffTarget[] = [];
   const figures: Record<string, Figure> = {};
   const warnings: string[] = [];
   const hand = catalog.handoff;
+  const endUserCost = sum(rows.filter((r) => r.fleet.cls.family === 'end_user').map((r) => r.fleet.count * r.today.eac));
   for (const [family, entry] of Object.entries(hand)) {
     const fam = byFamily.get(family);
     if (fam === undefined || fam.saving <= 0) continue;
-    const valueM = perM(fam.saving);
     const variable = run.model.bundle.variables.find((v) => v.id === entry.var);
     const varCell = entry.var as CellKey;
     const onCell = `lev.on[${entry.lever}]` as CellKey;
-    if (variable === undefined || variable.min === null || variable.max === null || !run.model.base.has(varCell) || !run.model.base.has(entry.target as CellKey) || !run.model.base.has(onCell)) continue;
-    const found = await seekInput(run, varCell, entry.target as CellKey, valueM, [variable.min, variable.max], new Map([[onCell, 1]]));
-    if (!found.reachable) warnings.push(`${labelOf(run, entry.var).label}: study finds more than the lever allows`);
+    if (variable === undefined || variable.min === null || variable.max === null || !run.model.base.has(varCell) || !run.model.base.has(onCell)) continue;
+    const rate = rateFigure(fam.saving, endUserCost, [variable.min, variable.max]);
+    if ('warning' in rate) {
+      warnings.push(rate.warning);
+      continue;
+    }
     entries.push(entry, { id: `${entry.id}.on`, lever: entry.lever, var: 'lev.on', target: entry.target, member: entry.lever });
-    figures[entry.id] = { value: found.value };
+    figures[entry.id] = { value: rate.value, capped: rate.capped };
     figures[`${entry.id}.on`] = { value: 1 };
     // one-time cost as a share of the lever's run-rate
     if (entry.ot !== undefined && fam.oneTime > 0) {
       const ot = run.model.bundle.variables.find((v) => v.id === entry.ot);
-      const rr = valueM || 1;
       if (ot !== undefined && ot.min !== null && ot.max !== null && run.model.base.has(entry.ot as CellKey)) {
-        const want = perM(fam.oneTime) / rr;
+        const want = fam.oneTime / fam.saving;
         const clamped = Math.min(ot.max, Math.max(ot.min, want));
         if (clamped !== want) warnings.push(`${labelOf(run, entry.ot).label}: clamped to its range`);
-        figures[entry.id] = { value: found.value, oneTime: clamped };
+        figures[entry.id] = { ...figures[entry.id]!, oneTime: clamped };
       }
     }
   }
@@ -539,11 +518,11 @@ export async function deviceLifecycleProblem(run: SolverRun<'device_lifecycle'>,
     const cell = (member === '' ? variable : `${variable}[${member}]`) as CellKey;
     return run.model.base.has(cell) ? run.model.base.get(cell) : undefined;
   });
-  const skipped = [...byFamily].filter(([f, v]) => v.saving > 0 && hand[f] === undefined).map(([f]) => f);
-  for (const f of skipped) warnings.push(`${f} kit has no lever to set: not added to the plan`);
+  const shownOnly = [...byFamily].filter(([f, v]) => v.saving > 0 && hand[f] === undefined).map(([f]) => FAMILY_KIT[f] ?? f);
+  const unmapped = [...handoff.unmapped, ...shownOnly.map((k) => `${k} kit is shown, not written`)];
   const changes: Change[] = handoff.changes.map((c) => ({ ...c, cell: c.cell.replace(/\[\]$/, '') as CellKey }));
+  const priced = await priceHandoff(run, changes, handoff.rows);
 
-  const endUserCost = sum(rows.filter((r) => r.fleet.cls.family === 'end_user').map((r) => r.fleet.count * r.today.eac));
   const detail: Detail = {
     sample,
     headline: { value: perM(total), unit: '$M/yr', label: 'Run-rate' },
@@ -553,8 +532,10 @@ export async function deviceLifecycleProblem(run: SolverRun<'device_lifecycle'>,
       { id: 'tickets', label: 'Tickets', value: ticketChange, unit: 'pct', ...(ticketChange < 0 ? { tone: 'pos' as const } : {}) },
     ],
     handoff: {
-      rows: handoff.rows.map((r) => ({ lever: r.lever, var: r.var, ...labelOf(run, r.var), from: r.from, to: r.to })),
-      unmapped: [...handoff.unmapped],
+      rows: priced.rows.map((r) => ({ lever: r.lever, var: r.var, ...labelOf(run, r.var), from: r.from, to: r.to, rate: r.rate, rr: r.rr, capped: r.capped, kept: r.kept })),
+      net: priced.net,
+      assumed: priced.assumed,
+      unmapped,
       warnings: [...warnings, ...handoff.warnings],
     },
     basis: basis === null || basisValue === null ? null : { node: basis.node, label: basis.label, value: basisValue, covered: basisValue > 0 ? perM(endUserCost) / basisValue : 0 },
