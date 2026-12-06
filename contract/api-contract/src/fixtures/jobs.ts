@@ -637,6 +637,48 @@ export const solverProblemFixtures = {
       },
     },
   },
+  leaseback: {
+    spec: { problem: 'leaseback', params: { data: { source: 'sample' }, terms: [36], ends: ['buyback'], cashTarget: 'max', covenant: { cap: 3 }, carveOut: { enabled: true } } },
+    result: {
+      problem: 'leaseback',
+      status: 'optimal',
+      changes: [{ target: 'variable', key: 'corp.slb', member: 'fy27', value: 338 }],
+      ranked: [],
+      metrics: { cash_now: 38, npv: -4.1, pnl_y1: -6.2, headroom_after: 12 },
+      diagnostics: { iterations: 1, ms: 15, seed: 0 },
+      detail: {
+        problem: 'leaseback',
+        sample: true,
+        headline: { value: 38, unit: '$M', label: 'Cash now' },
+        kpis: [
+          { id: 'pnl', label: 'P&L year 1', value: -6.2, unit: '$M', tone: 'warn' },
+          { id: 'run', label: 'IT run-cost', value: 3.1, unit: '$M/yr', tone: 'warn' },
+          { id: 'headroom', label: 'Headroom', value: 12, unit: '$M' },
+        ],
+        handoff: {
+          rows: [{ lever: 'SLB', var: 'corp.slb', label: 'Sale-leaseback and asset sale proceeds', unit: '$M', from: 300, to: 338 }],
+          unmapped: ['IT run-cost change is shown, not written'],
+          warnings: [],
+        },
+        basis: null,
+        plans: {
+          hold: { cashNow: 0, npv: 0, pnlY1: 0, headroom: 10, itRunDelta: 0, implicitRate: null },
+          leaseback: { cashNow: 38, npv: -4.1, pnlY1: -6.2, headroom: 12, itRunDelta: 3.1, implicitRate: 0.079 },
+          carveOut: { cashNow: 21, npv: -2.4, pnlY1: -3.1, headroom: 11, itRunDelta: 1.2, implicitRate: 0.063 },
+        },
+        cohorts: [
+          { class: 'server_x86', label: 'x86 server', icon: '<path d="M4 6h16v5H4z"/>', band: '0-1', count: 100, nbv: 0.6, fmv: 0.5, choice: { option: 'leaseback', term: 36, end: 'buyback' }, cash: 0.46, npv: -0.07 },
+        ],
+        covenant: { cap: 3, ebitda: 4, netDebt: 10, netDebtAfter: 9.6, before: 2, after: 2.4 },
+        finance: { ebitda: { value: 4, source: 'model' }, netDebt: { value: 10, source: 'model' }, taxRate: { value: 0.05, source: 'model' } },
+        soldShare: 0.6,
+        gap: 0,
+        maxCash: 38,
+        feasible: true,
+        carveFamilies: ['dc'],
+      },
+    },
+  },
 } satisfies { [P in ProblemId]: ProblemFixture<P> };
 
 const solverRun = (

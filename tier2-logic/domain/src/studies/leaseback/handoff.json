@@ -1,0 +1,4 @@
+{
+ "$comment": "SLB-15: how the study's cash reaches the plan. The proceeds (in $M) are added to the FY27 member of the sale-leaseback proceeds input. The IT run-cost change has no model input, so it is shown and not written.",
+ "cash": [{ "var": "corp.slb", "member": "fy27" }]
+}

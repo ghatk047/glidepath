@@ -190,3 +190,5 @@ export { analyseLicences, licenceMixProblem, sampleEstate } from './studies/lice
 export type { Analysis as LicenceAnalysis, LicenceCatalog, LicenceRow, UsageRow } from './studies/licences';
 export { designNetwork, networkDesignProblem, sampleNetwork, setCount, expandBook, MAX_CARRIER_POOL, MAX_SETS } from './studies/network';
 export type { NetworkCatalog, NetworkOffer, NetworkSite, NetworkDesign } from './studies/network';
+export { leasebackProblem, optionFlows, solveChoice, irr, bandOf } from './studies/leaseback';
+export type { LeasebackCatalog, Cohort as LeasebackCohort, Flows as LeasebackFlows, Finance as LeasebackFinance } from './studies/leaseback';

@@ -167,7 +167,7 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
 
   it('solver-runs params for every problem id in solvers.json and SolverResult as in 03 §3 (one fixture per problem id)', () => {
     // solvers.json's ids in spec order, then the product's own problems (SRC-03: wave_plan; NXT-02: quant).
-    expect([...extensionProblems]).toEqual(['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design']);
+    expect([...extensionProblems]).toEqual(['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design', 'leaseback']);
     expect([...ProblemId.options]).toEqual([...ids, ...extensionProblems]);
     expect(keys(solverProblemFixtures)).toEqual([...ids, ...extensionProblems].sort());
     const { solverRunStart, solverRunQuick, solverRunGet, solverRunCancel } = jobRoutes;
@@ -284,6 +284,7 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
       'device_lifecycle',
       'licence_mix',
       'network_design',
+      'leaseback',
     ]);
   });
 
@@ -315,6 +316,17 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
     expect(run({ data: { source: 'sample' }, maxCarriers: 6 })).toBe(false);
     expect(run({ data: { source: 'sample' }, tiers: { airport: 'platinum' } })).toBe(false);
     expect(run({ data: { source: 'sample' }, latencyScale: 2 })).toBe(false);
+  });
+
+  it('leaseback (SLB-15) takes the study params and rejects values outside the screen\'s choices', () => {
+    const run = (params: unknown) => ok(QuickSolverRunRequest, { scenarioId: 'sc-1', spec: { problem: 'leaseback', params } });
+    expect(run({ data: { source: 'sample' } })).toBe(true);
+    expect(run({ data: { source: 'tenant', hashes: { inv_asset: 'sha256:1' } }, terms: [24, 36], ends: ['refresh'], cashTarget: 40, covenant: { cap: 3.5, leaseIsDebt: false, ebitda: 4000 }, carveOut: { enabled: true } })).toBe(true);
+    expect(run({})).toBe(false);
+    expect(run({ data: { source: 'sample' }, terms: [30] })).toBe(false);
+    expect(run({ data: { source: 'sample' }, ends: [] })).toBe(false);
+    expect(run({ data: { source: 'sample' }, cashTarget: -1 })).toBe(false);
+    expect(run({ data: { source: 'sample' }, cashTarget: 'most' })).toBe(false);
   });
 
   it('rejects malformed params (unknown problem, bad cell, bad bounds, blank preset name, scale out of range)', () => {

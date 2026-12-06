@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASSET_CLASSES, DEVICE_DEFAULTS, DEVICE_SAMPLE, LICENCE_PRODUCTS, LICENCE_SAMPLE, NETWORK_BOOK, NETWORK_KINDS, NETWORK_SAMPLE, SITE_KINDS, STUDY_KINDS, deviceCatalog, licenceCatalog, licenceRowsOf, networkCatalog, offerRowsOf, siteRowsOf, usageRowsOf, buildStudiesView, parseStudyNote, runNote, studyOf, studyOfProblem } from './index';
+import { ASSET_CLASSES, LEASEBACK_DEFAULTS, LEASEBACK_SAMPLE, LEASEBACK_SERVICE, leasebackCatalog, assetRowsOf, DEVICE_DEFAULTS, DEVICE_SAMPLE, LICENCE_PRODUCTS, LICENCE_SAMPLE, NETWORK_BOOK, NETWORK_KINDS, NETWORK_SAMPLE, SITE_KINDS, STUDY_KINDS, deviceCatalog, licenceCatalog, licenceRowsOf, networkCatalog, offerRowsOf, siteRowsOf, usageRowsOf, buildStudiesView, parseStudyNote, runNote, studyOf, studyOfProblem } from './index';
 import type { RunFact, StudyKind, StudyWrite } from './index';
 
 const inv = (rows: Record<string, number>) => new Map(Object.entries(rows).map(([k, n]) => [k as never, { rows: n, at: n > 0 ? '2026-12-01T00:00:00.000Z' : null }]));
@@ -158,5 +158,27 @@ describe('network catalog (TEL-16)', () => {
       { key: 'b', label: 'b', attrs: { carrier: 'Carrier A', tech: 'dia', region: 'eu', mbps: 0, monthly: 1 } },
     ]);
     expect(offers).toEqual([{ carrier: 'Carrier A', tech: 'dia', region: 'eu', mbps: 100, monthly: 700, install: 400 }]);
+  });
+});
+
+describe('leaseback catalog (SLB-15)', () => {
+  it('every sample, service and carve-out family names a known class, every class prices every term, and the registry maps cash not savings', () => {
+    const ids = new Set(ASSET_CLASSES.map((c) => c.id));
+    const families = new Set(ASSET_CLASSES.map((c) => c.family));
+    for (const s of LEASEBACK_SAMPLE.dc) expect(ids.has(s.class), s.class).toBe(true);
+    for (const id of Object.keys(LEASEBACK_SERVICE)) expect(ids.has(id), id).toBe(true);
+    for (const f of LEASEBACK_DEFAULTS.carveOut.families) expect(families.has(f as never), f).toBe(true);
+    for (const c of ASSET_CLASSES) for (const t of LEASEBACK_DEFAULTS.terms) expect(c.lease.lrf[String(t)], `${c.id} ${t}`).toBeGreaterThan(0);
+    for (const s of Object.values(LEASEBACK_SERVICE)) expect(s.price).toBeGreaterThan(0);
+    const slb = studyOf('slb')!;
+    expect(slb.savings).toBe(false);
+    expect(slb.handoff.savings).toEqual([]);
+    expect(slb.handoff.cash).toEqual([{ var: 'corp.slb', member: 'fy27' }]);
+    expect(leasebackCatalog().finance).toEqual({ ebitda: 'pl.ebitda[fy27it]', netDebt: 'pl.net_debt[fy27it]', taxRate: 'corp.cash_tax[fy27]' });
+    expect(JSON.stringify(leasebackCatalog())).not.toMatch(/\b(AA|American|Delta|United)\b/);
+  });
+  it('the asset rows carry the net book and tax values the register holds', () => {
+    const rows = assetRowsOf([{ key: 'a', label: 'a', attrs: { class: 'laptop', year: 2024, count: 2, unit_cost: 1000, ownership: 'own', nbv: 1500, tax_wdv: 1200 } }]);
+    expect(rows[0]).toMatchObject({ nbv: 1500, tax_wdv: 1200 });
   });
 });

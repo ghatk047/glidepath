@@ -27,6 +27,7 @@ export const PENDING_PROBLEMS: Readonly<Record<ProblemId, string>> = {
   device_lifecycle: 'DEV-17',
   licence_mix: 'LIC-20',
   network_design: 'TEL-16',
+  leaseback: 'SLB-15',
 };
 
 export const PROBLEMS: ProblemTable = {
@@ -48,4 +49,5 @@ export const PROBLEMS: ProblemTable = {
   device_lifecycle: async (run, params) => (await import('../studies/devices')).deviceLifecycleProblem(run, params),
   licence_mix: async (run, params) => (await import('../studies/licences')).licenceMixProblem(run, params),
   network_design: async (run, params) => (await import('../studies/network')).networkDesignProblem(run, params),
+  leaseback: async (run, params) => (await import('../studies/leaseback')).leasebackProblem(run, params),
 };

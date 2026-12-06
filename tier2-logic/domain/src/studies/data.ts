@@ -14,6 +14,9 @@ export interface StudyAssetRow {
   readonly ownership: 'own' | 'lease' | 'daas';
   readonly monthly?: number;
   readonly tickets?: number;
+  /** SLB-15: net book value and tax written-down value of the cohort, dollars (absent: derived from the class's lives). */
+  readonly nbv?: number;
+  readonly tax_wdv?: number;
 }
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
@@ -30,7 +33,19 @@ export function assetRowsOf(members: readonly InvMember[]): StudyAssetRow[] {
     if (typeof a.class !== 'string' || year === undefined || count === undefined || count <= 0 || cost === undefined || (own !== 'own' && own !== 'lease' && own !== 'daas')) continue;
     const monthly = num(a.monthly);
     const tickets = num(a.tickets);
-    rows.push({ class: a.class, year, count, unit_cost: cost, ownership: own, ...(monthly === undefined ? {} : { monthly }), ...(tickets === undefined ? {} : { tickets }) });
+    const nbv = num(a.nbv);
+    const wdv = num(a.tax_wdv);
+    rows.push({
+      class: a.class,
+      year,
+      count,
+      unit_cost: cost,
+      ownership: own,
+      ...(monthly === undefined ? {} : { monthly }),
+      ...(tickets === undefined ? {} : { tickets }),
+      ...(nbv === undefined || nbv < 0 ? {} : { nbv }),
+      ...(wdv === undefined || wdv < 0 ? {} : { tax_wdv: wdv }),
+    });
   }
   return rows;
 }

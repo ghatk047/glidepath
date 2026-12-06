@@ -56,6 +56,9 @@ export interface SolverModel {
       readonly ownership: 'own' | 'lease' | 'daas';
       readonly monthly?: number;
       readonly tickets?: number;
+      /** SLB-15: net book value and tax written-down value of the cohort, dollars. */
+      readonly nbv?: number;
+      readonly tax_wdv?: number;
     }[];
     /** LIC-20: the licence lines and the usage segments (counts only; no person). */
     readonly licences?: readonly {

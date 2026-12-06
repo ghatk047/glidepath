@@ -209,6 +209,8 @@ const MOVES: { readonly [P in ProblemId]: MovePolicy<P> } = {
   licence_mix: (cell, _p, ctx) => ctx.input(cell),
   // TEL-16: the network lever's inputs, as its hand-off map says.
   network_design: (cell, _p, ctx) => ctx.input(cell),
+  // SLB-15: the proceeds input of the sale-leaseback cash, as its hand-off map says.
+  leaseback: (cell, _p, ctx) => ctx.input(cell),
 };
 
 /** Variable id of a cell key (`lev.start[L03]` → `lev.start`). */

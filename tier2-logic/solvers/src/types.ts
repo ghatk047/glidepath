@@ -18,7 +18,7 @@ import type { ProblemId as SpecProblemId } from '@glidepath/spec/generated';
  * (QNT-03), then the CNF epic's `robust_plan` (bad-year plan) and `confidence` (target confidence test) (CNF-01),
  * then `why_not` (WHY-01): re-runs a chosen plan's problem with a decision forced and explains the cost.
  */
-export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design'] as const;
+export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design', 'leaseback'] as const;
 
 /** `solvers.json` problem ids, then {@link EXTENSION_PROBLEMS}. */
 export type ProblemId = SpecProblemId | (typeof EXTENSION_PROBLEMS)[number];
@@ -428,6 +428,42 @@ export interface NetworkDesignParams {
   readonly carrierCap?: number;
 }
 
+/**
+ * `leaseback` (SLB-15): the asset sale-and-leaseback study. `catalog` (asset classes, defaults, finance map, service prices,
+ * hand-off map, sample) and `basis` are tier 2's to fill; `data` says where the asset register comes from.
+ */
+export interface LeasebackParams {
+  readonly data: { readonly source: 'tenant' | 'sample'; readonly hashes?: Readonly<Record<string, string>> };
+  readonly catalog?: object;
+  readonly basis?: { readonly node: string; readonly label: string };
+  readonly terms?: readonly number[];
+  readonly ends?: readonly ('buyback' | 'refresh')[];
+  /** `'max'`, or an amount of cash to raise, $M. */
+  readonly cashTarget?: 'max' | number;
+  readonly maxBookLoss?: number | null;
+  readonly covenant?: { readonly cap?: number; readonly leaseIsDebt?: boolean; readonly leaseInEbitda?: boolean; readonly ebitda?: number; readonly netDebt?: number };
+  readonly taxRate?: number;
+  readonly discountRate?: number;
+  readonly haircut?: number;
+  readonly carveOut?: { readonly enabled: boolean; readonly families?: readonly string[]; readonly haircut?: number; readonly servicePremium?: number };
+}
+
+/** One leaseback plan's figures: $M, `implicitRate` a fraction (null when the flows have none), `headroom` null without EBITDA and net debt. */
+export interface LeasebackPlanFigures {
+  readonly cashNow: number;
+  readonly npv: number;
+  readonly pnlY1: number;
+  readonly headroom: number | null;
+  readonly itRunDelta: number;
+  readonly implicitRate: number | null;
+}
+
+/** A finance fact of the leaseback study and where it came from. */
+export interface LeasebackFact {
+  readonly value: number | null;
+  readonly source: 'model' | 'set' | 'default' | 'missing';
+}
+
 /** The problems whose result is a chosen plan, so a "why not" can be asked of it (WHY-01). */
 export const WHY_NOT_PROBLEMS = ['min_risk_mix', 'vp_feasible', 'wave_plan', 'robust_plan'] as const;
 export type WhyNotProblemId = (typeof WHY_NOT_PROBLEMS)[number];
@@ -477,6 +513,7 @@ export interface SolverParamsMap {
   readonly device_lifecycle: DeviceLifecycleParams;
   readonly licence_mix: LicenceMixParams;
   readonly network_design: NetworkDesignParams;
+  readonly leaseback: LeasebackParams;
 }
 
 /** One problem and its parameters (`solver_run.spec`). */
@@ -736,6 +773,46 @@ export interface SolverDetailMap {
     }[];
     readonly siteTotal: number;
     readonly core: readonly { readonly from: string; readonly to: string; readonly carrier: string; readonly tech: string; readonly mbps: number }[];
+  };
+  readonly leaseback: {
+    readonly sample: boolean;
+    readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
+    readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
+    readonly handoff: {
+      readonly rows: readonly { readonly lever: string; readonly var: string; readonly label: string; readonly unit: string; readonly from: number; readonly to: number }[];
+      readonly unmapped: readonly string[];
+      readonly warnings: readonly string[];
+    };
+    readonly basis: { readonly node: string; readonly label: string; readonly value: number; readonly covered: number } | null;
+    /** Money in $M; `implicitRate` a fraction. */
+    readonly plans: {
+      readonly hold: LeasebackPlanFigures;
+      readonly leaseback: LeasebackPlanFigures;
+      readonly carveOut?: LeasebackPlanFigures;
+    };
+    readonly cohorts: readonly {
+      readonly class: string;
+      readonly label: string;
+      readonly icon: string;
+      readonly band: string;
+      readonly count: number;
+      readonly nbv: number;
+      readonly fmv: number;
+      readonly choice: { readonly option: 'hold' | 'leaseback'; readonly term?: number; readonly end?: 'buyback' | 'refresh' };
+      readonly cash: number;
+      readonly npv: number;
+    }[];
+    readonly covenant: { readonly cap: number; readonly ebitda: number; readonly netDebt: number; readonly netDebtAfter: number; readonly before: number; readonly after: number } | null;
+    readonly finance: {
+      readonly ebitda: LeasebackFact;
+      readonly netDebt: LeasebackFact;
+      readonly taxRate: LeasebackFact;
+    };
+    readonly soldShare: number;
+    readonly gap: number;
+    readonly maxCash: number;
+    readonly feasible: boolean;
+    readonly carveFamilies: readonly string[];
   };
   readonly confidence: {
     readonly output: CellKey;

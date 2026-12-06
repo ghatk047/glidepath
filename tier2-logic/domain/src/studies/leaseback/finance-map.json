@@ -1,0 +1,6 @@
+{
+ "$comment": "SLB-15: where the study reads the finance facts in the model. Cells are engine cells; a missing cell falls back to the study default and the screen asks the person to set it. taxRate is a percent in the model and is divided by 100.",
+ "ebitda": "pl.ebitda[fy27it]",
+ "netDebt": "pl.net_debt[fy27it]",
+ "taxRate": "corp.cash_tax[fy27]"
+}

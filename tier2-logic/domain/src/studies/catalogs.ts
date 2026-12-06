@@ -7,6 +7,11 @@ import kindsFile from './network/site-kinds.json';
 import deviceDefaultsFile from './devices/defaults.json';
 import deviceHandoffFile from './devices/handoff.json';
 import deviceSampleFile from './devices/sample.json';
+import leasebackDefaultsFile from './leaseback/defaults.json';
+import leasebackFinanceFile from './leaseback/finance-map.json';
+import leasebackServiceFile from './leaseback/service.json';
+import leasebackHandoffFile from './leaseback/handoff.json';
+import leasebackSampleFile from './leaseback/sample.json';
 import licenceCatalogFile from './licences/catalog.json';
 import licenceDefaultsFile from './licences/defaults.json';
 import licenceHandoffFile from './licences/handoff.json';
@@ -211,4 +216,62 @@ export const NETWORK_SAMPLE = networkSampleFile as unknown as {
 /** The network study's catalog as run params carry it (`params.catalog`): kinds, price book, defaults, hand-off map and sample mix. */
 export function networkCatalog(): { kinds: readonly NetworkKind[]; book: NetworkBook; defaults: typeof NETWORK_DEFAULTS; handoff: typeof NETWORK_HANDOFF; sample: typeof NETWORK_SAMPLE } {
   return { kinds: NETWORK_KINDS, book: NETWORK_BOOK, defaults: NETWORK_DEFAULTS, handoff: NETWORK_HANDOFF, sample: NETWORK_SAMPLE };
+}
+
+/** SLB-15: illustrative defaults of the leaseback study (`leaseback/defaults.json`). */
+export const LEASEBACK_DEFAULTS = leasebackDefaultsFile as unknown as {
+  readonly terms: readonly number[];
+  readonly ends: readonly ('buyback' | 'refresh')[];
+  readonly haircut: number;
+  readonly discountRate: number;
+  readonly taxRate: number;
+  readonly covenant: { readonly cap: number; readonly leaseIsDebt: boolean; readonly leaseInEbitda: boolean };
+  readonly cashTarget: 'max' | number;
+  readonly maxBookLoss: number | null;
+  readonly carveOut: { readonly families: readonly string[]; readonly haircut: number; readonly servicePremium: number };
+  readonly energyPrice: number;
+  readonly loadedHourly: number;
+};
+
+/** SLB-15: where the finance facts sit in the model (`leaseback/finance-map.json`). */
+export const LEASEBACK_FINANCE = {
+  ebitda: leasebackFinanceFile.ebitda,
+  netDebt: leasebackFinanceFile.netDebt,
+  taxRate: leasebackFinanceFile.taxRate,
+} as { readonly ebitda: string; readonly netDebt: string; readonly taxRate: string };
+
+/** SLB-15: carve-out service prices by asset class (`leaseback/service.json`). */
+export const LEASEBACK_SERVICE = Object.fromEntries(Object.entries(leasebackServiceFile).filter(([k]) => k !== '$comment')) as unknown as Readonly<
+  Record<string, { readonly unit: string; readonly unitsPerAsset: number; readonly price: number; readonly benchmark?: string }>
+>;
+
+/** SLB-15: the cash input the proceeds are added to (`leaseback/handoff.json`). */
+export const LEASEBACK_HANDOFF = { cash: leasebackHandoffFile.cash } as { readonly cash: readonly { readonly var: string; readonly member: string }[] };
+
+/** SLB-15: the illustrative estate per 1,000 users used as the labelled Sample (`leaseback/sample.json`). */
+export const LEASEBACK_SAMPLE = leasebackSampleFile as unknown as {
+  readonly per: number;
+  readonly scale: { readonly endUser: string; readonly endUserDiscount: number; readonly dc: string; readonly dcMultiple: number };
+  readonly dc: readonly { readonly class: string; readonly count: number; readonly ages: readonly number[] }[];
+};
+
+/** The leaseback study's catalog as run params carry it: the shared asset classes and device sample, plus its own files. */
+export function leasebackCatalog(): {
+  classes: readonly AssetClass[];
+  defaults: typeof LEASEBACK_DEFAULTS;
+  finance: typeof LEASEBACK_FINANCE;
+  service: typeof LEASEBACK_SERVICE;
+  handoff: typeof LEASEBACK_HANDOFF;
+  sample: typeof LEASEBACK_SAMPLE;
+  deviceSample: typeof DEVICE_SAMPLE;
+} {
+  return {
+    classes: ASSET_CLASSES,
+    defaults: LEASEBACK_DEFAULTS,
+    finance: LEASEBACK_FINANCE,
+    service: LEASEBACK_SERVICE,
+    handoff: LEASEBACK_HANDOFF,
+    sample: LEASEBACK_SAMPLE,
+    deviceSample: DEVICE_SAMPLE,
+  };
 }

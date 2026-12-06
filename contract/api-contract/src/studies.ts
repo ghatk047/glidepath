@@ -303,3 +303,80 @@ export const NetworkDesignDetail = StudyDetailBase.extend({
   core: z.array(z.object({ from: z.string(), to: z.string(), carrier: z.string(), tech: z.string(), mbps: z.number() })),
 });
 export type NetworkDesignDetail = z.infer<typeof NetworkDesignDetail>;
+
+// ---------------------------------------------------------------------------
+// SLB-15 · Asset leaseback (`leaseback`)
+// ---------------------------------------------------------------------------
+
+export const LeasebackEnd = z.enum(['buyback', 'refresh']);
+export type LeasebackEnd = z.infer<typeof LeasebackEnd>;
+
+/**
+ * Params of the leaseback study. `catalog` and `basis` are tier 2's to fill (the study's data files: the stored spec then
+ * pins them); tier 1 sends what the person chose. `cashTarget` is `'max'` or an amount in $M. `covenant.ebitda` and
+ * `covenant.netDebt` ($M) and `taxRate` set a finance fact the model does not hold (or override it).
+ */
+export const LeasebackParams = z.object({
+  data: StudyData,
+  catalog: z.record(z.string(), z.unknown()).optional(),
+  basis: z.object({ node: z.string(), label: z.string() }).optional(),
+  terms: z.array(z.union([z.literal(24), z.literal(36), z.literal(48)])).min(1).max(3).optional(),
+  ends: z.array(LeasebackEnd).min(1).max(2).optional(),
+  cashTarget: z.union([z.literal('max'), z.number().min(0).max(1_000_000)]).optional(),
+  maxBookLoss: z.number().min(0).max(1_000_000).nullable().optional(),
+  covenant: z
+    .object({
+      cap: z.number().min(0).max(20).optional(),
+      leaseIsDebt: z.boolean().optional(),
+      leaseInEbitda: z.boolean().optional(),
+      ebitda: z.number().min(0).max(10_000_000).optional(),
+      netDebt: z.number().min(-10_000_000).max(10_000_000).optional(),
+    })
+    .optional(),
+  taxRate: z.number().min(0).max(0.6).optional(),
+  discountRate: z.number().min(0).max(0.3).optional(),
+  haircut: z.number().min(0).max(0.5).optional(),
+  carveOut: z
+    .object({ enabled: z.boolean(), families: z.array(z.string()).max(8).optional(), haircut: z.number().min(0).max(0.6).optional(), servicePremium: z.number().min(0).max(1).optional() })
+    .optional(),
+});
+export type LeasebackParams = z.infer<typeof LeasebackParams>;
+
+/** One plan's figures, all in $M except `implicitRate` (a fraction; null when the flows have no rate). */
+export const LeasebackPlan = z.object({
+  cashNow: z.number(),
+  npv: z.number(),
+  pnlY1: z.number(),
+  /** Covenant headroom after the plan; null when the model and the person gave no EBITDA and net debt. */
+  headroom: z.number().nullable(),
+  itRunDelta: z.number(),
+  implicitRate: z.number().nullable(),
+});
+export type LeasebackPlan = z.infer<typeof LeasebackPlan>;
+
+export const LeasebackChoice = z.object({ option: z.enum(['hold', 'leaseback']), term: z.number().int().optional(), end: LeasebackEnd.optional() });
+
+export const LeasebackFact = z.object({ value: z.number().nullable(), source: z.enum(['model', 'set', 'default', 'missing']) });
+
+export const LeasebackDetail = StudyDetailBase.extend({
+  problem: z.literal('leaseback'),
+  plans: z.object({ hold: LeasebackPlan, leaseback: LeasebackPlan, carveOut: LeasebackPlan.optional() }),
+  /** Owned cohorts by class and age band, largest value first (money in $M, `count` as units). */
+  cohorts: z.array(
+    z.object({ class: z.string(), label: z.string(), icon: z.string(), band: z.string(), count: z.number(), nbv: z.number(), fmv: z.number(), choice: LeasebackChoice, cash: z.number(), npv: z.number() }),
+  ),
+  /** Null when there is no EBITDA or net debt to measure against. `netDebtAfter` is the net debt once the leaseback plan is in. */
+  covenant: z.object({ cap: z.number(), ebitda: z.number(), netDebt: z.number(), netDebtAfter: z.number(), before: z.number(), after: z.number() }).nullable(),
+  /** The finance facts used and where each came from (the screen lets the person set a missing one). */
+  finance: z.object({ ebitda: LeasebackFact, netDebt: LeasebackFact, taxRate: LeasebackFact }),
+  /** Share of the owned estate (by fair value) the leaseback plan sells. */
+  soldShare: z.number(),
+  /** Optimality gap of the choice in the objective's unit ($M), and the most cash the limits allow ($M). */
+  gap: z.number(),
+  maxCash: z.number(),
+  /** False when the cash target cannot be met (the plan then shows the most cash the limits allow). */
+  feasible: z.boolean(),
+  /** Families the carve-out priced, and the ones without a service price. */
+  carveFamilies: z.array(z.string()),
+});
+export type LeasebackDetail = z.infer<typeof LeasebackDetail>;
