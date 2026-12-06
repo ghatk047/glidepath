@@ -1,0 +1,68 @@
+{
+  "$comment": "SSS-01: illustrative defaults for the sourcing strategy simulator, not tenant data. Triangles are lo/mode/hi; `scale` names a sourcing_param whose value multiplies all three. Months are whole numbers. `kt_fail_prob` is the chance that knowledge transfer fails and dual running grows by `overrun_months`. A tenant's own sourcing_param members still set the rate and transition cost the triangles scale. `leverMap` is what a saved strategy sets on the lever inputs; a `var` the tenant's pinned registry lacks is skipped and reported as unmapped.",
+  "settings": { "horizonMonths": 36, "draws": 2000, "seed": 1, "percentiles": [0.1, 0.5, 0.9] },
+  "blocks": {
+    "panel": {
+      "label": "Consolidate panel",
+      "triangles": {
+        "rate": { "label": "Rate advantage", "unit": "%", "step": 0.005, "scale": "rate_discount_pct", "lo": 0.5, "mode": 1, "hi": 1.5 },
+        "volume_discount_pct": { "label": "Volume discount on kept vendors", "unit": "%", "step": 0.005, "lo": 0.01, "mode": 0.02, "hi": 0.04 },
+        "transition_cost_pct": { "label": "Transition cost", "unit": "%", "step": 0.005, "scale": "transition_cost_pct", "lo": 0.75, "mode": 1, "hi": 1.5 },
+        "transition_months": { "label": "Transition", "unit": "months", "step": 1, "integer": true, "lo": 2, "mode": 3, "hi": 6 },
+        "dual_run_months": { "label": "Dual running", "unit": "months", "step": 1, "integer": true, "lo": 1, "mode": 2, "hi": 4 },
+        "dual_share": { "label": "Dual-running cost share", "unit": "%", "step": 0.05, "lo": 0.3, "mode": 0.5, "hi": 0.8 },
+        "overrun_months": { "label": "Overrun if transfer fails", "unit": "months", "step": 1, "integer": true, "lo": 1, "mode": 3, "hi": 6 }
+      },
+      "scalars": { "kt_fail_prob": 0.15 }
+    },
+    "tail_to_panel": {
+      "label": "Tail to panel",
+      "triangles": {
+        "rate": { "label": "Rate advantage", "unit": "%", "step": 0.005, "scale": "rate_discount_pct", "lo": 0.5, "mode": 1, "hi": 1.5 },
+        "transition_cost_pct": { "label": "Transition cost", "unit": "%", "step": 0.005, "scale": "transition_cost_pct", "lo": 0.75, "mode": 1, "hi": 1.5 },
+        "transition_months": { "label": "Transition", "unit": "months", "step": 1, "integer": true, "lo": 1, "mode": 2, "hi": 4 },
+        "dual_run_months": { "label": "Dual running", "unit": "months", "step": 1, "integer": true, "lo": 0, "mode": 1, "hi": 2 },
+        "dual_share": { "label": "Dual-running cost share", "unit": "%", "step": 0.05, "lo": 0.3, "mode": 0.5, "hi": 0.8 },
+        "overrun_months": { "label": "Overrun if transfer fails", "unit": "months", "step": 1, "integer": true, "lo": 1, "mode": 2, "hi": 4 }
+      },
+      "scalars": { "kt_fail_prob": 0.1 }
+    },
+    "captive": {
+      "label": "To captive",
+      "share": { "default": 0.3, "max": 0.8 },
+      "triangles": {
+        "captive_cost_ratio": { "label": "Captive cost vs vendor", "unit": "%", "step": 0.01, "lo": 0.45, "mode": 0.55, "hi": 0.7 },
+        "transition_cost_pct": { "label": "Transition cost", "unit": "%", "step": 0.01, "lo": 0.1, "mode": 0.15, "hi": 0.25 },
+        "transition_months": { "label": "Transition", "unit": "months", "step": 1, "integer": true, "lo": 3, "mode": 6, "hi": 9 },
+        "dual_run_months": { "label": "Dual running", "unit": "months", "step": 1, "integer": true, "lo": 2, "mode": 3, "hi": 6 },
+        "dual_share": { "label": "Dual-running cost share", "unit": "%", "step": 0.05, "lo": 0.5, "mode": 0.8, "hi": 1 },
+        "overrun_months": { "label": "Overrun if transfer fails", "unit": "months", "step": 1, "integer": true, "lo": 2, "mode": 4, "hi": 8 }
+      },
+      "scalars": { "kt_fail_prob": 0.25 }
+    },
+    "rebid": {
+      "label": "Rebid",
+      "triangles": {
+        "rebid_discount_pct": { "label": "Rebid discount", "unit": "%", "step": 0.005, "lo": 0.03, "mode": 0.06, "hi": 0.1 },
+        "transition_cost_pct": { "label": "Transition cost if switched", "unit": "%", "step": 0.005, "lo": 0.05, "mode": 0.08, "hi": 0.12 },
+        "transition_months": { "label": "Transition", "unit": "months", "step": 1, "integer": true, "lo": 2, "mode": 3, "hi": 5 },
+        "dual_run_months": { "label": "Dual running", "unit": "months", "step": 1, "integer": true, "lo": 1, "mode": 2, "hi": 3 },
+        "dual_share": { "label": "Dual-running cost share", "unit": "%", "step": 0.05, "lo": 0.3, "mode": 0.5, "hi": 0.8 },
+        "overrun_months": { "label": "Overrun if transfer fails", "unit": "months", "step": 1, "integer": true, "lo": 1, "mode": 2, "hi": 4 }
+      },
+      "scalars": { "kt_fail_prob": 0.15, "switch_prob": 0.4, "process_cost_pct": 0.01 }
+    }
+  },
+  "leverMap": {
+    "panel": [],
+    "tail_to_panel": [
+      { "lever": "L07", "var": "lev.L07.pct", "metric": "movedShareOfTail" },
+      { "var": "lev.L07.diff", "metric": "rate" }
+    ],
+    "captive": [{ "lever": "L03", "var": "lev.L03.pct", "metric": "share" }],
+    "rebid": [
+      { "lever": "L08", "var": "lev.L08.cov", "metric": "shareOfPool" },
+      { "var": "lev.L08.cut", "metric": "rate" }
+    ]
+  }
+}

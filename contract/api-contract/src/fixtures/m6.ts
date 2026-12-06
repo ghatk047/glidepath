@@ -15,11 +15,14 @@ import type {
   QualityRouteId,
   interactionRoutes,
   InteractionRouteId,
+  capacityRoutes,
+  CapacityRouteId,
   tenancyRoutes,
   TenancyRouteId,
 } from '../routes';
 import type { z } from 'zod';
 import type { TenantStatusResponse } from '../onboarding';
+import type { CapacityView } from '../capacity';
 import type { LeverInteractions } from '../interactions';
 import type { SavingsQuality } from '../quality';
 import type { TenantBundle } from '../tenancy';
@@ -53,6 +56,9 @@ export type BenchmarkRouteFixtures = {
 };
 export type InteractionRouteFixtures = {
   [Id in InteractionRouteId]: RouteFixture<(typeof interactionRoutes)[Id]>;
+};
+export type CapacityRouteFixtures = {
+  [Id in CapacityRouteId]: RouteFixture<(typeof capacityRoutes)[Id]>;
 };
 export type QualityRouteFixtures = {
   [Id in QualityRouteId]: RouteFixture<(typeof qualityRoutes)[Id]>;
@@ -620,3 +626,68 @@ export const interactionRouteFixtures = {
     },
   },
 } satisfies InteractionRouteFixtures;
+
+/**
+ * CAP-01 fixtures. Two fictional levers and one role with 4 FTE a month; lv_a needs 6 FTE-months over 3 months from its
+ * start (month 1) = 2 a month, lv_b the same from month 4 (its start), so the load is 2 in months 1-6 and nothing is over.
+ */
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const flat = (x: number) => new Array<number>(12).fill(x);
+const capacityView: z.input<typeof CapacityView> = {
+  scenarioId: 'sc-preset-c',
+  months,
+  roles: [{ id: 'architects', label: 'Enterprise architects', available: flat(4), source: 'default' }],
+  levers: [
+    { lever: 'lv_a', label: 'Renegotiate vendor rates', family: 'Labour (SI)', start: 1, on: true, profile: [{ role: 'architects', total: 6, months: 3, lag: 0, source: 'default' }] },
+    { lever: 'lv_b', label: 'Retire legacy hosting', family: 'Technology', start: 4, on: true, profile: [{ role: 'architects', total: 6, months: 3, lag: 0, source: 'default' }] },
+  ],
+  load: [
+    {
+      role: 'architects',
+      load: [2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0],
+      scale: 4,
+      byLever: [
+        { lever: 'lv_a', load: [2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+        { lever: 'lv_b', load: [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0] },
+      ],
+      other: flat(0),
+    },
+  ],
+  over: [],
+  spill: [],
+};
+
+export const capacityRouteFixtures = {
+  capacityRead: {
+    params: { tenant },
+    query: { scenarioId: 'sc-preset-c' },
+    response: capacityView,
+  },
+  capacityRoleSet: {
+    params: { tenant, role: 'architects' },
+    query: { scenarioId: 'sc-preset-c' },
+    body: { fte: flat(1) },
+    response: {
+      ...capacityView,
+      roles: [{ id: 'architects', label: 'Enterprise architects', available: flat(1), source: 'tenant' }],
+      over: [1, 2, 3, 4, 5, 6].map((month) => ({ role: 'architects', month, load: 2, available: 1 })),
+    },
+  },
+  capacityRoleDelete: {
+    params: { tenant, role: 'architects' },
+    query: { scenarioId: 'sc-preset-c' },
+    response: { ...capacityView, roles: [], load: [], over: [] },
+  },
+  capacityDemandSet: {
+    params: { tenant, lever: 'lv_a' },
+    query: { scenarioId: 'sc-preset-c' },
+    body: { role: 'architects', total: 12 },
+    response: {
+      ...capacityView,
+      levers: [
+        { ...capacityView.levers[0]!, profile: [{ role: 'architects', total: 12, months: 3, lag: 0, source: 'tenant' }] },
+        capacityView.levers[1]!,
+      ],
+    },
+  },
+} satisfies CapacityRouteFixtures;

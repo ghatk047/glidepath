@@ -10,6 +10,12 @@ import {
   SourcingParams,
   SourcingParamsQuery,
   SourcingQuery,
+  StrategyCatalog,
+  StrategyCatalogQuery,
+  StrategyCompareRequest,
+  StrategyComparison,
+  StrategyRecipeRequest,
+  StrategyRecipeResult,
   TenantParams,
   VendorSpend,
   sourcingRoutes,
@@ -25,6 +31,7 @@ import {
 } from '@glidepath/data-access';
 import type { DimensionMembersRead, MembersSnapshot, TenantTx } from '@glidepath/data-access';
 import {
+  STRATEGY_DEFAULTS,
   SourcingDataError,
   benchmarkGap,
   poolLeverSavings,
@@ -33,13 +40,15 @@ import {
   renewalPlanInputs,
   sourcingLines,
   sourcingYears,
+  strategyRecipe,
   vendorSpend,
 } from '@glidepath/domain';
 import type { LineItemColumns, SourcingLine, ViewEvaluation } from '@glidepath/domain';
-import { ConsolidationParamError, RenewalPlanError, consolidate, renewalPlan, resolveConsolidationParams } from '@glidepath/solvers';
+import { ConsolidationParamError, RenewalPlanError, StrategyError, compareStrategies, consolidate, renewalPlan, resolveConsolidationParams } from '@glidepath/solvers';
 import type { Context, Hono } from 'hono';
 import { ApiError } from '../../app/problem';
 import { consolidationScope, consolidationVendors } from './consolidation';
+import { CATALOG_LIMITS, recipeRegistry, strategyBlockKinds, strategyTowers } from './strategy';
 import type { AppEnv } from '../../app/tenant';
 import { engineInputs } from '../explain/explain';
 import { ModelCache } from '../explain/model-cache';
@@ -74,6 +83,9 @@ async function guarded<T>(fn: () => Promise<T>): Promise<T> {
     }
     if (err instanceof ConsolidationParamError) {
       throw new ApiError({ status: 422, title: 'Sourcing parameters not usable', detail: `${err.message}.` });
+    }
+    if (err instanceof StrategyError) {
+      throw new ApiError({ status: 422, title: 'Strategy not usable', detail: `${err.message}.` });
     }
     throw err;
   }
@@ -260,5 +272,74 @@ export function registerSourcingRoutes(app: Hono<AppEnv>, deps: SourcingRoutesDe
       ),
     );
     return json(c, RenewalPlan.parse({ scenarioId: req.scenarioId, ...plan }));
+  });
+
+  /** The spend cube of a loaded scenario as the simulator reads it, with the tenant's parameters. */
+  const strategyBase = (s: ScenarioSourcing, scenarioId: string) => {
+    const cube = vendorSpend({
+      scenarioId,
+      lines: s.lines,
+      members: s.members.members,
+      contracts: s.sourcing.members['contract'] ?? [],
+      buckets: s.sourcing.members['vendor_bucket'] ?? [],
+    });
+    return {
+      vendors: consolidationVendors(cube, s.lines, s.members.members),
+      params: readSourcingParams(s.sourcing.members['sourcing_param'] ?? []).params,
+    };
+  };
+
+  /** SSS-01: the towers (third-party pools with their preferred vendors), the block kinds with the tenant's scaled bounds, and the limits. */
+  app.get(r.sourcingStrategyCatalog.path, async (c) => {
+    TenantParams.parse(c.req.param());
+    const { scenarioId } = StrategyCatalogQuery.parse(c.req.query());
+    const { tx } = c.get('tenant');
+    const s = await loadScenario(tx, scenarioId, deps, models);
+    const body = await guarded(async () => {
+      const base = strategyBase(s, scenarioId);
+      return { scenarioId, towers: strategyTowers(base.vendors, s.members.members), blocks: strategyBlockKinds(base.params), limits: CATALOG_LIMITS };
+    });
+    return json(c, StrategyCatalog.parse(body));
+  });
+
+  /**
+   * SSS-01: compares 2-4 strategies (blocks over the spend cube, 36-month timeline, seeded Monte Carlo; solver
+   * `compareStrategies`). Computes; writes nothing. Checks in this order: the body (contract, 422), the scenario (another
+   * tenant's or none: 404), then the strategies (an unknown pool, a `keep` vendor that is not a preferred vendor of this tenant's cube,
+   * a parameter out of range: 422 naming each).
+   */
+  app.post(r.sourcingStrategyCompare.path, async (c) => {
+    TenantParams.parse(c.req.param());
+    const req = StrategyCompareRequest.parse(await c.req.json());
+    const { tx } = c.get('tenant');
+    const s = await loadScenario(tx, req.scenarioId, deps, models);
+    const result = await guarded(async () =>
+      compareStrategies({ ...strategyBase(s, req.scenarioId), defaults: STRATEGY_DEFAULTS, strategies: req.strategies, ...(req.draws === undefined ? {} : { draws: req.draws }) }),
+    );
+    return json(c, StrategyComparison.parse({ scenarioId: req.scenarioId, ...result }));
+  });
+
+  /**
+   * SSS-01: the builder recipe of one strategy: the lever inputs its blocks set through the lever map, clamped to the pinned
+   * registry (each clamp a warning), and the blocks that set nothing. Writes nothing; the UI then calls builder/preview and
+   * builder/save with the recipe.
+   */
+  app.post(r.sourcingStrategyRecipe.path, async (c) => {
+    TenantParams.parse(c.req.param());
+    const req = StrategyRecipeRequest.parse(await c.req.json());
+    const { tx } = c.get('tenant');
+    const s = await loadScenario(tx, req.scenarioId, deps, models);
+    const defs = await loadModelDefs(tx);
+    if (!defs) throw new Error('the tenant pins no readable model version');
+    const out = await guarded(async () => {
+      const run = compareStrategies({ ...strategyBase(s, req.scenarioId), defaults: STRATEGY_DEFAULTS, strategies: [req.strategy], draws: 1 }).strategies[0]!;
+      return strategyRecipe({
+        baseScenarioId: req.scenarioId,
+        name: req.name,
+        blocks: run.blocks.map((b) => ({ type: b.type, pool: b.pool, start: b.start, metrics: b.metrics })),
+        registry: recipeRegistry(defs),
+      });
+    });
+    return json(c, StrategyRecipeResult.parse(out));
   });
 }

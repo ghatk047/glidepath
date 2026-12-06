@@ -25,6 +25,8 @@ export interface OverlayState {
   readonly popover: PopoverTarget | null;
   /** Cell of the trace drawer (`res.net[]`); shown while `traceDrawer` is open. */
   readonly trace: string | null;
+  /** ASK-01: the question the ask sheet opens with (from ⌘K), and a counter that says it is new. */
+  readonly askSeed: { readonly question: string; readonly n: number };
 }
 
 /**
@@ -42,10 +44,13 @@ export interface OverlayController {
   /** Opens the trace drawer on a cell; pass it as `GlobalLayout onTrace`. */
   openTrace(cell: string): void;
   closeTrace(): void;
+  /** ASK-01: opens the ask sheet (⌘J, or ⌘K's last row with the typed question); closes what else is open on the right. */
+  openAsk(question?: string): void;
+  closeAsk(): void;
 }
 
 export function createOverlayController(view: ViewStore = appViewStore): OverlayController {
-  const store = createStore<OverlayState>()(() => ({ popover: null, trace: null }));
+  const store = createStore<OverlayState>()(() => ({ popover: null, trace: null, askSeed: { question: '', n: 0 } }));
   const panels = () => view.getState();
   return {
     store,
@@ -61,6 +66,7 @@ export function createOverlayController(view: ViewStore = appViewStore): Overlay
       store.setState({ popover: null });
     },
     openTrace: (cell) => {
+      panels().closePanel('askSheet'); // one sheet at a time on the right
       store.setState({ trace: cell });
       panels().openPanel('traceDrawer');
     },
@@ -68,13 +74,23 @@ export function createOverlayController(view: ViewStore = appViewStore): Overlay
       panels().closePanel('traceDrawer');
       store.setState({ trace: null });
     },
+    openAsk: (question) => {
+      panels().closePanel('traceDrawer');
+      store.setState({ trace: null });
+      panels().closePanel('editPopover');
+      store.setState({ popover: null });
+      panels().closePanel('commandPalette');
+      if (question !== undefined) store.setState((s) => ({ askSeed: { question, n: s.askSeed.n + 1 } }));
+      panels().openPanel('askSheet');
+    },
+    closeAsk: () => panels().closePanel('askSheet'),
   };
 }
 
 /** The app's one overlay controller (on the app's view store). */
 export const overlayController: OverlayController = createOverlayController();
 
-const usePanelOpen = (view: ViewStore, id: 'commandPalette' | 'editPopover' | 'traceDrawer') =>
+const usePanelOpen = (view: ViewStore, id: 'commandPalette' | 'editPopover' | 'traceDrawer' | 'askSheet') =>
   useStore(view, (s) => s.openPanels.includes(id));
 
 /** Palette open state (the shell's "Find any number" button and ⌘K open it). */
@@ -94,4 +110,14 @@ export function useTraceCell(c: OverlayController): string | null {
   const open = usePanelOpen(c.view, 'traceDrawer');
   const cell = useStore(c.store, (s) => s.trace);
   return open ? cell : null;
+}
+
+/** Ask sheet open state (ASK-01). */
+export function useAskOpen(c: OverlayController): boolean {
+  return usePanelOpen(c.view, 'askSheet');
+}
+
+/** The question ⌘K handed to the sheet; `n` changes with each hand-over. */
+export function useAskSeed(c: OverlayController): OverlayState['askSeed'] {
+  return useStore(c.store, (s) => s.askSeed);
 }

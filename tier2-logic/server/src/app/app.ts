@@ -12,6 +12,7 @@ import { registerAiRoutes, registerMarketRoutes } from '../routes/ai';
 import type { AiRoutesDeps } from '../routes/ai';
 import { registerBenchmarkRoutes } from '../routes/benchmarks';
 import { registerBuilderRoutes } from '../routes/builder';
+import { registerCapacityRoutes } from '../routes/capacity';
 import { registerInteractionRoutes } from '../routes/interactions';
 import { registerQualityRoutes } from '../routes/quality';
 import { registerExcelRoutes } from '../routes/excel';
@@ -22,6 +23,8 @@ import type { OnboardingDeps } from '../routes/onboarding';
 import { registerPlanRoutes } from '../routes/plan';
 import { registerReadRoutes } from '../routes/read';
 import { registerSourcingRoutes } from '../routes/sourcing';
+import { registerAskRoutes } from '../routes/ask';
+import type { AskRoutesDeps } from '../routes/ask';
 import { registerSolverRoutes } from '../routes/solver';
 import { registerTenancyRoutes } from '../routes/tenancy';
 import type { TenancyRoutesDeps } from '../routes/tenancy';
@@ -61,6 +64,8 @@ export interface AppDeps {
   excel?: ExcelRoutesDeps;
   /** Solver routes (API-09): quick runs on the session model and worker jobs; absent = the routes are not mounted. */
   solver?: SolverRoutesDeps;
+  /** ASK-01: ask the model. Absent: no ask routes (the server has no queue). `specBundle` is the app's own. */
+  ask?: Omit<AskRoutesDeps, 'specBundle' | 'withTenant'>;
   /** AI reconfiguration routes (API-11): the job port and object store; absent = `/api/ai/*` is not mounted. */
   ai?: AiRoutesDeps;
   /** Onboarding, industry detect, status and invite routes (ONB-03): the job port, mailer and detector; absent = they are not mounted. */
@@ -182,6 +187,10 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   registerQualityRoutes(app, { specBundle });
   // LIX-01: the overlap between levers on one cost pool and the tenant's dials.
   registerInteractionRoutes(app, { specBundle });
+  // CAP-01: the change-capacity calendar, lever demand and load, and the tenant's edits.
+  registerCapacityRoutes(app, { specBundle });
+  // ASK-01: ask the model in plain English; the worker answers, the person applies the preview to their own draft.
+  if (deps.ask) registerAskRoutes(app, { ...deps.ask, specBundle, withTenant: deps.withTenant ?? bindWithTenant(db.db), ...(hub ? { hub } : {}) });
   // TEN-03: the tenant bundle, owners only.
   registerTenancyRoutes(app, { specBundle, ...deps.tenancy });
   if (deps.onboarding) {

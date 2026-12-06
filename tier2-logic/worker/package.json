@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@glidepath/ai": "workspace:*",
+    "@glidepath/api-contract": "workspace:*",
     "@glidepath/data-access": "workspace:*",
     "@glidepath/domain": "workspace:*",
     "@glidepath/engine": "workspace:*",

@@ -11,6 +11,7 @@ import {
   UserId,
   Version,
 } from './ids';
+import { CapacityInput } from './capacity';
 import { Problem } from './problem';
 import { Outputs, VariableChange } from './changeset';
 import { JobProgressFraction, JobStatus } from './ws';
@@ -221,6 +222,13 @@ export const WavePlanParams = z.object({
   objective: WavePlanObjective.optional(),
   /** Levers (`lever` members) the planner may move; absent = every active lever. */
   levers: z.array(MemberKey).min(1).optional(),
+  /**
+   * CAP-01: plan within the change-capacity calendar. Absent = on when the tenant has a capacity calendar of its own,
+   * else off. Tier 2 stores the run with the calendar it used in `capacity`.
+   */
+  useCapacity: z.boolean().optional(),
+  /** The calendar and demand the run used; tier 2 fills it from the tenant when `useCapacity` is on and this is absent. */
+  capacity: CapacityInput.optional(),
 });
 
 /** Bounds of a stress shock's scale (a schema limit: 0 = no shock, 3 = three times the written shock). */
@@ -568,6 +576,22 @@ export const SolverDetail = z.discriminatedUnion('problem', [
     /** CY27 net (`res.net[]`), $M, at the start point and under the plan. */
     netBefore: z.number(),
     netAfter: z.number(),
+    /** CAP-01: present when the run planned within a capacity calendar. */
+    capacity: z
+      .object({
+        /** Levers that start later than in the same plan without the capacity limit: `from` that month, `to` the plan's. */
+        slips: z.array(z.object({ lever: MemberKey, from: StartMonth, to: StartMonth })),
+        /** Levers whose own load sits in a breached cell of a plan that cannot meet the calendar. */
+        unstaffable: z.array(MemberKey),
+        /** Cells of the calendar the plan exceeds. */
+        over: z.array(z.object({ role: MemberKey, month: StartMonth, load: z.number(), available: z.number() })),
+        /** FTE-months past month 12: reported, not constrained. */
+        spill: z.array(z.object({ lever: MemberKey, role: MemberKey, fteMonths: z.number() })),
+        /** The objective of the plan without the limit, and what the limit costs: that less the plan's. */
+        objectiveUnconstrained: z.number(),
+        costOfCapacity: z.number(),
+      })
+      .optional(),
   }),
   CvarFrontierDetail,
   SobolDetail,

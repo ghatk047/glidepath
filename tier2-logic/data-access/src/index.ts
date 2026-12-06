@@ -136,3 +136,9 @@ export type { SetLeverQualityInput } from './lever-quality';
 // LIX-01: a tenant's overlap dial per pair of levers (data-only dimension `lever_overlap`); inside withTenant.
 export { loadLeverOverlap, setLeverOverlap } from './lever-overlap';
 export type { SetLeverOverlapInput } from './lever-overlap';
+// ASK-01: the user's own "Ask the model" questions (ask_job, manual migration 0017); inside withTenant.
+export { ASK_INTENT_VALUES, ASK_QUESTION_MAX, ASK_STATUS_VALUES, createAskJob, getAskJob, listAskJobs, updateAskJob } from './ask-jobs';
+export type { AskIntentValue, AskJobFilter, AskJobPatch, AskJobRecord, AskStatusValue, NewAskJob } from './ask-jobs';
+// CAP-01: a tenant's change-capacity calendar and lever demand (data-only dimensions `capacity_role`, `lever_demand`); inside withTenant.
+export { loadCapacityRoles, loadLeverDemand, setCapacityRole, setLeverDemand } from './capacity';
+export type { SetCapacityRoleInput, SetLeverDemandInput } from './capacity';

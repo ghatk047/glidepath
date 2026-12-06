@@ -27,9 +27,14 @@ import {
   apiRoutes,
   type ChangesetRequest,
   type ConsolidationRequest,
+  type BuilderSaveRequest,
+  type StrategyCatalog,
+  type StrategyCompareRequest,
+  type StrategyComparison,
   type RenewalPlanRequest,
 } from '@glidepath/api-contract';
 import {
+  builderRouteFixtures,
   coreRouteFixtures,
   createMockSession,
   presetSnapshot,
@@ -37,6 +42,8 @@ import {
   specFixtures,
 } from '@glidepath/api-contract/testing';
 import { fmt } from '@glidepath/ui/format';
+import { StrategyCatalog as StrategyCatalogSchema, StrategyComparison as StrategyComparisonSchema } from '@glidepath/api-contract';
+import { viewStore } from '../../app/view-store';
 import { useCommit, type CommitQueue } from '../../commit';
 import { DataProvider, createDataClient, createServerState } from '../../data';
 import { GlobalLayout } from '../../global/shell';
@@ -47,6 +54,7 @@ import Sourcing from './index';
 const BASE = 'http://tier2.test';
 const fx = coreRouteFixtures;
 const sfx = sourcingRouteFixtures;
+const bfx = builderRouteFixtures;
 const tenant = TenantSlug.parse(specFixtures.tenant);
 const PRESET_C = ScenarioId.parse(presetSnapshot('C').scenarioId);
 
@@ -102,6 +110,33 @@ const BENCH_ROWS = SourcingMembers.parse({
   ],
 });
 
+// SSS-01: a tower with five preferred vendors (so the starter pair is Panel 5 to 3 and Captive 30%), and the four block kinds.
+const param = (key: string) => ({ key, label: key, unit: '%', lo: 0.03, mode: 0.06, hi: 0.09, step: 0.005 });
+const CATALOG: StrategyCatalog = StrategyCatalogSchema.parse({
+  ...sfx.sourcingStrategyCatalog.response,
+  towers: [
+    {
+      pool: 'si',
+      label: 'SI & contingent',
+      spend: 100,
+      preferred: ['Northwind', 'Acme', 'Globex', 'Initech', 'Umbrella'].map((vendor, i) => ({ vendor, vendorKey: null, spend: 30 - i * 4 })),
+    },
+  ],
+  blocks: [
+    { type: 'panel', label: 'Consolidate panel', params: [param('rate')], share: null },
+    { type: 'tail_to_panel', label: 'Tail to panel', params: [param('rate')], share: null },
+    { type: 'captive', label: 'To captive', params: [param('captive_cost_ratio')], share: { default: 0.3, max: 0.8 } },
+    { type: 'rebid', label: 'Rebid', params: [param('rebid_discount_pct')], share: null },
+  ],
+});
+/** What tier 2 answers for the strategies asked: the fixture's result per strategy, under the asked ids and names. */
+const comparisonFor = (req: StrategyCompareRequest, best: StrategyComparison['best']): StrategyComparison =>
+  StrategyComparisonSchema.parse({
+    ...sfx.sourcingStrategyCompare.response,
+    strategies: req.strategies.map((st, i) => ({ ...sfx.sourcingStrategyCompare.response.strategies[i % 2]!, id: st.id, name: st.name })),
+    best,
+  });
+
 const server = setupServer();
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
@@ -109,6 +144,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
+  viewStore.setState({ strategies: {} });
   server.resetHandlers();
 });
 afterAll(() => server.close());
@@ -117,12 +153,14 @@ interface Served {
   posts: ChangesetRequest[];
   runs: ConsolidationRequest[];
   plans: RenewalPlanRequest[];
+  compares: StrategyCompareRequest[];
+  saves: BuilderSaveRequest[];
   /** URLs of `GET /sourcing/params`. */
   paramReads: string[];
 }
 
-function serve(opts: { refuse?: string; plan?: RenewalPlan } = {}): Served {
-  const served: Served = { posts: [], runs: [], plans: [], paramReads: [] };
+function serve(opts: { refuse?: string; plan?: RenewalPlan; best?: StrategyComparison['best'] } = {}): Served {
+  const served: Served = { posts: [], runs: [], plans: [], compares: [], saves: [], paramReads: [] };
   // What tier 2 holds: an accepted structural change on sourcing_param replaces the member's value.
   let held = PARAMS;
   server.use(
@@ -180,6 +218,18 @@ function serve(opts: { refuse?: string; plan?: RenewalPlan } = {}): Served {
       served.plans.push((await request.json()) as RenewalPlanRequest);
       return HttpResponse.json(opts.plan ?? PLAN);
     }),
+    http.get(`${BASE}${apiRoutes.sourcingStrategyCatalog.path}`, () => HttpResponse.json(CATALOG)),
+    http.post(`${BASE}${apiRoutes.sourcingStrategyCompare.path}`, async ({ request }) => {
+      const req = (await request.json()) as StrategyCompareRequest;
+      served.compares.push(req);
+      return HttpResponse.json(comparisonFor(req, opts.best ?? { net: 's2', hhi: 's1' }));
+    }),
+    http.post(`${BASE}${apiRoutes.sourcingStrategyRecipe.path}`, () => HttpResponse.json(sfx.sourcingStrategyRecipe.response)),
+    http.post(`${BASE}${apiRoutes.builderPreview.path}`, () => HttpResponse.json(bfx.builderPreview.response)),
+    http.post(`${BASE}${apiRoutes.builderSave.path}`, async ({ request }) => {
+      served.saves.push((await request.json()) as BuilderSaveRequest);
+      return HttpResponse.json(bfx.builderSave.response, { status: 201 });
+    }),
     http.post(`${BASE}${apiRoutes.sourcingConsolidation.path}`, async ({ request }) => {
       served.runs.push((await request.json()) as ConsolidationRequest);
       return HttpResponse.json(sfx.sourcingConsolidation.response);
@@ -197,7 +247,7 @@ function GrabQueue() {
   return null;
 }
 
-async function mount(opts: { refuse?: string; plan?: RenewalPlan } = {}) {
+async function mount(opts: { refuse?: string; plan?: RenewalPlan; best?: StrategyComparison['best'] } = {}) {
   const served = serve(opts);
   const mock = createMockSession({ views: [] });
   const frames: (() => void)[] = [];
@@ -269,13 +319,138 @@ const panel = (id: string) => screen.getByTestId(`sourcing-${id}`);
 const kpi = (root: HTMLElement, id: string) => root.querySelector(`[data-kpi="${id}"] dd`)?.textContent;
 
 describe('SRC-11 layout', () => {
-  it('four panels in a 2x2 grid, each with a tour anchor', async () => {
+  it('four panels in a 2x2 grid plus the strategy lab row, each with a tour anchor', async () => {
     await mount();
     const grid = screen.getByTestId('sourcing-grid');
-    for (const id of ['vendors', 'renewals', 'benchmarks', 'consolidation']) {
+    for (const id of ['vendors', 'renewals', 'benchmarks', 'consolidation', 'strategy']) {
       const p = within(grid).getByTestId(`sourcing-${id}`);
       expect(p.getAttribute('data-tour')).toBe(`sourcing-${id}`);
     }
+  });
+});
+
+/** Real time for the 300 ms debounce of the strategy lab. */
+const afterDebounce = async (t: { settle(): Promise<void> }) => {
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 450));
+  });
+  await t.settle();
+};
+const lab = () => screen.getByTestId('sourcing-strategy');
+const click = async (t: { settle(): Promise<void> }, el: Element) => {
+  fireEvent.click(el);
+  await t.settle();
+};
+
+describe('SSS-01 strategy lab', () => {
+  it('is the full row under the four panels, with two starter cards prefilled from the catalog', async () => {
+    const t = await mount();
+    const grid = screen.getByTestId('sourcing-grid');
+    expect(within(grid).getByTestId('sourcing-strategy').hasAttribute('data-wide')).toBe(true);
+    await t.until(() => expect(lab().querySelectorAll('[data-strategy].gp-sl-card')).toHaveLength(2));
+    const cards = [...lab().querySelectorAll<HTMLElement>('.gp-sl-card')];
+    const n = CATALOG.towers[0]!.preferred.length;
+    expect((cards[0]!.querySelector('input') as HTMLInputElement).value).toBe(`Panel ${n}→3`);
+    expect(cards[0]!.textContent).toContain('Consolidate panel · SI & contingent · keep 3');
+    expect((cards[1]!.querySelector('input') as HTMLInputElement).value).toBe(`Captive ${fmt.pct(0.3)}`);
+    expect(cards[1]!.textContent).toContain(`To captive · SI & contingent · ${fmt.pct(0.3)}`);
+    // the first compare carries the starter strategies
+    await afterDebounce(t);
+    await t.until(() => expect(t.compares.length).toBeGreaterThan(0));
+    expect(t.compares.at(-1)!.strategies.map((x) => x.blocks.map((b) => b.type))).toEqual([['panel'], ['captive']]);
+    expect(t.compares.at(-1)!.strategies[0]!.blocks[0]!.keep).toEqual(CATALOG.towers[0]!.preferred.slice(0, 3).map((p) => p.vendor));
+    expect(t.compares.at(-1)!.scenarioId).toBe(PRESET_C);
+  });
+
+  it('adding a block asks tier 2 again, once, after the debounce; the table reads tier 2 values with the best dot where tier 2 put it', async () => {
+    const t = await mount({ best: { net: 's2', hhi: 's1', savings: 's1' } });
+    await t.until(() => expect(lab().querySelectorAll('.gp-sl-card')).toHaveLength(2));
+    await afterDebounce(t);
+    await t.until(() => expect(lab().querySelector('table [data-row="net"]')).toBeTruthy());
+    const before = t.compares.length;
+    const first = lab().querySelector('.gp-sl-card[data-strategy="s1"]') as HTMLElement;
+    await click(t, within(first).getByRole('button', { name: '+ Block' }));
+    await click(t, within(first).getByRole('menuitem', { name: 'Rebid' }));
+    expect(within(first).getAllByRole('button', { name: /·/ })).toHaveLength(2);
+    await afterDebounce(t);
+    await t.until(() => expect(t.compares.length).toBe(before + 1));
+    expect(t.compares.at(-1)!.strategies[0]!.blocks.map((b) => b.type)).toEqual(['panel', 'rebid']);
+    const res = comparisonFor(t.compares.at(-1)!, {});
+    const row = (id: string) => lab().querySelector(`tr[data-row="${id}"]`) as HTMLElement;
+    expect(row('net').querySelector('td[data-strategy="s1"] [data-value]')!.getAttribute('data-value')).toBe(String(res.strategies[0]!.range.net.p50));
+    expect(row('net').querySelector('td[data-strategy="s1"]')!.textContent).toContain(fmt.money(res.strategies[0]!.range.net.p50));
+    // the dot is on the column tier 2 named, and only there
+    expect(row('net').querySelector('td[data-strategy="s2"] [data-best]')).toBeTruthy();
+    expect(row('net').querySelector('td[data-strategy="s1"] [data-best]')).toBeNull();
+    expect(row('hhi').querySelector('td[data-strategy="s1"] [data-best]')).toBeTruthy();
+    expect(row('npv').querySelector('[data-best]')).toBeNull();
+    expect(lab().querySelectorAll('[data-strategy] polyline, svg g[data-strategy]').length).toBeGreaterThan(0);
+  });
+
+  it('a block popover edits the tower, keep, share, start and assumptions of the strategy that asks tier 2', async () => {
+    const t = await mount();
+    await t.until(() => expect(lab().querySelectorAll('.gp-sl-card')).toHaveLength(2));
+    const second = lab().querySelector('.gp-sl-card[data-strategy="s2"]') as HTMLElement;
+    await click(t, within(second).getByRole('button', { name: /To captive/ }));
+    const editor = within(second).getByRole('group', { name: 'To captive settings' });
+    expect(within(editor).getByRole('textbox', { name: 'Share of the tower' })).toBeTruthy();
+    const start = within(editor).getByRole('textbox', { name: 'Start month' }) as HTMLInputElement;
+    fireEvent.change(start, { target: { value: 'm5' } });
+    fireEvent.blur(start);
+    await t.settle();
+    await afterDebounce(t);
+    await t.until(() => expect(t.compares.at(-1)!.strategies[1]!.blocks[0]!.start).toBe(5));
+    // the assumptions disclosure lists a stepper per parameter
+    expect(within(editor).getByText('Assumptions')).toBeTruthy();
+    expect(editor.querySelectorAll('[data-param]')).toHaveLength(CATALOG.blocks[2]!.params.length);
+    // unpressing a kept vendor of the panel keeps the others
+    const firstCard = lab().querySelector('.gp-sl-card[data-strategy="s1"]') as HTMLElement;
+    await click(t, within(firstCard).getByRole('button', { name: /Consolidate panel/ }));
+    const keep = within(firstCard).getByRole('button', { name: CATALOG.towers[0]!.preferred[0]!.vendor });
+    expect(keep.getAttribute('aria-pressed')).toBe('true');
+    await click(t, keep);
+    expect(within(firstCard).getByRole('button', { name: /Consolidate panel/ }).textContent).toContain('keep 2');
+  });
+
+  it('with fewer than two strategies the table is replaced by a hint', async () => {
+    const t = await mount();
+    await t.until(() => expect(lab().querySelectorAll('.gp-sl-card')).toHaveLength(2));
+    await click(t, within(lab()).getByRole('button', { name: /^Delete Captive/ }));
+    expect(within(lab()).getByTestId('strategy-hint').textContent).toBe('Add a second strategy to compare');
+    expect(lab().querySelector('table')).toBeNull();
+    await click(t, within(lab()).getByRole('button', { name: '+ Strategy' }));
+    expect(lab().querySelectorAll('.gp-sl-card')).toHaveLength(2);
+  });
+
+  it('Save as scenario opens the dialog with tier 2\'s recipe and its preview; Save posts that recipe to builder/save', async () => {
+    const t = await mount();
+    await t.until(() => expect(lab().querySelectorAll('.gp-sl-card')).toHaveLength(2));
+    await afterDebounce(t);
+    await t.until(() => expect(lab().querySelector('[data-save="s2"]')).toBeTruthy());
+    await click(t, lab().querySelector('[data-save="s2"]')!);
+    await t.until(() => expect(within(lab()).getByTestId('strategy-preview')).toBeTruthy());
+    const dialog = within(lab()).getByRole('dialog', { name: 'Save as scenario' });
+    const recipe = sfx.sourcingStrategyRecipe.response.recipe;
+    for (const o of recipe.inputOverrides) expect(dialog.querySelector(`[data-var="${o.var}"]`)).toBeTruthy();
+    expect(dialog.textContent).toContain(fmt.money(bfx.builderPreview.response.results['res.net']!));
+    await click(t, within(dialog).getByRole('button', { name: 'Save' }));
+    await t.until(() => expect(t.saves).toHaveLength(1));
+    expect(t.saves[0]!.recipe.inputOverrides).toEqual(recipe.inputOverrides);
+    expect(t.saves[0]!.recipe.baseScenarioId).toBe(recipe.baseScenarioId);
+    await t.until(() => expect(dialog.querySelector('[data-part="saved"]')).toBeTruthy());
+  });
+
+  it('has no serious or critical axe violations with a block editor and the save dialog open', async () => {
+    const t = await mount();
+    await t.until(() => expect(lab().querySelectorAll('.gp-sl-card')).toHaveLength(2));
+    await afterDebounce(t);
+    await t.until(() => expect(lab().querySelector('[data-save="s1"]')).toBeTruthy());
+    await click(t, within(lab()).getByRole('button', { name: /To captive/ }));
+    await click(t, lab().querySelector('[data-save="s1"]')!);
+    await t.until(() => expect(within(lab()).getByTestId('strategy-preview')).toBeTruthy());
+    const result = await axe.run(lab(), { rules: { 'color-contrast': { enabled: false } } });
+    const bad = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(bad.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
 });
 

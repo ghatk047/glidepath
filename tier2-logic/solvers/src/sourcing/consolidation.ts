@@ -498,11 +498,19 @@ function search(pr: Problem, start: State, incumbent: Plan, limit: number): { pl
 
 // ---------------------------------------------------------------------------------------------- results
 
-/** HHI of the named vendors (0..10 000), shares over the whole third-party total, as in the spend cube. */
-function hhi(pr: Problem, vendorTotal: readonly number[]): number {
-  if (pr.total <= 0) return 0;
-  const sum = vendorTotal.reduce((s, t, i) => (pr.named[i] ? s + ((t / pr.total) * PERCENT) * ((t / pr.total) * PERCENT) : s), 0);
+/**
+ * HHI (0..10 000) of vendor totals: the named vendors' shares over `total` (the whole third-party spend, as in the
+ * spend cube), in percent, squared and summed. Aggregate buckets are left out.
+ */
+export function hhiOfTotals(totals: readonly number[], named: readonly boolean[], total: number): number {
+  if (total <= 0) return 0;
+  const sum = totals.reduce((s, t, i) => (named[i] ? s + ((t / total) * PERCENT) * ((t / total) * PERCENT) : s), 0);
   return Math.min(PERCENT * PERCENT, Math.max(0, sum));
+}
+
+/** HHI of the named vendors of a problem state. */
+function hhi(pr: Problem, vendorTotal: readonly number[]): number {
+  return hhiOfTotals(vendorTotal, pr.named, pr.total);
 }
 
 const clampShare = (x: number): number => Math.min(1, Math.max(0, x));

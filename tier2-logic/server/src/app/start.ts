@@ -13,6 +13,7 @@ import { excelJobsOverQueue } from '../compose/excel-jobs';
 import { createJobQueue } from '../compose/queue';
 import { tenantJobsOverQueue } from '../compose/tenant-jobs';
 import type { JobQueue } from '../compose/queue';
+import { createAskStarter } from '../routes/ask';
 import { createJobRelay, createSolverSubmitter, dbJobSource, jobRelayPollMs } from '../jobs';
 import { importMaxBytes } from '../routes/excel';
 import { createBrewEstimator, createIndustryDetector, loadKeywordTable } from '../routes/onboarding';
@@ -142,6 +143,7 @@ export async function startServer(
     burstGapMs: config.JOURNAL_BURST_GAP_MIN * MS_PER_MIN,
     ...(config.JOURNAL_HEADLINE_NODES.length === 0 ? {} : { headlineNodes: config.JOURNAL_HEADLINE_NODES }),
   };
+  const submitSolver = createSolverSubmitter({ withTenant, enqueue: queue.enqueue, logger });
   const app = createApp({
     logger,
     db,
@@ -160,7 +162,8 @@ export async function startServer(
     },
     journal: journalOptions,
     tenancy: { maxBundleBytes: importMaxBytes(env), onReady: (who) => tenantJobs.startWarm(who) },
-    solver: { loader, specBundle, submit: createSolverSubmitter({ withTenant, enqueue: queue.enqueue, logger }), journal: journalOptions },
+    solver: { loader, specBundle, submit: submitSolver, journal: journalOptions },
+    ask: { env, start: createAskStarter({ withTenant, enqueue: queue.enqueue, logger }), submit: submitSolver },
     ...deps,
   });
 

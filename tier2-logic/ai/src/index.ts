@@ -340,3 +340,34 @@ export {
 } from './generate/pipeline';
 export { createFixtureModelClient, FIXTURE_MODEL, type FixtureModelClient } from './generate/fixture-client';
 export { fixtureKey, selectGenerateFixture, type MatchableFixture } from './generate/fixture-select';
+
+// ASK-01: ask the model in plain English: step `ask`, prompt, reply schema, estimate, recorded replies.
+export {
+  ASK_ESTIMATE_CONFIG,
+  ASK_FIXTURE_MODEL,
+  ASK_NOT_CONFIGURED_HINT,
+  askAvailability,
+  askProviderConfig,
+  ASK_STEP_ID,
+  ASK_SYSTEM_PROMPT,
+  AskCall as AskCallSchema,
+  AskReply,
+  askFixturesEnabled,
+  askModelConfig,
+  askStep,
+  createAskFixtureClient,
+  estimateAsk,
+  normaliseQuestion,
+  parseAskEstimateConfig,
+  renderAskPrompt,
+  type AskAvailability,
+  type AskEstimate,
+  type AskEstimateBasis,
+  type AskEstimateConfig,
+  type AskFixture,
+  type AskFixtureClient,
+  type AskPromptInput,
+  type AskRange,
+  type AskRunFigure,
+  type AskStepInput,
+} from './ask';

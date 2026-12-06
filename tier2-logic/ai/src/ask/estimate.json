@@ -1,0 +1,8 @@
+{
+  "note": "What one ask is expected to take, shown beside the question box (ASK-01). Informational only, never a limit. Defaults are planning figures used until real asks exist; then the recent asks of the same provider replace them (actuals.window most recent, at least actuals.minRuns). Edit this file, not the code, when prompts or models move.",
+  "tokens": { "low": 8000, "high": 20000 },
+  "seconds": { "low": 10, "high": 40 },
+  "actuals": { "window": 10, "minRuns": 3 },
+  "fixture": { "note": "A recorded reply: no model call, no tokens.", "seconds": { "low": 1, "high": 2 } },
+  "cli": { "timeoutMs": 90000, "maxTurns": 2 }
+}

@@ -4,6 +4,7 @@ import type { ReconfigJob } from '../ai';
 import type { ProblemId, SolverResult, SolverRun, SolverSpec } from '../solvers';
 import type { ApiRouteId, apiRoutes, jobRoutes, JobRouteId } from '../routes';
 import { coreRouteFixtures, type RouteFixture } from './core';
+import { askRouteFixtures } from './ask';
 import { journalRouteFixtures } from './journal';
 import { planRouteFixtures, sourcingRouteFixtures } from './sourcing';
 import {
@@ -11,6 +12,7 @@ import {
   authRouteFixtures,
   benchmarkRouteFixtures,
   builderRouteFixtures,
+  capacityRouteFixtures,
   interactionRouteFixtures,
   onboardingRouteFixtures,
   peopleRouteFixtures,
@@ -301,6 +303,14 @@ export const solverProblemFixtures = {
         ],
         netBefore: 120,
         netAfter: 121.8,
+        capacity: {
+          slips: [{ lever: 'L03', from: 2, to: 4 }],
+          unstaffable: [],
+          over: [],
+          spill: [{ lever: 'L05', role: 'architects', fteMonths: 0.5 }],
+          objectiveUnconstrained: 122.3,
+          costOfCapacity: 0.5,
+        },
       },
     },
   },
@@ -867,5 +877,7 @@ export const apiRouteFixtures = {
   ...benchmarkRouteFixtures,
   ...qualityRouteFixtures,
   ...interactionRouteFixtures,
+  ...capacityRouteFixtures,
+  ...askRouteFixtures,
   ...journalRouteFixtures,
 } satisfies ApiRouteFixtures;

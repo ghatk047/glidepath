@@ -1,0 +1,33 @@
+{
+  "$comment": "Recorded replies of the question reader for the AA tenant (AI_ASK_FIXTURES=1: demos and tests). Matched by tenant slug and normalised question; never across tenants. The replies hold ids and the person's own numbers only: every figure on screen comes from the engine.",
+  "tenant": "aa",
+  "asks": [
+    {
+      "question": "what if we move 150 contractors to India in Q2?",
+      "reply": {
+        "intent": "what_if",
+        "calls": [
+          { "tool": "set_input", "var": "lev.L03.pct", "op": "set", "value": 150, "per": "lv.on0", "unit": "FTE" },
+          { "tool": "set_input", "var": "lev.start", "member": "L03", "op": "set", "value": 4 }
+        ],
+        "summary": "Relocate contractor roles to the captive centre and start in the second quarter."
+      }
+    },
+    {
+      "question": "why is the gap $24M?",
+      "reply": {
+        "intent": "explain",
+        "calls": [{ "tool": "explain", "cell": "res.gap[]" }],
+        "summary": "Explain the gap to the bar."
+      }
+    },
+    {
+      "question": "plan the launch waves for me",
+      "reply": {
+        "intent": "solve",
+        "calls": [{ "tool": "run_solver", "problem": "wave_plan" }],
+        "summary": "Plan when each lever starts."
+      }
+    }
+  ]
+}

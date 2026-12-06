@@ -2,6 +2,17 @@ import { z } from 'zod';
 import { DomainAccessKey, DomainAccessResponse, DomainAccessRule } from './admin';
 import { AdminUsersResponse, ProfileRequest } from './people';
 import { MagicLinkAccepted, MagicLinkRequest } from './auth';
+import {
+  AskApplyConflict,
+  AskApplyRequest,
+  AskApplyResponse,
+  AskJob,
+  AskListQuery,
+  AskListResponse,
+  AskParams,
+  AskRequest,
+  AskStatus,
+} from './ask';
 import { ChangesetId, TenantSlug } from './ids';
 import {
   ChangesetConflict,
@@ -69,6 +80,12 @@ import {
   RenewalCalendar,
   RenewalPlan,
   RenewalPlanRequest,
+  StrategyCatalog,
+  StrategyCatalogQuery,
+  StrategyCompareRequest,
+  StrategyComparison,
+  StrategyRecipeRequest,
+  StrategyRecipeResult,
   SourcingMembers,
   SourcingMembersQuery,
   SourcingParams,
@@ -77,6 +94,14 @@ import {
   VendorSpend,
 } from './sourcing';
 import { BusinessCase, PlanQuery } from './plan';
+import {
+  CapacityDemandRequest,
+  CapacityLeverParams,
+  CapacityQuery,
+  CapacityRoleParams,
+  CapacityRoleRequest,
+  CapacityView,
+} from './capacity';
 import { InteractionOverrideRequest, InteractionParams, InteractionsQuery, LeverInteractions } from './interactions';
 import { QualityOverrideRequest, QualityParams, QualityQuery, SavingsQuality } from './quality';
 import {
@@ -457,6 +482,30 @@ export const sourcingRoutes = {
     body: RenewalPlanRequest,
     response: RenewalPlan,
   },
+  sourcingStrategyCatalog: {
+    method: 'GET',
+    path: '/api/t/:tenant/sourcing/strategies/catalog',
+    status: 200,
+    params: TenantParams,
+    query: StrategyCatalogQuery,
+    response: StrategyCatalog,
+  },
+  sourcingStrategyCompare: {
+    method: 'POST',
+    path: '/api/t/:tenant/sourcing/strategies/compare',
+    status: 200,
+    params: TenantParams,
+    body: StrategyCompareRequest,
+    response: StrategyComparison,
+  },
+  sourcingStrategyRecipe: {
+    method: 'POST',
+    path: '/api/t/:tenant/sourcing/strategies/recipe',
+    status: 200,
+    params: TenantParams,
+    body: StrategyRecipeRequest,
+    response: StrategyRecipeResult,
+  },
 } as const satisfies Record<string, RouteDef>;
 
 export type SourcingRouteId = keyof typeof sourcingRoutes;
@@ -725,6 +774,98 @@ export const interactionRoutes = {
 
 export type InteractionRouteId = keyof typeof interactionRoutes;
 
+/** Change capacity (CAP-01): the calendar per role and month, each lever's demand, and the load of a scenario. */
+export const capacityRoutes = {
+  capacityRead: {
+    method: 'GET',
+    path: '/api/t/:tenant/capacity',
+    status: 200,
+    params: TenantParams,
+    query: CapacityQuery,
+    response: CapacityView,
+  },
+  capacityRoleSet: {
+    method: 'PUT',
+    path: '/api/t/:tenant/capacity/roles/:role',
+    status: 200,
+    params: CapacityRoleParams,
+    query: CapacityQuery,
+    body: CapacityRoleRequest,
+    response: CapacityView,
+  },
+  capacityRoleDelete: {
+    method: 'DELETE',
+    path: '/api/t/:tenant/capacity/roles/:role',
+    status: 200,
+    params: CapacityRoleParams,
+    query: CapacityQuery,
+    response: CapacityView,
+  },
+  capacityDemandSet: {
+    method: 'PUT',
+    path: '/api/t/:tenant/capacity/levers/:lever',
+    status: 200,
+    params: CapacityLeverParams,
+    query: CapacityQuery,
+    body: CapacityDemandRequest,
+    response: CapacityView,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type CapacityRouteId = keyof typeof capacityRoutes;
+
+/** Ask the model (ASK-01): a question in plain English, previewed on the engine, applied to the caller's own draft. */
+export const askRoutes = {
+  askStatus: {
+    method: 'GET',
+    path: '/api/t/:tenant/ask/status',
+    status: 200,
+    params: TenantParams,
+    response: AskStatus,
+  },
+  askCreate: {
+    method: 'POST',
+    path: '/api/t/:tenant/ask',
+    status: 201,
+    params: TenantParams,
+    body: AskRequest,
+    response: AskJob,
+  },
+  askList: {
+    method: 'GET',
+    path: '/api/t/:tenant/ask',
+    status: 200,
+    params: TenantParams,
+    query: AskListQuery,
+    response: AskListResponse,
+  },
+  askGet: {
+    method: 'GET',
+    path: '/api/t/:tenant/ask/:id',
+    status: 200,
+    params: AskParams,
+    response: AskJob,
+  },
+  askApply: {
+    method: 'POST',
+    path: '/api/t/:tenant/ask/:id/apply',
+    status: 200,
+    params: AskParams,
+    body: AskApplyRequest,
+    response: AskApplyResponse,
+    errors: { 409: AskApplyConflict },
+  },
+  askDiscard: {
+    method: 'POST',
+    path: '/api/t/:tenant/ask/:id/discard',
+    status: 200,
+    params: AskParams,
+    response: AskJob,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type AskRouteId = keyof typeof askRoutes;
+
 /** Scenario memory and decision journal (MUS-03). */
 export const journalRoutes = {
   runSave: {
@@ -788,6 +929,8 @@ export const apiRoutes = {
   ...benchmarkRoutes,
   ...qualityRoutes,
   ...interactionRoutes,
+  ...capacityRoutes,
+  ...askRoutes,
   ...journalRoutes,
 } as const satisfies Record<
   string,

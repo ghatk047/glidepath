@@ -1,4 +1,4 @@
-import { BenchmarkGap, ConsolidationResult, PROBLEM_CONTENT_TYPE, RenewalCalendar, RenewalPlan, SourcingMembers, SourcingParams, UserId, VendorSpend, sourcingRoutes } from '@glidepath/api-contract';
+import { BenchmarkGap, ConsolidationResult, PROBLEM_CONTENT_TYPE, RenewalCalendar, RenewalPlan, SourcingMembers, SourcingParams, StrategyCatalog, StrategyComparison, StrategyRecipeResult, UserId, VendorSpend, sourcingRoutes } from '@glidepath/api-contract';
 import { aaSeed } from '@glidepath/testkit';
 import type { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -265,6 +265,90 @@ describe('CRT-01 POST sourcing/renewal-plan', () => {
     expect((await plan({ scenarioId: C(), today: 'soon' })).status).toBe(422);
     expect((await plan({ scenarioId: '00000000-0000-4000-8000-000000000000' })).status).toBe(404);
     expect((await app.request(path('sourcingRenewalPlan'), { method: 'POST', body: JSON.stringify({ scenarioId: C() }) })).status).toBe(401);
+  });
+});
+
+/** SSS-01: the strategy simulator over scenario C's spend cube (pg-local, app role, RLS on). */
+describe('SSS-01 sourcing strategies', () => {
+  const post = (route: 'sourcingStrategyCompare' | 'sourcingStrategyRecipe', payload: unknown, who = ana, tenant = 'aa') =>
+    app.request(sourcingRoutes[route].path.replace(':tenant', tenant), {
+      method: 'POST',
+      headers: { ...who.headers, 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  const catalog = async () =>
+    body(await get(`${sourcingRoutes.sourcingStrategyCatalog.path.replace(':tenant', 'aa')}?scenarioId=${C()}`), StrategyCatalog);
+  const compare = (strategies: unknown[], extra: object = {}) => post('sourcingStrategyCompare', { scenarioId: C(), strategies, draws: 200, ...extra });
+  const panelOf = async () => {
+    const tower = (await catalog()).towers.find((t) => t.preferred.length >= 4)!;
+    return { tower, panel: { type: 'panel', pool: tower.pool, keep: tower.preferred.slice(0, 3).map((p) => p.vendor) } };
+  };
+  const two = (panel: object) => [
+    { id: 'a', name: 'Panel 6 to 3', blocks: [panel] },
+    { id: 'b', name: 'Captive 30%', blocks: [{ type: 'captive', pool: (panel as { pool: string }).pool, share: 0.3 }] },
+  ];
+
+  it('GET catalog: towers with preferred vendors, the four block kinds with the tenant scale, the limits', async () => {
+    const c = await catalog();
+    expect(c.towers.length).toBeGreaterThan(1);
+    expect(c.blocks.map((b) => b.type)).toEqual(['panel', 'tail_to_panel', 'captive', 'rebid']);
+    expect(c.limits).toEqual({ strategies: [2, 4], blocks: 6 });
+    const rate = c.blocks[0]!.params.find((p) => p.key === 'rate')!;
+    const tenantRate = Number(dims.sourcing_param.find((m) => m.id === 'rate_discount_pct')!['value']);
+    expect(rate.mode).toBeCloseTo(tenantRate, 9);
+    expect(rate.lo).toBeCloseTo(tenantRate * 0.5, 9);
+  });
+
+  it('POST compare: the 200 shape, best dots, the same answer twice', async () => {
+    const { panel } = await panelOf();
+    const first = await body(await compare(two(panel)), StrategyComparison);
+    expect(first.strategies.map((s) => s.id)).toEqual(['a', 'b']);
+    expect(first.horizonMonths).toBe(36);
+    expect(first.strategies[0]!.monthlyNetP50).toHaveLength(36);
+    expect(first.strategies[0]!.concentration.hhiAfter).toBeGreaterThan(first.strategies[0]!.concentration.hhiBefore);
+    expect(Object.keys(first.best).length).toBeGreaterThan(0);
+    expect(await body(await compare(two(panel)), StrategyComparison)).toEqual(first);
+  });
+
+  it('POST compare: 422 for a bad body, an unknown pool, a non-preferred or unknown keep vendor, an empty keep, a parameter out of range', async () => {
+    const { tower, panel } = await panelOf();
+    const bad = async (blocks: object[], match: RegExp) => {
+      const r = await compare([{ id: 'a', name: 'a', blocks }, two(panel)[1]]);
+      expect(r.status, await r.clone().text()).toBe(422);
+      expect(r.headers.get('content-type')).toContain(PROBLEM_CONTENT_TYPE);
+      expect(await r.text()).toMatch(match);
+    };
+    await bad([{ type: 'rebid', pool: 'nope' }], /not a third-party pool/);
+    await bad([{ ...panel, keep: ['Nobody Inc'] }], /no spend in the cube/);
+    await bad([{ ...panel, keep: [] }], /no vendor/);
+    await bad([{ type: 'rebid', pool: tower.pool, params: { rebid_discount_pct: 0.9 } }], /outside/);
+    expect((await compare([two(panel)[0]])).status).toBe(422);
+    expect((await compare(two(panel), { draws: 10 })).status).toBe(422);
+    const nonPreferred = (await body(await get(path('sourcingVendors', C())), VendorSpend)).vendors.find((v) => !v.preferred && !v.aggregate && v.pools.includes(tower.pool))!;
+    await bad([{ ...panel, keep: [nonPreferred.vendor] }], /not a preferred/);
+  });
+
+  it('POST recipe: sets only registry variables, from the lever map; a panel sets nothing', async () => {
+    const { tower, panel } = await panelOf();
+    const strategy = { id: 'r', name: 'Mixed', blocks: [panel, { type: 'captive', pool: tower.pool, share: 0.3, start: 4 }] };
+    const r = await body(await post('sourcingStrategyRecipe', { scenarioId: C(), strategy, name: 'Mixed' }), StrategyRecipeResult);
+    expect(r.recipe.baseScenarioId).toBe(C());
+    expect(r.recipe.inputOverrides).toEqual([
+      { var: 'lev.L03.pct', value: 0.3 },
+      { var: 'lev.start', member: 'L03', value: 4 },
+    ]);
+    expect(r.unmapped).toEqual([expect.objectContaining({ type: 'panel' })]);
+    expect((await post('sourcingStrategyRecipe', { scenarioId: C(), strategy, name: '' })).status).toBe(422);
+  });
+
+  it('another tenant\'s or no scenario is the same 404; the keep vendors are this tenant\'s only', async () => {
+    const { panel } = await panelOf();
+    for (const id of ['sc-nope', ZZ_SCENARIO]) {
+      expect((await post('sourcingStrategyCompare', { scenarioId: id, strategies: two(panel) })).status).toBe(404);
+      expect((await post('sourcingStrategyRecipe', { scenarioId: id, strategy: two(panel)[0], name: 'x' })).status).toBe(404);
+      expect((await get(`${sourcingRoutes.sourcingStrategyCatalog.path.replace(':tenant', 'aa')}?scenarioId=${id}`)).status).toBe(404);
+    }
+    expect((await post('sourcingStrategyCompare', { scenarioId: C(), strategies: two(panel) }, asUser(CAROL))).status).toBe(404);
   });
 });
 

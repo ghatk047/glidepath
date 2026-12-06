@@ -124,6 +124,7 @@ const M12 = 'manual/0012_generate_run_actuals.sql';
 const M14 = 'manual/0014_tenant_model_version.sql';
 const M15 = 'manual/0015_scenario_owner_visibility.sql';
 const M16 = 'manual/0016_scenario_run.sql';
+const M17 = 'manual/0017_ask_job.sql';
 
 /** Composite (tenant_id, column) -> target (tenant_id, id): a tenant row can only reference its own tenant's rows. */
 const sameTenant = (table: string, column: string, refTable: string): OverlayFk => ({
@@ -372,6 +373,35 @@ export const MANUAL_OVERLAY: ManualOverlay = {
           unique: false,
         },
       ],
+    },
+    {
+      name: 'ask_job',
+      source: M17,
+      scope: 'tenant',
+      columns: [
+        { name: 'tenant_id', type: 'uuid', notNull: true },
+        { name: 'id', type: 'uuid', notNull: true, default: 'gen_random_uuid()' },
+        { name: 'scenario_id', type: 'uuid', notNull: true },
+        { name: 'scenario_version', type: 'integer', notNull: true },
+        { name: 'created_by', type: 'uuid', notNull: true },
+        { name: 'question', type: 'text', notNull: true },
+        { name: 'status', type: 'text', notNull: true },
+        { name: 'intent', type: 'text', notNull: false },
+        { name: 'result', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
+        { name: 'error', type: 'jsonb', notNull: false },
+        { name: 'usage', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
+        { name: 'changeset_id', type: 'uuid', notNull: false },
+        { name: 'created_at', type: 'timestamptz', notNull: true, default: 'now()' },
+        { name: 'updated_at', type: 'timestamptz', notNull: true, default: 'now()' },
+      ],
+      primaryKey: ['id'],
+      fks: [
+        { name: 'ask_job_tenant_id_fkey', columns: ['tenant_id'], refTable: 'tenant', refColumns: ['id'] },
+        { name: 'ask_job_scenario_id_fkey', columns: ['tenant_id', 'scenario_id'], refTable: 'scenario', refColumns: ['tenant_id', 'id'] },
+        { name: 'ask_job_changeset_id_fkey', columns: ['tenant_id', 'changeset_id'], refTable: 'changeset', refColumns: ['tenant_id', 'id'] },
+        { name: 'ask_job_created_by_fkey', columns: ['created_by'], refTable: 'app_user', refColumns: ['id'] },
+      ],
+      indexes: [{ name: 'ask_job_tenant_id_created_by_created_at_idx', columns: ['tenant_id', 'created_by', 'created_at'], unique: false }],
     },
     {
       name: 'access_domain_rule',

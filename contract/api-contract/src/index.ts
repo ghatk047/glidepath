@@ -12,6 +12,8 @@ export * from './sourcing';
 export * from './plan';
 export * from './quality';
 export * from './interactions';
+export * from './capacity';
+export * from './ask';
 export * from './onboarding';
 export * from './tenancy';
 export * from './auth';
