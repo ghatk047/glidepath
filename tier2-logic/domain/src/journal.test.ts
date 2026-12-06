@@ -302,6 +302,27 @@ describe('recordRun', () => {
     expect(m.runs[0]!.changed_summary).toEqual({ count: 0, people: 0, top: [], delta: null });
   });
 
+  it('takes the inputs and pins of the commit when given, without reading them again', async () => {
+    const m = memoryPort(state());
+    const port: JournalPort = {
+      ...m.port,
+      resolvedState: () => Promise.reject(new Error('read again')),
+    };
+    await recordRun(port, {
+      ...base,
+      kind: 'auto',
+      resolved: {
+        values: [{ var_key: 'a.y', member_key: '', value: 5 }],
+        overrides: [{ node_key: 'n.a', member_key: '', value: 8, reason: 'why' }],
+      },
+      now: '2026-12-04T10:00:00.000Z',
+    });
+    expect(m.runs[0]).toMatchObject({
+      inputs: { 'a.y|': 5 },
+      node_overrides: { 'n.a|': { value: 8, reason: 'why' } },
+    });
+  });
+
   it('uses the outputs of the commit when given, and summarizes against the previous run with who and what', async () => {
     const s = state();
     const m = memoryPort(s);

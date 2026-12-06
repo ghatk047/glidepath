@@ -41,7 +41,7 @@ import {
   restoredLabel,
   unusedLevers,
 } from '@glidepath/domain';
-import type { ChangeFact, JournalKind, Outputs } from '@glidepath/domain';
+import type { ChangeFact, JournalKind, Outputs, RecordRunOptions } from '@glidepath/domain';
 import type { ModelBundle } from '@glidepath/spec';
 import type { Context, Hono } from 'hono';
 import { ApiError } from '../../app/problem';
@@ -130,6 +130,7 @@ export function recordJournalRun(
     readonly note?: string | null;
     readonly outputs?: Outputs;
     readonly inputHash?: string;
+    readonly resolved?: RecordRunOptions['resolved'];
     readonly changesetId?: string;
   },
 ): Promise<{ readonly id: string }> {
@@ -140,6 +141,7 @@ export function recordJournalRun(
     ...(o.note === undefined ? {} : { note: o.note }),
     ...(o.outputs === undefined ? {} : { outputs: o.outputs }),
     ...(o.inputHash === undefined ? {} : { inputHash: o.inputHash }),
+    ...(o.resolved === undefined ? {} : { resolved: o.resolved }),
     ...(o.changesetId === undefined ? {} : { changesetId: o.changesetId }),
     headlineNodes: j.options.headlineNodes ?? DEFAULT_HEADLINE_NODES,
     burstGapMs: j.options.burstGapMs ?? DEFAULT_BURST_GAP_MS,

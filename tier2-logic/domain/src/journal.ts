@@ -464,6 +464,11 @@ export interface RecordRunOptions {
   /** Output cells and cache key of this very version (the write path's recompute); else the scenario's latest calc_run. */
   readonly outputs?: Outputs;
   readonly inputHash?: string;
+  /** The inputs and pins of this very version (the write path's recompute); else read through the port. */
+  readonly resolved?: {
+    readonly values: Parameters<typeof inputsSnapshot>[0];
+    readonly overrides: Parameters<typeof overridesSnapshot>[0];
+  };
   readonly headlineNodes?: readonly string[];
   readonly burstGapMs?: number;
   /** Registry label of a variable. */
@@ -493,7 +498,10 @@ export async function recordRun(port: JournalPort, o: RecordRunOptions): Promise
   const outputs = o.outputs ?? calc?.outputs ?? {};
   const inputHash = o.inputHash ?? calc?.inputHash ?? '';
   const headline = headlineOf(outputs, o.headlineNodes ?? DEFAULT_HEADLINE_NODES);
-  const { inputs, overrides: node_overrides } = await port.resolvedState(o.scenarioId);
+  const { inputs, overrides: node_overrides } =
+    o.resolved === undefined
+      ? await port.resolvedState(o.scenarioId)
+      : { inputs: inputsSnapshot(o.resolved.values), overrides: overridesSnapshot(o.resolved.overrides) };
 
   let move: AutoRunAction = { action: 'insert' };
   if (o.kind === 'auto') {

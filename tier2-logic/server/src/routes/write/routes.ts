@@ -187,6 +187,7 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
           kind: 'auto',
           outputs: result.outputs,
           inputHash: result.inputHash,
+          ...(applied.recomputed === undefined ? {} : { resolved: applied.recomputed.resolved }),
           changesetId: result.changesetId,
         });
         afterCommit(c, () =>
@@ -245,6 +246,7 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
         kind: 'auto',
         outputs: result.outputs,
         inputHash: result.inputHash,
+        ...(applied.recomputed === undefined ? {} : { resolved: applied.recomputed.resolved }),
         changesetId: result.changesetId,
       });
       afterCommit(c, () =>

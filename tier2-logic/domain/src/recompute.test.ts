@@ -229,6 +229,8 @@ describe('DOM-05 recompute hook', () => {
       outputs: x.recomputed!.outputs,
       cached: true,
       calcRunId: x.recomputed!.calcRunId,
+      // the inputs and pins it evaluated, equal to those of the first run of the same hash
+      resolved: x.recomputed!.resolved,
     });
     // One row per (scenario, input_hash); the hit is re-stamped with the scenario's new version.
     expect(

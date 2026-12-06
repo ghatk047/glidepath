@@ -37,6 +37,11 @@ export interface RecomputeResult {
   readonly cached: boolean;
   /** The calc_run row holding the outputs; null for tenant defaults. */
   readonly calcRunId: string | null;
+  /** The post-change inputs and pins the hook evaluated, so a caller (the journal) need not read them again. */
+  readonly resolved: {
+    readonly values: readonly InputValueRow[];
+    readonly overrides: readonly NodeOverrideRow[];
+  };
 }
 
 /** `compile(bundle, members)` of the engine (03 section 1). */
@@ -129,6 +134,7 @@ export function recomputeHook(options: RecomputeOptions): Recompute<RecomputeRes
     const values = engineValues(state.values);
     const overrides = engineOverrides(input.overrides);
     const inputHash = model.inputHash(values, overrides);
+    const resolved = { values: state.values, overrides: input.overrides };
 
     if (scenario !== null) {
       const hit = await tx.findCalcRun(scenario.id, inputHash);
@@ -143,6 +149,7 @@ export function recomputeHook(options: RecomputeOptions): Recompute<RecomputeRes
           outputs: hit.outputs as Outputs,
           cached: true,
           calcRunId: hit.id,
+          resolved,
         };
       }
     }
@@ -160,7 +167,7 @@ export function recomputeHook(options: RecomputeOptions): Recompute<RecomputeRes
 
     const outputs = headlineOutputs(options.bundle, members, evaluation);
     if (scenario === null) {
-      return { scenarioId: null, version, inputHash, outputs, cached: false, calcRunId: null };
+      return { scenarioId: null, version, inputHash, outputs, cached: false, calcRunId: null, resolved };
     }
     const row: CalcRunRow = {
       id: newId(),
@@ -180,6 +187,7 @@ export function recomputeHook(options: RecomputeOptions): Recompute<RecomputeRes
       outputs,
       cached: false,
       calcRunId: row.id,
+      resolved,
     };
   };
 }

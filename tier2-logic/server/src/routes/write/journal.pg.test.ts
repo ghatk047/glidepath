@@ -325,6 +325,33 @@ describe('restore as my draft', () => {
     expect((await pins(s.id)).map((p) => p.node_key)).toEqual(['res.bar', 'res.target']); // the original is untouched
   });
 
+  it("restores from an automatic run: the inputs and pins recorded from the commit equal the resolved ones", async () => {
+    const s = await freshCopy('Auto restore plan');
+    const r1 = await apply(s, s.version, [
+      setVar('g.target_net', 117),
+      { target: 'override', key: 'res.target', member: '', value: 121, note: 'auto pin' },
+    ]);
+    await apply(s, r1.version, [setVar('g.target_net', 140)]);
+    // the second commit is in the same edit burst: the one automatic run moved forward to it
+    const autos = await runsOf(`scenario=${s.id}`);
+    expect(autos).toHaveLength(1);
+    const auto = autos[0];
+    expect(auto).toMatchObject({ kind: 'auto' });
+    const res = await post(`/api/t/aa/journal/${auto!.id}/restore`, {}, carol);
+    expect(res.status).toBe(201);
+    const body = await assertContract('journalRestore', res);
+    const inputs = (await (await get(`/api/t/aa/scenarios/${body.scenario.id}/inputs`)).json()) as {
+      inputs: { var: string; value: number }[];
+    };
+    expect(inputs.inputs.find((i) => i.var === 'g.target_net')?.value).toBe(140);
+    const pinned = await asTenant(
+      async (c) =>
+        (await c.query(`select value::float8 as value from node_override where scenario_id = $1`, [body.scenario.id]))
+          .rows as { value: number }[],
+    );
+    expect(pinned).toEqual([{ value: 121 }]);
+  });
+
   it('a viewer cannot restore and an unknown run is a 404', async () => {
     const [any] = await runsOf('limit=1');
     expect((await post(`/api/t/aa/journal/${any!.id}/restore`, {}, bob)).status).toBe(403);
