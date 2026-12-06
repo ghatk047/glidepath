@@ -302,6 +302,8 @@ export interface StressPrior {
   readonly min: number;
   readonly mode: number;
   readonly max: number;
+  /** Extent and step of the range editor (display data; the run itself accepts any min ≤ mode ≤ max). */
+  readonly bounds: { readonly lo: number; readonly hi: number; readonly step: number };
 }
 
 /** A run's edit of one family's range (`min`, `mode`, `max`; absent = the default). */

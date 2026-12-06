@@ -186,10 +186,13 @@ export type ConfidenceParams = z.infer<typeof ConfidenceParams>;
 export const StressPrior = z.object({
   id: z.string().min(1),
   label: OneLine,
+  /** A registry-style unit (`months`, `x`, `%`) for display. */
   unit: z.string(),
   min: z.number(),
   mode: z.number(),
   max: z.number(),
+  /** Extent and step of the range editor. */
+  bounds: z.object({ lo: z.number(), hi: z.number(), step: z.number().positive() }),
 });
 export type StressPrior = z.infer<typeof StressPrior>;
 

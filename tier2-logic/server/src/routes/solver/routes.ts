@@ -284,7 +284,7 @@ export function registerSolverRoutes(app: Hono<AppEnv>, deps: SolverRoutesDeps):
         current,
         trials: spec.problem === 'monte_carlo' ? (spec.params.iterations ?? MONTE_CARLO_DEFAULTS.iterations) : null,
         // CNF-01: the stress families a confidence run starts from, so the card shows the ranges before any run.
-        ...(spec.problem === 'confidence' ? { priors: STRESS_PRIORS.map(({ id, label, unit, min, mode, max }) => ({ id, label, unit, min, mode, max })) } : {}),
+        ...(spec.problem === 'confidence' ? { priors: STRESS_PRIORS.map(({ id, label, unit, min, mode, max, bounds }) => ({ id, label, unit, min, mode, max, bounds })) } : {}),
       };
       return c.json(answer, 200, { 'cache-control': 'private, no-cache' });
     }),

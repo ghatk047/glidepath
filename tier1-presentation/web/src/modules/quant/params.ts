@@ -1,15 +1,23 @@
 import {
+  ConfidenceParams,
   CvarFrontierParams,
+  RobustPlanParams,
   SobolParams,
   type SolverDetail,
   type SolverSpec,
 } from '@glidepath/api-contract';
 
-/** The two worker problems of the Quant lab (QNT-02, QNT-03), run through `POST /solver-runs`. */
-export type QuantProblem = 'cvar_frontier' | 'sobol';
-export const QUANT_PROBLEMS: readonly QuantProblem[] = ['cvar_frontier', 'sobol'];
+/**
+ * The worker problems of the Quant lab (QNT-02, QNT-03; CNF-01: the bad-year plan and the confidence test), run
+ * through `POST /solver-runs`.
+ */
+export type QuantProblem = 'cvar_frontier' | 'sobol' | 'robust_plan' | 'confidence';
+export const QUANT_PROBLEMS: readonly QuantProblem[] = ['cvar_frontier', 'sobol', 'robust_plan', 'confidence'];
 
-export type FieldKey = 'scenarios' | 'points' | 'alpha' | 'seed' | 'top' | 'samples';
+export type FieldKey = 'scenarios' | 'points' | 'alpha' | 'seed' | 'top' | 'samples' | 'bar';
+
+/** A stress family's edited range (the sliders of the confidence card); only edited families are sent. */
+export type PriorEdits = Readonly<Record<string, { min: number; mode: number; max: number }>>;
 
 export interface FieldDef {
   readonly key: FieldKey;
@@ -37,6 +45,16 @@ export const FIELDS: Readonly<Record<QuantProblem, readonly FieldDef[]>> = {
     { key: 'samples', label: 'N', name: 'Base sample size N', integer: true },
     { key: 'seed', label: 'Seed', name: 'Seed', integer: true },
   ],
+  robust_plan: [
+    { key: 'bar', label: 'Bar $M', name: 'Bar the worst 5% average must clear, $M', integer: false },
+    { key: 'scenarios', label: 'Futures', name: 'Simulated futures', integer: true },
+    { key: 'seed', label: 'Seed', name: 'Seed', integer: true },
+  ],
+  confidence: [
+    { key: 'bar', label: 'Bar $M', name: 'Bar the probability is read at, $M', integer: false },
+    { key: 'samples', label: 'N', name: 'Base sample size N', integer: true },
+    { key: 'seed', label: 'Seed', name: 'Seed', integer: true },
+  ],
 };
 
 /** What the user typed, by field; '' or absent = tier 2's default. */
@@ -49,11 +67,11 @@ export type SpecOutcome =
 
 /**
  * The run bar as a contract spec: only the fields the user filled, each checked by the contract's own schema
- * (`CvarFrontierParams`, `SobolParams`), so tier 1 holds no bounds of its own. An untouched bar sends `{}`, the
+ * (`CvarFrontierParams`, `SobolParams`, `RobustPlanParams`, `ConfidenceParams`), so tier 1 holds no bounds of its own. An untouched bar sends `{}`, the
  * same key the look-up (API-13) and the demo cache use.
  */
-export function toSpec(problem: QuantProblem, draft: Draft, notNumber: string): SpecOutcome {
-  const params: Record<string, number> = {};
+export function toSpec(problem: QuantProblem, draft: Draft, notNumber: string, priors?: PriorEdits): SpecOutcome {
+  const params: Record<string, unknown> = {};
   const errors: FieldErrors = {};
   for (const f of FIELDS[problem]) {
     const text = (draft[f.key] ?? '').trim();
@@ -62,8 +80,11 @@ export function toSpec(problem: QuantProblem, draft: Draft, notNumber: string): 
     if (!Number.isFinite(value)) errors[f.key] = notNumber;
     else params[f.key] = value;
   }
-  const parsed =
-    problem === 'cvar_frontier' ? CvarFrontierParams.safeParse(params) : SobolParams.safeParse(params);
+  if (problem === 'confidence' && priors !== undefined && Object.keys(priors).length > 0) {
+    Object.assign(params, { priors });
+  }
+  const schema = { cvar_frontier: CvarFrontierParams, sobol: SobolParams, robust_plan: RobustPlanParams, confidence: ConfidenceParams }[problem];
+  const parsed = schema.safeParse(params);
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       const key = issue.path[0] as FieldKey | undefined;
@@ -71,9 +92,7 @@ export function toSpec(problem: QuantProblem, draft: Draft, notNumber: string): 
     }
   }
   if (Object.keys(errors).length > 0 || !parsed.success) return { ok: false, errors };
-  return problem === 'cvar_frontier'
-    ? { ok: true, spec: { problem, params: parsed.data as CvarFrontierParams } }
-    : { ok: true, spec: { problem, params: parsed.data as SobolParams } };
+  return { ok: true, spec: { problem, params: parsed.data } as SolverSpec };
 }
 
 /** The values tier 2 ran the last result with, from its `detail` (placeholders of the blank fields). */
@@ -81,5 +100,7 @@ export function effective(detail: SolverDetail | undefined): Partial<Record<Fiel
   if (detail?.problem === 'cvar_frontier')
     return { scenarios: detail.scenarios, points: detail.points.length, alpha: detail.alpha, seed: detail.seed };
   if (detail?.problem === 'sobol') return { top: detail.rows.length, samples: detail.samples, seed: detail.seed };
+  if (detail?.problem === 'robust_plan') return { bar: detail.bar, scenarios: detail.scenarios, seed: detail.seed };
+  if (detail?.problem === 'confidence') return { bar: detail.bar, samples: detail.samples, seed: detail.seed };
   return {};
 }

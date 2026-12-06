@@ -411,8 +411,8 @@ export const solverProblemFixtures = {
           { s: 125, p: 0 },
         ],
         priors: [
-          { id: 'slippage', label: 'Start delays', unit: 'months', min: 0, mode: 1, max: 4 },
-          { id: 'inflation', label: 'Inflation', unit: 'growth pts', min: -0.01, mode: 0.005, max: 0.04 },
+          { id: 'slippage', label: 'Start delays', unit: 'months', min: 0, mode: 1, max: 4, bounds: { lo: 0, hi: 12, step: 0.5 } },
+          { id: 'inflation', label: 'Inflation', unit: '%', min: -0.01, mode: 0.005, max: 0.04, bounds: { lo: -0.03, hi: 0.1, step: 0.001 } },
         ],
         drivers: [
           { id: 'slippage', label: 'Start delays', first: 0.6, total: 0.62 },
