@@ -30,7 +30,11 @@ export const toViolation = (e: ValidationEntry): Violation => ({
  * The 409 of the contract: the server's version and every change committed since the client's
  * `baseVersion`, so the client can rebase. Nothing of the request was applied.
  */
-export function conflictResponse(c: Context<AppEnv>, err: ChangesetConflictError): Response {
+export function conflictResponse(
+  c: Context<AppEnv>,
+  err: ChangesetConflictError,
+  classified?: Pick<ChangesetConflict, 'overlaps' | 'authors'>,
+): Response {
   const changesSince = err.changesSince.flatMap((cs) =>
     cs.changes.map((r) => {
       const note = messagesOf(r).note;
@@ -55,6 +59,8 @@ export function conflictResponse(c: Context<AppEnv>, err: ChangesetConflictError
     instance: c.req.path,
     serverVersion: err.serverVersion,
     changesSince,
+    ...(classified?.overlaps === undefined ? {} : { overlaps: classified.overlaps }),
+    ...(classified?.authors === undefined ? {} : { authors: classified.authors }),
   });
   return new Response(JSON.stringify(body), {
     status: 409,

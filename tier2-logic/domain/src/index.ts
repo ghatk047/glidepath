@@ -190,6 +190,8 @@ export type {
 } from './scenario';
 export { revert, undoRedo } from './history';
 export type { UndoRedo } from './history';
+export { classifyConflict } from './conflict';
+export type { ConflictClassification, ConflictOverlapData } from './conflict';
 export { rebase } from './rebase';
 export type { RebaseConflict, RebaseResult, TheirChange } from './rebase';
 // DOM-06: display view-models for derived series (ADR-021).

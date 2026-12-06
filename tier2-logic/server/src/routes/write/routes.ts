@@ -33,11 +33,11 @@ import { ApiError } from '../../app/problem';
 import type { AppEnv } from '../../app/tenant';
 import { checked } from '../read/mappers';
 import type { SpecBundleSource } from '../read/spec-source';
-import { guarded } from './errors';
+import { conflictResponse, guarded } from './errors';
 import { afterCommit, noSessionHub } from './hub';
 import type { SessionHub } from './hub';
 import { LruModelCache } from './model-cache';
-import { authorOf, loadScenario, pinnedModel, scenarioStore, toChangesetResult, writeContext } from './support';
+import { authorOf, classifiedConflict, loadScenario, pinnedModel, scenarioStore, toChangesetResult, writeContext } from './support';
 
 export interface WriteRoutesDeps {
   /** The spec bundle of the pinned model version: the registry bounds, rules and the engine's formulas. */
@@ -127,12 +127,19 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
         base_scenario_version: req.baseVersion,
         changes: await toDraftChanges(ctx.store, req.changes),
       };
-      const applied = await applyChangeset(ctx.store, draft, {
-        actor: t.userId,
-        bundle: ctx.bundle,
-        recompute: ctx.recompute,
-        ...(req.clientRequestId === undefined ? {} : { clientRequestId: req.clientRequestId }),
-      });
+      let applied;
+      try {
+        applied = await applyChangeset(ctx.store, draft, {
+          actor: t.userId,
+          bundle: ctx.bundle,
+          recompute: ctx.recompute,
+          ...(req.clientRequestId === undefined ? {} : { clientRequestId: req.clientRequestId }),
+        });
+      } catch (err) {
+        // MUS-01: a stale save is classified (safe merge or overlap) so tier 1 never overwrites unasked.
+        if (err instanceof ChangesetConflictError) return conflictResponse(c, err, await classifiedConflict(t.tx, draft, err));
+        throw err;
+      }
       const result = await toChangesetResult(t.tx, applied);
       if (!applied.replayed) {
         const author = await authorOf(t.tx, t.userId);

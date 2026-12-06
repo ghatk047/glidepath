@@ -1,5 +1,5 @@
 import { ChangesetResult, Scenario as ScenarioSchema } from '@glidepath/api-contract';
-import type { ChangesetAuthor, Scenario } from '@glidepath/api-contract';
+import type { ChangesetAuthor, ChangesetConflict, Scenario } from '@glidepath/api-contract';
 import {
   createChangesetStore,
   getLatestCalcRun,
@@ -8,10 +8,13 @@ import {
   sql,
 } from '@glidepath/data-access';
 import type { TenantTx } from '@glidepath/data-access';
-import { recomputeHook } from '@glidepath/domain';
+import { classifyConflict, recomputeHook } from '@glidepath/domain';
 import type {
   ApplyResult,
+  ChangesetConflictError,
+  ChangesetDraft,
   ChangesetStore,
+  ConflictClassification,
   Outputs,
   Recompute,
   RecomputeResult,
@@ -116,4 +119,36 @@ export async function toChangesetResult(
     warnings: applied.warnings.map((w: ValidationEntry) => toViolation(w)),
     ...(applied.forkedFrom === undefined ? {} : { forkedFrom: applied.forkedFrom }),
   });
+}
+
+/**
+ * MUS-01: the 409's classification for a stale `draft`: which pending cells overlap with what others committed
+ * since (who, when, their value, the pending one) and who committed. `overlaps` is left out when the history
+ * does not rebase (the client then asks the person); never throws.
+ */
+export async function classifiedConflict(
+  tx: TenantTx,
+  draft: ChangesetDraft,
+  err: ChangesetConflictError,
+): Promise<Pick<ChangesetConflict, 'overlaps' | 'authors'>> {
+  let found: ConflictClassification;
+  try {
+    found = classifyConflict(draft, err.changesSince);
+  } catch {
+    return {};
+  }
+  const names = new Map<string, ChangesetAuthor | null>();
+  for (const id of new Set([...found.authors, ...found.overlaps.map((o) => o.by)])) names.set(id, await authorOf(tx, id));
+  return {
+    authors: found.authors.flatMap((id) => names.get(id) ?? []),
+    overlaps: found.overlaps.map((o) => ({
+      target: o.target,
+      key: o.key,
+      member: o.member_key,
+      mine: o.mine,
+      theirs: o.theirs,
+      by: names.get(o.by) ?? null,
+      at: o.at,
+    })) as ChangesetConflict['overlaps'],
+  };
 }

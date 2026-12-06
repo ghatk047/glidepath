@@ -133,9 +133,22 @@ describe('POST changesets', () => {
     expect(body.changesSince).toEqual([
       expect.objectContaining({ changesetId: first.changesetId, target: 'variable', key: 'g.head_start', member: '', op: expect.any(String), newValue: 1 }),
     ]);
+    // MUS-01: another cell than theirs is a safe merge: no overlap, and who committed
+    expect(body.overlaps).toEqual([]);
+    expect(body.authors?.length).toBe(1);
     // the client re-sends on the server version and it applies
     const again = await applyTo({ id: s.id, version: body.serverVersion }, [setVar('g.target_net', 90)]);
     expect(again.status).toBe(200);
+  });
+
+  it('409 names the pending cells someone else changed meanwhile: who, when, their value and mine (MUS-01)', async () => {
+    const s = await freshCopy();
+    await assertContract('changesetApply', await applyTo(s, [setVar('g.head_start', 3)]));
+    const stale = await applyTo(s, [setVar('g.head_start', 2), setVar('g.target_net', 90)]);
+    const body = await assertContract('changesetApply', stale, 409);
+    expect(body.overlaps).toEqual([
+      expect.objectContaining({ target: 'variable', key: 'g.head_start', member: '', mine: 2, theirs: 3, by: expect.objectContaining({ name: expect.any(String) }), at: expect.any(String) }),
+    ]);
   });
 
   it('a retry with the same clientRequestId answers the first result and applies nothing twice', async () => {
