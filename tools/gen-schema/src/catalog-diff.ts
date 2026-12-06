@@ -84,6 +84,7 @@ export async function readCatalog(query: Query, ignoreTables: string[] = []): Pr
               pg_get_expr(i.indpred, i.indrelid) AS predicate
          FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid
         WHERE i.indrelid = $1::regclass
+          AND i.indexprs IS NULL
           AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid) ORDER BY 1`,
       [reg],
     );

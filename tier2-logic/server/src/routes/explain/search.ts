@@ -32,6 +32,17 @@ const SCREENS: readonly { id: AppModule; label: string; hint: string }[] = [
   { id: 'plan', label: 'Plan', hint: 'Does each lever pay back, and when can it start?' },
   { id: 'market', label: 'Market', hint: 'What is it worth to shareholders?' },
   { id: 'excel', label: 'Excel', hint: 'Can my team work offline?' },
+  // STU-01: the studies screen, and one row per study that opens it.
+  { id: 'studies', label: 'Studies', hint: 'What does the evidence say we can save?' },
+];
+
+/** STU-01: the five studies as ⌘K rows (they open the Studies screen; the tile is picked there). */
+const STUDY_ROWS: readonly { id: string; label: string; hint: string }[] = [
+  { id: 'studies.tel', label: 'Network study', hint: 'Which sites and links cost the least?' },
+  { id: 'studies.dev', label: 'Devices study', hint: 'When is it cheaper to renew a device?' },
+  { id: 'studies.lic', label: 'Licences study', hint: 'Which licences does nobody use?' },
+  { id: 'studies.slb', label: 'Leaseback study', hint: 'Does selling and leasing back pay?' },
+  { id: 'studies.loc', label: 'Footprint study', hint: 'Which locations should we keep?' },
 ];
 
 /** Module that shows a variable or node of a spec layer (02 §4); null when the layer has no home screen. */
@@ -124,6 +135,9 @@ export function buildIndex(bundle: BundleResponse, members: MembersSnapshot): In
   }
   for (const s of SCREENS) {
     out.push({ kind: 'screen', id: s.id, label: s.label, unit: null, group: null, module: s.id, hint: s.hint, extra: s.hint });
+  }
+  for (const s of STUDY_ROWS) {
+    out.push({ kind: 'screen', id: s.id, label: s.label, unit: null, group: 'Studies', module: 'studies', hint: s.hint, extra: s.hint });
   }
   return out;
 }

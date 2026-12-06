@@ -24,6 +24,11 @@ export const PENDING_PROBLEMS: Readonly<Record<ProblemId, string>> = {
   robust_plan: 'CNF-01',
   confidence: 'CNF-01',
   why_not: 'WHY-01',
+  device_lifecycle: 'DEV-17',
+  licence_mix: 'LIC-20',
+  network_design: 'TEL-16',
+  leaseback: 'SLB-15',
+  location_plan: 'LOC-24',
 };
 
 export const PROBLEMS: ProblemTable = {
@@ -42,4 +47,9 @@ export const PROBLEMS: ProblemTable = {
   robust_plan: async (run, params) => (await import('../quant/robust-plan')).robustPlanProblem(run, params),
   confidence: async (run, params) => (await import('../quant/confidence')).confidenceProblem(run, params),
   why_not: async (run, params) => (await import('../why-not/why-not')).whyNotProblem(run, params),
+  device_lifecycle: async (run, params) => (await import('../studies/devices')).deviceLifecycleProblem(run, params),
+  licence_mix: async (run, params) => (await import('../studies/licences')).licenceMixProblem(run, params),
+  network_design: async (run, params) => (await import('../studies/network')).networkDesignProblem(run, params),
+  leaseback: async (run, params) => (await import('../studies/leaseback')).leasebackProblem(run, params),
+  location_plan: async (run, params) => (await import('../studies/location')).locationPlanProblem(run, params),
 };

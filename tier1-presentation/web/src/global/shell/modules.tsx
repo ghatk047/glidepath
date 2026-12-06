@@ -1,5 +1,5 @@
 import type { RailItem } from '@glidepath/ui/shell';
-import { MODULE_IDS, type ModuleId } from '../../app/modules';
+import { type ModuleId } from '../../app/modules';
 
 /**
  * Rail entries and screen titles of the modules (IA §1, prototype `NAV`). UX copy only:
@@ -92,6 +92,12 @@ export const MODULE_COPY: Readonly<Record<ModuleId, ModuleCopy>> = {
     title: 'Decision journal',
     icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   },
+  // STU-01: the evidence studies (network, devices, licences, leaseback, footprint).
+  studies: {
+    label: 'Studies',
+    title: 'Studies',
+    icon: '<path d="M9 3h6M10 3v5.5L5 19a1.5 1.5 0 0 0 1.4 2h11.2a1.5 1.5 0 0 0 1.4-2l-5-10.5V3"/><path d="M8 15h8"/>',
+  },
 };
 
 /** Tool icons of the top bar (prototype `ICONS.search`, `ICONS.sun`). */
@@ -122,9 +128,23 @@ export function Icon({ paths }: { paths: string }) {
 export const modulePath = (tenant: string, scenario: string, module: ModuleId): string =>
   `/${encodeURIComponent(tenant)}/${encodeURIComponent(scenario)}/${module}`;
 
-/** The rail's items, in site-map order. */
+/**
+ * The rail in three bands (STU-01): the plan itself, the evidence behind it (studies, quant, market, data), and the
+ * working tools. A divider sits between bands; every module is in exactly one.
+ */
+export const RAIL_BANDS = [
+  { id: 'plan', modules: ['cockpit', 'baseline', 'wizard', 'levers', 'vps', 'path', 'plan'] },
+  { id: 'evidence', modules: ['studies', 'sourcing', 'quant', 'benchmarks', 'market', 'data'] },
+  { id: 'tools', modules: ['builder', 'excel', 'journal'] },
+] as const satisfies readonly { id: string; modules: readonly ModuleId[] }[];
+
+/** The rail's order: the bands, top to bottom. */
+export const RAIL_ORDER: readonly ModuleId[] = RAIL_BANDS.flatMap((b) => b.modules);
+
+/** The rail's items, in band order. */
 export function railItems(tenant: string, scenario: string): RailItem[] {
-  return MODULE_IDS.map((id) => ({
+  return RAIL_BANDS.flatMap((band) => band.modules.map((id) => ({ band: band.id, id }))).map(({ band, id }) => ({
+    group: band,
     id,
     label: MODULE_COPY[id].label,
     icon: <Icon paths={MODULE_COPY[id].icon} />,

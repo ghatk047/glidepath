@@ -1,0 +1,36 @@
+{
+ "$comment": "SLB-15: illustrative defaults of the leaseback study (method defaults, not a tenant's figures). haircut is the discount of a sale below fair market value; terms are lease months; ends are what happens at the end of a lease (buy the kit back, or return it and lease new). discountRate and taxRate are used when the model has no cash tax rate; covenant.cap is net debt divided by EBITDAR. cashTarget max raises as much cash as the limits allow. carveOut sells a whole family and buys it back as a service. No default leverage cap: a covenant is a term of the tenant's own agreements; set it in More. families are the asset families offered for sale (end-user kit is opt-in).",
+ "terms": [
+  24,
+  36,
+  48
+ ],
+ "ends": [
+  "buyback",
+  "refresh"
+ ],
+ "haircut": 0.05,
+ "discountRate": 0.06,
+ "taxRate": 0.25,
+ "covenant": {
+  "cap": null,
+  "leaseIsDebt": true
+ },
+ "cashTarget": "max",
+ "maxBookLoss": null,
+ "carveOut": {
+  "families": [
+   "dc",
+   "facility"
+  ],
+  "haircut": 0.15,
+  "servicePremium": 0.1
+ },
+ "energyPrice": 0.15,
+ "loadedHourly": 60,
+ "families": [
+  "dc",
+  "network",
+  "facility"
+ ]
+}

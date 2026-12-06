@@ -62,7 +62,7 @@ export interface ViewStoreOptions {
   applyTheme?: (theme: ThemeName) => void;
 }
 
-const emptySelection = (): Selection => ({ lever: null, group: null, key: null, node: null });
+const emptySelection = (): Selection => ({ lever: null, group: null, key: null, node: null, study: null, step: null });
 
 const selectionFrom = (search: ViewSearch): Selection => {
   const s = emptySelection();

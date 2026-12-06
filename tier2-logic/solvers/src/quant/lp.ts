@@ -69,8 +69,22 @@ function pivot(tab: Tableau, r: number, e: number, d: Float64Array): void {
   tab.basis[r] = e;
 }
 
+/** The two phases of the simplex: finding a feasible vertex, then lowering the cost. */
+export type LpPhase = 'feasible' | 'optimal';
+
+/** Options of {@link solveLp}: a progress hook only; the result never depends on it. */
+export interface LpOptions {
+  /** Called every {@link PIVOT_REPORT} pivots with the phase and the pivots done in it. */
+  readonly onPivot?: (phase: LpPhase, pivots: number) => void;
+}
+
+/** Pivots between two `onPivot` calls. */
+export const PIVOT_REPORT = 50;
+/** Most pivots a phase may take before the solver reports `limit` (exported for progress estimates). */
+export const LP_MAX_PIVOTS = MAX_PIVOTS;
+
 /** Maximises `cost · column values` from the tableau's basis over the `allowed` columns. */
-function run(tab: Tableau, cost: Float64Array, allowed: Uint8Array): 'optimal' | 'unbounded' | 'limit' {
+function run(tab: Tableau, cost: Float64Array, allowed: Uint8Array, phase: LpPhase, onPivot?: LpOptions['onPivot']): 'optimal' | 'unbounded' | 'limit' {
   const { m, width } = tab;
   const d = Float64Array.from(cost);
   for (let i = 0; i < m; i++) {
@@ -102,12 +116,13 @@ function run(tab: Tableau, cost: Float64Array, allowed: Uint8Array): 'optimal' |
     }
     if (r < 0) return 'unbounded';
     pivot(tab, r, e, d);
+    if (onPivot !== undefined && (n + 1) % PIVOT_REPORT === 0) onPivot(phase, n + 1);
   }
   return 'limit';
 }
 
 /** Solves `lp` (see the module comment). */
-export function solveLp(lp: LinearProgram): LpResult {
+export function solveLp(lp: LinearProgram, options: LpOptions = {}): LpResult {
   const n = lp.objective.length;
   const lower = (j: number) => lp.lower?.[j] ?? 0;
   const upper = (j: number) => lp.upper?.[j] ?? Infinity;
@@ -181,7 +196,7 @@ export function solveLp(lp: LinearProgram): LpResult {
   if (artRows.length > 0) {
     const cost1 = new Float64Array(width);
     for (let k = 0; k < artRows.length; k++) cost1[ny + m + k] = -1;
-    const s1 = run(tab, cost1, allowed);
+    const s1 = run(tab, cost1, allowed, 'feasible', options.onPivot);
     if (s1 === 'limit') return { status: 'limit' };
     let infeas = 0;
     for (let i = 0; i < m; i++) if (tab.basis[i]! >= ny + m) infeas += at(tab, i, width);
@@ -205,7 +220,7 @@ export function solveLp(lp: LinearProgram): LpResult {
     const c = lp.objective[j]!;
     for (const { col, sign } of maps[j]!.cols) cost[col] = cost[col]! + c * sign;
   }
-  const s2 = run(tab, cost, allowed);
+  const s2 = run(tab, cost, allowed, 'optimal', options.onPivot);
   if (s2 !== 'optimal') return { status: s2 };
 
   const y = new Float64Array(width);

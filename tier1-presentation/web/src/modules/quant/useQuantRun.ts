@@ -65,9 +65,12 @@ export function useQuantRun(
   failed: string,
   /** false = no look-up yet (a problem the user has not opened); it starts when this turns true and stays. */
   enabled = true,
+  /** RMO-11: params the look-up names (`{mode: 'worst_case'}`); absent = `{}`, tier 2's default (the bad-year plan). */
+  lookup?: Readonly<Record<string, string>>,
 ): QuantRun {
   const api = useApiClient();
-  const key = `${tenant}|${scenarioId}|${problem}`;
+  const asked = lookup === undefined ? undefined : JSON.stringify(lookup);
+  const key = `${tenant}|${scenarioId}|${problem}${asked === undefined ? '' : `|${asked}`}`;
   const [held, setHeld] = useState<Held | null>(null);
   const [shownHeld, setShownHeld] = useState<{ key: string; run: SolverRun; current: boolean } | null>(null);
   const [looked, setLooked] = useState<string | null>(null);
@@ -90,7 +93,7 @@ export function useQuantRun(
     if (!enabled) return;
     let live = true;
     api
-      .solverRunLookup({ params: { tenant }, query: { scenarioId, problem } })
+      .solverRunLookup({ params: { tenant }, query: { scenarioId, problem, ...(asked === undefined ? {} : { params: asked }) } })
       .then((found) => {
         if (!live) return;
         setLooked(key);
@@ -105,7 +108,7 @@ export function useQuantRun(
     return () => {
       live = false;
     };
-  }, [api, tenant, scenarioId, problem, key, enabled]);
+  }, [api, tenant, scenarioId, problem, key, enabled, asked]);
 
   // When the job ends, read the run with its result once.
   useEffect(() => {

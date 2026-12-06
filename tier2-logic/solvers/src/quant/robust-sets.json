@@ -1,0 +1,95 @@
+{
+  "$comment": "RMO-11 illustrative uncertainty sets of the worst-case plan, in the format of stress-priors.json plus a symmetric flag: one family per kind of thing that can go against us, a lo and a hi value of a common shock to every cell of its target variables. effect 'scale' multiplies the cell, 'add' adds to it; the centre of a family is no shock (scale 1, add 0). A target with one * segment (lev.*.ot_pct) is a pattern over registry ids. unit '%' reads a scale value as a share around 1, 'mo' is months, 'pts' reads an add value as percentage points. bounds are the stepper extents of the editor, on a family's reach: how far its adverse side is from the centre (the half-width of a symmetric family). Editable per run (RobustPlanParams.set); a tenant lacking every target variable of a family drops it.",
+  "defaults": {
+    "atOnce": 2,
+    "giveShare": 0.02
+  },
+  "families": [
+    {
+      "id": "rates",
+      "label": "Rates",
+      "unit": "%",
+      "effect": "scale",
+      "targets": [
+        "rate.ctr_on_hourly",
+        "rate.ctr_off_hourly"
+      ],
+      "lo": 0.85,
+      "hi": 1.15,
+      "symmetric": true,
+      "bounds": {
+        "lo": 0,
+        "hi": 0.5,
+        "step": 0.05
+      }
+    },
+    {
+      "id": "adoption",
+      "label": "Adoption",
+      "unit": "%",
+      "effect": "scale",
+      "targets": [
+        "lev.realize"
+      ],
+      "lo": 0.8,
+      "hi": 1.2,
+      "symmetric": true,
+      "bounds": {
+        "lo": 0,
+        "hi": 0.5,
+        "step": 0.05
+      }
+    },
+    {
+      "id": "delays",
+      "label": "Delays",
+      "unit": "mo",
+      "effect": "add",
+      "targets": [
+        "lev.start"
+      ],
+      "lo": 0,
+      "hi": 3,
+      "symmetric": false,
+      "bounds": {
+        "lo": 0,
+        "hi": 9,
+        "step": 1
+      }
+    },
+    {
+      "id": "growth",
+      "label": "Cost growth",
+      "unit": "pts",
+      "effect": "add",
+      "targets": [
+        "pool.growth"
+      ],
+      "lo": -0.01,
+      "hi": 0.02,
+      "symmetric": false,
+      "bounds": {
+        "lo": 0,
+        "hi": 0.08,
+        "step": 0.005
+      }
+    },
+    {
+      "id": "one_time",
+      "label": "One-time cost",
+      "unit": "%",
+      "effect": "scale",
+      "targets": [
+        "lev.*.ot_pct"
+      ],
+      "lo": 1,
+      "hi": 1.25,
+      "symmetric": false,
+      "bounds": {
+        "lo": 0,
+        "hi": 1,
+        "step": 0.05
+      }
+    }
+  ]
+}

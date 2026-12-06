@@ -1,0 +1,127 @@
+{
+ "$comment": "TEL-16: an illustrative site mix for about 1,000 users, used only as the labelled Sample when a tenant has uploaded no sites. `n` sites of that kind and region with `users` each; the mix repeats `copies` times. Today's circuits are Carrier A MPLS (two for a gold site) sized `headroom` times the need and priced at `premium` times the book list price. The sample stands for the tenant's whole network: every money figure is scaled by one weight so today's bill equals the tenant's own network spend.",
+ "per": 1000,
+ "copies": 2,
+ "headroom": 1.0,
+ "premium": 1.25,
+ "legacy": {
+  "carrier": "Carrier A",
+  "tech": "mpls"
+ },
+ "sites": [
+  {
+   "kind": "hq",
+   "region": "na",
+   "n": 1,
+   "users": 120
+  },
+  {
+   "kind": "datacenter",
+   "region": "na",
+   "n": 1,
+   "users": 0
+  },
+  {
+   "kind": "datacenter",
+   "region": "eu",
+   "n": 1,
+   "users": 0
+  },
+  {
+   "kind": "office",
+   "region": "na",
+   "n": 2,
+   "users": 50
+  },
+  {
+   "kind": "office",
+   "region": "eu",
+   "n": 2,
+   "users": 40
+  },
+  {
+   "kind": "office",
+   "region": "apac",
+   "n": 1,
+   "users": 45
+  },
+  {
+   "kind": "office",
+   "region": "in",
+   "n": 1,
+   "users": 40
+  },
+  {
+   "kind": "airport",
+   "region": "na",
+   "n": 3,
+   "users": 60
+  },
+  {
+   "kind": "airport",
+   "region": "eu",
+   "n": 2,
+   "users": 50
+  },
+  {
+   "kind": "airport",
+   "region": "latam",
+   "n": 1,
+   "users": 50
+  },
+  {
+   "kind": "airport",
+   "region": "apac",
+   "n": 1,
+   "users": 50
+  },
+  {
+   "kind": "airport",
+   "region": "mea",
+   "n": 1,
+   "users": 40
+  },
+  {
+   "kind": "plant",
+   "region": "na",
+   "n": 1,
+   "users": 80
+  },
+  {
+   "kind": "plant",
+   "region": "eu",
+   "n": 1,
+   "users": 70
+  },
+  {
+   "kind": "warehouse",
+   "region": "na",
+   "n": 2,
+   "users": 20
+  },
+  {
+   "kind": "warehouse",
+   "region": "eu",
+   "n": 1,
+   "users": 20
+  },
+  {
+   "kind": "store",
+   "region": "na",
+   "n": 3,
+   "users": 10
+  },
+  {
+   "kind": "store",
+   "region": "eu",
+   "n": 2,
+   "users": 10
+  },
+  {
+   "kind": "store",
+   "region": "latam",
+   "n": 2,
+   "users": 10
+  }
+ ]
+}

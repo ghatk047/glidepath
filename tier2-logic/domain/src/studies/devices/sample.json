@@ -1,0 +1,127 @@
+{
+ "$comment": "DEV-17: an illustrative fleet per 1,000 users, used only as the labelled Sample when a tenant has uploaded no asset register. `ages` is the share of the class by age in years (index = age). Ownership is own. The solver scales the whole fleet so its current annual cost equals the tenant's own end-user spend.",
+ "per": 1000,
+ "classes": [
+  {
+   "class": "laptop",
+   "count": 620,
+   "ages": [
+    0.3,
+    0.3,
+    0.2,
+    0.1,
+    0.1
+   ]
+  },
+  {
+   "class": "desktop",
+   "count": 180,
+   "ages": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ]
+  },
+  {
+   "class": "thin_client",
+   "count": 60,
+   "ages": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ]
+  },
+  {
+   "class": "mobile",
+   "count": 700,
+   "ages": [
+    0.4,
+    0.3,
+    0.3
+   ]
+  },
+  {
+   "class": "tablet",
+   "count": 90,
+   "ages": [
+    0.4,
+    0.3,
+    0.3
+   ]
+  },
+  {
+   "class": "rugged_handheld",
+   "count": 40,
+   "ages": [
+    0.3,
+    0.3,
+    0.2,
+    0.2
+   ]
+  },
+  {
+   "class": "printer",
+   "count": 25,
+   "ages": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ]
+  },
+  {
+   "class": "kiosk",
+   "count": 6,
+   "ages": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ]
+  },
+  {
+   "class": "server_x86",
+   "count": 14,
+   "ages": [
+    0.3,
+    0.2,
+    0.2,
+    0.15,
+    0.15
+   ]
+  },
+  {
+   "class": "server_hci",
+   "count": 3,
+   "ages": [
+    0.4,
+    0.3,
+    0.3
+   ]
+  },
+  {
+   "class": "storage_array",
+   "count": 1.2,
+   "ages": [
+    0.4,
+    0.3,
+    0.3
+   ]
+  },
+  {
+   "class": "backup_appliance",
+   "count": 0.8,
+   "ages": [
+    0.4,
+    0.3,
+    0.3
+   ]
+  }
+ ]
+}

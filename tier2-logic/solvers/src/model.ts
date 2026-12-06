@@ -43,6 +43,64 @@ export interface SolverModel {
    * reports `net[<key>]` and `risk_exposure[<key>]` for each, and for `allvps` (the all-VP plan).
    */
   readonly references?: ReadonlyMap<string, ReferenceScenario>;
+  /**
+   * STU-01: the tenant's inventory rows a study reads (tier 2 loads them, a solver never reads tier 3). `device_lifecycle`
+   * takes the asset register: one aggregated cohort per class, purchase year and ownership.
+   */
+  readonly studyData?: {
+    readonly assets?: readonly {
+      readonly class: string;
+      readonly year: number;
+      readonly count: number;
+      readonly unit_cost: number;
+      readonly ownership: 'own' | 'lease' | 'daas';
+      readonly monthly?: number;
+      readonly tickets?: number;
+      /** SLB-15: net book value and tax written-down value of the cohort, dollars. */
+      readonly nbv?: number;
+      readonly tax_wdv?: number;
+    }[];
+    /** LIC-20: the licence lines and the usage segments (counts only; no person). */
+    readonly licences?: readonly {
+      readonly publisher: string;
+      readonly product: string;
+      readonly edition: string;
+      readonly metric: 'user' | 'device' | 'core' | 'subscription';
+      readonly owned: number;
+      readonly unit_price: number;
+      readonly renewal?: string;
+      readonly cores?: number;
+    }[];
+    readonly usage?: readonly {
+      readonly publisher: string;
+      readonly needs: readonly { readonly product: string; readonly edition: string }[];
+      readonly active: number;
+      readonly inactive: number;
+    }[];
+    /** TEL-16: the site list (with its current circuits) and the price quotes. */
+    readonly sites?: readonly {
+      readonly id: string;
+      readonly label: string;
+      readonly kind: string;
+      readonly region: string;
+      readonly users: number;
+      readonly lat?: number;
+      readonly lon?: number;
+      readonly mbps?: number;
+      readonly tier?: 'gold' | 'silver' | 'bronze';
+      readonly circuits: readonly { readonly carrier: string; readonly tech: string; readonly mbps: number; readonly monthly: number; readonly term_end?: string }[];
+    }[];
+    readonly offers?: readonly {
+      readonly carrier: string;
+      readonly tech: string;
+      readonly region: string;
+      readonly mbps: number;
+      readonly monthly: number;
+      readonly install?: number;
+      readonly latency_ms?: number;
+      readonly backup_only?: boolean;
+    }[];
+  };
 }
 
 /** Resolved inputs of one reference scenario (`v_inputs_resolved`: values, and pinned overrides). */

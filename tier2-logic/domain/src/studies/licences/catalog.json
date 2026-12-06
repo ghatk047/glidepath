@@ -1,0 +1,40 @@
+{
+ "$comment": "LIC-20: illustrative licence catalog (generic publishers and products, no real vendor). Prices are dollars per unit per year and only apply where a tenant's own licence rows carry none (the tenant's unit_price wins). The catalog supplies ranks (a higher rank is a richer edition), what an edition includes, bundles (one price for several products) and the alternative metric of a core-licensed product.",
+ "products": [
+  {
+   "publisher": "Publisher A",
+   "product": "Suite",
+   "metric": "user",
+   "editions": [
+    { "id": "E1", "rank": 1, "price": 100 },
+    { "id": "E3", "rank": 2, "price": 250 },
+    { "id": "E5", "rank": 3, "price": 400, "includes": [{ "product": "Voice", "edition": "std" }] }
+   ],
+   "bundles": [
+    { "id": "E3+Voice", "covers": [{ "product": "Suite", "edition": "E3" }, { "product": "Voice", "edition": "std" }], "price": 290 }
+   ]
+  },
+  {
+   "publisher": "Publisher A",
+   "product": "Voice",
+   "metric": "user",
+   "editions": [{ "id": "std", "rank": 1, "price": 60 }]
+  },
+  {
+   "publisher": "Publisher B",
+   "product": "Database",
+   "metric": "core",
+   "editions": [{ "id": "core", "rank": 1, "price": 2000 }],
+   "metrics": { "alt": "user", "userPrice": 500, "basePrice": 10000 }
+  },
+  {
+   "publisher": "Publisher C",
+   "product": "Design",
+   "metric": "user",
+   "editions": [
+    { "id": "Basic", "rank": 1, "price": 120 },
+    { "id": "Pro", "rank": 2, "price": 300 }
+   ]
+  }
+ ]
+}

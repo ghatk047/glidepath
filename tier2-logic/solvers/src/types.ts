@@ -18,7 +18,7 @@ import type { ProblemId as SpecProblemId } from '@glidepath/spec/generated';
  * (QNT-03), then the CNF epic's `robust_plan` (bad-year plan) and `confidence` (target confidence test) (CNF-01),
  * then `why_not` (WHY-01): re-runs a chosen plan's problem with a decision forced and explains the cost.
  */
-export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not'] as const;
+export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design', 'leaseback', 'location_plan'] as const;
 
 /** `solvers.json` problem ids, then {@link EXTENSION_PROBLEMS}. */
 export type ProblemId = SpecProblemId | (typeof EXTENSION_PROBLEMS)[number];
@@ -253,6 +253,33 @@ export interface CvarFrontierParams {
   readonly method?: CvarFrontierMethod;
 }
 
+/** RMO-11: a family of the worst-case set (see `quant/robust-sets.json`). */
+export interface RobustFamily {
+  readonly id: string;
+  readonly label: string;
+  /** `%` (a scale read as a share around 1), `mo` (months) or `pts` (an add read as percentage points). */
+  readonly unit: '%' | 'mo' | 'pts';
+  readonly effect: 'scale' | 'add';
+  readonly targets: readonly string[];
+  readonly lo: number;
+  readonly hi: number;
+  readonly symmetric: boolean;
+  /** Stepper extents of `reach`. */
+  readonly bounds: { readonly lo: number; readonly hi: number; readonly step: number };
+  /** How far the adverse side is from the centre (the half-width of a symmetric family): what the stepper edits. */
+  readonly reach: number;
+  /** The reach as the chip shows it (`±15%`). */
+  readonly text: string;
+}
+
+/** RMO-11: edits of the worst-case set; absent fields keep the defaults. */
+export interface RobustSetParams {
+  /** Per family: `reach` (the stepper's value; a symmetric family keeps lo and hi equally far from the centre), or lo / hi. */
+  readonly families?: Readonly<Record<string, { readonly reach?: number; readonly lo?: number; readonly hi?: number }>>;
+  /** Most families off centre at once (Γ), 1..3. */
+  readonly atOnce?: number;
+}
+
 /** Where the Saltelli design's uniforms come from: a scrambled Halton sequence (default) or seeded uniforms. */
 export type SobolSampler = 'halton' | 'random';
 
@@ -296,6 +323,12 @@ export interface RobustPlanParams {
   readonly levers?: readonly string[];
   readonly output?: CellKey;
   readonly method?: CvarFrontierMethod;
+  /** RMO-11: `worst_case` protects against every point of a drawn set (no probabilities); absent = `bad_year`. */
+  readonly mode?: 'bad_year' | 'worst_case';
+  /** RMO-11: the uncertainty set of the worst-case mode. */
+  readonly set?: RobustSetParams;
+  /** RMO-11, set by the worker (not the caller): the newest bad-year plan on this scenario, to contrast with. */
+  readonly compare?: { readonly runId: string; readonly mix?: Readonly<Record<string, number>> };
 }
 
 /** How a stress family moves one variable: multiplies every cell by the draw, or adds it (a month, a growth point). */
@@ -340,6 +373,134 @@ export interface ConfidenceParams {
   readonly bar?: number;
   /** Points of the exceedance grid. */
   readonly grid?: number;
+}
+
+/**
+ * `device_lifecycle` (DEV-17): the device refresh study. `catalog` (classes, defaults, hand-off map, sample mix) and
+ * `basis` are tier 2's to fill from the study's data files and registry; `data` says where the fleet comes from.
+ */
+export interface DeviceLifecycleParams {
+  readonly data: { readonly source: 'tenant' | 'sample'; readonly hashes?: Readonly<Record<string, string>> };
+  readonly catalog?: object;
+  readonly basis?: { readonly node: string; readonly label: string };
+  readonly horizon?: number;
+  readonly options?: readonly ('buy' | 'lease' | 'daas')[];
+  readonly fill?: number;
+  readonly maxRefreshShare?: number;
+  /** Today's refresh cycle per class (years), replacing the catalog's. */
+  readonly cycles?: Readonly<Record<string, number>>;
+  readonly discountRate?: number;
+  readonly energyPrice?: number;
+  readonly loadedHourly?: number;
+  readonly draws?: number;
+  readonly seed?: number;
+}
+
+/**
+ * `licence_mix` (LIC-20): the licence entitlement study. `catalog` (products, defaults, hand-off map, sample estate) and
+ * `basis` are tier 2's to fill; `data` says where the estate comes from.
+ */
+export interface LicenceMixParams {
+  readonly data: { readonly source: 'tenant' | 'sample'; readonly hashes?: Readonly<Record<string, string>> };
+  readonly catalog?: object;
+  readonly basis?: { readonly node: string; readonly label: string };
+  readonly buffer?: number;
+  readonly moves?: readonly ('harvest' | 'downgrade' | 'rebundle' | 'metric')[];
+  readonly respectRenewals?: boolean;
+  /** Read the tenant's licences against an illustrative usage picture (no usage uploaded). */
+  readonly sampleUsage?: boolean;
+  readonly planYear?: number;
+}
+
+/**
+ * `network_design` (TEL-16): the network design study. `catalog` (kinds, price book, defaults, hand-off map, sample mix) and
+ * `basis` are tier 2's to fill; `data` says where the sites come from.
+ */
+export interface NetworkDesignParams {
+  readonly data: { readonly source: 'tenant' | 'sample'; readonly hashes?: Readonly<Record<string, string>> };
+  readonly catalog?: object;
+  readonly basis?: { readonly node: string; readonly label: string };
+  readonly tiers?: Readonly<Record<string, 'gold' | 'silver' | 'bronze'>>;
+  readonly maxCarriers?: number;
+  readonly latencyMs?: Readonly<Record<string, number>>;
+  readonly latencyScale?: number;
+  readonly mbpsPerUser?: Readonly<Record<string, number>>;
+  readonly carrierCap?: number;
+}
+
+/**
+ * `leaseback` (SLB-15): the asset sale-and-leaseback study. `catalog` (asset classes, defaults, finance map, service prices,
+ * hand-off map, sample) and `basis` are tier 2's to fill; `data` says where the asset register comes from.
+ */
+export interface LeasebackParams {
+  readonly data: { readonly source: 'tenant' | 'sample'; readonly hashes?: Readonly<Record<string, string>> };
+  readonly catalog?: object;
+  readonly basis?: { readonly node: string; readonly label: string };
+  readonly terms?: readonly number[];
+  readonly ends?: readonly ('buyback' | 'refresh')[];
+  /** `'max'`, or an amount of cash to raise, $M. */
+  readonly cashTarget?: 'max' | number;
+  readonly maxBookLoss?: number | null;
+  readonly covenant?: { readonly cap?: number | null; readonly leaseIsDebt?: boolean; readonly ebitdar?: number; readonly netDebt?: number };
+  /** Asset families offered for sale; default is tier 2's (end-user kit is opt-in). */
+  readonly families?: readonly string[];
+  readonly taxRate?: number;
+  readonly discountRate?: number;
+  readonly haircut?: number;
+  readonly carveOut?: { readonly enabled: boolean; readonly families?: readonly string[]; readonly haircut?: number; readonly servicePremium?: number };
+}
+
+/** What a study writes to the plan, priced: rows with their lever's run-rate, `res.net` and the run-rate the plan assumes ($M). */
+export interface StudyHandoffDetail {
+  readonly rows: readonly {
+    readonly lever: string;
+    readonly var: string;
+    readonly label: string;
+    readonly unit: string;
+    readonly from: number;
+    readonly to: number;
+    readonly rate: boolean;
+    readonly rr: { readonly from: number; readonly to: number } | null;
+    readonly capped: 'max' | 'min' | null;
+    readonly kept: boolean;
+  }[];
+  readonly net: { readonly from: number; readonly to: number } | null;
+  readonly assumed: number | null;
+  readonly unmapped: readonly string[];
+  readonly warnings: readonly string[];
+}
+
+/** One leaseback plan's figures: $M, `implicitRate` a fraction (null when the flows have none), `leverage` (net debt over EBITDAR after the plan) null without EBITDAR and net debt. */
+export interface LeasebackPlanFigures {
+  readonly cashNow: number;
+  readonly npv: number;
+  readonly pnlY1: number;
+  readonly leverage: number | null;
+  readonly itRunDelta: number;
+  readonly implicitRate: number | null;
+}
+
+/** A finance fact of the leaseback study and where it came from. */
+export interface LeasebackFact {
+  readonly value: number | null;
+  readonly source: 'model' | 'set' | 'default' | 'missing';
+}
+
+/**
+ * `location_plan` (LOC-24): the delivery footprint study. `catalog` (locations with their benchmark links resolved, role
+ * families, today's cells, defaults and hand-off pairs) is tier 2's to fill. It reads no upload: today's heads are the model's.
+ */
+export interface LocationPlanParams {
+  readonly catalog?: object;
+  /** Years, 3 to 5 (the contract's choices). */
+  readonly horizon?: number;
+  /** Included locations; the home location is always in. */
+  readonly locations?: readonly string[];
+  readonly concentrationCap?: number;
+  readonly allowSeverance?: boolean;
+  readonly demandGrowth?: number;
+  readonly overrides?: Readonly<Record<string, { readonly rate?: Readonly<Record<string, number>>; readonly wageInflation?: number; readonly attrition?: number; readonly talentShare?: number }>>;
+  readonly split?: Readonly<Record<string, Readonly<Record<string, number>>>>;
 }
 
 /** The problems whose result is a chosen plan, so a "why not" can be asked of it (WHY-01). */
@@ -388,6 +549,11 @@ export interface SolverParamsMap {
   readonly robust_plan: RobustPlanParams;
   readonly confidence: ConfidenceParams;
   readonly why_not: WhyNotParams;
+  readonly device_lifecycle: DeviceLifecycleParams;
+  readonly licence_mix: LicenceMixParams;
+  readonly network_design: NetworkDesignParams;
+  readonly leaseback: LeasebackParams;
+  readonly location_plan: LocationPlanParams;
 }
 
 /** One problem and its parameters (`solver_run.spec`). */
@@ -540,6 +706,9 @@ export interface SolverDetailMap {
     readonly mix: Readonly<Record<string, number>>;
     /** One line: what the plan clears in a bad year. */
     readonly sentence: string;
+    /** RMO-11: absent = `bad_year`. */
+    readonly mode?: 'worst_case';
+    readonly worstCase?: WorstCaseDetail;
   };
   readonly why_not: {
     readonly inner: WhyNotProblemId;
@@ -553,6 +722,154 @@ export interface SolverDetailMap {
     readonly shifts: readonly WhyNotShift[];
     /** One line: what the alternative costs. */
     readonly sentence: string;
+  };
+  readonly device_lifecycle: {
+    readonly sample: boolean;
+    readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
+    readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
+    readonly handoff: StudyHandoffDetail;
+    readonly basis: { readonly node: string; readonly label: string; readonly value: number; readonly covered: number } | null;
+    /** By saving, largest first. `eac` is dollars per device-year; `saving` and `sparesCost` are $M a year. */
+    readonly classes: readonly {
+      readonly class: string;
+      readonly label: string;
+      readonly icon: string;
+      readonly family: string;
+      readonly count: number;
+      readonly today: { readonly option: 'buy' | 'lease' | 'daas'; readonly cycle: number; readonly eac: number };
+      readonly best: { readonly option: 'buy' | 'lease' | 'daas'; readonly cycle: number; readonly eac: number };
+      readonly saving: number;
+      readonly spares: number;
+      readonly sparesCost: number;
+    }[];
+    /** Fleet cost by year, $M, today's policy against the best. */
+    readonly years: readonly { readonly year: number; readonly today: number; readonly best: number }[];
+    /** P10, P50 and P90 of the saving per year, $M. */
+    readonly range: { readonly p10: number; readonly p50: number; readonly p90: number };
+  };
+  readonly licence_mix: {
+    readonly sample: boolean;
+    readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
+    readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
+    readonly handoff: StudyHandoffDetail;
+    readonly basis: { readonly node: string; readonly label: string; readonly value: number; readonly covered: number } | null;
+    /** Entitlement cost today and at the cheapest compliant mix, $M a year. */
+    readonly today: number;
+    readonly best: number;
+    /** Each move's share of the saving, $M; `compliance` is the (negative) cost of the seats the estate lacks. */
+    readonly steps: readonly { readonly move: 'harvest' | 'downgrade' | 'rebundle' | 'metric' | 'compliance'; readonly saving: number }[];
+    readonly complianceGap: { readonly seats: number; readonly cost: number };
+    /** The saving that lands in the plan year at each product's renewal, $M. */
+    readonly inYear: number;
+    /** By saving, largest first. */
+    readonly products: readonly {
+      readonly publisher: string;
+      readonly product: string;
+      readonly owned: readonly { readonly item: string; readonly kind: 'edition' | 'bundle' | 'metric'; readonly n: number }[];
+      readonly best: readonly { readonly item: string; readonly kind: 'edition' | 'bundle' | 'metric'; readonly n: number }[];
+      readonly saving: number;
+      readonly renewal: string | null;
+    }[];
+  };
+  readonly network_design: {
+    readonly sample: boolean;
+    readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
+    readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
+    readonly handoff: StudyHandoffDetail;
+    readonly basis: { readonly node: string; readonly label: string; readonly value: number; readonly covered: number } | null;
+    readonly prices: 'tenant' | 'sample';
+    /** Today's bill, the designed run cost, the gap and the install cost of the new links: $M a year (install: $M once). */
+    readonly bill: number;
+    readonly designed: number;
+    readonly gap: number;
+    readonly oneTime: number;
+    readonly atRisk: readonly { readonly site: string; readonly label: string; readonly reason: string }[];
+    readonly unserved: readonly { readonly site: string; readonly label: string }[];
+    readonly carriers: readonly { readonly carrier: string; readonly share: number; readonly cost: number }[];
+    readonly kinds: readonly { readonly kind: string; readonly label: string; readonly tier: 'gold' | 'silver' | 'bronze'; readonly sites: number }[];
+    readonly sites: readonly {
+      readonly site: string;
+      readonly label: string;
+      readonly kind: string;
+      readonly region: string;
+      readonly lat?: number;
+      readonly lon?: number;
+      readonly tier: 'gold' | 'silver' | 'bronze';
+      /** The hub the site reaches the core through. */
+      readonly hub?: string;
+      readonly links: readonly { readonly carrier: string; readonly tech: string; readonly mbps: number; readonly monthly: number; readonly role: 'primary' | 'backup' | 'second' }[];
+    }[];
+    readonly siteTotal: number;
+    readonly core: readonly { readonly from: string; readonly to: string; readonly carrier: string; readonly tech: string; readonly mbps: number }[];
+  };
+  readonly leaseback: {
+    readonly sample: boolean;
+    readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
+    readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
+    readonly handoff: StudyHandoffDetail;
+    readonly basis: { readonly node: string; readonly label: string; readonly value: number; readonly covered: number } | null;
+    /** Money in $M; `implicitRate` a fraction. */
+    readonly plans: {
+      readonly hold: LeasebackPlanFigures;
+      readonly leaseback: LeasebackPlanFigures;
+      readonly carveOut?: LeasebackPlanFigures;
+    };
+    readonly cohorts: readonly {
+      readonly class: string;
+      readonly label: string;
+      readonly icon: string;
+      readonly band: string;
+      readonly count: number;
+      readonly nbv: number;
+      readonly fmv: number;
+      readonly choice: { readonly option: 'hold' | 'leaseback'; readonly term?: number; readonly end?: 'buyback' | 'refresh' };
+      readonly cash: number;
+      readonly npv: number;
+    }[];
+    /** Net debt over EBITDAR on the model's own basis, before and after; null when the model and the person gave no EBITDAR and net debt. */
+    readonly leverage: { readonly before: number; readonly after: number; readonly cap: number | null } | null;
+    /** The model's average coupon on fixed-rate debt (a fraction), null when it has none. */
+    readonly debtRate: number | null;
+    readonly finance: {
+      readonly ebitdar: LeasebackFact;
+      readonly netDebt: LeasebackFact;
+      readonly taxRate: LeasebackFact;
+    };
+    readonly soldShare: number;
+    readonly gap: number;
+    readonly maxCash: number;
+    readonly feasible: boolean;
+    readonly carveFamilies: readonly string[];
+  };
+  readonly location_plan: {
+    readonly sample: boolean;
+    readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
+    readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
+    readonly handoff: StudyHandoffDetail;
+    readonly basis: null;
+    readonly horizon: number;
+    readonly locations: readonly {
+      readonly id: string;
+      readonly label: string;
+      readonly country: string;
+      readonly channel: string;
+      readonly home: boolean;
+      readonly linked: { readonly rate: Readonly<Record<string, string>>; readonly wageInflation: string | null };
+      readonly rate: Readonly<Record<string, number>>;
+      readonly wageInflation: number;
+      readonly attrition: number;
+      readonly talentShare: number;
+    }[];
+    /** Money in $M; heads by location id. */
+    readonly years: readonly { readonly year: number; readonly cost: number; readonly statusQuo: number; readonly saving: number; readonly heads: Readonly<Record<string, number>> }[];
+    readonly today: Readonly<Record<string, number>>;
+    readonly families: readonly { readonly family: string; readonly label: string; readonly icon: string; readonly today: Readonly<Record<string, number>>; readonly end: Readonly<Record<string, number>> }[];
+    readonly gccPath: readonly number[];
+    readonly npv: number;
+    readonly cumulative: number;
+    readonly binding: readonly { readonly kind: 'talent' | 'cap' | 'zone' | 'onshore'; readonly ref: string; readonly label: string; readonly years: readonly number[] }[];
+    readonly moves: readonly { readonly from: string; readonly to: string; readonly year: number; readonly heads: number }[];
+    readonly message?: string;
   };
   readonly confidence: {
     readonly output: CellKey;
@@ -597,6 +914,31 @@ export interface WhyNotShift {
   readonly to: number;
   readonly fromText: string;
   readonly toText: string;
+}
+
+/** RMO-11: what a mix delivers over the points of the set ($M). */
+export interface WorstCaseFigures {
+  readonly worst: number;
+  readonly average: number;
+  /** The centre lane: nothing goes wrong. */
+  readonly nominal: number;
+}
+
+/** RMO-11: the worst-case plan, against today's and the bad-year plan's on the same set. */
+export interface WorstCaseDetail {
+  readonly families: readonly Pick<RobustFamily, 'id' | 'label' | 'unit' | 'lo' | 'hi' | 'symmetric' | 'bounds' | 'reach' | 'text'>[];
+  readonly atOnce: number;
+  readonly points: number;
+  /** Lanes the adversarial check evaluated. */
+  readonly checked: number;
+  readonly plan: WorstCaseFigures;
+  readonly current: WorstCaseFigures;
+  readonly badYear: { readonly runId: string; readonly worst: number; readonly nominal: number } | null;
+  readonly worstPoint: readonly { readonly id: string; readonly label: string; readonly at: number; readonly text: string }[];
+  /** Worst of the plan minus worst of today: what the plan lifts the worst case by. */
+  readonly worstGain: number;
+  /** Nominal of today minus nominal of the plan; negative when the plan is also better in the expected case. */
+  readonly priceOfSafety: number;
 }
 
 /** What a lever mix delivers over the scenario set ($M). */

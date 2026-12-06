@@ -1,0 +1,9 @@
+{
+ "$comment": "SLB-15: illustrative service prices of the carve-out variant (dollars per unit and month). unitsPerAsset converts one asset into service units. benchmark names the market benchmark a tenant can link a price to; a price is used as written until one is linked. Classes without an entry cannot be carved out.",
+ "server_x86": { "unit": "server-month", "unitsPerAsset": 1, "price": 330, "benchmark": "compute-server-month" },
+ "server_hci": { "unit": "server-month", "unitsPerAsset": 1, "price": 900, "benchmark": "compute-server-month" },
+ "storage_array": { "unit": "TB-month", "unitsPerAsset": 400, "price": 8, "benchmark": "storage-tb-month" },
+ "backup_appliance": { "unit": "TB-month", "unitsPerAsset": 200, "price": 9, "benchmark": "storage-tb-month" },
+ "ups_power": { "unit": "device-month", "unitsPerAsset": 1, "price": 190 },
+ "cooling": { "unit": "device-month", "unitsPerAsset": 1, "price": 520 }
+}

@@ -1,0 +1,12 @@
+{
+ "$comment": "DEV-17: how the study's saving reaches the plan. The end-user kit sets lever L14's reduction share (rate: value = the study's saving \u00f7 the current cost of what the study covered, clamped to the input's range). Data-centre kit is shown, not written: no lever input means a cycle length. Members are blank: the inputs are scalar.",
+ "end_user": {
+  "id": "end_user",
+  "lever": "L14",
+  "var": "lev.L14.pct",
+  "target": "lev.rr[L14]",
+  "ot": "lev.L14.ot_pct",
+  "member": "",
+  "mode": "rate"
+ }
+}

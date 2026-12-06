@@ -145,6 +145,36 @@ describe('manual migrations (ADR-023)', () => {
     expect(fks.rows.map((r) => r.conname)).toEqual(['ask_job_changeset_id_fkey', 'ask_job_created_by_fkey', 'ask_job_scenario_id_fkey', 'ask_job_tenant_id_fkey']);
   });
 
+  it('INV-01: inventory_import is a tenant table with RLS FORCEd, the tenant_isolation policy, checks and grants for the app role', async () => {
+    const c = await columns('inventory_import');
+    for (const k of ['tenant_id', 'id', 'created_by', 'kind', 'file_name', 'object_key', 'status', 'mapping', 'preview', 'error', 'changeset_id', 'created_at', 'updated_at'])
+      expect(c, k).toHaveProperty(k);
+    expect(c.kind).toMatchObject({ is_nullable: 'YES' });
+    expect(c.preview).toMatchObject({ data_type: 'jsonb', is_nullable: 'NO' });
+    const rls = await db.query<{ relrowsecurity: boolean; relforcerowsecurity: boolean }>(
+      `SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'inventory_import'::regclass`,
+    );
+    expect(rls.rows[0]).toMatchObject({ relrowsecurity: true, relforcerowsecurity: true });
+    const pol = await db.query<{ polname: string }>(`SELECT polname FROM pg_policy WHERE polrelid = 'inventory_import'::regclass`);
+    expect(pol.rows.map((r) => r.polname)).toEqual(['tenant_isolation']);
+    for (const name of ['inventory_import_kind_check', 'inventory_import_file_name_check', 'inventory_import_status_check', 'inventory_import_mapping_check', 'inventory_import_preview_check', 'inventory_import_error_check']) {
+      const chk = await db.query(`SELECT 1 FROM pg_constraint WHERE conname = $1 AND contype = 'c'`, [name]);
+      expect(chk.rowCount, name).toBe(1);
+    }
+    for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+      const r = await db.query<{ ok: boolean }>(`SELECT has_table_privilege('glidepath_app', 'inventory_import', $1) AS ok`, [priv]);
+      expect(r.rows[0]?.ok, priv).toBe(true);
+    }
+    const fks = await db.query<{ conname: string }>(`SELECT conname FROM pg_constraint WHERE conrelid = 'inventory_import'::regclass AND contype = 'f' ORDER BY 1`);
+    expect(fks.rows.map((r) => r.conname)).toEqual(['inventory_import_changeset_id_fkey', 'inventory_import_created_by_fkey', 'inventory_import_tenant_id_fkey']);
+  });
+
+  it('STU-01: solver_run has the (tenant, scenario, problem, newest) index of the Studies home', async () => {
+    const r = await db.query<{ def: string }>(`SELECT indexdef AS def FROM pg_indexes WHERE indexname = 'solver_run_problem_idx'`);
+    expect(r.rowCount).toBe(1);
+    expect(r.rows[0]?.def).toContain("spec ->> 'problem'");
+  });
+
   it('grep: each manual migration file names ADR-023 in a header comment', () => {
     expect(sqlFiles.length).toBeGreaterThanOrEqual(2);
     for (const f of sqlFiles) {

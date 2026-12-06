@@ -1,0 +1,10 @@
+{
+ "$comment": "TEL-16: how the study's gap reaches the plan. Rate on the network lever's reduction share: value = the study's saving \u00f7 the current cost of what the study covered, clamped to the input's range; the install cost of the new links becomes the lever's one-time share of the gap. Members are blank: the inputs are scalar.",
+ "id": "network",
+ "lever": "L13",
+ "var": "lev.L13.pct",
+ "target": "lev.rr[L13]",
+ "ot": "lev.L13.ot_pct",
+ "member": "",
+ "mode": "rate"
+}

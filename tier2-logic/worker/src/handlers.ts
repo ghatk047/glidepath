@@ -8,6 +8,7 @@ import './jobs/solver';
 import './jobs/ai';
 import './jobs/generate';
 import './jobs/ask';
+import './jobs/inventory';
 import './warm/register';
 
 export {};

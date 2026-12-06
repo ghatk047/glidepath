@@ -25,6 +25,16 @@ export const KIND_OF_PROBLEM: Readonly<Record<ProblemId, SolverRunKind>> = {
   confidence: 'sensitivity',
   // WHY-01: a re-run of an optimiser with a decision pinned.
   why_not: 'optimize',
+  // DEV-17: the studies are optimisers of a lever input (kind `optimize`, STU-01).
+  device_lifecycle: 'optimize',
+  // LIC-20
+  licence_mix: 'optimize',
+  // TEL-16
+  network_design: 'optimize',
+  // SLB-15
+  leaseback: 'optimize',
+  // LOC-24
+  location_plan: 'optimize',
 };
 
 export const solverKind = (problem: ProblemId): SolverRunKind => KIND_OF_PROBLEM[problem];

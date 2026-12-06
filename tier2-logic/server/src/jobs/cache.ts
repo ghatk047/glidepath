@@ -30,7 +30,7 @@ export interface SpecLike {
  * inputs and params (same inputHash and params hash) therefore never answer each other; the route leak test proves it
  * on a copy of a tenant.
  */
-export const TENANT_KEYED_PROBLEMS: readonly string[] = ['cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not'];
+export const TENANT_KEYED_PROBLEMS: readonly string[] = ['cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design', 'leaseback', 'location_plan'];
 
 /** The key of `spec` on inputs `inputHash`; `tenantId` is bound into the params hash of a {@link TENANT_KEYED_PROBLEMS} problem. */
 export const cacheKeyOf = (spec: SpecLike, inputHash: string, tenantId?: string): CacheKey => ({
@@ -101,9 +101,18 @@ export const LOOKUP_EXACT_PROBLEMS: readonly string[] = ['sensitivity'];
  */
 export function lookupTakesAnyParams(spec: SpecLike): boolean {
   const params = spec.params;
-  const empty = params === undefined || params === null || (typeof params === 'object' && !Array.isArray(params) && Object.keys(params).length === 0);
+  // RMO-11: a robust plan's `mode` alone only says which mode to look for, so it still takes any other params.
+  const names = params !== null && typeof params === 'object' && !Array.isArray(params) ? Object.keys(params).filter((k) => !(spec.problem === 'robust_plan' && k === 'mode')) : [];
+  const empty = params === undefined || params === null || names.length === 0;
   return empty && !LOOKUP_EXACT_PROBLEMS.includes(spec.problem);
 }
+
+/** RMO-11: the mode a stored robust_plan run was asked for (`bad_year` when it says none). */
+const modeOf = (spec: JsonValue): string => {
+  const params = spec !== null && typeof spec === 'object' && !Array.isArray(spec) ? (spec as { params?: JsonValue }).params : undefined;
+  const mode = params !== null && typeof params === 'object' && !Array.isArray(params) ? (params as { mode?: JsonValue }).mode : undefined;
+  return typeof mode === 'string' ? mode : 'bad_year';
+};
 
 /**
  * The newest finished run of the scenario for `(problem, params)`, read only (API-13): the newest one with the
@@ -131,6 +140,8 @@ export async function findLatestRun(
   for (const r of runs) {
     const k = storedKey(r.spec);
     if (k === null || k.problem !== wanted.problem) continue;
+    // RMO-11: a lookup that names no params for a robust plan finds a plan of the mode it asked for (bad year when it says none).
+    if (anyParams && spec.problem === 'robust_plan' && modeOf(r.spec) !== modeOf(spec as unknown as JsonValue)) continue;
     const sameParams = k.paramsHash === wanted.paramsHash;
     if (!sameParams && !anyParams) continue;
     if (inputHash !== null && k.inputHash === inputHash) return { run: r, current: true };

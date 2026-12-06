@@ -1,0 +1,6 @@
+{
+ "$comment": "LIC-20: illustrative defaults of the licence study. buffer is the share of seats kept above what is used; moves are the savings the study may take; respectRenewals lands each saving at its product's renewal month. The 90-day inactivity rule is fixed in the importer.",
+ "buffer": 0.03,
+ "moves": ["harvest", "downgrade", "rebundle", "metric"],
+ "respectRenewals": true
+}

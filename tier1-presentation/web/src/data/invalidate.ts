@@ -26,7 +26,9 @@ export async function invalidateForChangeset(
       serverState.invalidate(dataKeys.history(tenant, id)),
       serverState.invalidate(dataKeys.calc(tenant, id)),
       serverState.invalidate(dataKeys.inputs(tenant, id)),
+      serverState.invalidate(dataKeys.studies(tenant, id)),
     ]),
+    serverState.invalidate(dataKeys.inventory(tenant), { exact: true }),
   ]);
 }
 

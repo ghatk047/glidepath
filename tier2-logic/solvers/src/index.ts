@@ -132,7 +132,7 @@ export type { IntensityCell, LeverIntensity } from './quant/frontier';
 export { cutAt, cvarAt, gainAt, lossesAt, maxGainBox, maxGainLp, maxGainPg, minRiskLp, minRiskPg, tailRisk, tailWeights } from './quant/cvar';
 export type { Box, LinearScenarios, SubproblemResult, TailRisk } from './quant/cvar';
 export { solveLp } from './quant/lp';
-export type { LinearProgram, LpResult, LpRow } from './quant/lp';
+export type { LinearProgram, LpPhase, LpResult, LpRow } from './quant/lp';
 // QNT-03: Sobol indices (Saltelli design, Jansen estimators, bootstrap intervals) and its scrambled Halton sequence.
 export { bootstrapIntervals, inputLabel, jansen, sobolProblem } from './quant/sobol';
 export type { SaltelliOutputs, SobolEstimate, SobolInput } from './quant/sobol';
@@ -142,6 +142,8 @@ export { cellQuantile } from './problems/monte-carlo/draw';
 export { ROBUST_PLAN_DEFAULTS, CONFIDENCE_DEFAULTS } from './quant/defaults';
 export type { RobustPlanDefaults, ConfidenceDefaults } from './quant/defaults';
 export { robustPlanProblem, sentenceOf } from './quant/robust-plan';
+export { atOnceOf, resolveFamilies, ROBUST_FAMILIES, ROBUST_SET_DEFAULTS, setPoints } from './quant/robust-set';
+export { worstCaseSentence } from './quant/worst-case';
 export { confidenceProblem, exceedanceCurve, rankDrivers } from './quant/confidence';
 export { STRESS_PRIORS, resolvePriors } from './quant/stress-priors';
 // WHY-01: the "why not" explainer.
@@ -179,3 +181,16 @@ export type {
   StrategyTotals,
   StrategyTriangle,
 } from './sourcing/strategy';
+
+// STU-01: the shared study hand-off (a study's figures onto the lever inputs they replace).
+export { buildHandoff, type Current, type Figure, type Handoff, type HandoffRow, type HandoffTarget } from './studies/handoff';
+export { deviceLifecycleProblem, eacBuy, eacLease, eacDaas, bestOf, candidates, sparesFor, simulate, triangle } from './studies/devices';
+export type { AssetRow, DeviceCatalog, DeviceClass } from './studies/devices';
+export { analyseLicences, licenceMixProblem, sampleEstate } from './studies/licences';
+export type { Analysis as LicenceAnalysis, LicenceCatalog, LicenceRow, UsageRow } from './studies/licences';
+export { designNetwork, networkDesignProblem, sampleNetwork, setCount, expandBook, MAX_CARRIER_POOL, MAX_SETS } from './studies/network';
+export type { NetworkCatalog, NetworkOffer, NetworkSite, NetworkDesign } from './studies/network';
+export { leasebackProblem, optionFlows, solveChoice, irr, bandOf } from './studies/leaseback';
+export type { LeasebackCatalog, Cohort as LeasebackCohort, Flows as LeasebackFlows, Finance as LeasebackFinance } from './studies/leaseback';
+export { locationPlanProblem, planFootprint, todayHeads, overlapHours } from './studies/location';
+export type { FootprintInput, FootprintPlan, LocationCatalog } from './studies/location';

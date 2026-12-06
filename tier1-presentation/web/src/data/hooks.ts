@@ -3,10 +3,12 @@ import type {
   CalcResponse,
   ChangesetHistoryResponse,
   InputsResponse,
+  InventoryView,
   MeResponse,
   MembersResponse,
   ScenarioId,
   ScenariosResponse,
+  StudiesView,
   TenantSlug,
   TenantsResponse,
 } from '@glidepath/api-contract';
@@ -138,4 +140,20 @@ export const useHistory = (
         (current, next) => ({ pages: [...current.pages, ...next.pages] }),
       ),
   };
+};
+
+/** STU-01: the five study tiles of one scenario, and the study-backed amount. */
+export const useStudies = (tenant: TenantSlug, scenarioId: ScenarioId): QueryResult<StudiesView> => {
+  const client = useApiClient();
+  return useServerQuery(
+    dataKeys.studies(tenant, scenarioId),
+    () => client.studiesView({ params: { tenant }, query: { scenarioId } }),
+    STALE_TIME_MS.studies,
+  );
+};
+
+/** INV-01: what the tenant holds per kind of shared data (counts only). */
+export const useInventory = (tenant: TenantSlug): QueryResult<InventoryView> => {
+  const client = useApiClient();
+  return useServerQuery(dataKeys.inventory(tenant), () => client.inventoryView({ params: { tenant } }), STALE_TIME_MS.inventory);
 };

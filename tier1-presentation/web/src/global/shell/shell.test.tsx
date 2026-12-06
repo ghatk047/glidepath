@@ -38,7 +38,7 @@ import { ConflictPendingError, useCommit, type CommitQueue } from '../../commit'
 import { DataProvider, createDataClient, createServerState } from '../../data';
 import { createSessionClient } from '../../session';
 import { resolveStep, tourStore } from '../tour';
-import { GlobalLayout, HUD_NODES, MODULE_COPY, scenarioBarModel } from './index';
+import { GlobalLayout, HUD_NODES, MODULE_COPY, RAIL_ORDER, scenarioBarModel } from './index';
 
 // ---------------------------------------------------------------------------------------------
 // Fixtures: spec ids verbatim, values read from the generated fixtures (never typed in).
@@ -319,13 +319,14 @@ const commit = async (change: Change) => {
 // ---------------------------------------------------------------------------------------------
 
 describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', () => {
-  it('rail lists the 15 modules (Baseline second, Build third) and the tenant monogram opens the landing', async () => {
+  it('rail lists the 16 modules in three bands (Baseline second, Build third) and the tenant monogram opens the landing', async () => {
     const t = await mount(`/${tenant}/${PRESET_C}/levers`);
     const nav = await screen.findByRole('navigation', { name: 'Modules' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((a) => a.textContent)).toEqual(MODULE_IDS.map((id) => MODULE_COPY[id].label));
+    expect(links.map((a) => a.textContent)).toEqual(RAIL_ORDER.map((id) => MODULE_COPY[id].label));
     expect(links).toHaveLength(MODULE_IDS.length);
-    expect(links).toHaveLength(15);
+    expect(links).toHaveLength(16);
+    expect([...RAIL_ORDER].sort()).toEqual([...MODULE_IDS].sort());
     expect(links[1]!.textContent).toBe(MODULE_COPY.baseline.label);
     expect(links[2]!.textContent).toBe(MODULE_COPY.wizard.label);
     expect(links.some((a) => a.getAttribute('href')?.endsWith('/airlines'))).toBe(false);

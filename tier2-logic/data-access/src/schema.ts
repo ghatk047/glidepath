@@ -752,6 +752,33 @@ export const ask_job = pgTable(
   ],
 );
 
+// Manual migration manual/0018_inventory_import.sql (ADR-023); declared in tools/gen-schema manual-overlay.ts.
+export const inventory_import = pgTable(
+  'inventory_import',
+  {
+    tenant_id: uuid('tenant_id').notNull(),
+    id: uuid('id').notNull().defaultRandom(),
+    created_by: uuid('created_by').notNull(),
+    kind: text('kind'),
+    file_name: text('file_name').notNull(),
+    object_key: text('object_key'),
+    status: text('status').notNull(),
+    mapping: jsonb('mapping').notNull().default({}),
+    preview: jsonb('preview').notNull().default({}),
+    error: jsonb('error'),
+    changeset_id: uuid('changeset_id'),
+    created_at: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updated_at: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'inventory_import_pkey', columns: [t.id] }),
+    foreignKey({ name: 'inventory_import_tenant_id_fkey', columns: [t.tenant_id], foreignColumns: [tenant.id] }),
+    foreignKey({ name: 'inventory_import_changeset_id_fkey', columns: [t.tenant_id, t.changeset_id], foreignColumns: [changeset.tenant_id, changeset.id] }),
+    foreignKey({ name: 'inventory_import_created_by_fkey', columns: [t.created_by], foreignColumns: [app_user.id] }),
+    index('inventory_import_tenant_id_created_at_idx').on(t.tenant_id, t.created_at),
+  ],
+);
+
 // Manual migration manual/0010_access_domain_rule.sql (ADR-023); declared in tools/gen-schema manual-overlay.ts.
 export const access_domain_rule = pgTable(
   'access_domain_rule',
@@ -805,5 +832,6 @@ export const tables = {
   market_benchmark,
   scenario_run,
   ask_job,
+  inventory_import,
   access_domain_rule,
 } as const;

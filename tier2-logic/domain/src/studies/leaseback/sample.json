@@ -1,0 +1,13 @@
+{
+ "$comment": "SLB-15: an illustrative estate per 1,000 users, used only as the labelled Sample when a tenant has uploaded no asset register. The end-user fleet is the device study's sample, scaled so its yearly cost equals the node named in scale.endUser. The data-centre estate below is scaled so its replacement value equals scale.dcMultiple times the node named in scale.dc ($M). ages is the share of the class by age in years (index = age). Ownership is own.",
+ "per": 1000,
+ "scale": { "endUser": "lv.euc", "endUserDiscount": 0.08, "dc": "lv.dc_capex", "dcMultiple": 3 },
+ "dc": [
+  { "class": "server_x86", "count": 14, "ages": [0.3, 0.2, 0.2, 0.15, 0.15] },
+  { "class": "server_hci", "count": 3, "ages": [0.4, 0.3, 0.3] },
+  { "class": "storage_array", "count": 1.2, "ages": [0.4, 0.3, 0.3] },
+  { "class": "backup_appliance", "count": 0.8, "ages": [0.3, 0.3, 0.2, 0.2] },
+  { "class": "ups_power", "count": 0.6, "ages": [0.2, 0.2, 0.2, 0.2, 0.2] },
+  { "class": "cooling", "count": 0.4, "ages": [0.2, 0.2, 0.2, 0.2, 0.2] }
+ ]
+}

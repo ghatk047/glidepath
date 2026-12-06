@@ -13,7 +13,6 @@ import {
 } from '@glidepath/api-contract';
 import type { AskApplyResponse, AskTraceRow, ChangesetId, ScenarioId } from '@glidepath/api-contract';
 import {
-  createChangesetStore,
   getAskJob,
   getScenario,
   listAskJobs,
@@ -25,14 +24,12 @@ import {
 import type { AskJobRecord, TenantTx } from '@glidepath/data-access';
 import {
   ChangesetConflictError,
-  applyChangeset,
   askCellKey,
   composeAnswer,
   explainFacts,
   previewAsk,
-  recomputeHook,
 } from '@glidepath/domain';
-import type { AnswerPart, AskChange, UserId as DomainUserId, AskIntent, AskPreview, ChangesetDraft, JsonValue, ValidatedCall } from '@glidepath/domain';
+import type { AnswerPart, AskChange, AskIntent, AskPreview, JsonValue, ValidatedCall } from '@glidepath/domain';
 import type { Context, Hono } from 'hono';
 import { ApiError } from '../../app/problem';
 import type { AppEnv, WithTenant } from '../../app/tenant';
@@ -45,7 +42,7 @@ import { afterCommit, noSessionHub } from '../write/hub';
 import type { SessionHub } from '../write/hub';
 import { guarded } from '../write/errors';
 import { LruModelCache } from '../write/model-cache';
-import { authorOf, pinnedModel, toChangesetResult } from '../write/support';
+import { applyIntoDraft, intoDraftContext } from '../write/into-draft';
 import { solverKind } from '../solver/kinds';
 import { withTenantDefaults } from '../solver/wave-plan';
 import type { SolverSubmit, SolverSubmitted } from '../../jobs';
@@ -280,9 +277,6 @@ export function registerAskRoutes(app: Hono<AppEnv>, deps: AskRoutesDeps): void 
         throw new ApiError({ status: 422, title: 'Validation failed', detail: 'This server cannot start a solver run from an answer.', type: problemTypes.validation });
       }
 
-      const pin = await pinnedModel(t.tx, t.tenantId);
-      const bundle = await deps.specBundle(pin.semver);
-      if (!bundle) throw new BundleError(`no spec bundle for model version ${pin.semver}`);
       const note = `ask:${job.id} ${job.question}`.replace(/\s+/g, ' ').slice(0, 280);
 
       // The write commits in its own transaction, so a solver run started after it can read the draft.
@@ -296,53 +290,26 @@ export function registerAskRoutes(app: Hono<AppEnv>, deps: AskRoutesDeps): void 
             await updateAskJob(tx, job.id, { status: 'applied', result: { ...obj(job.result), answer: answer as unknown as JsonValue, appliedScenarioId: s.id } });
             return { scenarioId: s.id, changesetId: null, version: s.version, answer };
           }
-          const store = createChangesetStore(tx);
-          const author = await authorOf(tx, t.userId);
-          const draft: ChangesetDraft = {
-            origin: 'api',
-            scenario_id: job.scenario_id as ScenarioId as never,
-            base_scenario_version: job.scenario_version,
-            changes: changes.map((ch, i) => ({
-              target: 'variable' as const,
-              key: ch.var,
-              member_key: ch.member,
-              op: 'set' as const,
-              new_value: ch.to,
-              ...(i === 0 ? { note } : {}),
-            })),
-          };
-          const res = await applyChangeset(store, draft, {
-            actor: t.userId as string as DomainUserId,
-            ...(author === null ? {} : { actorName: author.name }),
-            bundle,
-            recompute: recomputeHook({ tenantId: t.tenantId, modelVersionId: pin.id, bundle, cache: writeCache }),
+          const into = await applyIntoDraft(await intoDraftContext(tx, t, { specBundle: deps.specBundle, cache: writeCache }), {
+            scenarioId: job.scenario_id,
+            baseVersion: job.scenario_version,
+            changes: changes.map((ch) => ({ target: 'variable' as const, key: ch.var, member_key: ch.member, op: 'set' as const, new_value: ch.to })),
+            note,
             clientRequestId,
           });
-          if (res.scenarioId === null) throw new Error('an ask changeset answered no scenario');
-          const answer = await answerOf(tx, job, res.scenarioId, r, changes, true);
+          const res = into.res;
+          const answer = await answerOf(tx, job, into.scenarioId, r, changes, true);
           await updateAskJob(tx, job.id, {
             status: 'applied',
             changeset_id: res.changesetId,
-            result: { ...obj(job.result), answer: answer as unknown as JsonValue, appliedScenarioId: res.scenarioId },
+            result: { ...obj(job.result), answer: answer as unknown as JsonValue, appliedScenarioId: into.scenarioId },
           });
-          const result = await toChangesetResult(tx, res);
           return {
-            scenarioId: res.scenarioId,
+            scenarioId: into.scenarioId,
             changesetId: res.changesetId,
             version: res.version,
             answer,
-            notice: async () => {
-              if (res.replayed) return;
-              await hub.changeApplied({
-                tenantId: t.tenantId,
-                kind: 'apply',
-                result,
-                origin: res.changeset.origin,
-                author,
-                changeCount: res.changeset.changes.length,
-                tenantDefaults: false,
-              });
-            },
+            notice: () => into.notice(hub),
           };
         });
       } catch (err) {

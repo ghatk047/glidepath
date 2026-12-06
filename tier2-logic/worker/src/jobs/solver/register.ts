@@ -17,6 +17,11 @@ import {
   QUEUE_VP_FEASIBLE,
   QUEUE_WAVE_PLAN,
   QUEUE_WHY_NOT,
+  QUEUE_DEVICE_LIFECYCLE,
+  QUEUE_LICENCE_MIX,
+  QUEUE_NETWORK_DESIGN,
+  QUEUE_LEASEBACK,
+  QUEUE_LOCATION_PLAN,
   solverFlagsFromEnv,
 } from './types';
 import type { SolverFlags, SolverJobDeps, SolverJobPayload } from './types';
@@ -59,6 +64,16 @@ export const QUANT_QUEUES: readonly QueueDef[] = [
   { queue: QUEUE_CONFIDENCE, handler: { problem: 'confidence' } },
   // WHY-01
   { queue: QUEUE_WHY_NOT, handler: { problem: 'why_not' } },
+  // DEV-17
+  { queue: QUEUE_DEVICE_LIFECYCLE, handler: { problem: 'device_lifecycle' } },
+  // LIC-20
+  { queue: QUEUE_LICENCE_MIX, handler: { problem: 'licence_mix' } },
+  // TEL-16
+  { queue: QUEUE_NETWORK_DESIGN, handler: { problem: 'network_design' } },
+  // SLB-15
+  { queue: QUEUE_LEASEBACK, handler: { problem: 'leaseback' } },
+  // LOC-24
+  { queue: QUEUE_LOCATION_PLAN, handler: { problem: 'location_plan' } },
 ];
 
 /** Queue names `registerQuantHandlers` registers. */

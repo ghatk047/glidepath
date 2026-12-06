@@ -153,3 +153,32 @@ export async function deleteSolverRun(tx: TenantTx, id: string): Promise<boolean
     .returning({ id: solver_run.id });
   return rows.length > 0;
 }
+
+const isObject = (v: unknown): v is { readonly [key: string]: JsonValue } => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** How many of a scenario's newest finished runs {@link latestBadYearPlan} looks through. */
+const BAD_YEAR_SCAN = 200;
+
+/** The lever mix of a finished robust plan (`result.detail.mix`), or null. */
+export function robustMixOf(run: SolverRunRecord): { readonly [lever: string]: number } | null {
+  const mix = isObject(run.result) && isObject(run.result.detail) ? run.result.detail.mix : undefined;
+  if (!isObject(mix)) return null;
+  return Object.fromEntries(Object.entries(mix).filter((e): e is [string, number] => typeof e[1] === 'number'));
+}
+
+/**
+ * RMO-11: the newest finished bad-year `robust_plan` of the tenant's scenario (at `version` when given, as the run stored
+ * it), the plan a worst-case run is contrasted with. Reads only the caller's tenant (RLS on top); null when none.
+ */
+export async function latestBadYearPlan(tx: TenantTx, scenarioId: string, version?: number): Promise<{ readonly run: SolverRunRecord; readonly mix: { readonly [lever: string]: number } } | null> {
+  tenantScope(tx, 'latestBadYearPlan');
+  for (const r of await listSolverRuns(tx, { scenarioId, status: 'done', limit: BAD_YEAR_SCAN })) {
+    if (!isObject(r.spec) || r.spec.problem !== 'robust_plan') continue;
+    if ((isObject(r.spec.params) ? r.spec.params.mode : undefined) === 'worst_case') continue;
+    const was = isObject(r.spec.run) ? r.spec.run.scenarioVersion : undefined;
+    if (version !== undefined && was !== version) continue;
+    const mix = robustMixOf(r);
+    if (mix !== null) return { run: r, mix };
+  }
+  return null;
+}

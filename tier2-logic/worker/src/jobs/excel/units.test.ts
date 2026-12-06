@@ -63,7 +63,7 @@ describe('applyDraftsToState', () => {
 });
 
 describe('registration', () => {
-  it('handlers.ts registers excel.export, excel.import and excel.apply', () => {
-    expect(defaultRegistry.queues().filter((q) => q.startsWith('excel.'))).toEqual(['excel.apply', 'excel.export', 'excel.import']);
+  it('handlers.ts registers excel.export, excel.import, excel.apply and excel.inventory (INV-01)', () => {
+    expect(defaultRegistry.queues().filter((q) => q.startsWith('excel.'))).toEqual(['excel.apply', 'excel.export', 'excel.import', 'excel.inventory']);
   });
 });

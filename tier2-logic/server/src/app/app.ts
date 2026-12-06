@@ -24,6 +24,9 @@ import { registerPlanRoutes } from '../routes/plan';
 import { registerReadRoutes } from '../routes/read';
 import { registerSourcingRoutes } from '../routes/sourcing';
 import { registerAskRoutes } from '../routes/ask';
+import { registerInventoryRoutes } from '../routes/inventory';
+import type { InventoryRoutesDeps } from '../routes/inventory';
+import { registerStudiesRoutes } from '../routes/studies';
 import type { AskRoutesDeps } from '../routes/ask';
 import { registerSolverRoutes } from '../routes/solver';
 import { registerTenancyRoutes } from '../routes/tenancy';
@@ -66,6 +69,8 @@ export interface AppDeps {
   solver?: SolverRoutesDeps;
   /** ASK-01: ask the model. Absent: no ask routes (the server has no queue). `specBundle` is the app's own. */
   ask?: Omit<AskRoutesDeps, 'specBundle' | 'withTenant'>;
+  /** INV-01: the shared data upload. Absent: no inventory routes (the server has no queue or object store). */
+  inventory?: Omit<InventoryRoutesDeps, 'specBundle'>;
   /** AI reconfiguration routes (API-11): the job port and object store; absent = `/api/ai/*` is not mounted. */
   ai?: AiRoutesDeps;
   /** Onboarding, industry detect, status and invite routes (ONB-03): the job port, mailer and detector; absent = they are not mounted. */
@@ -191,6 +196,9 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   registerCapacityRoutes(app, { specBundle });
   // ASK-01: ask the model in plain English; the worker answers, the person applies the preview to their own draft.
   if (deps.ask) registerAskRoutes(app, { ...deps.ask, specBundle, withTenant: deps.withTenant ?? bindWithTenant(db.db), ...(hub ? { hub } : {}) });
+  // INV-01: the shared data upload (sites, assets, licences, usage, price quotes); STU-01: the Studies home.
+  if (deps.inventory) registerInventoryRoutes(app, { ...deps.inventory, specBundle });
+  registerStudiesRoutes(app, { specBundle });
   // TEN-03: the tenant bundle, owners only.
   registerTenancyRoutes(app, { specBundle, ...deps.tenancy });
   if (deps.onboarding) {

@@ -13,7 +13,7 @@ import type { Db, DbHandle } from '../../src/db';
 import { createAiReconfigJob, createExportJob, createImportJob, createSolverRun } from '../../src/jobs';
 import { migrate } from '../../src/migrate';
 import { sha256Hex } from '../../src/objects/port';
-import { app_user, ask_job, audit_log, changeset, dimension_member, line_item_lever, market_snapshot, scenario_run, source, stored_object, tenant_invite, tenant_membership } from '../../src/schema';
+import { app_user, ask_job, audit_log, changeset, dimension_member, inventory_import, line_item_lever, market_snapshot, scenario_run, source, stored_object, tenant_invite, tenant_membership } from '../../src/schema';
 import { withTenant } from '../../src/tenant';
 import { createAppRoleDb } from '../../src/testing/app-db';
 import { ANA, BOB, SCN, TENANT_A, TENANT_B, seedMinimal, twinB } from '../../src/testing/minimal-seed';
@@ -34,11 +34,11 @@ export const GC_B = twinB(GC_A);
 export const IDS = {
   A: {
     source: lid(0x01), market: lid(0x02), exportJob: lid(0x03), importJob: lid(0x04), solverRun: lid(0x05),
-    aiJob: lid(0x06), changeset: lid(0x07), invite: lid(0x08), scenarioRun: lid(0x09), ask: lid(0x0a), askDora: lid(0x0b),
+    aiJob: lid(0x06), changeset: lid(0x07), invite: lid(0x08), scenarioRun: lid(0x09), ask: lid(0x0a), askDora: lid(0x0b), inventory: lid(0x0c),
   },
   B: {
     source: lid(0x81), market: lid(0x82), exportJob: lid(0x83), importJob: lid(0x84), solverRun: lid(0x85),
-    aiJob: lid(0x86), changeset: lid(0x87), invite: lid(0x88), scenarioRun: lid(0x89), ask: lid(0x8a),
+    aiJob: lid(0x86), changeset: lid(0x87), invite: lid(0x88), scenarioRun: lid(0x89), ask: lid(0x8a), inventory: lid(0x8c),
   },
 } as const;
 
@@ -121,6 +121,15 @@ async function seedTenant(owner: Db, t: 'A' | 'B'): Promise<void> {
         tenant_id: tenantId, id: IDS.A.askDora, scenario_id: gc, scenario_version: 0, created_by: DORA, question: 'dora asks privately',
         status: 'ready', intent: 'what_if', result: { answer: 'dora only' }, usage: {}, created_at: new Date('2026-11-09T09:00:00Z'),
       });
+    // INV-01: the shared inventory (data-only dimension rows) and one saved import; B's sites and files are never A's
+    await tx.insert(dimension_member).values({
+      tenant_id: tenantId, dim_key: 'inv_site', member_key: 'S1', label: tag('site'),
+      attrs: { label: tag('site'), kind: 'hq', region: 'na', users: b ? 9137 : 120 }, sort: 0, active: true,
+    });
+    await tx.insert(inventory_import).values({
+      tenant_id: tenantId, id: ids.inventory, created_by: user, kind: 'site', file_name: tag('sites.csv'), object_key: `inventory/${ids.inventory}/sites.csv`,
+      status: 'ready', mapping: {}, preview: { kept: b ? 77 : 7 }, created_at: new Date(b ? '2026-11-10T08:00:00Z' : '2026-11-09T08:00:00Z'),
+    });
     await tx.insert(tenant_invite).values({
       tenant_id: tenantId, id: ids.invite, email: INVITE_EMAILS[t], role: b ? 'editor' : 'viewer',
       token_hash: createHash('sha256').update(INVITE_TOKENS[t], 'utf8').digest('hex'), invited_by: user,

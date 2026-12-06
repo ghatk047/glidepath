@@ -185,3 +185,62 @@ function csvSheet(fileName: string, bytes: Uint8Array, limits: SummaryLimits, cu
   const rows = parseCsv(text.replace(/^\uFEFF/, '')).filter(nonEmpty);
   return sheetOf(fileName.replace(/\.csv$/i, ''), rows, limits, cut);
 }
+
+// ---------------------------------------------------------------------------------- INV-01: the rows themselves
+
+/** One sheet read whole: its header row and every data row as text. */
+export interface TabularSheet {
+  readonly name: string;
+  readonly headers: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+}
+
+export interface ReadTabularOptions {
+  /** Data rows kept per sheet; more sets `truncated` (the importer refuses such a file). */
+  readonly maxRows: number;
+}
+
+export interface TabularContent {
+  readonly sheets: readonly TabularSheet[];
+  readonly truncated: boolean;
+}
+
+/**
+ * INV-01: every sheet of an .xlsx, or the one sheet of a .csv, as text (header row, then data rows; empty rows dropped,
+ * every row as wide as the header). Pure: bytes in, rows out. Throws TabularFormatError when it cannot be read.
+ */
+export async function readTabular(fileName: string, bytes: Uint8Array, options: ReadTabularOptions): Promise<TabularContent> {
+  const format = checkTabular(fileName, bytes);
+  const cut = { truncated: false };
+  const sheets: TabularSheet[] = [];
+  const add = (name: string, raw: readonly (readonly unknown[])[]): void => {
+    const [head, ...data] = raw;
+    if (head === undefined) return;
+    const width = raw.reduce((n, r) => Math.max(n, r.length), 0);
+    const line = (r: readonly unknown[]): string[] => Array.from({ length: width }, (_, i) => String(r[i] ?? '').replace(/[\r\n\t]+/g, ' ').trim());
+    if (data.length > options.maxRows) cut.truncated = true;
+    sheets.push({ name, headers: line(head), rows: data.slice(0, options.maxRows).map(line) });
+  };
+  if (format === 'csv') {
+    add(fileName.replace(/\.csv$/i, ''), parseCsv(csvText(bytes).replace(/^\uFEFF/, '')).filter(nonEmpty));
+  } else {
+    const wb = new ExcelJS.Workbook();
+    try {
+      await wb.xlsx.load(bytes as unknown as ArrayBuffer);
+    } catch {
+      throw new TabularFormatError('The workbook could not be read. Save it again as .xlsx and retry.');
+    }
+    for (const ws of wb.worksheets) {
+      const rows: unknown[][] = [];
+      ws.eachRow({ includeEmpty: false }, (row) => {
+        const cells: unknown[] = [];
+        row.eachCell({ includeEmpty: true }, (cell, col) => {
+          cells[col - 1] = cell.text;
+        });
+        if (nonEmpty(cells)) rows.push(cells);
+      });
+      add(ws.name, rows);
+    }
+  }
+  return { sheets, truncated: cut.truncated };
+}

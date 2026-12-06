@@ -21,6 +21,16 @@ export const QUEUE_ROBUST_PLAN = 'solver.robust_plan';
 export const QUEUE_CONFIDENCE = 'solver.confidence';
 /** WHY-01: "why not this instead?" for a solver's plan, a re-run of that solver with a decision pinned. */
 export const QUEUE_WHY_NOT = 'solver.why_not';
+/** DEV-17: the device lifecycle study (a quick run in the session; the same problem as a job when it overruns). */
+export const QUEUE_DEVICE_LIFECYCLE = 'solver.device_lifecycle';
+/** LIC-20: the licence entitlement study (a quick run in the session; the same problem as a job when it overruns). */
+export const QUEUE_LICENCE_MIX = 'solver.licence_mix';
+/** TEL-16: the network design study (a quick run in the session up to a few hundred sites; the same problem as a job beyond). */
+export const QUEUE_NETWORK_DESIGN = 'solver.network_design';
+/** SLB-15: the asset leaseback study (a quick run in the session; the same problem as a job when it overruns). */
+export const QUEUE_LEASEBACK = 'solver.leaseback';
+/** LOC-24: the delivery footprint study (an LP of a few hundred columns: a quick run when it finishes inside the limit, the worker job with progress when it overruns). */
+export const QUEUE_LOCATION_PLAN = 'solver.location_plan';
 
 /** Problems whose result is saved as a scenario (WHY-01: a why-not's alternative too, when it is possible) (UX 02 section 3: "a solver run lands as a new scenario"). */
 export const SAVING_PROBLEMS: readonly string[] = ['min_risk_mix', 'vp_feasible', 'wave_plan', 'why_not'];

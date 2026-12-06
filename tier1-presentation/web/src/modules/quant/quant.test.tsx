@@ -57,6 +57,34 @@ const FRONTIER = solverProblemFixtures.cvar_frontier.result.detail;
 const SOBOL = solverProblemFixtures.sobol.result.detail;
 const BAD_YEAR = solverProblemFixtures.robust_plan.result.detail;
 const CONFIDENCE = solverProblemFixtures.confidence.result.detail;
+// RMO-11: tier 2's worst-case families and a worst-case answer, as test data (every shown figure is read back from these).
+const ROBUST_SET = {
+  atOnce: 2,
+  families: [
+    { id: 'rates', label: 'Rates', unit: '%', lo: 0.85, hi: 1.15, symmetric: true, bounds: { lo: 0, hi: 0.5, step: 0.05 }, reach: 0.15, text: '±15%' },
+    { id: 'delays', label: 'Delays', unit: 'mo', lo: 0, hi: 3, symmetric: false, bounds: { lo: 0, hi: 9, step: 1 }, reach: 3, text: '+3 mo' },
+  ],
+};
+const WORST_CASE = {
+  families: ROBUST_SET.families,
+  atOnce: 2,
+  points: 34,
+  checked: 18,
+  plan: { worst: 74.4, average: 131.9, nominal: 142.5 },
+  current: { worst: 58.7, average: 109.7, nominal: 119.3 },
+  badYear: null,
+  worstPoint: [{ id: 'delays', label: 'Delays', at: 3, text: 'Delays +3 mo' }],
+  worstGain: 15.7,
+  priceOfSafety: -23.2,
+};
+const WORST_DETAIL = { ...BAD_YEAR, mode: 'worst_case', sentence: 'Worst case $74M (today $59M).', scenarios: 34, mix: { L01: 0.5, L09: 1 }, worstCase: WORST_CASE };
+const worstRun = (extra: Record<string, unknown> = {}, wc: Record<string, unknown> = {}) => ({
+  ...runOf('robust_plan', {
+    spec: { problem: 'robust_plan', params: { mode: 'worst_case' } },
+    result: { ...solverProblemFixtures.robust_plan.result, detail: { ...WORST_DETAIL, worstCase: { ...WORST_CASE, ...wc } } },
+    ...extra,
+  }),
+});
 const runOf = (problem: Problem, extra: Record<string, unknown> = {}) => ({
   ...solverRunFixtures[problem],
   scenarioId: PRESET_C,
@@ -99,18 +127,21 @@ interface ServeOpts {
   get?: (id: string) => object;
   /** Hold the look-ups until released. */
   holdLookup?: Promise<void>;
+  /** RMO-11: the look-up's worst-case plan (the look-up that names `mode: worst_case`). */
+  lookupWorst?: object;
 }
 interface Served {
   lookups: { problem: string | null; params: string | null; scenarioId: string | null }[];
   starts: SolverRunRequest[];
   cancels: string[];
   saves: BuilderSaveRequest[];
+  applies: string[];
   /** Labels of each `GET /scenarios` answer, in order (what the shell's list holds). */
   scenarioReads: string[][];
 }
 
 function serve(opts: ServeOpts = {}): Served {
-  const served: Served = { lookups: [], starts: [], cancels: [], saves: [], scenarioReads: [] };
+  const served: Served = { lookups: [], starts: [], cancels: [], saves: [], applies: [], scenarioReads: [] };
   let list: Scenario[] = [...presets];
   let n = 0;
   server.use(
@@ -138,7 +169,8 @@ function serve(opts: ServeOpts = {}): Served {
       const problem = q.get('problem') as Problem | null;
       served.lookups.push({ problem, params: q.get('params'), scenarioId: q.get('scenarioId') });
       if (opts.holdLookup) await opts.holdLookup;
-      const run = problem ? (opts.lookup?.[problem] ?? null) : null;
+      const worstAsked = (q.get('params') ?? '').includes('worst_case');
+      const run = problem === 'robust_plan' && worstAsked ? (opts.lookupWorst ?? null) : problem ? (opts.lookup?.[problem] ?? null) : null;
       return HttpResponse.json({
         run,
         current: run ? (opts.current ?? true) : false,
@@ -146,6 +178,7 @@ function serve(opts: ServeOpts = {}): Served {
         ...(problem === 'confidence' ? { priors: CONFIDENCE.priors } : {}),
       });
     }),
+    http.get(`${BASE}${apiRoutes.quantRobustSet.path}`, () => HttpResponse.json(ROBUST_SET)),
     http.post(`${BASE}${apiRoutes.solverRunStart.path}`, async ({ request }) => {
       const body = (await request.json()) as SolverRunRequest;
       served.starts.push(body);
@@ -161,6 +194,10 @@ function serve(opts: ServeOpts = {}): Served {
       const id = String(params['id']);
       served.cancels.push(id);
       return HttpResponse.json({ ...queued('cvar_frontier', id), status: 'running', cancelRequested: true });
+    }),
+    http.post(`${BASE}/api/t/:tenant/solver-runs/:id/apply`, ({ params }) => {
+      served.applies.push(String(params['id']));
+      return HttpResponse.json({ changesetId: 'cs-apply-1', scenarioId: 'sc-user-9', forkedFrom: PRESET_C, net: { from: 119.3, to: 125 } });
     }),
     http.post(`${BASE}${apiRoutes.builderSave.path}`, async ({ request }) => {
       const body = (await request.json()) as BuilderSaveRequest;
@@ -611,7 +648,7 @@ describe('QNT-05: accessibility', () => {
 describe('CNF-01: a plan that survives a bad year', () => {
   const open = async (t: Mounted) => {
     await t.until(() => expect(runButton(t).disabled).toBe(false));
-    fireEvent.click(within(t.bar()).getByRole('button', { name: 'Bad year' }));
+    fireEvent.click(within(t.bar()).getByRole('button', { name: 'Robust plan' }));
     await t.settle();
   };
 
@@ -646,6 +683,140 @@ describe('CNF-01: a plan that survives a bad year', () => {
     expect(t.served.saves[0]!.recipe.leverIntensities).toEqual(BAD_YEAR.mix);
     expect(t.served.saves[0]!.recipe.baseScenarioId).toBe(PRESET_C);
   });
+});
+
+describe('RMO-11: worst-case mode of the robust plan', () => {
+  const open = async (t: Mounted) => {
+    await t.until(() => expect(runButton(t).disabled).toBe(false));
+    fireEvent.click(within(t.bar()).getByRole('button', { name: 'Robust plan' }));
+    await t.settle();
+    fireEvent.click(within(t.panel('quant-badyear')).getByRole('button', { name: 'Worst case' }));
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-family]')).not.toBeNull());
+  };
+  const family = (t: Mounted, id: string) => t.panel('quant-badyear').querySelector<HTMLButtonElement>(`[data-family="${id}"]`)!;
+
+  it('the panel is "Robust plan" with a Bad year | Worst case switch; Bad year is unchanged', async () => {
+    const t = await mount({ lookup: { robust_plan: runOf('robust_plan') } });
+    await t.until(() => expect(runButton(t).disabled).toBe(false));
+    fireEvent.click(within(t.bar()).getByRole('button', { name: 'Robust plan' }));
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="sentence"]')).not.toBeNull());
+    const panel = within(t.panel('quant-badyear'));
+    expect(panel.getByRole('group', { name: 'Kind of plan' })).toBeTruthy();
+    expect(panel.getByRole('button', { name: 'Bad year' }).getAttribute('aria-pressed')).toBe('true');
+    expect(t.panel('quant-badyear').querySelector('[data-part="sentence"]')!.textContent).toBe(BAD_YEAR.sentence);
+  });
+
+  it('shows one chip per family with tier 2\'s reach, the At once stepper, and no run-bar fields', async () => {
+    const t = await mount({});
+    await open(t);
+    expect(family(t, 'rates').textContent).toContain('±15%');
+    expect(family(t, 'delays').textContent).toContain('+3 mo');
+    expect(t.panel('quant-badyear').querySelector('[data-part="at-once"]')!.textContent).toBe('2');
+    expect(t.bar().querySelector('[data-field]')).toBeNull();
+    expect(within(t.panel('quant-badyear')).getByText('Pick how far things can go wrong, then find the plan.')).toBeTruthy();
+  });
+
+  it('a chip opens a stepper; the edited reach and Γ go in the request, and an untouched set sends the mode alone', async () => {
+    const t = await mount({ start: () => worstRun({ id: 'job-worst' }) });
+    await open(t);
+    fireEvent.click(within(t.bar()).getByRole('button', { name: 'Find plan' }));
+    await t.until(() => expect(t.served.starts).toHaveLength(1));
+    expect(t.served.starts[0]).toEqual({ scenarioId: PRESET_C, spec: { problem: 'robust_plan', params: { mode: 'worst_case' } }, save: false });
+
+    fireEvent.click(family(t, 'rates'));
+    fireEvent.click(within(t.panel('quant-badyear')).getByRole('button', { name: 'More Rates' }));
+    expect(family(t, 'rates').textContent).toContain('±20%');
+    fireEvent.click(within(t.panel('quant-badyear')).getByRole('button', { name: 'More at once' }));
+    expect(t.panel('quant-badyear').querySelector('[data-part="at-once"]')!.textContent).toBe('3');
+    fireEvent.click(within(t.bar()).getByRole('button', { name: 'Find plan' }));
+    await t.until(() => expect(t.served.starts).toHaveLength(2));
+    expect(t.served.starts[1]!.spec).toEqual({
+      problem: 'robust_plan',
+      params: { mode: 'worst_case', set: { families: { rates: { reach: 0.2 } }, atOnce: 3 } },
+    });
+    // back to the default: the family returns to tier 2's words
+    fireEvent.click(within(t.panel('quant-badyear')).getByRole('button', { name: 'Back to default' }));
+    expect(family(t, 'rates').textContent).toContain('±15%');
+  });
+
+  it('shows the hero, the three-column table with — and a Run link without a bad-year run, and the cost of safety', async () => {
+    const t = await mount({ lookupWorst: worstRun({}, { badYear: null, priceOfSafety: 6 }) });
+    await open(t);
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="worst-case"]')).not.toBeNull());
+    const panel = t.panel('quant-badyear');
+    expect(panel.querySelector('[data-field="hero"]')!.textContent).toBe(fmt.money(WORST_CASE.plan.worst));
+    expect(panel.querySelector('[data-field="gain"]')!.textContent).toBe(`${fmt.signed(WORST_CASE.worstGain)} vs today`);
+    expect(panel.querySelector('[data-field="worst"]')!.textContent).toBe(fmt.money(WORST_CASE.plan.worst));
+    expect(panel.querySelector('[data-field="expected"]')!.textContent).toBe(fmt.money(WORST_CASE.plan.nominal));
+    expect(panel.querySelector('[data-field="bad-year-worst"]')!.textContent).toBe('—');
+    expect(panel.querySelector('[data-part="safety"]')!.textContent).toBe(`Cost of safety ${fmt.money(6, { digits: 0 })}`);
+    expect(panel.querySelector('[data-part="worst-point"]')!.textContent).toBe('Delays +3 mo');
+    expect(within(panel).getByRole('button', { name: /Bad-year plan · Run/ })).toBeTruthy();
+    // the lever mix, save, and Why not are the bad-year mode's own
+    expect(panel.querySelector('[data-lever="L01"]')).not.toBeNull();
+  });
+
+  it('the Run link starts a bad-year plan, then the worst-case plan again so the table has the column', async () => {
+    const t = await mount({
+      lookupWorst: worstRun({}, { badYear: null }),
+      start: (body) => (body.spec.problem === 'robust_plan' && 'mode' in body.spec.params ? worstRun({ id: 'job-worst' }) : runOf('robust_plan', { id: 'job-bad' })),
+    });
+    await open(t);
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="run-bad-year"]')).not.toBeNull());
+    fireEvent.click(t.panel('quant-badyear').querySelector('[data-part="run-bad-year"]')!);
+    await t.until(() => expect(t.served.starts).toHaveLength(2));
+    expect(t.served.starts.map((s) => s.spec)).toEqual([
+      { problem: 'robust_plan', params: {} },
+      { problem: 'robust_plan', params: { mode: 'worst_case' } },
+    ]);
+  });
+
+  it('with a bad-year run the column fills; a plan that is also better in the expected case says No cost', async () => {
+    const by = { runId: 'job-1', worst: 70.1, nominal: 130.2 };
+    const t = await mount({ lookupWorst: worstRun({}, { badYear: by }) });
+    await open(t);
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="worst-case"]')).not.toBeNull());
+    const panel = t.panel('quant-badyear');
+    expect(panel.querySelector('[data-field="bad-year-worst"]')!.textContent).toBe(fmt.money(by.worst));
+    expect(panel.querySelector('[data-field="bad-year-expected"]')!.textContent).toBe(fmt.money(by.nominal));
+    expect(panel.querySelector('[data-part="run-bad-year"]')).toBeNull();
+    expect(panel.querySelector('[data-part="safety"]')!.textContent).toBe('No cost');
+  });
+
+  it('Save as scenario posts the worst-case plan\'s lever mix; the bad-year look-up never shows a worst-case run', async () => {
+    const t = await mount({ lookupWorst: worstRun() });
+    await open(t);
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="worst-case"]')).not.toBeNull());
+    fireEvent.click(within(t.panel('quant-badyear')).getByRole('button', { name: 'Save as scenario' }));
+    await t.until(() => expect(t.served.saves).toHaveLength(1));
+    expect(t.served.saves[0]!.recipe.leverIntensities).toEqual(WORST_DETAIL.mix);
+    expect(t.served.lookups.some((l) => l.problem === 'robust_plan' && l.params === null)).toBe(true);
+    expect(t.served.lookups.some((l) => l.problem === 'robust_plan' && l.params === '{"mode":"worst_case"}')).toBe(true);
+  });
+
+  it('STU-01: Add to plan sends the worst-case run to the generic apply route (an own draft) and says so', async () => {
+    const t = await mount({ lookupWorst: worstRun({ id: 'job-worst-1' }) });
+    await open(t);
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="worst-case"]')).not.toBeNull());
+    const add = t.panel('quant-badyear').querySelector<HTMLButtonElement>('[data-part="add-to-plan"]')!;
+    expect(add.textContent).toBe('Use this plan');
+    expect(t.panel('quant-badyear').querySelector('[data-part="expected"]')!.textContent).toBe(`Expected ${fmt.signed(-WORST_CASE.priceOfSafety)}`);
+    fireEvent.click(add);
+    await t.until(() => expect(t.served.applies).toEqual(['job-worst-1']));
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="add-to-plan"]')!.textContent).toBe('In plan'));
+    // the bad-year mode keeps its own save: no Add to plan there
+  });
+
+  it('passes axe', async () => {
+    const t = await mount({ lookupWorst: worstRun() });
+    await open(t);
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="worst-case"]')).not.toBeNull());
+    fireEvent.click(family(t, 'rates'));
+    const rules = { 'color-contrast': { enabled: false }, region: { enabled: false } };
+    const bad = (r: axe.AxeResults) =>
+      r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.help}`);
+    expect(bad(await axe.run(t.main(), { rules }))).toEqual([]);
+  }, 15000);
 });
 
 describe('CNF-01: target confidence test', () => {

@@ -113,6 +113,14 @@ export type SobolDetail = z.infer<typeof SobolDetail>;
 // robust_plan (CNF-01): a plan that survives a bad year
 // ---------------------------------------------------------------------------
 
+/** RMO-11: edits of the worst-case set: a family's `reach` (a symmetric family keeps lo and hi equally far from its centre), or lo / hi. */
+export const RobustSetParams = z.object({
+  families: z.record(z.string().min(1), z.object({ reach: z.number().min(0).optional(), lo: z.number().optional(), hi: z.number().optional() })).optional(),
+  /** Most families off centre at once (Γ). */
+  atOnce: z.number().int().min(1).max(3).optional(),
+});
+export type RobustSetParams = z.infer<typeof RobustSetParams>;
+
 /**
  * Maximise E[`output`] over lever intensities subject to the average of the worst `1 − alpha` of the futures
  * (CVaR of the absolute outcome) being at least `bar`, on a seeded Monte Carlo set (5,000 futures by default).
@@ -130,8 +138,62 @@ export const RobustPlanParams = z.object({
   levers: z.array(MemberKey).min(1).optional(),
   output: CellKey.optional(),
   method: z.enum(['lp', 'projected_gradient']).optional(),
+  /**
+   * RMO-11: `worst_case` protects against every point of a drawn set, with no probabilities (`set`); absent =
+   * `bad_year`, the Monte Carlo plan above.
+   */
+  mode: z.enum(['bad_year', 'worst_case']).optional(),
+  set: RobustSetParams.optional(),
+  /** RMO-11, set by tier 2 on a worst-case run: the bad-year plan the answer is contrasted with. Ignored from a caller. */
+  compare: z.object({ runId: z.string().min(1) }).optional(),
 });
 export type RobustPlanParams = z.infer<typeof RobustPlanParams>;
+
+/** RMO-11: one family of the worst-case set as this tenant's model has it (tier 2's data). */
+export const RobustFamily = z.object({
+  id: z.string().min(1),
+  label: OneLine,
+  unit: z.enum(['%', 'mo', 'pts']),
+  lo: z.number(),
+  hi: z.number(),
+  symmetric: z.boolean(),
+  /** Stepper extents of `reach`. */
+  bounds: z.object({ lo: z.number(), hi: z.number(), step: z.number().positive() }),
+  /** How far the adverse side is from the centre (the half-width of a symmetric family): the stepper's value. */
+  reach: z.number(),
+  /** The reach as the chip shows it (`±15%`, `+3 mo`). */
+  text: OneLine,
+});
+export type RobustFamily = z.infer<typeof RobustFamily>;
+
+/** RMO-11: `GET /api/t/:tenant/quant/robust-set?scenarioId`: the families and Γ a worst-case run starts from. */
+export const RobustSet = z.object({ families: z.array(RobustFamily), atOnce: z.number().int().min(1).max(3) });
+export type RobustSet = z.infer<typeof RobustSet>;
+export const RobustSetQuery = z.object({ scenarioId: ScenarioId });
+export type RobustSetQuery = z.infer<typeof RobustSetQuery>;
+
+/** RMO-11: what a mix delivers over the points of the set, $M. */
+export const WorstCaseFigures = z.object({ worst: z.number(), average: z.number(), nominal: z.number() });
+export type WorstCaseFigures = z.infer<typeof WorstCaseFigures>;
+
+export const WorstCaseDetail = z.object({
+  families: z.array(RobustFamily),
+  atOnce: z.number().int().min(1).max(3),
+  points: z.number().int().positive(),
+  /** Lanes the adversarial check evaluated. */
+  checked: z.number().int().nonnegative(),
+  plan: WorstCaseFigures,
+  current: WorstCaseFigures,
+  /** The newest bad-year plan of this scenario on the same set; null when there is none. */
+  badYear: z.object({ runId: z.string().min(1), worst: z.number(), nominal: z.number() }).nullable(),
+  /** The point of the set where the plan does worst: the families off centre and where. */
+  worstPoint: z.array(z.object({ id: z.string().min(1), label: OneLine, at: z.number(), text: OneLine })),
+  /** Worst of the plan minus worst of today: what the plan lifts the worst case by. */
+  worstGain: z.number(),
+  /** Nominal of today minus nominal of the plan; negative when the plan is also better in the expected case. */
+  priceOfSafety: z.number(),
+});
+export type WorstCaseDetail = z.infer<typeof WorstCaseDetail>;
 
 /** What a lever mix delivers over the futures, $M. */
 export const PlanFigures = z.object({
@@ -156,8 +218,11 @@ export const RobustPlanDetail = z.object({
   current: PlanFigures,
   /** `lever` member key → intensity (1 = the start scenario's values). */
   mix: z.record(MemberKey, z.number()),
-  /** One line: what the plan clears in a bad year. */
+  /** One line: what the plan clears in a bad year (worst case mode: what its worst outcome is). */
   sentence: OneLine,
+  /** RMO-11: absent = `bad_year`. */
+  mode: z.literal('worst_case').optional(),
+  worstCase: WorstCaseDetail.optional(),
 });
 export type RobustPlanDetail = z.infer<typeof RobustPlanDetail>;
 

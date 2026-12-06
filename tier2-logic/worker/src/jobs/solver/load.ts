@@ -3,16 +3,19 @@ import {
   getSolverRun,
   getTenant,
   listScenarios,
+  latestBadYearPlan,
+  robustMixOf,
+  loadInventoryMembers,
   loadMembers,
   loadModelDefs,
   loadResolvedInputs,
 } from '@glidepath/data-access';
 import type { ScenarioRecord, SolverRunRecord, TenantRow, TenantTx } from '@glidepath/data-access';
 import type { JsonValue } from '@glidepath/domain';
-import { engineOverrides, engineValues, modelCacheKey } from '@glidepath/domain';
+import { assetRowsOf, engineOverrides, engineValues, isStale, licenceRowsOf, modelCacheKey, offerRowsOf, siteRowsOf, usageRowsOf } from '@glidepath/domain';
 import { compile } from '@glidepath/engine';
 import type { CellKey } from '@glidepath/engine';
-import { withDecisionBounds } from '@glidepath/solvers';
+import { SolverError, withDecisionBounds } from '@glidepath/solvers';
 import type { ReferenceScenario, SolverModel, SolverSpec } from '@glidepath/solvers';
 import { decisionBoundsFor } from '@glidepath/spec';
 import type { ModelBundle } from '@glidepath/spec';
@@ -113,6 +116,22 @@ export function specOf(run: SolverRunRecord): SolverSpec {
   } as unknown as SolverSpec;
 }
 
+/**
+ * RMO-11: a worst-case run is contrasted with a bad-year plan. The server names it (`compare.runId`, so the cached
+ * result keys on it); its mix is read here, in the run's own tenant. A run enqueued without one takes the newest.
+ */
+async function badYearMix(tx: TenantTx, run: SolverRunRecord, spec: SolverSpec): Promise<{ runId: string; mix: { [key: string]: number } } | null> {
+  const named = (spec.params as { compare?: { runId?: string } }).compare?.runId;
+  if (typeof named === 'string') {
+    const found = await getSolverRun(tx, named);
+    const mix = found === null ? null : robustMixOf(found);
+    return found === null || mix === null ? null : { runId: found.id, mix: { ...mix } };
+  }
+  const version = (run.spec as { run?: { scenarioVersion?: number } } | null)?.run?.scenarioVersion;
+  const latest = await latestBadYearPlan(tx, run.scenario_id, version);
+  return latest === null ? null : { runId: latest.run.id, mix: { ...latest.mix } };
+}
+
 /** Resolved inputs of a scenario as the engine's cell maps (`v_inputs_resolved`). */
 async function resolvedMaps(
   tx: TenantTx,
@@ -135,7 +154,12 @@ async function resolvedMaps(
 export async function loadSolverInput(tx: TenantTx, runId: string, deps: SolverJobDeps): Promise<SolverJobInput> {
   const run = await getSolverRun(tx, runId);
   if (run === null) throw new SolverJobError('run_not_found', `No solver run ${runId} in this tenant.`);
-  const spec = specOf(run);
+  let spec = specOf(run);
+  if (spec.problem === 'robust_plan' && (spec.params as { mode?: string }).mode === 'worst_case') {
+    const contrast = await badYearMix(tx, run, spec);
+    const rest = Object.fromEntries(Object.entries(spec.params).filter(([k]) => k !== 'compare'));
+    spec = { ...spec, params: contrast === null ? rest : { ...rest, compare: contrast } } as unknown as SolverSpec;
+  }
   const start = await getScenario(tx, run.scenario_id);
   if (start === null) {
     throw new SolverJobError('scenario_not_found', `Start scenario ${run.scenario_id} is not visible to this job.`);
@@ -165,12 +189,43 @@ export async function loadSolverInput(tx: TenantTx, runId: string, deps: SolverJ
     references.set(p.key, resolved);
   }
 
+  // DEV-17 and SLB-15: a tenant device or leaseback run reads the asset register it pinned; a changed register is a stale run.
+  let studyData: SolverModel['studyData'];
+  const dataParams = spec.problem === 'device_lifecycle' || spec.problem === 'leaseback' ? (spec.params as { data?: { source?: string; hashes?: { inv_asset?: string } } }).data : undefined;
+  if (dataParams?.source === 'tenant') {
+    const assets = await loadInventoryMembers(tx, 'asset');
+    if (isStale(dataParams.hashes?.inv_asset, assets)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+    studyData = { assets: assetRowsOf(assets) };
+  }
+  // LIC-20: a tenant licence run reads the licences (and usage) it pinned; a changed upload is a stale run.
+  const licParams = spec.problem === 'licence_mix' ? (spec.params as { data?: { source?: string; hashes?: { inv_licence?: string; inv_usage?: string } }; sampleUsage?: boolean }) : undefined;
+  if (licParams?.data?.source === 'tenant') {
+    const licences = await loadInventoryMembers(tx, 'licence');
+    if (isStale(licParams.data.hashes?.inv_licence, licences)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+    if (licParams.sampleUsage === true) studyData = { licences: licenceRowsOf(licences) };
+    else {
+      const usage = await loadInventoryMembers(tx, 'usage');
+      if (isStale(licParams.data.hashes?.inv_usage, usage)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      studyData = { licences: licenceRowsOf(licences), usage: usageRowsOf(usage) };
+    }
+  }
+  // TEL-16: a tenant network run reads the sites and price quotes it pinned; a changed upload is a stale run.
+  const netParams = spec.problem === 'network_design' ? (spec.params as { data?: { source?: string; hashes?: { inv_site?: string; inv_offer?: string } } }) : undefined;
+  if (netParams?.data?.source === 'tenant') {
+    const sites = await loadInventoryMembers(tx, 'site');
+    if (isStale(netParams.data.hashes?.inv_site, sites)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+    const offers = await loadInventoryMembers(tx, 'offer');
+    if (isStale(netParams.data.hashes?.inv_offer, offers)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+    studyData = { sites: siteRowsOf(sites), offers: offerRowsOf(offers) };
+  }
+
   const model: SolverModel = withDecisionBounds(
     {
       compiled,
       base: compiled.evaluate(values, overrides),
       bundle,
       members,
+      ...(studyData === undefined ? {} : { studyData }),
       ...(stretch.length === 0 ? {} : { stretch }),
       ...(references.size === 0 ? {} : { references }),
     },

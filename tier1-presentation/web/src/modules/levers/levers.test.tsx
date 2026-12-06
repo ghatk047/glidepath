@@ -23,6 +23,7 @@ import {
   interactionRouteFixtures,
   qualityRouteFixtures,
   specFixtures,
+  studiesRouteFixtures,
 } from '@glidepath/api-contract/testing';
 import { fmt } from '@glidepath/ui/format';
 import { GlassProvider } from '@glidepath/ui/glass';
@@ -176,11 +177,17 @@ afterAll(() => server.close());
 
 const fx = coreRouteFixtures;
 
+let studiesBody = studiesRouteFixtures.studiesView.response;
+afterEach(() => {
+  studiesBody = studiesRouteFixtures.studiesView.response;
+});
+
 async function mount(search = '', families: unknown = familiesPayload, quality: ReturnType<typeof qualityView> = qualityView(qualityRow())) {
   const posts: ChangesetRequest[] = [];
   const qualityPosts: { lever: string; body: Record<string, unknown> }[] = [];
   const dialPosts: { a: string; b: string; body: Record<string, unknown> }[] = [];
   server.use(
+    http.get(`${BASE}/api/t/:tenant/studies`, () => HttpResponse.json(studiesBody)),
     http.get(`${BASE}${apiRoutes.bundle.path}`, () => HttpResponse.json(specFixtures.bundle)),
     http.get(`${BASE}${apiRoutes.members.path}`, () => HttpResponse.json(membersBody)),
     http.get(`${BASE}${apiRoutes.scenarios.path}`, () => HttpResponse.json(specFixtures.scenarios)),
@@ -291,6 +298,18 @@ const shown = (el: Element) => el.querySelector<HTMLElement>('[data-value]')?.da
 // ---------------------------------------------------------------------------------------------
 
 describe('AC1: categories and the category\'s levers (UAT-05)', () => {
+  it('STU-01 marks a lever a study wrote with the evidence flask, and no other', async () => {
+    const view = studiesRouteFixtures.studiesView.response;
+    studiesBody = { ...view, backed: { ...view.backed, levers: [{ lever: 'L01', study: 'dev', runId: 'run-dev-1' }] } };
+    const t = await mount();
+    await t.until(() => expect(row('L01').querySelector('[data-evidence="L01"]')).toBeTruthy());
+    expect(document.querySelectorAll('[data-evidence]')).toHaveLength(1);
+    // the mark opens that study at its result
+    const href = row('L01').querySelector('a[data-evidence="L01"]')!.getAttribute('href')!;
+    expect(href).toContain('step=result');
+    expect(href).toMatch(/study=/);
+  });
+
   it('lists the broad categories with tier 2\'s totals; the middle card shows the selected category\'s levers', async () => {
     const t = await mount();
     await t.until(() => expect(row('L01').querySelector('[data-value]')).toBeTruthy());

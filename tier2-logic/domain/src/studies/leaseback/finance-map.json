@@ -1,0 +1,7 @@
+{
+ "$comment": "SLB-15: where the study reads the finance facts in the model. Cells are engine cells; a missing cell falls back to the study default (tax) or leaves leverage unchecked. These are the corporate figures with the IT programme. Leverage is net debt over EBITDAR, the model's own pl.lev. Percent cells (tax rate, coupon) are divided by 100.",
+ "ebitdar": "pl.ebitdar[fy27it]",
+ "netDebt": "pl.net_debt[fy27it]",
+ "taxRate": "corp.cash_tax[fy27]",
+ "debtRate": "corp.fix_rate[fy27]"
+}

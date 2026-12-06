@@ -56,8 +56,8 @@ describe('toEngineSpec: wire cells to engine cells, nothing else changes', () =>
     expect(toEngineSpec({ problem: 'stress_presets', params: { presets: ['A'] } } as never)).toEqual({ problem: 'stress_presets', params: { presets: ['A'] } });
   });
 
-  it('the quick list of the contract is the five problems the route runs', () => {
-    expect([...quickProblems]).toEqual(['goal_seek', 'breakeven', 'scenario_blend', 'sensitivity', 'stress_presets']);
+  it('the quick list of the contract is the problems the route runs (the five of the spec, then the device study of DEV-17)', () => {
+    expect([...quickProblems]).toEqual(['goal_seek', 'breakeven', 'scenario_blend', 'sensitivity', 'stress_presets', 'device_lifecycle', 'licence_mix', 'network_design', 'leaseback', 'location_plan']);
   });
 });
 

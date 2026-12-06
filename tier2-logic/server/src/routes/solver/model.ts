@@ -2,9 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { QuickSolverSpec } from '@glidepath/api-contract';
-import { listScenarios, loadResolvedInputs } from '@glidepath/data-access';
+import { listScenarios, loadInventoryMembers, loadResolvedInputs } from '@glidepath/data-access';
 import type { TenantTx } from '@glidepath/data-access';
-import { withDecisionBounds } from '@glidepath/solvers';
+import { assetRowsOf, isStale, licenceRowsOf, offerRowsOf, siteRowsOf, usageRowsOf } from '@glidepath/domain';
+import { SolverError, withDecisionBounds } from '@glidepath/solvers';
 import type { SolverModel } from '@glidepath/solvers';
 import { decisionBoundsFor } from '@glidepath/spec';
 import { ApiError } from '../../app/problem';
@@ -114,6 +115,39 @@ export async function solverModelFor(
     }
     case 'stress_presets':
       return { ...base, presets: await sources.stressPresets() };
+    // DEV-17: a tenant run reads the asset register it pinned (a changed register is a stale run); a sample reads nothing.
+    case 'device_lifecycle': {
+      if (spec.params.data.source !== 'tenant') return base;
+      const members = await loadInventoryMembers(tx, 'asset');
+      if (isStale(spec.params.data.hashes?.inv_asset, members)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      return { ...base, studyData: { assets: assetRowsOf(members) } };
+    }
+    // LIC-20: the licences (and the usage, unless a sample picture is asked for) it pinned; a changed upload is a stale run.
+    case 'licence_mix': {
+      if (spec.params.data.source !== 'tenant') return base;
+      const licences = await loadInventoryMembers(tx, 'licence');
+      if (isStale(spec.params.data.hashes?.inv_licence, licences)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      if (spec.params.sampleUsage === true) return { ...base, studyData: { licences: licenceRowsOf(licences) } };
+      const usage = await loadInventoryMembers(tx, 'usage');
+      if (isStale(spec.params.data.hashes?.inv_usage, usage)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      return { ...base, studyData: { licences: licenceRowsOf(licences), usage: usageRowsOf(usage) } };
+    }
+    // TEL-16: the sites (and the price quotes) it pinned; a changed upload is a stale run.
+    case 'network_design': {
+      if (spec.params.data.source !== 'tenant') return base;
+      const sites = await loadInventoryMembers(tx, 'site');
+      if (isStale(spec.params.data.hashes?.inv_site, sites)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      const offers = await loadInventoryMembers(tx, 'offer');
+      if (isStale(spec.params.data.hashes?.inv_offer, offers)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      return { ...base, studyData: { sites: siteRowsOf(sites), offers: offerRowsOf(offers) } };
+    }
+    // SLB-15: the asset register it pinned (owned cohorts, with book and tax values); a changed register is a stale run.
+    case 'leaseback': {
+      if (spec.params.data.source !== 'tenant') return base;
+      const members = await loadInventoryMembers(tx, 'asset');
+      if (isStale(spec.params.data.hashes?.inv_asset, members)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      return { ...base, studyData: { assets: assetRowsOf(members) } };
+    }
     default:
       return base;
   }

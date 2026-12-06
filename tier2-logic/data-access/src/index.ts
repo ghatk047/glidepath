@@ -139,6 +139,14 @@ export type { SetLeverOverlapInput } from './lever-overlap';
 // ASK-01: the user's own "Ask the model" questions (ask_job, manual migration 0017); inside withTenant.
 export { ASK_INTENT_VALUES, ASK_QUESTION_MAX, ASK_STATUS_VALUES, createAskJob, getAskJob, listAskJobs, updateAskJob } from './ask-jobs';
 export type { AskIntentValue, AskJobFilter, AskJobPatch, AskJobRecord, AskStatusValue, NewAskJob } from './ask-jobs';
+// INV-01: the shared inventory (dimensions inv_*) and its import rows (inventory_import, manual migration 0018); inside withTenant.
+export { INVENTORY_KIND_VALUES, INVENTORY_STATUS_VALUES, createInventoryImport, getInventoryImport, listInventoryImports, updateInventoryImport } from './inventory-imports';
+export type { InventoryImportPatch, InventoryImportRecord, InventoryKindValue, InventoryStatusValue, NewInventoryImport } from './inventory-imports';
+export { countInventoryMembers, loadInventoryHashes, loadInventoryMembers, loadInventorySummary, replaceInventory } from './inventory';
+export type { InventoryKindSummary, ReplaceInventoryInput } from './inventory';
+// STU-01: the Studies home's reads (latest run per study problem, study changesets); inside withTenant.
+export { latestRunsByProblem, listStudyChangesets } from './studies';
+export type { StudyChangesetRow } from './studies';
 // CAP-01: a tenant's change-capacity calendar and lever demand (data-only dimensions `capacity_role`, `lever_demand`); inside withTenant.
 export { loadCapacityRoles, loadLeverDemand, setCapacityRole, setLeverDemand } from './capacity';
 export type { SetCapacityRoleInput, SetLeverDemandInput } from './capacity';

@@ -15,6 +15,8 @@ export const dataKeys = {
   /** Prefix of every page set of one scenario's history, whatever its page size. */
   history: (tenant: TenantSlug, id: ScenarioId) =>
     ['t', tenant, 'scenario', id, 'history'] as const,
+  studies: (tenant: TenantSlug, id: ScenarioId) => ['t', tenant, 'scenario', id, 'studies'] as const,
+  inventory: (tenant: TenantSlug) => ['t', tenant, 'inventory'] as const,
   historyPages: (tenant: TenantSlug, id: ScenarioId, limit: number | undefined) =>
     ['t', tenant, 'scenario', id, 'history', { limit: limit ?? null }] as const,
 };

@@ -113,6 +113,7 @@ describe('jobs.spec: CON-03 routes (04 §3, 04 §5)', () => {
         'POST /api/t/:tenant/solver-runs',
         'POST /api/t/:tenant/solver-runs/quick',
         'GET /api/t/:tenant/solver-runs/lookup',
+        'GET /api/t/:tenant/quant/robust-set',
         'GET /api/t/:tenant/solver-runs/:id',
         'DELETE /api/t/:tenant/solver-runs/:id',
         'POST /api/t/:tenant/exports',
@@ -166,7 +167,7 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
 
   it('solver-runs params for every problem id in solvers.json and SolverResult as in 03 §3 (one fixture per problem id)', () => {
     // solvers.json's ids in spec order, then the product's own problems (SRC-03: wave_plan; NXT-02: quant).
-    expect([...extensionProblems]).toEqual(['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not']);
+    expect([...extensionProblems]).toEqual(['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design', 'leaseback', 'location_plan']);
     expect([...ProblemId.options]).toEqual([...ids, ...extensionProblems]);
     expect(keys(solverProblemFixtures)).toEqual([...ids, ...extensionProblems].sort());
     const { solverRunStart, solverRunQuick, solverRunGet, solverRunCancel } = jobRoutes;
@@ -280,7 +281,63 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
       'scenario_blend',
       'sensitivity',
       'stress_presets',
+      'device_lifecycle',
+      'licence_mix',
+      'network_design',
+      'leaseback',
+      'location_plan',
     ]);
+  });
+
+  it('device_lifecycle (DEV-17) takes the study params and rejects values outside the screen\'s choices', () => {
+    const run = (params: unknown) => ok(QuickSolverRunRequest, { scenarioId: 'sc-1', spec: { problem: 'device_lifecycle', params } });
+    expect(run({ data: { source: 'sample' } })).toBe(true);
+    expect(run({ data: { source: 'tenant', hashes: { inv_asset: 'sha256:1' } }, horizon: 3, options: ['buy', 'daas'], fill: 0.99, maxRefreshShare: 0.5, cycles: { laptop: 4 } })).toBe(true);
+    expect(run({})).toBe(false);
+    expect(run({ data: { source: 'sample' }, horizon: 4 })).toBe(false);
+    expect(run({ data: { source: 'sample' }, options: [] })).toBe(false);
+    expect(run({ data: { source: 'sample' }, fill: 0.5 })).toBe(false);
+    expect(run({ data: { source: 'sample' }, cycles: { laptop: 9 } })).toBe(false);
+  });
+
+  it('licence_mix (LIC-20) takes the study params and rejects values outside the screen\'s choices', () => {
+    const run = (params: unknown) => ok(QuickSolverRunRequest, { scenarioId: 'sc-1', spec: { problem: 'licence_mix', params } });
+    expect(run({ data: { source: 'sample' } })).toBe(true);
+    expect(run({ data: { source: 'tenant', hashes: { inv_licence: 'sha256:1', inv_usage: 'sha256:2' } }, buffer: 0.05, moves: ['harvest', 'metric'], respectRenewals: false, sampleUsage: true })).toBe(true);
+    expect(run({})).toBe(false);
+    expect(run({ data: { source: 'sample' }, buffer: 0.5 })).toBe(false);
+    expect(run({ data: { source: 'sample' }, moves: ['shred'] })).toBe(false);
+  });
+
+  it('network_design (TEL-16) takes the study params and rejects values outside the screen\'s choices', () => {
+    const run = (params: unknown) => ok(QuickSolverRunRequest, { scenarioId: 'sc-1', spec: { problem: 'network_design', params } });
+    expect(run({ data: { source: 'sample' } })).toBe(true);
+    expect(run({ data: { source: 'tenant', hashes: { inv_site: 'sha256:1', inv_offer: 'sha256:2' } }, tiers: { airport: 'gold', store: 'bronze' }, maxCarriers: 4, latencyScale: 0.75, carrierCap: 0.6 })).toBe(true);
+    expect(run({})).toBe(false);
+    expect(run({ data: { source: 'sample' }, maxCarriers: 6 })).toBe(false);
+    expect(run({ data: { source: 'sample' }, tiers: { airport: 'platinum' } })).toBe(false);
+    expect(run({ data: { source: 'sample' }, latencyScale: 2 })).toBe(false);
+  });
+
+  it('leaseback (SLB-15) takes the study params and rejects values outside the screen\'s choices', () => {
+    const run = (params: unknown) => ok(QuickSolverRunRequest, { scenarioId: 'sc-1', spec: { problem: 'leaseback', params } });
+    expect(run({ data: { source: 'sample' } })).toBe(true);
+    expect(run({ data: { source: 'tenant', hashes: { inv_asset: 'sha256:1' } }, terms: [24, 36], ends: ['refresh'], cashTarget: 40, covenant: { cap: 3.5, leaseIsDebt: false, ebitdar: 4000 }, carveOut: { enabled: true } })).toBe(true);
+    expect(run({})).toBe(false);
+    expect(run({ data: { source: 'sample' }, terms: [30] })).toBe(false);
+    expect(run({ data: { source: 'sample' }, ends: [] })).toBe(false);
+    expect(run({ data: { source: 'sample' }, cashTarget: -1 })).toBe(false);
+    expect(run({ data: { source: 'sample' }, cashTarget: 'most' })).toBe(false);
+  });
+
+  it('location_plan (LOC-24) takes the footprint params and rejects values outside the screen\'s choices', () => {
+    const run = (params: unknown) => ok(QuickSolverRunRequest, { scenarioId: 'sc-1', spec: { problem: 'location_plan', params } });
+    expect(run({})).toBe(true);
+    expect(run({ horizon: 3, locations: ['us', 'in_gcc'], concentrationCap: 0.4, allowSeverance: false, demandGrowth: 0.02, overrides: { in_gcc: { attrition: 0.2, rate: { dev: 40000 } } }, split: { dev: { captive: 0.4 } } })).toBe(true);
+    expect(run({ horizon: 6 })).toBe(false);
+    expect(run({ concentrationCap: 0.1 })).toBe(false);
+    expect(run({ demandGrowth: 0.5 })).toBe(false);
+    expect(run({ overrides: { in_gcc: { attrition: 2 } } })).toBe(false);
   });
 
   it('rejects malformed params (unknown problem, bad cell, bad bounds, blank preset name, scale out of range)', () => {

@@ -197,6 +197,11 @@ const capacityAsA = async (tx: TenantTx): Promise<unknown> => {
   await tx.execute(sql`update line_item set active = false`);
   return dataAccess.setCapacityRole(tx, { role: 'architects', fte: new Array<number>(12).fill(3), actor: ANA as UserId, bundle: emptyBundle });
 };
+const inventoryAsA = async (tx: TenantTx): Promise<unknown> => {
+  await tx.execute(sql`update line_item set active = false`);
+  const attrs = { label: 'Leak', kind: 'hq', region: 'na', users: 5 };
+  return dataAccess.replaceInventory(tx, { kind: 'site', members: [{ key: 'S2', label: 'Leak', attrs }], fileName: 'leak.csv', actor: ANA as UserId, bundle: emptyBundle });
+};
 const demandAsA = async (tx: TenantTx): Promise<unknown> => {
   await tx.execute(sql`update line_item set active = false`);
   return dataAccess.setLeverDemand(tx, { lever: 'L03', label: 'L03', role: 'architects', effective: null, patch: { total: 5, months: 2, lag: 1 }, actor: ANA as UserId, bundle: emptyBundle });
@@ -261,6 +266,19 @@ const CASES: Record<string, Entry> = {
   getAskJob: tenant(read([IDS.A.ask], [[IDS.B.ask]])),
   listAskJobs: tenant(read([{ scenarioId: GC_A }], [[{ scenarioId: GC_B }]])),
   updateAskJob: tenant(write([IDS.A.ask, { status: 'discarded' }], [[IDS.B.ask, { status: 'discarded', result: { answer: 'hijacked' } }]])),
+  // INV-01: the shared inventory and its imports (tenant-wide data). B's import ids find nothing from A
+  createInventoryImport: tenant(write([{ file_name: 'a.csv', object_key: 'inventory/x/a.csv' }], [[{ id: IDS.B.inventory, file_name: 'a.csv', object_key: 'inventory/x/a.csv' }]])),
+  getInventoryImport: tenant(read([IDS.A.inventory], [[IDS.B.inventory]])),
+  listInventoryImports: tenant(read([])),
+  updateInventoryImport: tenant(write([IDS.A.inventory, { status: 'discarded' }], [[IDS.B.inventory, { status: 'discarded', preview: { kept: 0 } }]])),
+  loadInventoryMembers: tenant(read(['site'])),
+  loadInventorySummary: tenant(read([])),
+  loadInventoryHashes: tenant(read([])),
+  countInventoryMembers: tenant(read(['site'])),
+  replaceInventory: tenant(write(inventoryAsA)),
+  // STU-01: the latest run of each study problem, and the study changesets, of the caller's scenario only
+  latestRunsByProblem: tenant(read([GC_A, ['goal_seek']], [[GC_B, ['goal_seek']]], { ownMayBeEmpty: true })),
+  listStudyChangesets: tenant(read([GC_A], [[GC_B]], { ownMayBeEmpty: true })),
   lastEditAt: tenant(read([GC_A, ANA], [[GC_B, BOB]], { ownMayBeEmpty: true })),
   loadCellAuthors: tenant(read([GC_A, null], [[GC_B, null]], { ownMayBeEmpty: true })),
   loadVariableChanges: tenant(read([], [], { ownMayBeEmpty: true })),
@@ -273,6 +291,8 @@ const CASES: Record<string, Entry> = {
   createSolverRun: tenant(write([{ kind: 'goal_seek', scenario_id: GC_A, spec: {} }], [[{ id: IDS.B.solverRun, kind: 'goal_seek', scenario_id: GC_A, spec: {} }]])),
   getSolverRun: tenant(read([IDS.A.solverRun], [[IDS.B.solverRun]])),
   listSolverRuns: tenant(read([], [[{ scenarioId: GC_B }]])),
+  // RMO-11: the newest bad-year plan of the caller's scenario; B's scenario finds nothing from A
+  latestBadYearPlan: tenant(read([GC_A], [[GC_B]], { ownMayBeEmpty: true })),
   updateSolverRun: tenant(write([IDS.A.solverRun, { progress: 0.5 }], [[IDS.B.solverRun, { cancel_requested: true }]])),
   deleteSolverRun: tenant(write([IDS.A.solverRun], [[IDS.B.solverRun]])),
   createExportJob: tenant(write(
@@ -342,6 +362,7 @@ const NOT_REPOSITORIES: Record<string, string> = {
   loadMarketBenchmarks: 'seed loader of the global market_benchmark table (owner role, BMK-02): no tenant rows',
   createJournalPort: 'composes the journal and read repositories (each has its own leak case above and checks the scope itself)',
   listMigrations: 'lists migration files',
+  robustMixOf: 'pure: reads the lever mix out of a solver run already loaded',
   poolConfig: 'configuration',
   connectionConfig: 'configuration',
   resolveDbOptions: 'configuration',

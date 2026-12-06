@@ -1,0 +1,9 @@
+{
+ "$comment": "LOC-24: method defaults of the footprint study (illustrative, editable per run). concentrationCap is the most any one non-home location may hold of all heads; discountRate discounts later years; demandGrowth is yearly growth of the work to be done; allowSeverance lets the plan reduce heads beyond attrition. knowledgeTransfer names the captive transition-cost mode of the sourcing simulator (SSS-01) that prices ramp-up and knowledge transfer of a new hire as a share of the home rate.",
+ "horizon": 5,
+ "concentrationCap": 0.5,
+ "discountRate": 0.08,
+ "demandGrowth": 0,
+ "allowSeverance": true,
+ "knowledgeTransfer": { "block": "captive", "triangle": "transition_cost_pct", "pick": "mode" }
+}

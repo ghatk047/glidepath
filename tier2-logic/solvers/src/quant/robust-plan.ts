@@ -28,6 +28,7 @@ import type { ProblemSolver, SolverRun } from '../run';
 import type { PlanFigures, RobustPlanParams, SolverOutcome } from '../types';
 import { budgetTol, tailRisk } from './cvar';
 import { ROBUST_PLAN_DEFAULTS as DEFAULTS } from './defaults';
+import { worstCasePlan } from './worst-case';
 import { changesOf, Frontier, leverIntensities, savedValue, type Iterate, type PointEval, type Settings } from './frontier';
 
 const PERCENT = 100;
@@ -93,6 +94,8 @@ export function sentenceOf(clears: boolean, bar: number, worstAvg: number, alpha
 
 /** The `robust_plan` problem (registered in `PROBLEMS`). */
 export const robustPlanProblem: ProblemSolver<'robust_plan'> = async (run, params) => {
+  if (params?.mode !== undefined && params.mode !== 'bad_year' && params.mode !== 'worst_case') throw bad(`unknown mode ${String(params.mode)}`);
+  if (params?.mode === 'worst_case') return worstCasePlan(run, params, leverIntensities(run.model, params.levers));
   const s = settings(run, params);
   const levers = leverIntensities(run.model, params?.levers);
   const f = new Frontier(run, levers, s);
