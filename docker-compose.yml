@@ -135,7 +135,7 @@ services:
     environment:
       <<: [*logic-env, *ai-env]
       # ASK-01: logic never holds the sign-in token or the OpenRouter key (the worker does); these non-secret markers only say
-      # "the worker has one", so the Ask bar can be on or off. `${VAR:+1}` is 1 when VAR is set and non-empty, else empty.
+      # "the worker has one", so the Ask bar can be on or off. The `:+1` form is 1 when the variable is set and non-empty, else empty.
       ASK_CLAUDE_TOKEN_SET: ${CLAUDE_CODE_OAUTH_TOKEN:+1}
       ASK_OPENROUTER_KEY_SET: ${OPENROUTER_API_KEY:+1}
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env (see .env.example)}
