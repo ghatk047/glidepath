@@ -167,7 +167,7 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
 
   it('solver-runs params for every problem id in solvers.json and SolverResult as in 03 §3 (one fixture per problem id)', () => {
     // solvers.json's ids in spec order, then the product's own problems (SRC-03: wave_plan; NXT-02: quant).
-    expect([...extensionProblems]).toEqual(['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design', 'leaseback']);
+    expect([...extensionProblems]).toEqual(['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design', 'leaseback', 'location_plan']);
     expect([...ProblemId.options]).toEqual([...ids, ...extensionProblems]);
     expect(keys(solverProblemFixtures)).toEqual([...ids, ...extensionProblems].sort());
     const { solverRunStart, solverRunQuick, solverRunGet, solverRunCancel } = jobRoutes;
@@ -285,6 +285,7 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
       'licence_mix',
       'network_design',
       'leaseback',
+      'location_plan',
     ]);
   });
 
@@ -327,6 +328,16 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
     expect(run({ data: { source: 'sample' }, ends: [] })).toBe(false);
     expect(run({ data: { source: 'sample' }, cashTarget: -1 })).toBe(false);
     expect(run({ data: { source: 'sample' }, cashTarget: 'most' })).toBe(false);
+  });
+
+  it('location_plan (LOC-24) takes the footprint params and rejects values outside the screen\'s choices', () => {
+    const run = (params: unknown) => ok(QuickSolverRunRequest, { scenarioId: 'sc-1', spec: { problem: 'location_plan', params } });
+    expect(run({})).toBe(true);
+    expect(run({ horizon: 3, locations: ['us', 'in_gcc'], concentrationCap: 0.4, allowSeverance: false, demandGrowth: 0.02, overrides: { in_gcc: { attrition: 0.2, rate: { dev: 40000 } } }, split: { dev: { captive: 0.4 } } })).toBe(true);
+    expect(run({ horizon: 6 })).toBe(false);
+    expect(run({ concentrationCap: 0.1 })).toBe(false);
+    expect(run({ demandGrowth: 0.5 })).toBe(false);
+    expect(run({ overrides: { in_gcc: { attrition: 2 } } })).toBe(false);
   });
 
   it('rejects malformed params (unknown problem, bad cell, bad bounds, blank preset name, scale out of range)', () => {

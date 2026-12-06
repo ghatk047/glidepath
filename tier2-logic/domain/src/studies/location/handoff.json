@@ -1,0 +1,8 @@
+{
+ "$comment": "LOC-24: how year-1 moves reach the location levers. Moves are heads by channel pair; each mapped pair's heads are matched to the target node by setting the lever's share input. Pairs not listed stay in the study. Entries whose var or target the tenant's pinned model lacks are skipped and reported.",
+ "pairs": [
+  { "id": "contractor_onshore>captive", "from": "contractor_onshore", "to": "captive", "lever": "L03", "var": "lev.L03.pct", "target": "lev.L03.h", "member": "" },
+  { "id": "si_offshore>captive", "from": "si_offshore", "to": "captive", "lever": "L04", "var": "lev.L04.pct", "target": "lev.L04.h", "member": "" },
+  { "id": "employee_onshore>captive", "from": "employee_onshore", "to": "captive", "lever": "L05", "var": "lev.L05.rel", "target": "lev.L05.r", "member": "" }
+ ]
+}

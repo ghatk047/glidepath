@@ -13,7 +13,7 @@ import {
 } from './ids';
 import { CapacityInput } from './capacity';
 import { Problem } from './problem';
-import { DeviceLifecycleDetail, DeviceLifecycleParams, LicenceMixDetail, LicenceMixParams, LeasebackDetail, LeasebackParams, NetworkDesignDetail, NetworkDesignParams } from './studies';
+import { DeviceLifecycleDetail, DeviceLifecycleParams, LicenceMixDetail, LicenceMixParams, LeasebackDetail, LeasebackParams, LocationPlanDetail, LocationPlanParams, NetworkDesignDetail, NetworkDesignParams } from './studies';
 import { Outputs, VariableChange } from './changeset';
 import { JobProgressFraction, JobStatus } from './ws';
 import {
@@ -44,7 +44,7 @@ import {
  * indices with confidence intervals; quant.ts, NXT-02), then the CNF epic's `robust_plan` (a plan that survives a bad year)
  * and `confidence` (target confidence test; quant.ts, CNF-01), then `why_not` (WHY-01). Listed after the spec's ids in `ProblemId`.
  */
-export const extensionProblems = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design', 'leaseback'] as const;
+export const extensionProblems = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design', 'leaseback', 'location_plan'] as const;
 
 /** `solvers.json` `problems[].id`, in spec order, then `extensionProblems`. */
 export const ProblemId = z.enum([
@@ -346,6 +346,7 @@ export const SolverSpec = z.discriminatedUnion('problem', [
   spec('licence_mix', LicenceMixParams),
   spec('network_design', NetworkDesignParams),
   spec('leaseback', LeasebackParams),
+  spec('location_plan', LocationPlanParams),
 ]);
 export type SolverSpec = z.infer<typeof SolverSpec>;
 
@@ -367,6 +368,8 @@ export const quickProblems = [
   'network_design',
   // SLB-15: a few hundred cohorts at most after aggregation; quick, with the worker job as the fallback.
   'leaseback',
+  // LOC-24: an LP of a few hundred columns; quick when it finishes inside the limit, else the worker job.
+  'location_plan',
 ] as const satisfies readonly ProblemId[];
 
 export const QuickSolverSpec = z.discriminatedUnion('problem', [
@@ -379,6 +382,7 @@ export const QuickSolverSpec = z.discriminatedUnion('problem', [
   spec('licence_mix', LicenceMixParams),
   spec('network_design', NetworkDesignParams),
   spec('leaseback', LeasebackParams),
+  spec('location_plan', LocationPlanParams),
 ]);
 export type QuickSolverSpec = z.infer<typeof QuickSolverSpec>;
 
@@ -619,6 +623,7 @@ export const SolverDetail = z.discriminatedUnion('problem', [
   LicenceMixDetail,
   NetworkDesignDetail,
   LeasebackDetail,
+  LocationPlanDetail,
 ]);
 export type SolverDetail = z.infer<typeof SolverDetail>;
 

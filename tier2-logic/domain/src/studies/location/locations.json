@@ -1,0 +1,316 @@
+{
+ "$comment": "LOC-24: illustrative, generic delivery locations (not a tenant's or a vendor's figures). Money is dollars per head per year (hireCost and severance per head). rate is a number, or {benchmark, multiplier}: the tenant's effective market benchmark times the multiplier (a load or an hours-per-year factor). wageInflation likewise ({benchmark, multiplier} with 0.01 turns a percent into a fraction). talentShare is the most hires a year as a share of today's total heads; attrition and uplift (tax, transfer-pricing markup, non-recoverable taxes) are shares; language is 1 to 5; productivity is output per head against the home location. The first location of a channel receives that channel's heads today. fallback is the value used when the benchmark is not in the snapshot.",
+ "locations": [
+  {
+   "id": "us",
+   "label": "United States",
+   "country": "US",
+   "channel": "employee_onshore",
+   "utcOffset": -6,
+   "language": 5,
+   "talentShare": 0.06,
+   "attrition": 0.08,
+   "wageInflation": 0.03,
+   "uplift": 0,
+   "hireCost": 30000,
+   "severance": 150000,
+   "rate": {
+    "dev": {
+     "benchmark": "bls-oews-15-1252-software-developers-median-annual",
+     "multiplier": 1.3,
+     "fallback": 176774.0
+    },
+    "run": {
+     "benchmark": "bls-oews-15-1244-network-systems-administrators-median-annual",
+     "multiplier": 1.3,
+     "fallback": 128869.0
+    },
+    "service_desk": {
+     "benchmark": "bls-oews-15-1232-computer-user-support-specialists-median-annual",
+     "multiplier": 1.3,
+     "fallback": 80418.0
+    },
+    "data": {
+     "benchmark": "bls-oews-15-1242-database-administrators-median-annual",
+     "multiplier": 1.3,
+     "fallback": 136006.0
+    },
+    "security": {
+     "benchmark": "bls-oews-15-1212-information-security-analysts-median-annual",
+     "multiplier": 1.3,
+     "fallback": 167934.0
+    },
+    "pm_arch": {
+     "benchmark": "bls-oews-11-3021-it-managers-median-annual",
+     "multiplier": 1.3,
+     "fallback": 227682.0
+    }
+   },
+   "productivity": {
+    "dev": 1,
+    "run": 1,
+    "service_desk": 1,
+    "data": 1,
+    "security": 1,
+    "pm_arch": 1
+   },
+   "home": true
+  },
+  {
+   "id": "us_ctr",
+   "label": "US contractors",
+   "country": "US",
+   "channel": "contractor_onshore",
+   "utcOffset": -6,
+   "language": 5,
+   "talentShare": 0.06,
+   "attrition": 0.15,
+   "wageInflation": 0.035,
+   "uplift": 0,
+   "hireCost": 8000,
+   "severance": 15000,
+   "rate": {
+    "dev": {
+     "benchmark": "gsa-calc-software-developer-median-ceiling-rate",
+     "multiplier": 1800,
+     "fallback": 245322.0
+    },
+    "run": {
+     "benchmark": "gsa-calc-systems-administrator-median-ceiling-rate",
+     "multiplier": 1800,
+     "fallback": 208440.0
+    },
+    "service_desk": {
+     "benchmark": "gsa-calc-help-desk-median-ceiling-rate",
+     "multiplier": 1800,
+     "fallback": 145314.0
+    },
+    "data": {
+     "benchmark": "gsa-calc-database-administrator-median-ceiling-rate",
+     "multiplier": 1800,
+     "fallback": 233604.0
+    },
+    "security": {
+     "benchmark": "gsa-calc-information-security-analyst-median-ceiling-rate",
+     "multiplier": 1800,
+     "fallback": 235998.0
+    },
+    "pm_arch": {
+     "benchmark": "gsa-calc-cloud-architect-median-ceiling-rate",
+     "multiplier": 1800,
+     "fallback": 333162.0
+    }
+   },
+   "productivity": {
+    "dev": 1,
+    "run": 1,
+    "service_desk": 1,
+    "data": 1,
+    "security": 1,
+    "pm_arch": 1
+   }
+  },
+  {
+   "id": "in_si",
+   "label": "India SI",
+   "country": "IN",
+   "channel": "si_offshore",
+   "utcOffset": 5.5,
+   "language": 4,
+   "talentShare": 0.025,
+   "attrition": 0.18,
+   "wageInflation": 0.08,
+   "uplift": 0,
+   "hireCost": 3000,
+   "severance": 10000,
+   "rate": {
+    "dev": {
+     "benchmark": "offshore-india-developer-mid-level-intl-client-rate",
+     "multiplier": 1900,
+     "fallback": 57000.0
+    },
+    "run": {
+     "benchmark": "offshore-india-developer-junior-intl-client-rate",
+     "multiplier": 1900,
+     "fallback": 40850.0
+    },
+    "service_desk": {
+     "benchmark": "offshore-india-developer-junior-intl-client-rate",
+     "multiplier": 1900,
+     "fallback": 40850.0
+    },
+    "data": {
+     "benchmark": "offshore-india-developer-mid-level-intl-client-rate",
+     "multiplier": 1900,
+     "fallback": 57000.0
+    },
+    "security": {
+     "benchmark": "offshore-india-developer-senior-intl-client-rate",
+     "multiplier": 1900,
+     "fallback": 85500.0
+    },
+    "pm_arch": {
+     "benchmark": "offshore-india-developer-lead-architect-intl-client-rate",
+     "multiplier": 1900,
+     "fallback": 128250.0
+    }
+   },
+   "productivity": {
+    "dev": 0.8,
+    "run": 0.8,
+    "service_desk": 0.8,
+    "data": 0.8,
+    "security": 0.8,
+    "pm_arch": 0.7
+   }
+  },
+  {
+   "id": "in_gcc",
+   "label": "India GCC",
+   "country": "IN",
+   "channel": "captive",
+   "utcOffset": 5.5,
+   "language": 4,
+   "talentShare": 0.08,
+   "attrition": 0.17,
+   "wageInflation": {
+    "benchmark": "offshore-india-gcc-projected-salary-hike-2025",
+    "multiplier": 0.01,
+    "fallback": 0.099
+   },
+   "uplift": 0.12,
+   "hireCost": 7000,
+   "severance": 20000,
+   "rate": {
+    "dev": {
+     "benchmark": "offshore-india-software-developer-i-median-salary",
+     "multiplier": 3.2,
+     "fallback": 39705.6
+    },
+    "run": {
+     "benchmark": "offshore-india-software-developer-i-median-salary",
+     "multiplier": 2.4,
+     "fallback": 29779.2
+    },
+    "service_desk": {
+     "benchmark": "offshore-india-software-developer-i-median-salary",
+     "multiplier": 2.0,
+     "fallback": 24816.0
+    },
+    "data": {
+     "benchmark": "offshore-india-software-developer-i-median-salary",
+     "multiplier": 3.4,
+     "fallback": 42187.2
+    },
+    "security": {
+     "benchmark": "offshore-india-software-developer-i-median-salary",
+     "multiplier": 4.2,
+     "fallback": 52113.6
+    },
+    "pm_arch": {
+     "benchmark": "offshore-india-software-developer-i-median-salary",
+     "multiplier": 6.0,
+     "fallback": 74448.0
+    }
+   },
+   "productivity": {
+    "dev": 0.8,
+    "run": 0.8,
+    "service_desk": 0.8,
+    "data": 0.8,
+    "security": 0.8,
+    "pm_arch": 0.7
+   }
+  },
+  {
+   "id": "pl",
+   "label": "Poland",
+   "country": "PL",
+   "channel": "vendor_nearshore",
+   "utcOffset": 1,
+   "language": 4,
+   "talentShare": 0.01,
+   "attrition": 0.12,
+   "wageInflation": 0.07,
+   "uplift": 0,
+   "hireCost": 9000,
+   "severance": 30000,
+   "rate": {
+    "dev": 96000,
+    "run": 78000,
+    "service_desk": 48000,
+    "data": 90000,
+    "security": 110000,
+    "pm_arch": 120000
+   },
+   "productivity": {
+    "dev": 0.85,
+    "run": 0.85,
+    "service_desk": 0.85,
+    "data": 0.85,
+    "security": 0.85,
+    "pm_arch": 0.75
+   }
+  },
+  {
+   "id": "mx",
+   "label": "Mexico",
+   "country": "MX",
+   "channel": "vendor_nearshore",
+   "utcOffset": -6,
+   "language": 3,
+   "talentShare": 0.01,
+   "attrition": 0.14,
+   "wageInflation": 0.06,
+   "uplift": 0,
+   "hireCost": 6000,
+   "severance": 15000,
+   "rate": {
+    "dev": 88000,
+    "run": 70000,
+    "service_desk": 42000,
+    "data": 82000,
+    "security": 100000,
+    "pm_arch": 112000
+   },
+   "productivity": {
+    "dev": 0.85,
+    "run": 0.85,
+    "service_desk": 0.85,
+    "data": 0.85,
+    "security": 0.85,
+    "pm_arch": 0.75
+   }
+  },
+  {
+   "id": "ph",
+   "label": "Philippines",
+   "country": "PH",
+   "channel": "captive",
+   "utcOffset": 8,
+   "language": 4,
+   "talentShare": 0.01,
+   "attrition": 0.2,
+   "wageInflation": 0.05,
+   "uplift": 0.12,
+   "hireCost": 5000,
+   "severance": 12000,
+   "rate": {
+    "dev": 36000,
+    "run": 30000,
+    "service_desk": 22000,
+    "data": 34000,
+    "security": 42000,
+    "pm_arch": 50000
+   },
+   "productivity": {
+    "dev": 0.75,
+    "run": 0.75,
+    "service_desk": 0.75,
+    "data": 0.75,
+    "security": 0.75,
+    "pm_arch": 0.65
+   }
+  }
+ ]
+}

@@ -132,7 +132,7 @@ export type { IntensityCell, LeverIntensity } from './quant/frontier';
 export { cutAt, cvarAt, gainAt, lossesAt, maxGainBox, maxGainLp, maxGainPg, minRiskLp, minRiskPg, tailRisk, tailWeights } from './quant/cvar';
 export type { Box, LinearScenarios, SubproblemResult, TailRisk } from './quant/cvar';
 export { solveLp } from './quant/lp';
-export type { LinearProgram, LpResult, LpRow } from './quant/lp';
+export type { LinearProgram, LpPhase, LpResult, LpRow } from './quant/lp';
 // QNT-03: Sobol indices (Saltelli design, Jansen estimators, bootstrap intervals) and its scrambled Halton sequence.
 export { bootstrapIntervals, inputLabel, jansen, sobolProblem } from './quant/sobol';
 export type { SaltelliOutputs, SobolEstimate, SobolInput } from './quant/sobol';
@@ -192,3 +192,5 @@ export { designNetwork, networkDesignProblem, sampleNetwork, setCount, expandBoo
 export type { NetworkCatalog, NetworkOffer, NetworkSite, NetworkDesign } from './studies/network';
 export { leasebackProblem, optionFlows, solveChoice, irr, bandOf } from './studies/leaseback';
 export type { LeasebackCatalog, Cohort as LeasebackCohort, Flows as LeasebackFlows, Finance as LeasebackFinance } from './studies/leaseback';
+export { locationPlanProblem, planFootprint, todayHeads, overlapHours } from './studies/location';
+export type { FootprintInput, FootprintPlan, LocationCatalog } from './studies/location';

@@ -80,9 +80,22 @@ export const studiesRouteFixtures = {
           run: { runId: 'run-lic-1', at, status: 'done', sample: true, headline: { value: 1.9, unit: '$M/yr', label: 'Run-rate' }, stale: false }, inPlan: false,
         },
         { study: 'slb', problem: 'leaseback', title: 'Leaseback', available: true, data: [{ kind: 'asset', rows: 0, at: null }], ready: false, run: null, inPlan: false },
-        { study: 'loc', problem: 'location_plan', title: 'Footprint', available: false, data: [], ready: true, run: null, inPlan: false },
+        { study: 'loc', problem: 'location_plan', title: 'Footprint', available: true, data: [], ready: true, run: null, inPlan: false },
       ],
       backed: { amount: 41, of: 143, levers: [{ lever: 'L14', study: 'dev', runId: 'run-dev-1' }] },
+    },
+  },
+  footprintToday: {
+    params: { tenant },
+    body: { scenarioId: 'sc-preset-c' },
+    response: {
+      locations: [
+        { id: 'us', label: 'United States', country: 'US', channel: 'employee_onshore', home: true, linked: { rate: { dev: 'bls-oews-15-1252-software-developers-median-annual' }, wageInflation: null }, rate: { dev: 176774 }, wageInflation: 0.03, attrition: 0.08, talentShare: 0.1 },
+        { id: 'in_gcc', label: 'India GCC', country: 'IN', channel: 'captive', home: false, linked: { rate: { dev: 'offshore-india-software-developer-i-median-salary' }, wageInflation: 'offshore-india-gcc-projected-salary-hike-2025' }, rate: { dev: 42900 }, wageInflation: 0.099, attrition: 0.17, talentShare: 0.12 },
+      ],
+      families: [{ family: 'dev', label: 'Development', icon: '<path d="M8 8l-4 4 4 4"/>', today: { us: 900, in_gcc: 315 }, split: { employee_onshore: 0.3, captive: 0.35 } }],
+      total: 1215,
+      warnings: [],
     },
   },
   solverRunApply: {

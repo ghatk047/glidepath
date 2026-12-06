@@ -21,6 +21,12 @@ import networkDefaultsFile from './network/defaults.json';
 import networkHandoffFile from './network/handoff.json';
 import networkProfilesFile from './network/profiles.json';
 import networkSampleFile from './network/sample.json';
+import locationDefaultsFile from './location/defaults.json';
+import familiesFile from './location/families.json';
+import locationHandoffFile from './location/handoff.json';
+import locationsFile from './location/locations.json';
+import todayFile from './location/today-map.json';
+import { STRATEGY_DEFAULTS } from '../sourcing/strategy-defaults';
 
 export interface SiteKind {
   readonly id: string;
@@ -274,4 +280,117 @@ export function leasebackCatalog(): {
     sample: LEASEBACK_SAMPLE,
     deviceSample: DEVICE_SAMPLE,
   };
+}
+
+// ---------------------------------------------------------------------------------------------- LOC-24 footprint
+
+/** A value that is a plain number or the tenant's effective benchmark times a multiplier (`fallback` when the snapshot lacks it). */
+export type Linked = number | { readonly benchmark: string; readonly multiplier: number; readonly fallback: number };
+
+export const LOCATION_CHANNELS = ['employee_onshore', 'contractor_onshore', 'si_offshore', 'captive', 'vendor_nearshore', 'vendor_offshore'] as const;
+export type LocationChannel = (typeof LOCATION_CHANNELS)[number];
+
+export interface LocationDef {
+  readonly id: string;
+  readonly label: string;
+  readonly country: string;
+  readonly channel: LocationChannel;
+  readonly utcOffset: number;
+  readonly language: number;
+  readonly talentShare: number;
+  readonly attrition: number;
+  readonly wageInflation: Linked;
+  readonly uplift: number;
+  readonly hireCost: number;
+  readonly severance: number;
+  readonly rate: Readonly<Record<string, Linked>>;
+  readonly productivity: Readonly<Record<string, number>>;
+  readonly home?: boolean;
+}
+
+export interface FamilyDef {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: string;
+  readonly split: Readonly<Partial<Record<LocationChannel, number>>>;
+  readonly overlap?: { readonly hours: number; readonly share: number };
+  readonly onshoreMin?: number;
+  readonly language?: number;
+}
+
+export interface LocationHandoffPair {
+  readonly id: string;
+  readonly from: LocationChannel;
+  readonly to: LocationChannel;
+  readonly lever: string;
+  readonly var: string;
+  readonly target: string;
+  readonly member: string;
+}
+
+/** LOC-24: the illustrative delivery locations, role families, today's cells, defaults and hand-off pairs. */
+export const LOCATIONS = locationsFile.locations as unknown as readonly LocationDef[];
+export const LOCATION_FAMILIES = familiesFile.families as unknown as readonly FamilyDef[];
+export const LOCATION_TODAY = Object.fromEntries(Object.entries(todayFile).filter(([k]) => k !== '$comment')) as unknown as Readonly<Record<LocationChannel, string>>;
+export const LOCATION_DEFAULTS = locationDefaultsFile as unknown as {
+  readonly horizon: number;
+  readonly concentrationCap: number;
+  readonly discountRate: number;
+  readonly demandGrowth: number;
+  readonly allowSeverance: boolean;
+  readonly knowledgeTransfer: { readonly block: string; readonly triangle: string; readonly pick: string };
+};
+export const LOCATION_HANDOFF = locationHandoffFile.pairs as unknown as readonly LocationHandoffPair[];
+
+/** The knowledge-transfer cost of a new hire as a share of the home rate: SSS-01's captive transition-cost mode. */
+export function knowledgeTransferShare(): number {
+  const k = LOCATION_DEFAULTS.knowledgeTransfer;
+  const block = (STRATEGY_DEFAULTS.blocks as Record<string, { triangles: Record<string, { lo: number; mode: number; hi: number }> }>)[k.block];
+  const t = block?.triangles[k.triangle];
+  return t === undefined ? 0 : t[k.pick as 'mode'];
+}
+
+/** The footprint study's catalog as run params carry it, before benchmark links are resolved (the route resolves them). */
+export function locationCatalog(): {
+  locations: readonly LocationDef[];
+  families: readonly FamilyDef[];
+  today: typeof LOCATION_TODAY;
+  defaults: typeof LOCATION_DEFAULTS;
+  handoff: readonly LocationHandoffPair[];
+  kt: number;
+} {
+  return { locations: LOCATIONS, families: LOCATION_FAMILIES, today: LOCATION_TODAY, defaults: LOCATION_DEFAULTS, handoff: LOCATION_HANDOFF, kt: knowledgeTransferShare() };
+}
+
+/** A location with every link resolved to a number, and the benchmark each linked figure came from. */
+export interface ResolvedLocation extends Omit<LocationDef, 'rate' | 'wageInflation'> {
+  readonly rate: Readonly<Record<string, number>>;
+  readonly wageInflation: number;
+  readonly links: { readonly rate: Readonly<Record<string, string>>; readonly wageInflation?: string };
+}
+
+export type ResolvedLocationCatalog = Omit<ReturnType<typeof locationCatalog>, 'locations'> & { readonly locations: readonly ResolvedLocation[] };
+
+/**
+ * Replaces every benchmark link with the tenant's effective value times the multiplier (`effective(id)` is the benchmark
+ * with the tenant's override, undefined when the snapshot lacks it: the link's visible fallback is used then). Pure.
+ */
+export function resolveLocationCatalog(cat: ReturnType<typeof locationCatalog>, effective: (benchmark: string) => number | undefined): ResolvedLocationCatalog {
+  const value = (l: Linked): { v: number; link?: string } => {
+    if (typeof l === 'number') return { v: l };
+    const e = effective(l.benchmark);
+    return e === undefined ? { v: l.fallback } : { v: e * l.multiplier, link: l.benchmark };
+  };
+  const locations = cat.locations.map((loc): ResolvedLocation => {
+    const rate: Record<string, number> = {};
+    const rateLinks: Record<string, string> = {};
+    for (const [f, r] of Object.entries(loc.rate)) {
+      const x = value(r);
+      rate[f] = x.v;
+      if (x.link !== undefined) rateLinks[f] = x.link;
+    }
+    const w = value(loc.wageInflation);
+    return { ...loc, rate, wageInflation: w.v, links: { rate: rateLinks, ...(w.link === undefined ? {} : { wageInflation: w.link }) } };
+  });
+  return { ...cat, locations };
 }

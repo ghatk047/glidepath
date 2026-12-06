@@ -18,7 +18,7 @@ import type { ProblemId as SpecProblemId } from '@glidepath/spec/generated';
  * (QNT-03), then the CNF epic's `robust_plan` (bad-year plan) and `confidence` (target confidence test) (CNF-01),
  * then `why_not` (WHY-01): re-runs a chosen plan's problem with a decision forced and explains the cost.
  */
-export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design', 'leaseback'] as const;
+export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not', 'device_lifecycle', 'licence_mix', 'network_design', 'leaseback', 'location_plan'] as const;
 
 /** `solvers.json` problem ids, then {@link EXTENSION_PROBLEMS}. */
 export type ProblemId = SpecProblemId | (typeof EXTENSION_PROBLEMS)[number];
@@ -464,6 +464,23 @@ export interface LeasebackFact {
   readonly source: 'model' | 'set' | 'default' | 'missing';
 }
 
+/**
+ * `location_plan` (LOC-24): the delivery footprint study. `catalog` (locations with their benchmark links resolved, role
+ * families, today's cells, defaults and hand-off pairs) is tier 2's to fill. It reads no upload: today's heads are the model's.
+ */
+export interface LocationPlanParams {
+  readonly catalog?: object;
+  /** Years, 3 to 5 (the contract's choices). */
+  readonly horizon?: number;
+  /** Included locations; the home location is always in. */
+  readonly locations?: readonly string[];
+  readonly concentrationCap?: number;
+  readonly allowSeverance?: boolean;
+  readonly demandGrowth?: number;
+  readonly overrides?: Readonly<Record<string, { readonly rate?: Readonly<Record<string, number>>; readonly wageInflation?: number; readonly attrition?: number; readonly talentShare?: number }>>;
+  readonly split?: Readonly<Record<string, Readonly<Record<string, number>>>>;
+}
+
 /** The problems whose result is a chosen plan, so a "why not" can be asked of it (WHY-01). */
 export const WHY_NOT_PROBLEMS = ['min_risk_mix', 'vp_feasible', 'wave_plan', 'robust_plan'] as const;
 export type WhyNotProblemId = (typeof WHY_NOT_PROBLEMS)[number];
@@ -514,6 +531,7 @@ export interface SolverParamsMap {
   readonly licence_mix: LicenceMixParams;
   readonly network_design: NetworkDesignParams;
   readonly leaseback: LeasebackParams;
+  readonly location_plan: LocationPlanParams;
 }
 
 /** One problem and its parameters (`solver_run.spec`). */
@@ -813,6 +831,40 @@ export interface SolverDetailMap {
     readonly maxCash: number;
     readonly feasible: boolean;
     readonly carveFamilies: readonly string[];
+  };
+  readonly location_plan: {
+    readonly sample: boolean;
+    readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
+    readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
+    readonly handoff: {
+      readonly rows: readonly { readonly lever: string; readonly var: string; readonly label: string; readonly unit: string; readonly from: number; readonly to: number }[];
+      readonly unmapped: readonly string[];
+      readonly warnings: readonly string[];
+    };
+    readonly basis: null;
+    readonly horizon: number;
+    readonly locations: readonly {
+      readonly id: string;
+      readonly label: string;
+      readonly country: string;
+      readonly channel: string;
+      readonly home: boolean;
+      readonly linked: { readonly rate: Readonly<Record<string, string>>; readonly wageInflation: string | null };
+      readonly rate: Readonly<Record<string, number>>;
+      readonly wageInflation: number;
+      readonly attrition: number;
+      readonly talentShare: number;
+    }[];
+    /** Money in $M; heads by location id. */
+    readonly years: readonly { readonly year: number; readonly cost: number; readonly statusQuo: number; readonly saving: number; readonly heads: Readonly<Record<string, number>> }[];
+    readonly today: Readonly<Record<string, number>>;
+    readonly families: readonly { readonly family: string; readonly label: string; readonly icon: string; readonly today: Readonly<Record<string, number>>; readonly end: Readonly<Record<string, number>> }[];
+    readonly gccPath: readonly number[];
+    readonly npv: number;
+    readonly cumulative: number;
+    readonly binding: readonly { readonly kind: 'talent' | 'cap' | 'zone' | 'onshore'; readonly ref: string; readonly label: string; readonly years: readonly number[] }[];
+    readonly moves: readonly { readonly from: string; readonly to: string; readonly year: number; readonly heads: number }[];
+    readonly message?: string;
   };
   readonly confidence: {
     readonly output: CellKey;

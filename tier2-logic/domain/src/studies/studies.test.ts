@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ASSET_CLASSES, LEASEBACK_DEFAULTS, LEASEBACK_SAMPLE, LEASEBACK_SERVICE, leasebackCatalog, assetRowsOf, DEVICE_DEFAULTS, DEVICE_SAMPLE, LICENCE_PRODUCTS, LICENCE_SAMPLE, NETWORK_BOOK, NETWORK_KINDS, NETWORK_SAMPLE, SITE_KINDS, STUDY_KINDS, deviceCatalog, licenceCatalog, licenceRowsOf, networkCatalog, offerRowsOf, siteRowsOf, usageRowsOf, buildStudiesView, parseStudyNote, runNote, studyOf, studyOfProblem } from './index';
+import { LOCATIONS, LOCATION_CHANNELS, LOCATION_DEFAULTS, LOCATION_FAMILIES, LOCATION_HANDOFF, LOCATION_TODAY, knowledgeTransferShare, locationCatalog, resolveLocationCatalog, ASSET_CLASSES, LEASEBACK_DEFAULTS, LEASEBACK_SAMPLE, LEASEBACK_SERVICE, leasebackCatalog, assetRowsOf, DEVICE_DEFAULTS, DEVICE_SAMPLE, LICENCE_PRODUCTS, LICENCE_SAMPLE, NETWORK_BOOK, NETWORK_KINDS, NETWORK_SAMPLE, SITE_KINDS, STUDY_KINDS, deviceCatalog, licenceCatalog, licenceRowsOf, networkCatalog, offerRowsOf, siteRowsOf, usageRowsOf, buildStudiesView, parseStudyNote, runNote, studyOf, studyOfProblem } from './index';
 import type { RunFact, StudyKind, StudyWrite } from './index';
 
 const inv = (rows: Record<string, number>) => new Map(Object.entries(rows).map(([k, n]) => [k as never, { rows: n, at: n > 0 ? '2026-12-01T00:00:00.000Z' : null }]));
@@ -180,5 +182,69 @@ describe('leaseback catalog (SLB-15)', () => {
   it('the asset rows carry the net book and tax values the register holds', () => {
     const rows = assetRowsOf([{ key: 'a', label: 'a', attrs: { class: 'laptop', year: 2024, count: 2, unit_cost: 1000, ownership: 'own', nbv: 1500, tax_wdv: 1200 } }]);
     expect(rows[0]).toMatchObject({ nbv: 1500, tax_wdv: 1200 });
+  });
+});
+
+describe('footprint catalog (LOC-24)', () => {
+  const market = (JSON.parse(readFileSync(resolve(__dirname, '../../../../tier3-data/seed/benchmarks/market.json'), 'utf8')) as { benchmarks: { id: string; value: number; category: string }[] }).benchmarks;
+  const byId = new Map(market.map((b) => [b.id, b]));
+  const links = LOCATIONS.flatMap((l) => [...Object.values(l.rate), l.wageInflation].filter((x) => typeof x !== 'number'));
+
+  it('has within the caps, one home, known channels, and each channel\'s family shares add up to 1', () => {
+    expect(LOCATIONS.length).toBeLessThanOrEqual(8);
+    expect(LOCATION_FAMILIES.length).toBeLessThanOrEqual(6);
+    expect(LOCATIONS.filter((l) => l.home === true)).toHaveLength(1);
+    for (const l of LOCATIONS) {
+      expect(LOCATION_CHANNELS, l.id).toContain(l.channel);
+      for (const f of LOCATION_FAMILIES) {
+        expect(l.rate[f.id], `${l.id} rate ${f.id}`).toBeDefined();
+        expect(l.productivity[f.id], `${l.id} productivity ${f.id}`).toBeGreaterThan(0);
+      }
+    }
+    for (const c of ['employee_onshore', 'contractor_onshore', 'si_offshore', 'captive'] as const) {
+      expect(LOCATIONS.some((l) => l.channel === c), c).toBe(true);
+      expect(LOCATION_FAMILIES.reduce((a, f) => a + (f.split[c] ?? 0), 0), c).toBeCloseTo(1, 9);
+      expect(LOCATION_TODAY[c], c).toBeTruthy();
+    }
+    expect(LOCATION_DEFAULTS.horizon).toBeLessThanOrEqual(5);
+  });
+  it('every rate link names a labor or offshore benchmark of the snapshot, and the fallback is the benchmark times the multiplier', () => {
+    expect(links.length).toBeGreaterThan(0);
+    for (const x of links) {
+      const l = x as { benchmark: string; multiplier: number; fallback: number };
+      const b = byId.get(l.benchmark);
+      expect(b, l.benchmark).toBeDefined();
+      expect(['labor', 'offshore']).toContain(b!.category);
+      expect(l.fallback).toBeCloseTo(b!.value * l.multiplier, 2);
+    }
+    const gcc = LOCATIONS.find((l) => l.channel === 'captive')!;
+    expect((gcc.wageInflation as { benchmark: string }).benchmark).toBe('offshore-india-gcc-projected-salary-hike-2025');
+    expect((LOCATIONS[0]!.rate['dev'] as { benchmark: string }).benchmark).toBe('bls-oews-15-1252-software-developers-median-annual');
+  });
+  it('resolves links with the tenant\'s effective benchmark, so two tenants with different overrides get different rates, and falls back when the snapshot lacks one', () => {
+    const cat = locationCatalog();
+    const a = resolveLocationCatalog(cat, (id) => byId.get(id)?.value);
+    const b = resolveLocationCatalog(cat, (id) => (byId.get(id)?.value ?? 0) * (id === 'offshore-india-software-developer-i-median-salary' ? 2 : 1));
+    const gccA = a.locations.find((l) => l.channel === 'captive')!;
+    const gccB = b.locations.find((l) => l.channel === 'captive')!;
+    expect(gccB.rate['dev']).toBeCloseTo(gccA.rate['dev']! * 2, 6);
+    expect(gccA.links.rate['dev']).toBe('offshore-india-software-developer-i-median-salary');
+    expect(gccA.wageInflation).toBeCloseTo(0.099, 9);
+    expect(a.locations.find((l) => l.id === 'pl')!.links.rate).toEqual({});
+    const none = resolveLocationCatalog(cat, () => undefined);
+    expect(none.locations[0]!.rate['dev']).toBeCloseTo(176774, 0);
+    expect(none.locations[0]!.links.rate).toEqual({});
+  });
+  it('prices knowledge transfer from the sourcing simulator\'s captive transition-cost mode, and maps the three levers by channel pair', () => {
+    expect(knowledgeTransferShare()).toBeCloseTo(0.15, 9);
+    expect(LOCATION_HANDOFF.map((p) => [p.from, p.to, p.lever, p.var, p.target])).toEqual([
+      ['contractor_onshore', 'captive', 'L03', 'lev.L03.pct', 'lev.L03.h'],
+      ['si_offshore', 'captive', 'L04', 'lev.L04.pct', 'lev.L04.h'],
+      ['employee_onshore', 'captive', 'L05', 'lev.L05.rel', 'lev.L05.r'],
+    ]);
+    const loc = studyOf('loc')!;
+    expect(loc.savings).toBe(true);
+    expect(loc.handoff.savings.map((e) => e.lever)).toEqual(['L03', 'L04', 'L05']);
+    expect(JSON.stringify(locationCatalog())).not.toMatch(/\b(AA|American|Delta|United Airlines)\b/);
   });
 });

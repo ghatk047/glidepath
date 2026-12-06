@@ -1,0 +1,7 @@
+{
+ "$comment": "LOC-24: where today's heads sit in the model. Each channel reads one engine cell on the scenario; a cell the tenant's pinned model lacks counts as 0 heads and is reported. The channel's heads go to the first location of that channel in locations.json, then split across families by families.json.",
+ "employee_onshore": "hc.us",
+ "captive": "hc.gcc",
+ "contractor_onshore": "lev.L01.on1",
+ "si_offshore": "lev.L01.off1"
+}

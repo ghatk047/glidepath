@@ -211,6 +211,8 @@ const MOVES: { readonly [P in ProblemId]: MovePolicy<P> } = {
   network_design: (cell, _p, ctx) => ctx.input(cell),
   // SLB-15: the proceeds input of the sale-leaseback cash, as its hand-off map says.
   leaseback: (cell, _p, ctx) => ctx.input(cell),
+  // LOC-24: the location levers' share inputs, as its hand-off map says.
+  location_plan: (cell, _p, ctx) => ctx.input(cell),
 };
 
 /** Variable id of a cell key (`lev.start[L03]` → `lev.start`). */

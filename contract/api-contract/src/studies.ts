@@ -380,3 +380,90 @@ export const LeasebackDetail = StudyDetailBase.extend({
   carveFamilies: z.array(z.string()),
 });
 export type LeasebackDetail = z.infer<typeof LeasebackDetail>;
+
+// ---------------------------------------------------------------------------
+// LOC-24 · Footprint (`location_plan`)
+// ---------------------------------------------------------------------------
+
+export const LocationChannel = z.enum(['employee_onshore', 'contractor_onshore', 'si_offshore', 'captive', 'vendor_nearshore', 'vendor_offshore']);
+export type LocationChannel = z.infer<typeof LocationChannel>;
+
+/**
+ * Params of the footprint study. It reads no upload: today's heads come from the scenario's own cells (the data map of the
+ * study) and the locations are the catalog's, so there is no `data`. `catalog` is tier 2's to fill (the study's data files with
+ * the tenant's effective benchmarks resolved: the stored spec then pins them); tier 1 sends what the person chose. `locations`
+ * lists the included locations (the home location is always in); `overrides` change a location's figures for this run;
+ * `split` sets the share of each channel's heads that sits in a family (each channel's shares over the families add up to 1).
+ */
+export const LocationPlanParams = z.object({
+  catalog: z.record(z.string(), z.unknown()).optional(),
+  horizon: z.union([z.literal(3), z.literal(4), z.literal(5)]).optional(),
+  locations: z.array(z.string().min(1)).max(8).optional(),
+  concentrationCap: z.number().min(0.2).max(1).optional(),
+  allowSeverance: z.boolean().optional(),
+  demandGrowth: z.number().min(-0.1).max(0.2).optional(),
+  overrides: z
+    .record(
+      z.string(),
+      z.object({
+        rate: z.record(z.string(), z.number().min(0).max(10_000_000)).optional(),
+        wageInflation: z.number().min(-0.05).max(0.5).optional(),
+        attrition: z.number().min(0).max(0.9).optional(),
+        talentShare: z.number().min(0).max(1).optional(),
+      }),
+    )
+    .optional(),
+  split: z.record(z.string(), z.record(z.string(), z.number().min(0).max(1))).optional(),
+});
+export type LocationPlanParams = z.infer<typeof LocationPlanParams>;
+
+export const LocationBindingKind = z.enum(['talent', 'cap', 'zone', 'onshore']);
+
+/** Today's heads of the scenario by role family and location, read from the model (the Today step; also inside a result). */
+export const FootprintToday = z.object({
+  locations: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      country: z.string(),
+      channel: LocationChannel,
+      home: z.boolean(),
+      /** Benchmarks the location's figures are linked to (rate by family, wage inflation), with the tenant's override applied. */
+      linked: z.object({ rate: z.record(z.string(), z.string()), wageInflation: z.string().nullable() }),
+      rate: z.record(z.string(), z.number()),
+      wageInflation: z.number(),
+      attrition: z.number(),
+      talentShare: z.number(),
+    }),
+  ),
+  families: z.array(z.object({ family: z.string(), label: z.string(), icon: z.string(), today: z.record(z.string(), z.number()), split: z.record(z.string(), z.number()) })),
+  total: z.number(),
+  /** Cells the model lacked (their channel counts 0 heads). */
+  warnings: z.array(z.string()),
+});
+export type FootprintToday = z.infer<typeof FootprintToday>;
+
+export const FootprintTodayRequest = z.object({ scenarioId: ScenarioId, split: LocationPlanParams.shape.split });
+export type FootprintTodayRequest = z.infer<typeof FootprintTodayRequest>;
+
+export const LocationPlanDetail = StudyDetailBase.extend({
+  problem: z.literal('location_plan'),
+  horizon: z.number().int().min(3).max(5),
+  /** The locations of this run, in the catalog's order, with the same facts as `FootprintToday`. */
+  locations: FootprintToday.shape.locations,
+  /** Per year: cost, the status quo's cost and their gap ($M), and heads by location. */
+  years: z.array(z.object({ year: z.number().int().min(1), cost: z.number(), statusQuo: z.number(), saving: z.number(), heads: z.record(z.string(), z.number()) })),
+  /** Today's total heads by location. */
+  today: z.record(z.string(), z.number()),
+  families: z.array(z.object({ family: z.string(), label: z.string(), icon: z.string(), today: z.record(z.string(), z.number()), end: z.record(z.string(), z.number()) })),
+  /** Per year, the change of heads in captive locations (the first year against today). */
+  gccPath: z.array(z.number()),
+  /** Net present value of the saving at the discount rate, and the plain sum, $M. */
+  npv: z.number(),
+  cumulative: z.number(),
+  binding: z.array(z.object({ kind: LocationBindingKind, ref: z.string(), label: z.string(), years: z.array(z.number().int()) })),
+  moves: z.array(z.object({ from: z.string(), to: z.string(), year: z.number().int().min(1), heads: z.number() })),
+  /** Tier 2's reason when no plan could be made (an LP that overran or limits that leave no footprint). */
+  message: z.string().optional(),
+});
+export type LocationPlanDetail = z.infer<typeof LocationPlanDetail>;

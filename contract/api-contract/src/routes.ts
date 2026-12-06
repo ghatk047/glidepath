@@ -25,7 +25,7 @@ import {
   InventoryTemplate,
   InventoryView,
 } from './inventory';
-import { SolverApplyConflict, SolverApplyRequest, SolverApplyResponse, SolverRunApplyParams, StudiesParams, StudiesQuery, StudiesView } from './studies';
+import { FootprintToday, FootprintTodayRequest, SolverApplyConflict, SolverApplyRequest, SolverApplyResponse, SolverRunApplyParams, StudiesParams, StudiesQuery, StudiesView } from './studies';
 import { ChangesetId, TenantSlug } from './ids';
 import {
   ChangesetConflict,
@@ -956,6 +956,15 @@ export const studiesRoutes = {
     params: StudiesParams,
     query: StudiesQuery,
     response: StudiesView,
+  },
+  /** LOC-24: today's heads by role family and location from the scenario's own cells (a read; POST only to carry the split). */
+  footprintToday: {
+    method: 'POST',
+    path: '/api/t/:tenant/studies/footprint',
+    status: 200,
+    params: StudiesParams,
+    body: FootprintTodayRequest,
+    response: FootprintToday,
   },
   solverRunApply: {
     method: 'POST',

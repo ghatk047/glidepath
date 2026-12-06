@@ -679,6 +679,49 @@ export const solverProblemFixtures = {
       },
     },
   },
+  location_plan: {
+    spec: { problem: 'location_plan', params: { horizon: 5, locations: ['us', 'in_gcc'], concentrationCap: 0.5, allowSeverance: true } },
+    result: {
+      problem: 'location_plan',
+      status: 'optimal',
+      changes: [{ target: 'variable', key: 'lev.L05.rel', member: '', value: 0.0075 }],
+      ranked: [],
+      metrics: { cumulative: 46, npv: 33, year1: 3.2 },
+      diagnostics: { iterations: 1, ms: 15, seed: 0 },
+      detail: {
+        problem: 'location_plan',
+        sample: false,
+        headline: { value: 46, unit: '$M', label: 'Saved over 5 years' },
+        kpis: [
+          { id: 'gcc', label: 'GCC', value: 120, unit: 'FTE' },
+          { id: 'year1', label: 'Year-1 saving', value: 3.2, unit: '$M' },
+          { id: 'binding', label: 'Binding', value: 2, unit: 'units' },
+        ],
+        handoff: {
+          rows: [{ lever: 'L05', var: 'lev.L05.rel', label: 'Targeted US role relocation to GCC beyond attrition', unit: '% of US FTE', from: 0.015, to: 0.0075 }],
+          unmapped: ['Moves to Poland stay in the study'],
+          warnings: [],
+        },
+        basis: null,
+        horizon: 5,
+        locations: [
+          { id: 'us', label: 'United States', country: 'US', channel: 'employee_onshore', home: true, linked: { rate: { dev: 'bls-oews-15-1252-software-developers-median-annual' }, wageInflation: null }, rate: { dev: 176774 }, wageInflation: 0.03, attrition: 0.08, talentShare: 0.1 },
+          { id: 'in_gcc', label: 'India GCC', country: 'IN', channel: 'captive', home: false, linked: { rate: { dev: 'offshore-india-software-developer-i-median-salary' }, wageInflation: 'offshore-india-gcc-projected-salary-hike-2025' }, rate: { dev: 42900 }, wageInflation: 0.099, attrition: 0.17, talentShare: 0.12 },
+        ],
+        years: [
+          { year: 1, cost: 190.2, statusQuo: 193.4, saving: 3.2, heads: { us: 2800, in_gcc: 1020 } },
+          { year: 2, cost: 188, statusQuo: 196, saving: 8, heads: { us: 2600, in_gcc: 1150 } },
+        ],
+        today: { us: 3000, in_gcc: 900 },
+        families: [{ family: 'dev', label: 'Development', icon: '<path d="M8 8l-4 4 4 4"/>', today: { us: 900, in_gcc: 315 }, end: { us: 700, in_gcc: 600 } }],
+        gccPath: [120, 80, 0, 0, -10],
+        npv: 33,
+        cumulative: 46,
+        binding: [{ kind: 'talent', ref: 'in_gcc', label: 'Talent · India GCC', years: [1] }],
+        moves: [{ from: 'us', to: 'in_gcc', year: 1, heads: 120 }],
+      },
+    },
+  },
 } satisfies { [P in ProblemId]: ProblemFixture<P> };
 
 const solverRun = (
