@@ -1,9 +1,10 @@
 {
- "$comment": "LIC-20: how the study's saving reaches the plan. The steady-state saving, net of the compliance cost, is matched to the software lever's run-rate (lev.rr[L10]) by setting the share of shelfware harvested. The one-time input is only set when the defaults carry a software-asset-management one-time cost (samOneTime), which they do not. Members are blank: the inputs are scalar.",
+ "$comment": "LIC-20: how the study's saving reaches the plan. Rate on the software lever's shelfware share: value = the study's saving \u00f7 the current cost of what the study covered, clamped to the input's range. The one-time input is only set when the defaults carry a software-asset-management one-time cost (samOneTime), which they do not. Members are blank: the inputs are scalar.",
  "id": "licences",
  "lever": "L10",
  "var": "lev.L10.shelf",
  "target": "lev.rr[L10]",
  "ot": "lev.L10.ot_pct",
- "member": ""
+ "member": "",
+ "mode": "rate"
 }

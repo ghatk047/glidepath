@@ -1,5 +1,5 @@
 {
- "$comment": "LIC-20: an illustrative estate per 1,000 users, used only as the labelled Sample when a tenant has uploaded no licences. Counts are per 1,000 users and the solver scales the whole estate so its entitlement cost equals basisShare of the tenant's own software spend. renewal_month is the month of the plan year a product renews. `profile` builds a usage picture over a tenant's own licences when only its usage is missing: the share of seats nobody uses, how many editions below the assigned one the rest need (shift 0 = the assigned one) with their shares, and users per core for core-licensed products.",
+ "$comment": "LIC-20: an illustrative estate per 1,000 users, used only as the labelled Sample when a tenant has uploaded no licences. Counts are per 1,000 users and the solver scales the whole estate so its entitlement cost equals basisShare of the tenant's own software spend. renewal_month is the month of the plan year a product renews. `profile` builds a usage picture over a tenant's own licences when only its usage is missing: the share of seats nobody uses, how many editions below the assigned one the rest need (shift 0 = the assigned one) with their shares, and users per core for core-licensed products. Illustrative industry-typical shares (about 11% unused seats, about a third of top-edition users needing less). Not fitted to any lever range.",
  "per": 1000,
  "basisShare": 0.4,
  "licences": [
@@ -62,8 +62,8 @@
      "edition": "E3"
     }
    ],
-   "active": 150,
-   "inactive": 80
+   "active": 170,
+   "inactive": 25
   },
   {
    "publisher": "Publisher A",
@@ -88,8 +88,8 @@
      "edition": "E5"
     }
    ],
-   "active": 240,
-   "inactive": 220
+   "active": 420,
+   "inactive": 75
   },
   {
    "publisher": "Publisher B",
@@ -121,8 +121,8 @@
      "edition": "Pro"
     }
    ],
-   "active": 90,
-   "inactive": 10
+   "active": 85,
+   "inactive": 5
   }
  ],
  "profile": {

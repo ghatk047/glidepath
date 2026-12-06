@@ -10,10 +10,9 @@
  */
 import type { CellKey } from '@glidepath/engine';
 import { SolverError } from '../errors';
-import { seek } from '../problems/seek';
 import type { SolverRun } from '../run';
 import type { Change, LicenceMixParams, SolverDetailMap, SolverOutcome } from '../types';
-import { buildHandoff } from './handoff';
+import { buildHandoff, priceHandoff, rateFigure } from './handoff';
 import type { Figure, HandoffTarget } from './handoff';
 
 /** Dollars in a model $M (a unit conversion, not a business number). */
@@ -602,30 +601,6 @@ type Detail = SolverDetailMap['licence_mix'];
 
 const bad = (message: string): SolverError => new SolverError('BAD_PARAMS', `licence_mix: ${message}`);
 
-/** A seek of one input so that the `output` cell equals `target`, evaluated lane by lane on the engine. */
-async function seekInput(
-  run: SolverRun<'licence_mix'>,
-  input: CellKey,
-  output: CellKey,
-  target: number,
-  range: readonly [number, number],
-  fixed: ReadonlyMap<CellKey, number>,
-): Promise<{ value: number; reachable: boolean }> {
-  const gen = seek(range[0], range[1], target);
-  let step = gen.next([]);
-  while (!step.done) {
-    const xs = step.value;
-    const lanes = new Map<CellKey, Float64Array>([[input, Float64Array.from(xs)]]);
-    for (const [cell, v] of fixed) lanes.set(cell, new Float64Array(xs.length).fill(v));
-    const batch = await run.evaluateBatch({ size: xs.length, values: lanes });
-    for (const err of batch.errors.values()) throw err;
-    const ys = batch.values.get(output);
-    if (ys === undefined) throw bad(`the model has no output ${output}`);
-    step = gen.next(Array.from(ys));
-  }
-  return { value: step.value.value, reachable: step.value.reachable };
-}
-
 const labelOf = (run: SolverRun<'licence_mix'>, variable: string): { label: string; unit: string } => {
   const v = run.model.bundle.variables.find((d) => d.id === variable);
   return { label: v?.label ?? variable, unit: v?.unit ?? '' };
@@ -669,24 +644,25 @@ export async function licenceMixProblem(run: SolverRun<'licence_mix'>, params: L
   const entries: HandoffTarget[] = [];
   const figures: Record<string, Figure> = {};
   const entry = catalog.handoff;
-  const valueM = perM(a.saving);
   const variable = run.model.bundle.variables.find((v) => v.id === entry.var);
   const onCell = `lev.on[${entry.lever}]` as CellKey;
-  if (valueM > 0 && variable !== undefined && variable.min !== null && variable.max !== null && run.model.base.has(entry.var as CellKey) && run.model.base.has(entry.target as CellKey) && run.model.base.has(onCell)) {
-    const found = await seekInput(run, entry.var as CellKey, entry.target as CellKey, valueM, [variable.min, variable.max], new Map([[onCell, 1]]));
-    // Out of reach: above the input's range, or below what the lever's other terms already give at its minimum.
-    if (!found.reachable) warnings.push(found.value <= variable.min ? `${labelOf(run, entry.var).label}: study finds less than the lever's other terms give` : `${labelOf(run, entry.var).label}: study finds more than the lever allows`);
-    entries.push(entry, { id: `${entry.id}.on`, lever: entry.lever, var: 'lev.on', target: entry.target, member: entry.lever });
-    figures[entry.id] = { value: found.value };
-    figures[`${entry.id}.on`] = { value: 1 };
-    // One-time cost: only when the defaults carry a software-asset-management cost (a share of the run-rate).
-    if (entry.ot !== undefined && d.samOneTime !== undefined) {
-      const ot = run.model.bundle.variables.find((v) => v.id === entry.ot);
-      if (ot !== undefined && ot.min !== null && ot.max !== null && run.model.base.has(entry.ot as CellKey)) {
-        const want = d.samOneTime / valueM;
-        const clamped = Math.min(ot.max, Math.max(ot.min, want));
-        if (clamped !== want) warnings.push(`${labelOf(run, entry.ot).label}: clamped to its range`);
-        figures[entry.id] = { value: found.value, oneTime: clamped };
+  if (a.saving > 0 && variable !== undefined && variable.min !== null && variable.max !== null && run.model.base.has(entry.var as CellKey) && run.model.base.has(onCell)) {
+    // The study's rate on what it covers: saving over today's cost of the covered licences, clamped to the input's range.
+    const rate = rateFigure(a.saving, a.today, [variable.min, variable.max]);
+    if ('warning' in rate) warnings.push(rate.warning);
+    else {
+      entries.push(entry, { id: `${entry.id}.on`, lever: entry.lever, var: 'lev.on', target: entry.target, member: entry.lever });
+      figures[entry.id] = { value: rate.value, capped: rate.capped };
+      figures[`${entry.id}.on`] = { value: 1 };
+      // One-time cost: only when the defaults carry a software-asset-management cost (a share of the run-rate).
+      if (entry.ot !== undefined && d.samOneTime !== undefined) {
+        const ot = run.model.bundle.variables.find((v) => v.id === entry.ot);
+        if (ot !== undefined && ot.min !== null && ot.max !== null && run.model.base.has(entry.ot as CellKey)) {
+          const want = d.samOneTime / perM(a.saving);
+          const clamped = Math.min(ot.max, Math.max(ot.min, want));
+          if (clamped !== want) warnings.push(`${labelOf(run, entry.ot).label}: clamped to its range`);
+          figures[entry.id] = { ...figures[entry.id]!, oneTime: clamped };
+        }
       }
     }
   }
@@ -695,6 +671,7 @@ export async function licenceMixProblem(run: SolverRun<'licence_mix'>, params: L
     return run.model.base.has(cell) ? run.model.base.get(cell) : undefined;
   });
   const changes: Change[] = handoff.changes.map((c) => ({ ...c, cell: c.cell.replace(/\[\]$/, '') as CellKey }));
+  const priced = await priceHandoff(run, changes, handoff.rows);
 
   const detail: Detail = {
     sample,
@@ -705,7 +682,9 @@ export async function licenceMixProblem(run: SolverRun<'licence_mix'>, params: L
       { id: 'renewal', label: 'Next renewal', value: a.nextRenewalMonth ?? 0, unit: 'month' },
     ],
     handoff: {
-      rows: handoff.rows.map((r) => ({ lever: r.lever, var: r.var, ...labelOf(run, r.var), from: r.from, to: r.to })),
+      rows: priced.rows.map((r) => ({ lever: r.lever, var: r.var, ...labelOf(run, r.var), from: r.from, to: r.to, rate: r.rate, rr: r.rr, capped: r.capped, kept: r.kept })),
+      net: priced.net,
+      assumed: priced.assumed,
       unmapped: [...handoff.unmapped],
       warnings: [...warnings, ...handoff.warnings],
     },
