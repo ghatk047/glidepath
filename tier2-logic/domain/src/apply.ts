@@ -381,6 +381,8 @@ export async function applyChangeset<R = undefined>(
 export interface WriteMode {
   readonly bounds?: BoundsPolicy;
   readonly uncounted?: boolean;
+  /** Write the target where it is, never forking it into the actor's draft (tenant import; MUS-02). */
+  readonly inPlace?: boolean;
 }
 
 /**
@@ -449,7 +451,7 @@ async function applyIn<R>(
   let previousCount = previous === null ? 0 : summaryOf(previous).edits_count;
   let forkedFrom: ScenarioId | undefined;
   let planDraft = draft;
-  if (scenario !== null && forksOnWrite(scenario, draft.origin, ctx.actor)) {
+  if (scenario !== null && mode.inPlace !== true && forksOnWrite(scenario, draft.origin, ctx.actor)) {
     const existing = await ownDraftFrom(tx, scenario, ctx);
     if (existing === null) {
       target = await fork(tx, scenario, draft.origin, ctx);

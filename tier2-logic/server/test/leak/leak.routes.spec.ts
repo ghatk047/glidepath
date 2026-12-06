@@ -489,6 +489,24 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     }
   },
 
+  // MUS-02: personal drafts. Both act on a scenario of the caller's tenant only.
+  'POST /api/t/:tenant/scenarios/:id/draft': async (p) => {
+    await p.own('make my draft from the preset', 'ana', 'POST', own(`/scenarios/${A.presetC}/draft`));
+    for (const t of OTHERS) {
+      for (const id of [other[t].copy, other[t].presetC]) {
+        await p.aimed('make a draft from their scenario', 'POST', (s) => at(s, `/scenarios/${id}/draft`), undefined, t, [id]);
+      }
+    }
+  },
+  'POST /api/t/:tenant/scenarios/:id/publish': async (p) => {
+    await p.own('publish my copy', 'ana', 'POST', own(`/scenarios/${A.created}/publish`), json({ label: 'tenant A copy, published' }));
+    for (const t of OTHERS) {
+      for (const id of [other[t].copy, other[t].presetC]) {
+        await p.aimed('publish their scenario', 'POST', (s) => at(s, `/scenarios/${id}/publish`), json({ label: 'taken over' }), t, [id]);
+      }
+    }
+  },
+
   // ----- explain and search
   'GET /api/t/:tenant/nodes/:cell/explain': async (p) => {
     const cell = encodeURIComponent('res.net[]');
@@ -1038,8 +1056,8 @@ describe('three tenants (aa, zz, a copy); every REST route and the WS session as
     const csC = await commit('cleo', SLUG.C, other.C.fork, EDIT.C.net);
     await heard(sC, csC);
     await heard(sMaxC, csC);
+    // MUS-02: max's edit of cleo's draft forks into max's own draft; cleo's session does not hear it
     const csMax = await commit('max', SLUG.C, other.C.fork, EDIT.C.again);
-    await heard(sC, csMax);
     await heard(sMaxC, csMax);
     for (const t of OTHERS) {
       await withTenant(stack.app.db, TENANT_ID[t], (t === 'B' ? USERS.bob : USERS.cleo).id, (tx) =>
