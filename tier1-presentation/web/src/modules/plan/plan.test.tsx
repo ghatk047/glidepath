@@ -18,6 +18,7 @@ import { useEffect } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   BusinessCase,
+  CapacityView,
   ScenarioId,
   SolverRun,
   SourcingParams,
@@ -32,6 +33,7 @@ import {
   type SolverRunRequest,
 } from '@glidepath/api-contract';
 import {
+  apiRouteFixtures,
   coreRouteFixtures,
   createMockSession,
   planRouteFixtures,
@@ -90,8 +92,43 @@ const STRESS = run('stress_presets', {
   result: { ...stFx, detail: { problem: 'stress_presets', presets: SHOCKS, catalog: CATALOG } },
 });
 
-const WAVE = run('wave_plan', { spec: { problem: 'wave_plan', params: { quarterlyOneTimeCap: 10, maxLaunchesPerQuarter: 5 } } });
+// The contract fixture's plan carries a capacity detail; this one is a plan without capacity (CAP-01 adds its own below).
+const waveFx = { ...(solverRunFixtures.wave_plan.result!.detail as Extract<SolverDetail, { problem: 'wave_plan' }>) };
+delete waveFx.capacity;
+const WAVE = run('wave_plan', {
+  spec: { problem: 'wave_plan', params: { quarterlyOneTimeCap: 10, maxLaunchesPerQuarter: 5 } },
+  result: { ...solverRunFixtures.wave_plan.result!, detail: waveFx },
+});
 const waveDetail = WAVE.result!.detail as Extract<SolverDetail, { problem: 'wave_plan' }>;
+
+// Capacity (CAP-01): the contract fixture with the architects over their calendar in March and April.
+const capFx = apiRouteFixtures.capacityRead.response;
+const CAP = CapacityView.parse({
+  ...capFx,
+  scenarioId: PRESET_C,
+  over: [3, 4].map((month) => ({ role: 'architects', month, load: 5, available: 4 })),
+  load: capFx.load.map((r) => ({ ...r, load: [2, 2, 5, 5, 2, 2, 0, 0, 0, 0, 0, 0], scale: 5 })),
+});
+const CAP_ROLE = CAP.roles[0]!;
+// A wave plan within the calendar: one lever slipped, one unstaffable, the cost of capacity.
+const WAVE_CAP = run('wave_plan', {
+  spec: { problem: 'wave_plan', params: { useCapacity: true } },
+  result: {
+    ...WAVE.result!,
+    detail: {
+      ...waveDetail,
+      capacity: {
+        slips: [{ lever: waveDetail.levers[0]!.lever, from: 3, to: 6 }],
+        unstaffable: [waveDetail.levers[1]!.lever],
+        over: [],
+        spill: [],
+        objectiveUnconstrained: 123.4,
+        costOfCapacity: 1.7,
+      },
+    },
+  },
+});
+const waveCapDetail = WAVE_CAP.result!.detail as Extract<SolverDetail, { problem: 'wave_plan' }>;
 
 // Business case: the fixture plus a lever whose IRR and ROI run past the display cap.
 const bcFx = planRouteFixtures.planBusinessCase.response;
@@ -122,6 +159,8 @@ interface Served {
   quicks: QuickSolverRunRequest[];
   starts: SolverRunRequest[];
   lookups: Record<string, string>[];
+  /** CAP-01: every `PUT capacity/roles/:role` and `PUT capacity/levers/:lever` body, with the role or lever it named. */
+  capacityPuts: { role?: string; lever?: string; scenarioId: string | null; body: Record<string, unknown> }[];
   /** One entry per `GET /plan/business-case` and `GET /sourcing/params`. */
   bcReads: string[];
   paramReads: string[];
@@ -133,13 +172,16 @@ interface ServeOpts {
   lookups?: Record<string, SolverLookup>;
   /** After the first wave run, `POST /solver-runs` answers `queued` and the GET `running` until `done` is set. */
   queueWaves?: { done: boolean };
+  /** CAP-01: the capacity view tier 2 answers (default `CAP`). */
+  capacity?: CapacityView;
 }
 
 const WAVE_JOB = 'job-wave-2';
 
 function serve(opts: ServeOpts = {}): Served {
-  const served: Served = { posts: [], quicks: [], starts: [], lookups: [], bcReads: [], paramReads: [] };
+  const served: Served = { posts: [], quicks: [], starts: [], lookups: [], capacityPuts: [], bcReads: [], paramReads: [] };
   let held = PARAMS;
+  let capacity = opts.capacity ?? CAP;
   server.use(
     http.get(`${BASE}${apiRoutes.me.path}`, () => HttpResponse.json(fx.me.response)),
     http.get(`${BASE}${apiRoutes.tenants.path}`, () =>
@@ -176,6 +218,18 @@ function serve(opts: ServeOpts = {}): Served {
       served.paramReads.push('params');
       return HttpResponse.json({ params: held });
     }),
+    http.get(`${BASE}${apiRoutes.capacityRead.path}`, () => HttpResponse.json(capacity)),
+    http.put(`${BASE}${apiRoutes.capacityRoleSet.path}`, async ({ request, params }) => {
+      const body = (await request.json()) as { fte?: number[] };
+      served.capacityPuts.push({ role: String(params['role']), scenarioId: new URL(request.url).searchParams.get('scenarioId'), body });
+      capacity = CapacityView.parse({ ...capacity, roles: capacity.roles.map((r) => (r.id === params['role'] ? { ...r, available: body.fte ?? r.available, source: 'tenant' } : r)) });
+      return HttpResponse.json(capacity);
+    }),
+    http.put(`${BASE}${apiRoutes.capacityDemandSet.path}`, async ({ request, params }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      served.capacityPuts.push({ lever: String(params['lever']), scenarioId: new URL(request.url).searchParams.get('scenarioId'), body });
+      return HttpResponse.json(capacity);
+    }),
     http.get(`${BASE}${apiRoutes.planBusinessCase.path}`, () => {
       served.bcReads.push('case');
       return HttpResponse.json(BC);
@@ -203,11 +257,14 @@ function serve(opts: ServeOpts = {}): Served {
       const body = (await request.json()) as SolverRunRequest;
       served.starts.push(body);
       const queued = { ...WAVE, id: WAVE_JOB, status: 'queued', progress: 0, result: null };
+      const withCapacity = body.spec.problem === 'wave_plan' && body.spec.params.useCapacity === true;
       const answer = body.save
         ? { ...WAVE, id: 'job-save', save: true, cached: true, resultScenarioId: SAVED }
         : opts.queueWaves && served.starts.length > 1
           ? queued
-          : WAVE;
+          : withCapacity
+            ? WAVE_CAP
+            : WAVE;
       return HttpResponse.json(answer, { status: 201 });
     }),
     http.get(`${BASE}${apiRoutes.solverRunGet.path}`, ({ params }) =>
@@ -300,7 +357,7 @@ const panel = (id: string) => screen.getByTestId(`plan-${id}`);
 const kpi = (root: HTMLElement, id: string) => root.querySelector(`[data-kpi="${id}"] dd`)?.textContent;
 
 describe('SRC-18 layout', () => {
-  it('four panels in a 2x2 grid, each with a tour anchor', async () => {
+  it('four panels in a 2x2 grid, each with a tour anchor (the Capacity panel follows, full width)', async () => {
     await mount();
     const grid = screen.getByTestId('plan-grid');
     const anchors = { breakeven: 'plan-breakeven', stress: 'plan-stress', 'business-case': 'plan-business-case', waves: 'plan-wave' };
@@ -489,6 +546,90 @@ describe('F10 wave planner', () => {
     await t.until(() => expect(t.starts.filter((s) => s.save)).toHaveLength(1));
     expect(t.starts.find((s) => s.save)).toEqual({ scenarioId: PRESET_C, spec: WAVE.spec, save: true });
     await t.until(() => expect(t.router.state.location.pathname).toBe(`/${tenant}/${SAVED}/plan`));
+  });
+});
+
+describe('CAP-01 capacity', () => {
+  it('the Capacity panel follows the Wave planner, full width, with the Illustrative badge while the calendar is the default', async () => {
+    await mount();
+    const grid = screen.getByTestId('plan-grid');
+    const panels = [...grid.children].map((p) => p.getAttribute('data-testid'));
+    expect(panels.indexOf('plan-capacity')).toBe(panels.indexOf('plan-waves') + 1);
+    expect(within(panel('capacity')).getByTestId('capacity-illustrative').textContent).toBe('Illustrative');
+  });
+
+  it('the chart draws a bar per month from tier 2 numbers, and marks the months tier 2 says are over with the word Over', async () => {
+    const t = await mount();
+    await t.until(() => expect(within(panel('capacity')).getByTestId('capacity-chart')).toBeTruthy());
+    const chart = within(panel('capacity')).getByTestId('capacity-chart');
+    const months = [...chart.querySelectorAll<HTMLElement>('[data-month]')];
+    expect(months).toHaveLength(12);
+    expect(months.map((m) => m.dataset['over'] !== undefined)).toEqual(CAP.months.map((_, i) => CAP.over.some((o) => o.month === i + 1)));
+    expect(within(chart).getAllByTestId('capacity-over').map((x) => x.textContent?.trim())).toEqual(['▲ Over', '▲ Over']);
+    expect(months[2]!.style.getPropertyValue('--load')).toBe('5');
+    expect(months[2]!.style.getPropertyValue('--avail')).toBe(String(CAP_ROLE.available[2]));
+    expect(chart.querySelector('.gp-cap-months')?.getAttribute('style')).toContain('--top: 5');
+  });
+
+  it('a calendar stepper writes the role through PUT, the whole calendar with that month changed, and shows tier 2 answer', async () => {
+    const t = await mount();
+    const cal = within(panel('capacity')).getByTestId('capacity-calendar');
+    fireEvent.click(within(cal).getByRole('button', { name: `Increase ${CAP_ROLE.label} Mar` }));
+    await t.until(() => expect(t.capacityPuts).toHaveLength(1));
+    expect(t.capacityPuts[0]).toEqual({ role: CAP_ROLE.id, scenarioId: PRESET_C, body: { fte: CAP_ROLE.available.map((x, i) => (i === 2 ? x + 0.5 : x)) } });
+    // the answer replaces the view: the badge is gone, the calendar is the tenant's
+    await t.until(() => expect(within(panel('capacity')).queryByTestId('capacity-illustrative')).toBeNull());
+  });
+
+  it('a demand stepper writes one field of the lever, and Reset sends reset: true', async () => {
+    const withOwn = CapacityView.parse({
+      ...CAP,
+      levers: CAP.levers.map((l, i) => (i === 0 ? { ...l, profile: l.profile.map((p) => ({ ...p, source: 'tenant' })) } : l)),
+    });
+    const t = await mount({ capacity: withOwn });
+    const lever = withOwn.levers[0]!;
+    const details = within(panel('capacity')).getByTestId('capacity-demand') as HTMLDetailsElement;
+    details.open = true;
+    fireEvent.click(within(details).getByRole('button', { name: `Increase ${lever.label} Lag` }));
+    await t.until(() => expect(t.capacityPuts).toHaveLength(1));
+    expect(t.capacityPuts[0]).toEqual({ lever: lever.lever, scenarioId: PRESET_C, body: { role: CAP_ROLE.id, lag: lever.profile[0]!.lag + 1 } });
+    fireEvent.click(within(details).getByRole('button', { name: `Reset to default: ${lever.label}` }));
+    await t.until(() => expect(t.capacityPuts).toHaveLength(2));
+    expect(t.capacityPuts[1]!.body).toEqual({ role: CAP_ROLE.id, reset: true });
+  });
+
+  it('with no lever on the chart gives way to No levers on', async () => {
+    const t = await mount({ capacity: CapacityView.parse({ ...CAP, levers: CAP.levers.map((l) => ({ ...l, on: false })) }) });
+    expect(within(panel('capacity')).queryByTestId('capacity-chart')).toBeNull();
+    expect(within(panel('capacity')).getAllByText('No levers on').length).toBeGreaterThan(0);
+    expect(t.capacityPuts).toEqual([]);
+  });
+
+  it('the Capacity chip asks for the plan within the calendar: slipped levers with tier 2 month names, unstaffable, the cost', async () => {
+    const t = await mount();
+    const p = panel('waves');
+    const chip = within(p).getByTestId('plan-wave-capacity');
+    expect(chip.getAttribute('aria-pressed')).toBe('false'); // the illustrative calendar is not the tenant's: tier 2's default is off
+    expect(p.querySelector('[data-testid="plan-wave-slips"]')).toBeNull();
+    fireEvent.click(chip);
+    await t.until(() => expect(t.starts).toHaveLength(2));
+    expect(t.starts[1]).toEqual({ scenarioId: PRESET_C, spec: { problem: 'wave_plan', params: { useCapacity: true } }, save: false });
+    await t.until(() => expect(within(p).getByTestId('plan-wave-slips')).toBeTruthy());
+    expect(within(p).getByTestId('plan-wave-capacity').getAttribute('aria-pressed')).toBe('true');
+    const slip = waveCapDetail.capacity!.slips[0]!;
+    const row = p.querySelector<HTMLElement>(`[data-slip="${slip.lever}"]`)!;
+    expect(row.textContent).toMatch(new RegExp(`${CAP.months[slip.from - 1]} → ${CAP.months[slip.to - 1]}$`));
+    expect(p.querySelector(`[data-unstaffable="${waveCapDetail.capacity!.unstaffable[0]}"]`)).toBeTruthy();
+    expect(kpi(p, 'capacity-cost')).toBe(fmt.money(waveCapDetail.capacity!.costOfCapacity));
+    // the look-up of the same question carries the choice
+    expect(t.lookups.some((q) => q['params'] === JSON.stringify({ useCapacity: true }))).toBe(true);
+  });
+
+  it('a plan without capacity shows none of it', async () => {
+    await mount();
+    const p = panel('waves');
+    expect(p.querySelector('[data-kpi="capacity-cost"]')).toBeNull();
+    expect(p.querySelector('[data-testid="plan-wave-unstaffable"]')).toBeNull();
   });
 });
 

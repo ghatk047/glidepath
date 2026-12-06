@@ -37,8 +37,14 @@ export const stressSpec = (
   },
 });
 
-/** Wave plan: tier 2 fills the caps and the window from the tenant's `wave_plan` parameters. */
-export const waveSpec = { problem: 'wave_plan', params: {} } as const satisfies SolverSpec;
+/**
+ * Wave plan: tier 2 fills the caps and the window from the tenant's `wave_plan` parameters. `capacity` is the Capacity
+ * chip: null follows tier 2's default (on when the tenant has a calendar of its own), true or false asks for it.
+ */
+export const waveSpec = (capacity: boolean | null = null): SolverSpec => ({
+  problem: 'wave_plan',
+  params: capacity === null ? {} : { useCapacity: capacity },
+});
 
 /**
  * IRR and ROI on lever cases run to thousands of percent; above this (a fraction, 5 = 500%) the table reads
@@ -76,4 +82,25 @@ export const COPY = {
   noMoves: 'No start month moves under these caps.',
   bound: 'Bound by',
   sizesFixed: 'Shock sizes are set by tier 2',
+  capacity: 'Capacity',
+  illustrative: 'Illustrative',
+  illustrativeHint: 'Illustrative defaults until you set your own calendar and demand.',
+  over: 'Over',
+  other: 'Other',
+  noLeversOn: 'No levers on',
+  roles: 'Role',
+  calendar: 'Available FTE by month',
+  demand: 'Demand',
+  demandHint: 'FTE-months a lever needs, spread over its months from its lag after the start.',
+  demandTotal: 'FTE-months',
+  demandMonths: 'Months',
+  demandLag: 'Lag',
+  reset: 'Reset to default',
+  slipped: 'Slipped',
+  unstaffable: 'Unstaffable',
+  capacityCost: 'Capacity cost',
+  capacityChip: 'Capacity',
+  spill: 'Past December, not constrained',
+  loadAgainst: 'Load against available FTE by month',
+  readOnly: 'Viewers cannot edit the calendar',
 } as const;

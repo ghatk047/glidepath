@@ -33,6 +33,9 @@ export function WavePanel({
   onOpen,
   opening,
   openError,
+  capacityOn,
+  onCapacity,
+  months,
 }: {
   tile: PlanRun;
   params: readonly SourcingParam[];
@@ -42,6 +45,11 @@ export function WavePanel({
   onOpen(): void;
   opening: boolean;
   openError: string | null;
+  /** CAP-01: the Capacity chip (the run plans within the calendar) and its change. */
+  capacityOn: boolean;
+  onCapacity(next: boolean): void;
+  /** Tier 2's month names (the capacity view's), index 0 = month 1; `monthName` until it has answered. */
+  months?: readonly string[] | undefined;
 }) {
   const result = tile.result;
   const detail = result?.detail?.problem === 'wave_plan' ? result.detail : null;
@@ -60,6 +68,8 @@ export function WavePanel({
   const startDef = variables?.find((v) => v.id === 'lev.start');
   const plan = result && spec?.problem === 'wave_plan' ? { base: spec, original: result } : null;
   const nameOf = (lever: string) => levers?.find((m) => m.key === lever)?.label ?? lever;
+  const monthOf = (m: number) => months?.[m - 1] ?? monthName(m);
+  const cap = detail?.capacity;
   const canOpen = detail !== null && result?.status !== 'infeasible' && !tile.busy && !opening;
 
   return (
@@ -79,6 +89,17 @@ export function WavePanel({
                     <span data-testid="plan-wave-status">{result.status}</span>
                   </Tag>
                 )}
+                <button
+                  type="button"
+                  className="gp-plan-chip"
+                  data-testid="plan-wave-capacity"
+                  aria-pressed={capacityOn}
+                  disabled={tile.busy}
+                  title={COPY.capacityChip}
+                  onClick={() => onCapacity(!capacityOn)}
+                >
+                  {COPY.capacityChip}
+                </button>
                 <button
                   type="button"
                   className="gp-plan-open"
@@ -120,6 +141,7 @@ export function WavePanel({
                   ),
                 },
                 { id: 'moves', label: 'Moves', value: fmt.fte(moved.length) },
+                ...(cap ? [{ id: 'capacity-cost', label: COPY.capacityCost, value: fmt.money(cap.costOfCapacity) }] : []),
               ]}
             />
             <ol className="gp-plan-quarters" aria-label="One-time and launches per quarter against the caps">
@@ -167,6 +189,28 @@ export function WavePanel({
                     <Tag tone="warn" title="Shadow price: net gained per unit of the cap">
                       {b.constraint} · {plain(b.shadowPrice)}
                     </Tag>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {cap && cap.slips.length > 0 && (
+              <ul className="gp-plan-slips" aria-label={COPY.slipped} data-testid="plan-wave-slips">
+                <li className="gp-src-sub gp-plan-slip-head">{COPY.slipped}</li>
+                {cap.slips.map((s) => (
+                  <li key={s.lever} data-slip={s.lever} title={`${s.lever} · ${nameOf(s.lever)}`}>
+                    {nameOf(s.lever)} · {monthOf(s.from)} → {monthOf(s.to)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {cap && cap.unstaffable.length > 0 && (
+              <ul className="gp-plan-slips" aria-label={COPY.unstaffable} data-testid="plan-wave-unstaffable">
+                <li className="gp-src-sub gp-plan-slip-head">
+                  <span aria-hidden="true">▲</span> {COPY.unstaffable}
+                </li>
+                {cap.unstaffable.map((l) => (
+                  <li key={l} data-unstaffable={l} title={`${l} · ${nameOf(l)}`}>
+                    {nameOf(l)}
                   </li>
                 ))}
               </ul>

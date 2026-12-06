@@ -9,9 +9,11 @@ import { terminal, useSolverRun } from '../path/useSolverRun';
 import { sourcingCss } from '../sourcing/styles';
 import { BreakevenPanel } from './BreakevenPanel';
 import { BusinessCasePanel } from './BusinessCasePanel';
+import { CapacityPanel } from './CapacityPanel';
 import { COPY, breakevenSpec, stressSpec, waveSpec } from './copy';
 import { StressPanel } from './StressPanel';
 import { planCss } from './styles';
+import { useCapacity } from './useCapacity';
 import { usePlanReads } from './usePlanReads';
 import { usePlanRun } from './usePlanRun';
 import { WavePanel } from './WavePanel';
@@ -22,6 +24,7 @@ const PANELS = [
   { id: 'stress', label: COPY.stress },
   { id: 'business-case', label: COPY.businessCase },
   { id: 'waves', label: COPY.waves },
+  { id: 'capacity', label: COPY.capacity },
 ] as const;
 
 type StressCatalog = NonNullable<Extract<SolverDetail, { problem: 'stress_presets' }>['catalog']>;
@@ -45,7 +48,7 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-/** The four panels in their loading state: before the app's providers are there (a bare mount). */
+/** The panels in their loading state: before the app's providers are there (a bare mount). */
 function Skeletons() {
   return (
     <Frame>
@@ -120,9 +123,18 @@ function Screen() {
       return value === 1 ? rest : { ...rest, [name]: value };
     });
 
+  // Capacity (CAP-01): the calendar and demand view, and the wave planner's Capacity chip. The chip follows tier 2's
+  // default (on when the tenant has a calendar of its own) until the viewer picks; a pick is part of the question, so
+  // the run is looked up and, when tier 2 holds none, asked.
+  const capacity = useCapacity(tenant, scenarioId);
+  const [capacityPick, setCapacityPick] = useState<boolean | null>(null);
+  const tenantCalendar = capacity.view?.roles.some((r) => r.source === 'tenant') ?? false;
+  const capacityOn = capacityPick ?? tenantCalendar;
+  const waveAsk = useMemo(() => ({ quick: false as const, spec: waveSpec(capacityPick) }), [capacityPick]);
   const wave = usePlanRun(tenant, scenarioId, {
     problem: 'wave_plan',
-    ask: { quick: false, spec: waveSpec },
+    ask: waveAsk,
+    ...(capacityPick === null ? {} : { lookupParams: JSON.stringify(waveAsk.spec.params) }),
   });
   const { reload } = reads;
   const { start: rerunWave } = wave;
@@ -184,7 +196,11 @@ function Screen() {
         onOpen={open}
         opening={saver.busy}
         openError={openError}
+        capacityOn={capacityOn}
+        onCapacity={setCapacityPick}
+        months={capacity.view?.months}
       />
+      <CapacityPanel data={capacity} />
     </Frame>
   );
 }
