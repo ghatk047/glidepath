@@ -21,7 +21,12 @@ export * from './repos';
 export { DEFAULT_HISTORY_LIMIT, MAX_HISTORY_LIMIT, InvalidCursorError } from './repos/changesets';
 export type { ChangesetPage, ChangesetRecord, HistoryOptions } from './repos/changesets';
 export type { ResolvedFrom, ResolvedInputRecord, ResolvedInputsRecord } from './repos/inputs';
-export type { DimensionMemberRow, DimensionMembersRead, MembersCacheStats, MembersSnapshot } from './repos/members';
+export type {
+  DimensionMemberRow,
+  DimensionMembersRead,
+  MembersCacheStats,
+  MembersSnapshot,
+} from './repos/members';
 // SRC-02: members of the data-only tenant dimensions (contract, benchmark, sourcing_param); inside withTenant.
 export { loadDimensionMembers, loadSourcingMembers } from './repos/members';
 // The process's members cache (DATA-13): bookkeeping only, no tenant data.
@@ -57,6 +62,7 @@ export {
   loadVariableChanges,
   updateScenarioRun,
 } from './repos/journal';
+export { createJournalPort } from './journal-port';
 export type {
   CellAuthor,
   JournalFilter,
@@ -100,7 +106,13 @@ export type {
   TenantSummaryRecord,
 } from './tenancy';
 // BMK-02: the global market benchmark snapshot (manual migration 0009) and tenant overrides (dimension bmk_override).
-export { BenchmarkNotFoundError, getBenchmark, listBenchmarks, loadMarketBenchmarks, setBenchmarkOverride } from './benchmarks';
+export {
+  BenchmarkNotFoundError,
+  getBenchmark,
+  listBenchmarks,
+  loadMarketBenchmarks,
+  setBenchmarkOverride,
+} from './benchmarks';
 export type {
   BenchmarkOverrideRecord,
   MarketBenchmarkLoadReport,

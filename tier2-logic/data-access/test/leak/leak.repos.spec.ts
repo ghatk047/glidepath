@@ -306,6 +306,7 @@ const NOT_REPOSITORIES: Record<string, string> = {
   createDb: 'opens a pool; sets no tenant and reads nothing',
   migrate: 'migration runner (owner role, DDL)',
   loadMarketBenchmarks: 'seed loader of the global market_benchmark table (owner role, BMK-02): no tenant rows',
+  createJournalPort: 'composes the journal and read repositories (each has its own leak case above and checks the scope itself)',
   listMigrations: 'lists migration files',
   poolConfig: 'configuration',
   connectionConfig: 'configuration',
