@@ -57,9 +57,10 @@ describe('renewalPlanInputs (toy)', () => {
     expect(r.year).toBe(2027);
   });
 
-  it('a lever not in the contract\'s `levers` leaves its saving free; renewal term defaults to the term', () => {
+  it('`levers` replaces the levers its lines name (the others stay free); renewal term defaults to the term', () => {
     const r = run([contract('a', ['s1'], { levers: ['L9'] })]);
-    expect(r.contracts[0]!.saving).toBe(0);
+    near(r.contracts[0]!.saving, 0.8); // L9 on the software pool x a's fifth of it; L1 (its line's own lever) no longer counts
+    near(r.free, 4 + 1 + 4 - 0.8);
     expect(r.contracts[0]!.renewalTermMonths).toBe(36);
     expect(run([contract('a', ['s1'], { renewal_term_months: 12 })]).contracts[0]!.renewalTermMonths).toBe(12);
   });

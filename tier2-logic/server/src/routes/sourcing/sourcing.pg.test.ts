@@ -239,7 +239,7 @@ describe('CRT-01 POST sourcing/renewal-plan', () => {
       body: JSON.stringify(payload),
     });
 
-  it('answers the contract schema for scenario C: Sabre locked for 2027, notice dates in order, every contract listed', async () => {
+  it('answers the contract schema for scenario C: the PSS contract locked for 2027, notice dates in order, every contract listed', async () => {
     const p = await body(await plan({ scenarioId: C() }), RenewalPlan);
     expect(p.year).toBe(2027);
     expect(p.today).toBe('2026-12-01');

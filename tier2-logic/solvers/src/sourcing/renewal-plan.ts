@@ -34,6 +34,11 @@ export const HORIZON_MONTHS = 36;
 const EPS = 1e-9;
 const MONTHS = 12;
 const DAY_MS = 86_400_000;
+const PAD_MONTH = 2;
+const PAD_YEAR = 4;
+/** A contract's saving is an exit when at least this share of it comes from exit-type levers. */
+const EXIT_MAJORITY = 0.5;
+const DATE_END = 10;
 
 export type RenewalAction = 'renegotiate' | 'exit' | 'terminate_early' | 'locked' | 'none';
 export type RenewalLockReason = 'flag' | 'timing';
@@ -132,11 +137,11 @@ export class RenewalPlanError extends Error {
   }
 }
 
-const pad = (n: number, w = 2): string => String(n).padStart(w, '0');
+const pad = (n: number, w = PAD_MONTH): string => String(n).padStart(w, '0');
 const monthIdx = (year: number, month: number): number => year * MONTHS + (month - 1);
-const isoMonth = (idx: number): string => `${pad(Math.floor(idx / MONTHS), 4)}-${pad((idx % MONTHS) + 1)}`;
+const isoMonth = (idx: number): string => `${pad(Math.floor(idx / MONTHS), PAD_YEAR)}-${pad((idx % MONTHS) + 1)}`;
 const firstDayMs = (idx: number): number => Date.UTC(Math.floor(idx / MONTHS), idx % MONTHS, 1);
-const isoDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+const isoDay = (ms: number): string => new Date(ms).toISOString().slice(0, DATE_END);
 
 function parseDay(s: string, where: string): number {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
@@ -230,7 +235,7 @@ export function renewalPlan(input: RenewalPlanInput): RenewalPlanResult {
         ? 'locked'
         : c.saving <= EPS
           ? 'none'
-          : c.exitShare >= 0.5
+          : c.exitShare >= EXIT_MAJORITY
             ? 'exit'
             : 'renegotiate';
     return {

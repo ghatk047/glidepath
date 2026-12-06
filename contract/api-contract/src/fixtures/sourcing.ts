@@ -264,8 +264,8 @@ export const sourcingRouteFixtures = {
       year: 2027,
       rows: [
         {
-          contract: 'northwind-msa',
-          label: 'Northwind managed services',
+          contract: 'ct_northwind_ams',
+          label: 'Northwind application managed services',
           action: 'renegotiate',
           lockReason: null,
           annualValue: 20,

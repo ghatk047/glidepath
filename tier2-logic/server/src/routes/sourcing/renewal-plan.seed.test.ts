@@ -1,4 +1,4 @@
-// CRT-01 acceptance on the AA seed (preset C): the real engine, the seed contracts and the solver. Pure: reads files only.
+// CRT-01 acceptance on the seed tenant (preset C): the real engine, the seed contracts and the solver. Pure: reads files only.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readSourcingParams, renewalPlanInputs, sourcingLines } from '@glidepath/domain';
@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 const repo = (p: string): string => fileURLToPath(new URL(`../../../../../${p}`, import.meta.url));
 const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThanOrEqual(Math.max(1e-9 * Math.abs(b), 1e-9));
 
-describe('AA seed, preset C', async () => {
+describe('seed tenant, preset C', async () => {
   const [bundle, seed] = await Promise.all([loadModelBundleFromDir(repo('docs/spec')), readTenantSeed(repo('docs/spec/seed/aa'))]);
   const members: TenantMembers = seed.dimensionMembers;
   const model = compileModel(bundle, members);
@@ -26,7 +26,7 @@ describe('AA seed, preset C', async () => {
   const input = renewalPlanInputs({ ev, members, contracts: sourcing.dimensions.contract, lines, params, year: 2027 });
   const plan = renewalPlan(input);
 
-  it('Sabre is locked for 2027, listed in the locked spend; nothing is lost or counted twice', () => {
+  it('the hosted PSS contract is locked for 2027, listed in the locked spend; nothing is lost or counted twice', () => {
     const sabre = plan.rows.find((r) => r.contract === 'c_sabre_pss')!;
     expect(sabre.action).toBe('locked');
     expect(plan.totals.lockedContracts).toContain('c_sabre_pss');
@@ -44,7 +44,7 @@ describe('AA seed, preset C', async () => {
     expect([...dates].sort()).toEqual(dates);
     const upcoming = plan.rows.filter((r) => r.noticeBy !== null && r.noticeBy >= plan.today && r.action !== 'locked');
     console.info(
-      `AA seed C: locked ${plan.totals.lockedSpend.toFixed(1)}M in ${plan.totals.lockedContracts.length} contracts, ` +
+      `seed C: locked ${plan.totals.lockedSpend.toFixed(1)}M in ${plan.totals.lockedContracts.length} contracts, ` +
         `unconstrained ${plan.totals.unconstrained.toFixed(1)}, captured ${plan.totals.captured.toFixed(1)}, bar ${plan.bar!.toFixed(1)}, ` +
         `bar month ${plan.hitMonth ?? 'none'} (${plan.hitDate ?? '-'}), gap ${plan.gap.toFixed(1)}; next ` +
         upcoming.slice(0, 3).map((r) => `${r.contract} ${r.noticeBy} ${r.action}`).join(', ') +
