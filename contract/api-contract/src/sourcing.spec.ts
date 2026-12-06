@@ -8,6 +8,10 @@ import {
   ConsolidationResult,
   RenewalPlan,
   RenewalPlanRequest,
+  StrategyCompareRequest,
+  StrategyComparison,
+  StrategyRecipeRequest,
+  StrategyRecipeResult,
   ProblemId,
   RenewalCalendar,
   RenewalStatus,
@@ -51,6 +55,9 @@ describe('sourcing.spec: SRC-03 sourcing and plan routes', () => {
         'GET /api/t/:tenant/sourcing/members',
         'POST /api/t/:tenant/sourcing/consolidation',
         'POST /api/t/:tenant/sourcing/renewal-plan',
+        'GET /api/t/:tenant/sourcing/strategies/catalog',
+        'POST /api/t/:tenant/sourcing/strategies/compare',
+        'POST /api/t/:tenant/sourcing/strategies/recipe',
         'GET /api/t/:tenant/plan/business-case',
       ].sort(),
     );
@@ -72,6 +79,29 @@ describe('sourcing.spec: SRC-03 sourcing and plan routes', () => {
     expect(sourcingRoutes.sourcingRenewalPlan.body).toBe(RenewalPlanRequest);
     expect(sourcingRoutes.sourcingRenewalPlan.response).toBe(RenewalPlan);
     expect(planRoutes.planBusinessCase.response).toBe(BusinessCase);
+  });
+
+  it('the strategy simulator: 2-4 distinct strategies of 1-6 blocks, bounded start, share and draws', () => {
+    const body = fx.sourcingStrategyCompare.body;
+    const [one, two] = body.strategies;
+    expect(ok(StrategyCompareRequest, body)).toBe(true);
+    expect(ok(StrategyCompareRequest, { ...body, strategies: [one] })).toBe(false);
+    expect(ok(StrategyCompareRequest, { ...body, strategies: [one, { ...two!, id: one!.id }] })).toBe(false);
+    expect(ok(StrategyCompareRequest, { ...body, strategies: [one, two, one, two, one] })).toBe(false);
+    expect(ok(StrategyCompareRequest, { ...body, draws: 100 })).toBe(false);
+    expect(ok(StrategyCompareRequest, { ...body, draws: 6000 })).toBe(false);
+    const block = { type: 'captive', pool: 'si' };
+    const withBlocks = (blocks: unknown[]) => ({ ...body, strategies: [{ ...one!, blocks }, two] });
+    expect(ok(StrategyCompareRequest, withBlocks([]))).toBe(false);
+    expect(ok(StrategyCompareRequest, withBlocks(Array.from({ length: 7 }, () => block)))).toBe(false);
+    expect(ok(StrategyCompareRequest, withBlocks([{ ...block, share: 0.9 }]))).toBe(false);
+    expect(ok(StrategyCompareRequest, withBlocks([{ ...block, start: 37 }]))).toBe(false);
+    expect(ok(StrategyCompareRequest, withBlocks([{ type: 'sell', pool: 'si' }]))).toBe(false);
+    const c = fx.sourcingStrategyCompare.response;
+    expect(ok(StrategyComparison, { ...c, best: { net: 's1', warp: 's1' } })).toBe(false);
+    expect(ok(StrategyComparison, { ...c, strategies: [c.strategies[0]] })).toBe(false);
+    expect(ok(StrategyRecipeRequest, fx.sourcingStrategyRecipe.body)).toBe(true);
+    expect(ok(StrategyRecipeResult, { ...fx.sourcingStrategyRecipe.response, unmapped: [{ type: 'panel', pool: 'si' }] })).toBe(false);
   });
 
   it('the renewal plan: dates and actions are validated', () => {

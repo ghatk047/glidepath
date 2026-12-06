@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ScenarioRecipe } from './builder';
 import { IsoDate, MemberKey, OneLine, ScenarioId } from './ids';
 
 /**
@@ -12,6 +13,9 @@ import { IsoDate, MemberKey, OneLine, ScenarioId } from './ids';
  * - `GET  /api/t/:tenant/sourcing/members?dim=`          `SourcingMembers`   (contract / benchmark rows to edit)
  * - `POST /api/t/:tenant/sourcing/consolidation`         `ConsolidationResult` (F8 optimizer)
  * - `POST /api/t/:tenant/sourcing/renewal-plan`          `RenewalPlan`         (CRT-01 renewal timeline + optimizer)
+ * - `GET  /api/t/:tenant/sourcing/strategies/catalog?scenarioId=`  `StrategyCatalog`     (SSS-01 towers, blocks, limits)
+ * - `POST /api/t/:tenant/sourcing/strategies/compare`    `StrategyComparison`  (SSS-01 2-4 strategies, P10/P50/P90)
+ * - `POST /api/t/:tenant/sourcing/strategies/recipe`     `StrategyRecipeResult` (SSS-01 a strategy as a builder recipe)
  *
  * Units: money is `$M` (millions of US dollars, the model's unit); a `share`, `cut` or `rate` is a
  * fraction (0.08 = 8%); HHI is on the 0..10 000 scale (sum of squared percentage shares). Every number
@@ -426,3 +430,203 @@ export const RenewalPlan = z.object({
   runRate: z.array(Money),
 });
 export type RenewalPlan = z.infer<typeof RenewalPlan>;
+
+// ---------------------------------------------------------------------------
+// SSS-01 · Sourcing strategy simulator
+// ---------------------------------------------------------------------------
+
+/** The four building blocks of a strategy. */
+export const StrategyBlockType = z.enum(['panel', 'tail_to_panel', 'captive', 'rebid']);
+export type StrategyBlockType = z.infer<typeof StrategyBlockType>;
+
+/** Most and fewest strategies a comparison takes, and the most blocks one strategy holds. */
+export const STRATEGY_MIN = 2;
+export const STRATEGY_MAX = 4;
+export const STRATEGY_BLOCKS_MAX = 6;
+/** Bounds of the Monte Carlo draws a request may ask for. */
+export const STRATEGY_DRAWS_MIN = 200;
+export const STRATEGY_DRAWS_MAX = 5000;
+/** Months of the plan horizon a block can start in. */
+export const STRATEGY_START_MAX = 36;
+/** The largest share of a tower a captive block takes. */
+export const STRATEGY_CAPTIVE_SHARE_MAX = 0.8;
+
+/** `GET .../sourcing/strategies/catalog?scenarioId=`. */
+export const StrategyCatalogQuery = z.object({ scenarioId: ScenarioId });
+export type StrategyCatalogQuery = z.infer<typeof StrategyCatalogQuery>;
+
+/** A preferred vendor of a tower. */
+export const StrategyPreferred = z.object({
+  vendor: OneLine,
+  vendorKey: MemberKey.nullable(),
+  /** Its spend in the tower, $M a year. */
+  spend: Money,
+});
+export type StrategyPreferred = z.infer<typeof StrategyPreferred>;
+
+/** A tower: a third-party pool with its spend. */
+export const StrategyTower = z.object({
+  pool: MemberKey,
+  label: OneLine,
+  spend: Money,
+  preferred: z.array(StrategyPreferred),
+});
+export type StrategyTower = z.infer<typeof StrategyTower>;
+
+/** One uncertain parameter of a block type with the tenant's scale applied: `mode` is the default of its stepper. */
+export const StrategyParam = z.object({
+  key: z.string().min(1),
+  label: OneLine,
+  unit: z.string(),
+  lo: z.number(),
+  mode: z.number(),
+  hi: z.number(),
+  step: z.number().positive(),
+});
+export type StrategyParam = z.infer<typeof StrategyParam>;
+
+export const StrategyBlockKind = z.object({
+  type: StrategyBlockType,
+  label: OneLine,
+  params: z.array(StrategyParam),
+  /** Captive only: the share's default and largest value. */
+  share: z.object({ default: Fraction, max: Fraction }).nullable(),
+});
+export type StrategyBlockKind = z.infer<typeof StrategyBlockKind>;
+
+export const StrategyCatalog = z.object({
+  scenarioId: ScenarioId,
+  towers: z.array(StrategyTower),
+  blocks: z.array(StrategyBlockKind),
+  limits: z.object({
+    strategies: z.tuple([z.number().int(), z.number().int()]),
+    blocks: z.number().int(),
+  }),
+});
+export type StrategyCatalog = z.infer<typeof StrategyCatalog>;
+
+/** One block of a strategy. `keep` is for a panel, `share` for a captive; `params` replaces the mode of a parameter. */
+export const StrategyBlockInput = z.object({
+  type: StrategyBlockType,
+  pool: MemberKey,
+  start: z.number().int().min(1).max(STRATEGY_START_MAX).optional(),
+  keep: z.array(OneLine).max(200).optional(),
+  share: z.number().min(0).max(STRATEGY_CAPTIVE_SHARE_MAX).optional(),
+  params: z.record(z.string().min(1), z.number()).optional(),
+});
+export type StrategyBlockInput = z.infer<typeof StrategyBlockInput>;
+
+export const StrategyInput = z.object({
+  id: z.string().trim().min(1).max(40),
+  name: OneLine,
+  blocks: z.array(StrategyBlockInput).min(1).max(STRATEGY_BLOCKS_MAX),
+});
+export type StrategyInput = z.infer<typeof StrategyInput>;
+
+/** `POST .../sourcing/strategies/compare`: 2-4 strategies over the scenario's spend cube. Computes; writes nothing. */
+export const StrategyCompareRequest = z.object({
+  scenarioId: ScenarioId,
+  strategies: z
+    .array(StrategyInput)
+    .min(STRATEGY_MIN)
+    .max(STRATEGY_MAX)
+    .refine((s) => new Set(s.map((x) => x.id)).size === s.length, { message: 'strategy ids must be distinct' }),
+  draws: z.number().int().min(STRATEGY_DRAWS_MIN).max(STRATEGY_DRAWS_MAX).optional(),
+});
+export type StrategyCompareRequest = z.infer<typeof StrategyCompareRequest>;
+
+export const StrategyPercentiles = z.object({ p10: z.number(), p50: z.number(), p90: z.number() });
+export type StrategyPercentiles = z.infer<typeof StrategyPercentiles>;
+
+export const StrategyTotals = z.object({
+  net: Money,
+  npv: Money,
+  savings: Money,
+  transition: Money,
+  dualRun: Money,
+});
+export type StrategyTotals = z.infer<typeof StrategyTotals>;
+
+export const StrategyConcentration = z.object({
+  thirdPartyBefore: Money,
+  thirdPartyAfter: Money,
+  hhiBefore: z.number().min(0).max(10_000),
+  hhiAfter: z.number().min(0).max(10_000),
+  topVendor: OneLine.nullable(),
+  topShareAfter: Fraction,
+  vendorsBefore: z.number().int().nonnegative(),
+  vendorsAfter: z.number().int().nonnegative(),
+  /** Pools where a vendor ends above `concentration_cap_pct`: reported, not enforced. */
+  capBreaches: z.array(z.object({ pool: MemberKey, vendor: OneLine, share: Fraction })),
+});
+export type StrategyConcentration = z.infer<typeof StrategyConcentration>;
+
+export const StrategyBlockResult = z.object({
+  type: StrategyBlockType,
+  pool: MemberKey,
+  start: z.number().int().min(1),
+  /** Spend that moves a year, $M (a rebid: the tower's spend). */
+  moved: Money,
+  annualSaving: Money,
+  oneTime: Money,
+  dualRunCost: Money,
+  /** Captive: the cost of doing the work in house, $M a year. */
+  internalCostAdded: Money,
+});
+export type StrategyBlockResult = z.infer<typeof StrategyBlockResult>;
+
+export const StrategyResult = z.object({
+  id: z.string(),
+  name: OneLine,
+  /** The modes, with a switch priced at its probability and no overrun. */
+  point: StrategyTotals,
+  range: z.object({
+    net: StrategyPercentiles,
+    npv: StrategyPercentiles,
+    savings: StrategyPercentiles,
+    transition: StrategyPercentiles,
+    dualRun: StrategyPercentiles,
+  }),
+  years: z.array(z.object({ year: z.number().int().min(1), net: StrategyPercentiles })),
+  /** P50 over the draws of the cumulative net at the end of each month, $M. */
+  monthlyNetP50: z.array(Money),
+  concentration: StrategyConcentration,
+  /** Spend-weighted chance that knowledge transfer fails. */
+  ktRisk: Fraction,
+  /** Share of draws with at least one knowledge-transfer overrun. */
+  pOverrun: Fraction,
+  blocks: z.array(StrategyBlockResult),
+  warnings: z.array(z.string()),
+});
+export type StrategyResult = z.infer<typeof StrategyResult>;
+
+/** The table rows a "best" dot is given on. */
+export const StrategyRowId = z.enum(['net', 'npv', 'savings', 'transition', 'dualRun', 'ktRisk', 'hhi', 'topVendor']);
+export type StrategyRowId = z.infer<typeof StrategyRowId>;
+
+export const StrategyComparison = z.object({
+  scenarioId: ScenarioId,
+  horizonMonths: z.number().int().positive(),
+  draws: z.number().int().positive(),
+  strategies: z.array(StrategyResult).min(STRATEGY_MIN).max(STRATEGY_MAX),
+  /** Best strategy id per row, in tier 2's ordering (a row where all tie has none). */
+  best: z.partialRecord(StrategyRowId, z.string()),
+});
+export type StrategyComparison = z.infer<typeof StrategyComparison>;
+
+/** `POST .../sourcing/strategies/recipe`: the builder recipe of one strategy. The UI then calls builder/preview and builder/save. */
+export const StrategyRecipeRequest = z.object({
+  scenarioId: ScenarioId,
+  strategy: StrategyInput,
+  name: OneLine,
+});
+export type StrategyRecipeRequest = z.infer<typeof StrategyRecipeRequest>;
+
+export const StrategyRecipeResult = z.object({
+  recipe: ScenarioRecipe,
+  /** Blocks that set nothing on the lever inputs, and why. */
+  unmapped: z.array(z.object({ type: StrategyBlockType, pool: MemberKey, reason: z.string() })),
+  /** One per value clamped to the registry's range. */
+  warnings: z.array(z.string()),
+});
+export type StrategyRecipeResult = z.infer<typeof StrategyRecipeResult>;

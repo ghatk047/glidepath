@@ -304,6 +304,103 @@ export const sourcingRouteFixtures = {
       runRate: [4, 4, 4, 4, 4, 4, 6, 6, 6, 6, 6, 6],
     },
   },
+  sourcingStrategyCatalog: {
+    params: { tenant },
+    query: { scenarioId: scenario },
+    response: {
+      scenarioId: scenario,
+      towers: [
+        {
+          pool: 'si',
+          label: 'SI & contingent',
+          spend: 100,
+          preferred: [
+            { vendor: 'Northwind Services', vendorKey: 'northwind', spend: 30 },
+            { vendor: 'Acme Platforms', vendorKey: 'acme', spend: 30 },
+            { vendor: 'Globex Delivery', vendorKey: null, spend: 20 },
+          ],
+        },
+      ],
+      blocks: [
+        {
+          type: 'panel',
+          label: 'Consolidate panel',
+          params: [{ key: 'rate', label: 'Rate advantage', unit: '%', lo: 0.03, mode: 0.06, hi: 0.09, step: 0.005 }],
+          share: null,
+        },
+        { type: 'captive', label: 'To captive', params: [], share: { default: 0.3, max: 0.8 } },
+      ],
+      limits: { strategies: [2, 4], blocks: 6 },
+    },
+  },
+  sourcingStrategyCompare: {
+    params: { tenant },
+    body: {
+      scenarioId: scenario,
+      strategies: [
+        { id: 's1', name: 'Panel 6 to 3', blocks: [{ type: 'panel', pool: 'si', keep: ['Northwind Services', 'Acme Platforms'] }] },
+        { id: 's2', name: 'Captive 30%', blocks: [{ type: 'captive', pool: 'si', share: 0.3, start: 4 }] },
+      ],
+      draws: 200,
+    },
+    response: {
+      scenarioId: scenario,
+      horizonMonths: 36,
+      draws: 200,
+      strategies: ['s1', 's2'].map((id, i) => ({
+        id,
+        name: id === 's1' ? 'Panel 6 to 3' : 'Captive 30%',
+        point: { net: 2.9 + i, npv: 2.5 + i, savings: 7.2, transition: 1.6, dualRun: 1.7 },
+        range: {
+          net: { p10: 1.5, p50: 2.9 + i, p90: 4.1 },
+          npv: { p10: 1.2, p50: 2.5 + i, p90: 3.6 },
+          savings: { p10: 5.5, p50: 7.2, p90: 8.9 },
+          transition: { p10: 1.2, p50: 1.6, p90: 2.1 },
+          dualRun: { p10: 0.9, p50: 1.7, p90: 3.2 },
+        },
+        years: [1, 2, 3].map((year) => ({ year, net: { p10: -2.5 + year, p50: -1.8 + year, p90: -1 + year } })),
+        monthlyNetP50: Array.from({ length: 36 }, (_, m) => -1.9 + m * 0.14),
+        concentration: {
+          thirdPartyBefore: 100,
+          thirdPartyAfter: 97.6,
+          hhiBefore: 2600,
+          hhiAfter: 3600,
+          topVendor: 'Northwind Services',
+          topShareAfter: 0.4,
+          vendorsBefore: 4,
+          vendorsAfter: 3,
+          capBreaches: [],
+        },
+        ktRisk: 0.15,
+        pOverrun: 0.14,
+        blocks: [{ type: id === 's1' ? 'panel' : 'captive', pool: 'si', start: 1, moved: 20, annualSaving: 2.4, oneTime: 1.6, dualRunCost: 1.7, internalCostAdded: 0 }],
+        warnings: [],
+      })),
+      best: { net: 's2', hhi: 's2' },
+    },
+  },
+  sourcingStrategyRecipe: {
+    params: { tenant },
+    body: {
+      scenarioId: scenario,
+      strategy: { id: 's2', name: 'Captive 30%', blocks: [{ type: 'captive', pool: 'si', share: 0.3, start: 4 }] },
+      name: 'Captive 30%',
+    },
+    response: {
+      recipe: {
+        baseScenarioId: scenario,
+        name: 'Captive 30%',
+        leverIntensities: {},
+        inputOverrides: [
+          { var: 'lev.L03.pct', value: 0.3 },
+          { var: 'lev.start', member: 'L03', value: 4 },
+        ],
+        phasingShiftMonths: 0,
+      },
+      unmapped: [],
+      warnings: [],
+    },
+  },
 } satisfies SourcingRouteFixtures;
 
 export const planRouteFixtures = {

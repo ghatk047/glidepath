@@ -612,6 +612,47 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     }
     await p.foreign('renewal plan', 'POST', (s) => at(s, '/sourcing/renewal-plan'), json({ scenarioId: A.fork }));
   },
+  'GET /api/t/:tenant/sourcing/strategies/catalog': async (p) => {
+    // SSS-01: towers, block kinds and limits over the scenario's spend cube; other tenants' scenarios are refused.
+    const mine = await p.own('strategy catalog', 'ana', 'GET', own(`/sourcing/strategies/catalog?scenarioId=${A.fork}`));
+    expect((mine.json as { towers: unknown[] }).towers.length).toBeGreaterThan(0);
+    await p.own('strategy catalog by a member of the copy too', 'max', 'GET', own(`/sourcing/strategies/catalog?scenarioId=${A.presetC}`));
+    for (const t of OTHERS) {
+      for (const id of [other[t].fork, other[t].presetC]) await p.aimed('strategy catalog', 'GET', (s) => at(s, `/sourcing/strategies/catalog?scenarioId=${id}`), undefined, t, [id]);
+    }
+    await p.foreign('strategy catalog', 'GET', (s) => at(s, `/sourcing/strategies/catalog?scenarioId=${A.fork}`));
+  },
+  'POST /api/t/:tenant/sourcing/strategies/compare': async (p) => {
+    // SSS-01: two strategies over the tenant's own cube; other tenants' scenarios are 404, and a keep vendor only another tenant has is a 422.
+    const cat = await p.own('strategy catalog for the compare', 'ana', 'GET', own(`/sourcing/strategies/catalog?scenarioId=${A.fork}`));
+    const tower = (cat.json as { towers: { pool: string; preferred: { vendor: string }[] }[] }).towers.find((t) => t.preferred.length >= 2)!;
+    const strategies = [
+      { id: 'a', name: 'Panel', blocks: [{ type: 'panel', pool: tower.pool, keep: [tower.preferred[0]!.vendor] }] },
+      { id: 'b', name: 'Captive', blocks: [{ type: 'captive', pool: tower.pool, share: 0.3 }] },
+    ];
+    const compare = (scenarioId: string, list: unknown[] = strategies) => json({ scenarioId, strategies: list, draws: 200 });
+    await p.own('strategy compare', 'ana', 'POST', own('/sourcing/strategies/compare'), compare(A.fork));
+    await p.own('strategy compare by a member of the copy too', 'max', 'POST', own('/sourcing/strategies/compare'), compare(A.presetC));
+    const foreignVendor = [{ ...strategies[0]!, blocks: [{ type: 'panel', pool: tower.pool, keep: ['zz-only vendor'] }] }, strategies[1]];
+    const refusedVendor = compare(A.fork, foreignVendor);
+    await p.call('strategy compare naming another tenant\'s vendor (own)', 'ana', 'POST', own('/sourcing/strategies/compare'), refusedVendor, { expect: [422], echoes: requestTokens(own('/sourcing/strategies/compare'), refusedVendor) });
+    for (const t of OTHERS) {
+      for (const id of [other[t].fork, other[t].presetC]) await p.aimed('strategy compare', 'POST', (s) => at(s, '/sourcing/strategies/compare'), compare(id), t, [id]);
+    }
+    await p.foreign('strategy compare', 'POST', (s) => at(s, '/sourcing/strategies/compare'), compare(A.fork));
+  },
+  'POST /api/t/:tenant/sourcing/strategies/recipe': async (p) => {
+    // SSS-01: the builder recipe of a strategy of the tenant's own; other tenants' scenarios are refused.
+    const cat = await p.own('strategy catalog for the recipe', 'ana', 'GET', own(`/sourcing/strategies/catalog?scenarioId=${A.fork}`));
+    const tower = (cat.json as { towers: { pool: string }[] }).towers[0]!;
+    const recipe = (scenarioId: string) => json({ scenarioId, name: 'Captive', strategy: { id: 'b', name: 'Captive', blocks: [{ type: 'captive', pool: tower.pool, share: 0.3, start: 4 }] } });
+    await p.own('strategy recipe', 'ana', 'POST', own('/sourcing/strategies/recipe'), recipe(A.fork));
+    await p.own('strategy recipe by a member of the copy too', 'max', 'POST', own('/sourcing/strategies/recipe'), recipe(A.presetC));
+    for (const t of OTHERS) {
+      for (const id of [other[t].fork, other[t].presetC]) await p.aimed('strategy recipe', 'POST', (s) => at(s, '/sourcing/strategies/recipe'), recipe(id), t, [id]);
+    }
+    await p.foreign('strategy recipe', 'POST', (s) => at(s, '/sourcing/strategies/recipe'), recipe(A.fork));
+  },
   'GET /api/t/:tenant/plan/business-case': async (p) => {
     // SRC-17: the lever business case of a scenario; other tenants' scenarios are refused like the sourcing views.
     await p.own('business case', 'ana', 'GET', own(`/plan/business-case?scenario=${A.fork}`));
