@@ -59,6 +59,8 @@ interface OtherIds {
   copy: string;
   changesets: { edit: string; pin: string; tmp: string; revert: string; import: string };
   quickRun: string;
+  /** The tenant's own journal run (MUS-03): its first edit recorded one automatically. */
+  journalRun: string;
   saveRun: string;
   queuedRun: string;
   exportId: string;
@@ -82,6 +84,7 @@ const A = {
   fork: '',
   version: 0,
   created: '',
+  journalRun: '',
   run: '',
   queuedRun: '',
   exportId: '',
@@ -240,6 +243,7 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
     copy: copy.id,
     changesets: { edit: edit.changesetId, pin: pin.changesetId, tmp: tmp.changesetId, revert: revert.changesetId, import: applied.changesetId },
     quickRun: sensitivity.id,
+    journalRun: okJson<{ runs: { id: string }[] }>(await req('GET', '/journal?limit=1'), 200).runs[0]!.id,
     saveRun: seek.id,
     queuedRun: queued.id,
     exportId: exported.id,
@@ -486,6 +490,60 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
       for (const id of [other[t].copy, other[t].presetC]) {
         await p.aimed('rename, lock and archive of their scenario', 'PATCH', (s) => at(s, `/scenarios/${id}`), json({ label: 'taken over', locked: true, archived: true }), t, [id]);
       }
+    }
+  },
+
+  // MUS-02: personal drafts. Both act on a scenario of the caller's tenant only.
+  'POST /api/t/:tenant/scenarios/:id/draft': async (p) => {
+    await p.own('make my draft from the preset', 'ana', 'POST', own(`/scenarios/${A.presetC}/draft`));
+    for (const t of OTHERS) {
+      for (const id of [other[t].copy, other[t].presetC]) {
+        await p.aimed('make a draft from their scenario', 'POST', (s) => at(s, `/scenarios/${id}/draft`), undefined, t, [id]);
+      }
+    }
+  },
+  'POST /api/t/:tenant/scenarios/:id/publish': async (p) => {
+    await p.own('publish my copy', 'ana', 'POST', own(`/scenarios/${A.created}/publish`), json({ label: 'tenant A copy, published' }));
+    for (const t of OTHERS) {
+      for (const id of [other[t].copy, other[t].presetC]) {
+        await p.aimed('publish their scenario', 'POST', (s) => at(s, `/scenarios/${id}/publish`), json({ label: 'taken over' }), t, [id]);
+      }
+    }
+  },
+
+  // MUS-03: the decision journal. Runs are the tenant's own; a run id of another tenant is a 404 on every route.
+  'POST /api/t/:tenant/scenarios/:id/runs': async (p) => {
+    await p.own('save a run', 'ana', 'POST', own(`/scenarios/${A.created}/runs`), json({ note: 'tenant A save point' }), [201]);
+    for (const t of OTHERS) {
+      for (const id of [other[t].copy, other[t].presetC]) {
+        await p.aimed('save a run of their scenario', 'POST', (s) => at(s, `/scenarios/${id}/runs`), json({ note: 'taken over' }), t, [id]);
+      }
+    }
+  },
+  'GET /api/t/:tenant/journal': async (p) => {
+    const r = await p.own('timeline', 'ana', 'GET', own('/journal?limit=50'));
+    A.journalRun = (r.json as { runs: { id: string }[] }).runs[0]!.id;
+    await p.own('search', 'ana', 'GET', own('/journal?q=tenant'));
+    for (const t of OTHERS) {
+      for (const id of [other[t].fork, other[t].presetC]) await p.aimed('timeline of their scenario', 'GET', (s) => at(s, `/journal?scenario=${id}`), undefined, t, [id]);
+    }
+  },
+  'GET /api/t/:tenant/journal/compare': async (p) => {
+    await p.own('compare', 'ana', 'GET', own(`/journal/compare?a=${A.journalRun}&b=${A.journalRun}`));
+    for (const t of OTHERS) {
+      const id = other[t].journalRun;
+      await p.aimed('compare their runs', 'GET', (s) => at(s, `/journal/compare?a=${id}&b=${id}`), undefined, t, [id]);
+      await p.aimed('compare mine with theirs', 'GET', (s) => at(s, `/journal/compare?a=${A.journalRun}&b=${id}`), undefined, t, [id]);
+    }
+  },
+  'GET /api/t/:tenant/journal/insights': async (p) => {
+    await p.own('insights', 'ana', 'GET', own('/journal/insights'));
+  },
+  'POST /api/t/:tenant/journal/:runId/restore': async (p) => {
+    await p.own('restore a run', 'ana', 'POST', own(`/journal/${A.journalRun}/restore`), json({}), [201]);
+    for (const t of OTHERS) {
+      const id = other[t].journalRun;
+      await p.aimed('restore their run', 'POST', (s) => at(s, `/journal/${id}/restore`), json({}), t, [id]);
     }
   },
 
@@ -1038,8 +1096,8 @@ describe('three tenants (aa, zz, a copy); every REST route and the WS session as
     const csC = await commit('cleo', SLUG.C, other.C.fork, EDIT.C.net);
     await heard(sC, csC);
     await heard(sMaxC, csC);
+    // MUS-02: max's edit of cleo's draft forks into max's own draft; cleo's session does not hear it
     const csMax = await commit('max', SLUG.C, other.C.fork, EDIT.C.again);
-    await heard(sC, csMax);
     await heard(sMaxC, csMax);
     for (const t of OTHERS) {
       await withTenant(stack.app.db, TENANT_ID[t], (t === 'B' ? USERS.bob : USERS.cleo).id, (tx) =>

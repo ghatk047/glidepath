@@ -17,7 +17,7 @@ import {
 } from '../schemas/seed';
 import { defineStep, type ModelClient, type Step } from '../step';
 import { checkLeverTuning, tunableLevers } from '../steps/lever-tuning';
-import { checkFactSources, researchTools } from '../steps/research';
+import { checkFactSources, checkFilingResearch, researchTools } from '../steps/research';
 import { type StepCall, stepCall } from '../steps/result';
 import { checkSeedSection, presetsFromSeed, PRESET_SOURCE, seedSectionPlans, type SeedSectionPlan } from '../steps/seed-draft';
 import { GENERATE_CONFIG, type GenerateConfig, generateStep, isAirlineClient, type ModelStepKey } from './catalog';
@@ -124,7 +124,12 @@ export const TUNING_SOURCE = 'lever tuning';
 
 const fromReview = (step: string, flags: readonly ReviewFlag[]): GenerateFlag[] =>
   flags.flatMap((f) =>
-    f.kind === 'unsourced' || f.kind === 'source_not_seen' || f.kind === 'unknown_fact' || f.kind === 'missing_value' || f.kind === 'tuning_dropped'
+    f.kind === 'unsourced' ||
+    f.kind === 'source_not_seen' ||
+    f.kind === 'no_filing' ||
+    f.kind === 'unknown_fact' ||
+    f.kind === 'missing_value' ||
+    f.kind === 'tuning_dropped'
       ? [{ kind: f.kind, step, target: f.target, message: f.message }]
       : [],
   );
@@ -356,6 +361,8 @@ export async function generateTenant(client: ModelClient, input: GenerateInput, 
       const checked = checkFactSources((result.output as Outputs['profile']).facts, result.sources);
       facts = checked.facts;
       flags.push(...fromReview(key, checked.review));
+      // UAT-03: the research must rest on the company's own filings when it has any (a flag, never a failure)
+      flags.push(...fromReview(key, checkFilingResearch(checked.facts, result.sources, config.research.filingMarkers).review));
     }
     const q = (result.output as { openQuestions?: readonly string[] }).openQuestions ?? [];
     openQuestions.push(...q);

@@ -768,6 +768,52 @@ describe('WIZ-08: the compute indicator while a path is found', () => {
   });
 });
 
+describe('UAT-07: the target moved from Build to Path, with Solve for this', () => {
+  it('the goal popover offers Solve for this on the target; Apply commits it', async () => {
+    const value = defOf(TARGET_VARIABLE).max!;
+    const seek = {
+      ...solverRunFixtures.goal_seek,
+      result: {
+        ...solverRunFixtures.goal_seek.result!,
+        status: 'feasible',
+        detail: { problem: 'goal_seek', value, output: 0, reachable: true },
+      },
+    };
+    const t = await mount(undefined, undefined, { analysis: { goal_seek: seek } });
+    fireEvent.click(within(goal()).getByRole('button', { name: /^Goal / }));
+    await screen.findByRole('dialog');
+    const strip = () => document.querySelector<HTMLElement>('[data-tour="solve-for-this"]')!;
+    fireEvent.click(within(strip()).getByRole('button', { name: 'Solve for this' }));
+    await t.until(() => {
+      expect(t.quicks.some((q) => q.spec.problem === 'goal_seek')).toBe(true);
+      expect(within(strip()).getByTestId('solve-result').textContent).toContain('Value found');
+    });
+    expect(t.quicks.find((q) => q.spec.problem === 'goal_seek')).toMatchObject({
+      spec: { problem: 'goal_seek', params: { var: `${TARGET_VARIABLE}[]`, output: 'res.gap[]', target: 0 } },
+    });
+    fireEvent.click(within(strip()).getByRole('button', { name: 'Apply' }));
+    await t.debounce();
+    await t.until(() => expect(t.posts.at(-1)?.changes[0]).toMatchObject({ key: TARGET_VARIABLE, value }));
+  });
+
+  it('shows the bar\'s parts (target + growth) and the absorb-growth switch commits g.absorb_growth', async () => {
+    const t = await mount();
+    const parts = within(goal()).getByTestId('path-target');
+    await t.until(() => {
+      expect(parts.querySelector<HTMLElement>('[data-node="res.target"] [data-value]')?.dataset['value']).toBe(String(cell('res.target')));
+      expect(parts.querySelector<HTMLElement>('[data-node="base.headwinds"] [data-value]')?.dataset['value']).toBe(String(cell('base.headwinds')));
+    });
+    const sw = within(parts).getByRole('switch', { name: 'Absorb growth' }) as HTMLInputElement;
+    await t.until(() => expect(sw.disabled).toBe(false));
+    const was = sw.checked;
+    fireEvent.click(sw);
+    await t.debounce();
+    await t.until(() =>
+      expect(t.posts.at(-1)?.changes[0]).toMatchObject({ key: 'g.absorb_growth', value: was ? 0 : 1 }),
+    );
+  });
+});
+
 describe('AC3: Blend C → D', () => {
   it("'Blend C → D' runs quick scenario_blend and shows the result", async () => {
     const t = await mount();
@@ -868,6 +914,34 @@ describe('AC4: the result', () => {
     fireEvent.click(within(r).getByRole('button', { name: 'Save as scenario' }));
     await t.until(() => expect(t.starts).toHaveLength(2));
     expect(t.starts[1]).toEqual({ ...t.starts[0], save: true });
+    await t.until(() => expect(t.router.state.location.pathname).toBe(`/${tenant}/${SAVED}/path`));
+  });
+});
+
+describe('WHY-01: Why not? on a move', () => {
+  it('asks tier 2 to re-run the plan with that move forced, shows its line and table, and Use this instead saves it', async () => {
+    const whyRun = { ...solverRunFixtures.why_not, id: 'job-why' };
+    const t = await mount(() => donePath, () => donePath, { analysis: { why_not: whyRun } });
+    fireEvent.click(find());
+    await t.until(() => expect(result()).toBeTruthy());
+    await t.landed();
+    const first = rows()[0]!;
+    fireEvent.click(within(first).getByRole('button', { name: /^Why not\?/ }));
+    const card = await screen.findByTestId('why-not-card');
+    fireEvent.click(within(card).getByRole('button', { name: 'Show cost' }));
+    await t.until(() => expect(t.starts.filter((b) => b.spec.problem === 'why_not')).toHaveLength(1));
+    const ask = t.starts.find((b) => b.spec.problem === 'why_not')!;
+    const params = ask.spec.params as { base: { problem: string }; forced: { kind: string; cell: string; value: number }[]; original: { changes: unknown[] } };
+    expect(params.base.problem).toBe('min_risk_mix');
+    expect(params.forced).toEqual([{ kind: 'cell', cell: ranked[0]!.cell, value: defOf(ranked[0]!.cell.replace(/\[\]$/, '')).min ?? 0 }]);
+    expect(params.original.changes.length).toBeGreaterThan(0);
+    expect(ask.save).toBeUndefined();
+    await t.until(() => expect(screen.getByTestId('why-not-sentence').textContent).toMatch(/^Keeping Cloud off costs \$4.2M/));
+    expect(within(card).getByRole('table').querySelector('[data-row="net"]')!.textContent).toContain('-$4.2M');
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Use this instead' }));
+    await t.until(() => expect(t.starts.filter((b) => b.save)).toHaveLength(1));
+    expect(t.starts.find((b) => b.save)!.spec.problem).toBe('why_not');
     await t.until(() => expect(t.router.state.location.pathname).toBe(`/${tenant}/${SAVED}/path`));
   });
 });

@@ -18,6 +18,7 @@ export * from './people';
 export * from './builder';
 export * from './quant';
 export * from './benchmarks';
+export * from './journal';
 export * from './routes';
 export * from './ws';
 export { ContractError } from './http';

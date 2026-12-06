@@ -2,11 +2,11 @@ import { STATUS_CODES } from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { SessionQuery, WS_SESSION_PATH } from '@glidepath/api-contract';
-import type { UserId } from '@glidepath/api-contract';
+import type { TenantId, UserId } from '@glidepath/api-contract';
 import type { Hono } from 'hono';
 import { WebSocketServer } from 'ws';
 import type { RawData, WebSocket } from 'ws';
-import { DEFAULT_SESSION_IDLE_MIN } from '../app/config';
+import { DEFAULT_PRESENCE_DEBOUNCE_MS, DEFAULT_PRESENCE_EDITING_SEC, DEFAULT_SESSION_IDLE_MIN } from '../app/config';
 import type { Logger } from '../app/logger';
 import { ApiError, problemResponse } from '../app/problem';
 import type { AppEnv, Authenticator, MembershipResolver } from '../app/tenant';
@@ -17,6 +17,7 @@ import { broadcastChange } from './broadcast';
 import { systemClock } from './clock';
 import type { Clock, Timer } from './clock';
 import type { ScenarioLoader, ScenarioState } from './loader';
+import { createPresence } from './presence';
 import { Session } from './session';
 import type { SessionMembership } from './session';
 
@@ -58,6 +59,8 @@ interface Accepted {
   readonly userId: UserId;
   readonly tenant: SessionMembership;
   readonly state: ScenarioState;
+  /** Display name shown in presence. */
+  readonly name: string;
 }
 
 interface HandshakeSlot {
@@ -88,6 +91,12 @@ export interface SessionHubDeps {
   idleMs?: number;
   /** Time for idle close and the rerun cap; default the system clock. */
   clock?: Clock;
+  /** MUS-01: display name of a member for presence (`app_user.name`); default a generic label. */
+  userName?: (tenantId: TenantId, userId: UserId) => Promise<string | null>;
+  /** MUS-01: how long a person shows as editing after their last edit; default `DEFAULT_PRESENCE_EDITING_SEC`. */
+  presenceEditingMs?: number;
+  /** MUS-01: quiet time before a presence change is broadcast; default `DEFAULT_PRESENCE_DEBOUNCE_MS`. */
+  presenceDebounceMs?: number;
 }
 
 export interface SessionHub extends CommitListener {
@@ -134,6 +143,11 @@ export function createSessionHub(deps: SessionHubDeps): SessionHub {
   const clock = deps.clock ?? systemClock;
   const idleMs = Math.max(1, deps.idleMs ?? DEFAULT_SESSION_IDLE_MIN * MS_PER_MIN);
   const idleTimers = new Set<Timer>();
+  const presence = createPresence({
+    clock,
+    editingMs: deps.presenceEditingMs ?? DEFAULT_PRESENCE_EDITING_SEC * 1000,
+    debounceMs: deps.presenceDebounceMs ?? DEFAULT_PRESENCE_DEBOUNCE_MS,
+  });
   let closing = false;
   let nextId = 0;
 
@@ -152,8 +166,11 @@ export function createSessionHub(deps: SessionHubDeps): SessionHub {
       },
       logger: log,
       ...(deps.schedule ? { schedule: deps.schedule } : {}),
+      onPresence: (frame) => presence.report(session, frame),
+      onScenario: () => presence.touch(accepted.tenant.tenantId),
     });
     sessions.add(session);
+    presence.join(session, accepted.name);
     log.info('session opened', { tenant: accepted.tenant.slug, scenario: accepted.state.scenarioId });
     // Idle close: one timer per session, re-armed for the rest of the limit while the client is active.
     let idle: Timer | null = null;
@@ -166,6 +183,7 @@ export function createSessionHub(deps: SessionHubDeps): SessionHub {
         if (quiet < idleMs) return arm(idleMs - quiet);
         log.info('session idle, closing', { scenario: session.scenarioId, idleMs });
         session.close();
+        presence.leave(session);
         ws.close(IDLE_CLOSE_CODE, IDLE_CLOSE_REASON);
       });
       idle = t;
@@ -181,6 +199,7 @@ export function createSessionHub(deps: SessionHubDeps): SessionHub {
       }
       session.close();
       sessions.delete(session);
+      presence.leave(session);
       sockets.delete(ws);
       log.info('session closed', { code });
     });
@@ -216,6 +235,7 @@ export function createSessionHub(deps: SessionHubDeps): SessionHub {
   return {
     sessions,
     async changeApplied(notice) {
+      if (notice.author) presence.committed(notice.tenantId, notice.author.id);
       await broadcastChange(sessions, notice, deps.loader, logger);
     },
     scenarioChanged(notice) {
@@ -248,7 +268,8 @@ export function createSessionHub(deps: SessionHubDeps): SessionHub {
         if (brewing) throw brewing;
         const state = await deps.loader.load({ tenantId: tenant.tenantId, userId }, query.data.scenario);
         if (!state) throw ApiError.notFound('No such scenario in this tenant. Check the scenario id.');
-        slot.accepted = { userId, tenant, state };
+        const name = (await deps.userName?.(tenant.tenantId, userId)) ?? 'Someone';
+        slot.accepted = { userId, tenant, state, name };
         return c.body(null, 204);
       });
     },
@@ -262,6 +283,7 @@ export function createSessionHub(deps: SessionHubDeps): SessionHub {
     },
     async close() {
       closing = true;
+      presence.close();
       for (const t of idleTimers) t.cancel();
       idleTimers.clear();
       const open = [...sockets];

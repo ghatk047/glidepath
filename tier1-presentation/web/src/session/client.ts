@@ -114,6 +114,12 @@ export interface SessionClient {
    * `snapshot` arrives `store.opening` holds the scenario; an `error` lands in `lastError`.
    */
   open(scenarioId: string): void;
+  /**
+   * MUS-01: tell tier 2 where this session is (`AppModule` id) and whether edits are pending. Sent at
+   * once when connected and again after a reconnect; tier 2 answers every session of the tenant with
+   * the `presence` list (`store.presence`). Repeating the same state sends nothing.
+   */
+  sendPresence(module: string | null, editing: boolean): void;
   /** Cancels the preview on Escape keydown on `target` (default `window`); returns the detach. */
   cancelOnEscape(target?: EventTarget): () => void;
   /** Ends the session: closes the socket, stops reconnecting. */
@@ -354,6 +360,28 @@ export function createSessionClient(options: SessionClientOptions): SessionClien
     send(openFrame(scenarioId)); // while down, sent as soon as the next connection opens
   }
 
+  // ---- presence (MUS-01)
+
+  let presenceSent: { module: string | null; editing: boolean } | null = null;
+  let presenceWanted: { module: string | null; editing: boolean } | null = null;
+  const presenceFrame = (p: { module: string | null; editing: boolean }) => ({
+    v: WS_PROTOCOL_VERSION,
+    type: 'presence',
+    module: p.module,
+    editing: p.editing,
+  });
+  function flushPresence() {
+    const want = presenceWanted;
+    if (closed || !want) return;
+    const sent = presenceSent;
+    if (sent && sent.module === want.module && sent.editing === want.editing) return;
+    if (send(presenceFrame(want))) presenceSent = want;
+  }
+  function sendPresence(module: string | null, editing: boolean) {
+    presenceWanted = { module, editing };
+    flushPresence();
+  }
+
   // ---- inbound: one batch per animation frame ------------------------------------------
 
   function applyQueued() {
@@ -398,6 +426,8 @@ export function createSessionClient(options: SessionClientOptions): SessionClien
       setStatus('open');
       const opening = store.getState().opening;
       if (opening !== null) send(openFrame(opening)); // a switch asked for while down
+      presenceSent = null; // a new connection is a new session for tier 2
+      flushPresence();
       sync();
     }) as SessionSocket['onopen'];
     s.onmessage = ((e: { data: unknown }) => {
@@ -437,6 +467,7 @@ export function createSessionClient(options: SessionClientOptions): SessionClien
 
   return {
     store,
+    sendPresence,
     subscribe,
     subscribeView,
     preview,

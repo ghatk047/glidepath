@@ -26,6 +26,8 @@ export class Catalog {
   private readonly dimLabels = new Map<DimId, string>();
   /** Member id → member label, per dimension (`label` attribute when it is a non-empty string). */
   private readonly memberLabels = new Map<DimId, ReadonlyMap<MemberId, string | undefined>>();
+  /** Member id → display name, per dimension: its label, else its `name` attribute (seed lines carry `name` only). */
+  private readonly memberNames = new Map<DimId, ReadonlyMap<MemberId, string | undefined>>();
 
   constructor(bundle: ModelBundle, members: TenantMembers) {
     this.symbols = symbolDims(bundle);
@@ -43,6 +45,15 @@ export class Catalog {
         dim,
         new Map(
           list.map((m) => [m.id, typeof m.label === 'string' && m.label ? m.label : undefined]),
+        ),
+      );
+      this.memberNames.set(
+        dim,
+        new Map(
+          list.map((m) => {
+            const name = [m.label, m['name']].find((x) => typeof x === 'string' && x !== '');
+            return [m.id, name as string | undefined];
+          }),
         ),
       );
     }
@@ -68,6 +79,11 @@ export class Catalog {
   /** Label of a tenant member; undefined when the member is unknown or has no label. */
   member(dim: DimId | undefined, member: MemberId): string | undefined {
     return dim === undefined ? undefined : this.memberLabels.get(dim)?.get(member);
+  }
+
+  /** Display name of a tenant member: its label, else its `name` attribute; undefined when it has neither. */
+  memberName(dim: DimId | undefined, member: MemberId): string | undefined {
+    return dim === undefined ? undefined : this.memberNames.get(dim)?.get(member);
   }
 
   /**

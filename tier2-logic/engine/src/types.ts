@@ -112,6 +112,20 @@ export interface ExplainDriver extends ExplainRef {
   readonly elasticity: number | null;
 }
 
+/**
+ * One piece of a formula with its numbers (`Explanation.calc`): text (an operator, "since …: "), or an operand with its
+ * words, raw value and unit (`cell` when the operand is one cell). Formatting is the caller's.
+ */
+export type CalcPart =
+  | { readonly kind: 'text'; readonly text: string }
+  | {
+      readonly kind: 'value';
+      readonly label: string;
+      readonly value: number | null;
+      readonly unit: string;
+      readonly cell: CellKey | null;
+    };
+
 /** "What is this number": the trace drawer and ⌘K (03 §1 Modes, Explain). */
 export interface Explanation {
   readonly cell: CellKey;
@@ -139,6 +153,11 @@ export interface Explanation {
    * caller shows the top ones. Empty without an evaluation, for an input and for a pinned cell.
    */
   readonly drivers: readonly ExplainDriver[];
+  /**
+   * The formula with its numbers, top-level operands in reading order (`= a × b × c`). Only with an evaluation, for a
+   * node cell that is not pinned; absent otherwise.
+   */
+  readonly calc?: readonly CalcPart[];
 }
 
 /** A model compiled for one (model_version, tenant members). Pure and shareable across sessions. */

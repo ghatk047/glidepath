@@ -1,18 +1,12 @@
 import { useMemo } from 'react';
-import { fmt } from '@glidepath/ui/format';
+import { Link } from '@tanstack/react-router';
+import { MONTH_NAMES } from '@glidepath/ui/charts/monthly';
 import { GlassPanel, Grid } from '@glidepath/ui/glass';
-import { Dial, Toggle } from '@glidepath/ui/inputs/controls';
-import {
-  BoundSlider,
-  Value,
-  useBindContext,
-  useGhosts,
-  useVariable,
-  useView,
-} from '../../bind';
+import { formatByUnit } from '@glidepath/ui/inputs/slider';
+import { Value, useBindContext, useVariable, useView } from '../../bind';
 import { useBundle } from '../../data';
-import { COPY, GHOSTS, leverPrefix } from './copy';
-import { useWizardOptimizer } from './optimizer';
+import { COPY, leverPrefix } from './copy';
+import { MonthlyPanel } from './MonthlyPanel';
 import { useWizard, wizardStore } from './store';
 import { useLeverLabels } from './StepLevers';
 
@@ -37,54 +31,45 @@ function ChosenRow({ lever, label, focused }: { lever: string; label: string; fo
   );
 }
 
-/** `lev.conf` as a Dial: the default tick is the C preset's value. */
-function ConfidenceDial({ lever }: { lever: string }) {
-  const conf = useVariable('lev.conf', lever);
-  const ghost = useGhosts('lev.conf', lever, ['C']);
-  const d = conf.definition;
-  if (!d || d.min === null || d.max === null || d.step === null || typeof conf.value !== 'number') {
-    return null;
-  }
+/** One setting of the lever, read only: the registry label and the value tier 2 holds, formatted by its unit. */
+function Setting({ id, member = '' }: { id: string; member?: string }) {
+  const v = useVariable(id, member);
+  const d = v.definition;
+  const text =
+    typeof v.value === 'number' && d ? formatByUnit(v.value, d.unit, d.step ?? 1, d.percentScale) : '—';
   return (
-    <div className="gp-wz-dial" data-stale={conf.stale || undefined}>
-      <Dial
-        variableId="lev.conf"
-        label={COPY.confidence}
-        value={conf.value}
-        min={d.min}
-        max={d.max}
-        step={d.step}
-        defaultValue={ghost[0]?.value ?? conf.value}
-        format={(n) => fmt.pct(n)}
-        onChange={(n) => conf.preview(n)}
-        onCommit={(n) => void conf.commit(n).catch(() => undefined)}
-      />
+    <div className="gp-wz-setting" data-variable-id={id} data-member={member || undefined} data-stale={v.stale || undefined}>
+      <dt title={d?.label}>{d?.label ?? id}</dt>
+      <dd data-value={typeof v.value === 'number' ? v.value : undefined}>{text}</dd>
     </div>
   );
 }
 
-function Sliders({ ids, moved }: { ids: readonly string[]; moved: ReadonlySet<string> }) {
+/** Start month and ramp of the lever (`lev.start`, `lev.ramp`), read only. */
+function Timing({ lever }: { lever: string }) {
+  const start = useVariable('lev.start', lever);
+  const ramp = useVariable('lev.ramp', lever);
+  const month = typeof start.value === 'number' ? MONTH_NAMES[start.value - 1] : undefined;
   return (
-    <div className="gp-wz-sliders">
-      {ids.map((id) => (
-        <div
-          key={id}
-          className="gp-wz-slide"
-          data-moved={moved.has(id) || undefined}
-          title={moved.has(id) ? COPY.moved : undefined}
-        >
-          <BoundSlider variable={id} ghosts={GHOSTS} />
-        </div>
-      ))}
-    </div>
+    <>
+      <div className="gp-wz-setting" data-variable-id="lev.start" data-member={lever}>
+        <dt>{COPY.start}</dt>
+        <dd data-value={typeof start.value === 'number' ? start.value : undefined}>{month ?? '—'}</dd>
+      </div>
+      <div className="gp-wz-setting" data-variable-id="lev.ramp" data-member={lever}>
+        <dt>{COPY.ramp}</dt>
+        <dd data-value={typeof ramp.value === 'number' ? ramp.value : undefined}>
+          {typeof ramp.value === 'number' ? COPY.months(ramp.value) : '—'}
+        </dd>
+      </div>
+    </>
   );
 }
 
+/** The focused lever: what it gives, its settings as tier 2 holds them, and the way to the Lever studio to tune it. */
 function Detail({ lever, label }: { lever: string; label: string }) {
-  const { tenant } = useBindContext();
+  const { tenant, scenarioId } = useBindContext();
   const bundle = useBundle(tenant);
-  const on = useVariable('lev.on', lever);
-  const { moved } = useWizardOptimizer();
   const params = useMemo(
     () =>
       (bundle.data?.variables ?? []).filter(
@@ -92,29 +77,16 @@ function Detail({ lever, label }: { lever: string; label: string }) {
       ),
     [bundle.data, lever],
   );
-  const decisions = params.filter((v) => v.kind === 'decision').map((v) => v.id);
-  const assumptions = params.filter((v) => v.kind !== 'decision').map((v) => v.id);
-  const isOn = on.value !== 0;
-
+  // decisions first, then the estimates, each in the registry's order
+  const ordered = [...params.filter((v) => v.kind === 'decision'), ...params.filter((v) => v.kind !== 'decision')];
   return (
     <GlassPanel
       as="section"
-      span={8}
-      header={{ label: label, labelAs: 'h2' }}
+      span={5}
+      header={{ label, labelAs: 'h2' }}
+      className="gp-wz-tune"
       data-lever-detail={lever}
     >
-      {!isOn && (
-        <div className="gp-wz-off">
-          <span>{COPY.switchedOff}</span>
-          <Toggle
-            variableId="lev.on"
-            label={`${label} on`}
-            value={false}
-            disabled={on.value === undefined}
-            onChange={() => void on.commit(1).catch(() => undefined)}
-          />
-        </div>
-      )}
       <div className="gp-wz-kpis">
         <div className="gp-wz-kpi" data-hero="true">
           <span className="gp-wz-eyebrow">{COPY.inYear}</span>
@@ -129,38 +101,54 @@ function Detail({ lever, label }: { lever: string; label: string }) {
           <Value node="lev.ot" member={lever} format="money" />
         </div>
       </div>
-      {isOn && (
-        <>
-          <h3 className="gp-wz-eyebrow">{COPY.decisions}</h3>
-          <Sliders ids={decisions} moved={moved} />
-          <details className="gp-wz-details">
-            <summary>{COPY.assumptions}</summary>
-            <ConfidenceDial lever={lever} />
-            <Sliders ids={assumptions} moved={moved} />
-          </details>
-        </>
-      )}
+      <h3 className="gp-wz-eyebrow">{COPY.settings}</h3>
+      <dl className="gp-wz-settings">
+        {ordered.map((v) => (
+          <Setting key={v.id} id={v.id} />
+        ))}
+        <Setting id="lev.conf" member={lever} />
+        <Timing lever={lever} />
+      </dl>
+      <div className="gp-wz-studio">
+        <p className="gp-wz-empty">{COPY.tuneHint}</p>
+        <Link
+          to="/$tenant/$scenario/$module"
+          params={{ tenant, scenario: scenarioId, module: 'levers' }}
+          search={{ lever }}
+          className="gp-wz-btn"
+          data-variant="primary"
+          data-wizard-studio={lever}
+        >
+          {COPY.tuneIn}
+        </Link>
+      </div>
     </GlassPanel>
   );
 }
 
 /**
- * Step 2 · Tune: the controls of the levers chosen in step 1. The list shows only levers whose
- * `lev.on` is 1; the detail shows `focusLever` (default: the first lever in tier 2's order) with
- * one slider per `lev.<Lxx>.*` registry variable, decisions first, estimates under Assumptions.
+ * Step 2 · Tune (UAT-07): the levers chosen in step 1 (`lev.on` = 1), the focused one's yield and settings, and its
+ * 2027 month by month. A lever is tuned in one place only, the Lever studio (`levers?lever=`), so the settings here
+ * are read-outs with a link there; the per-lever month chart moved here from the studio.
  */
 export function StepTune() {
   const families = useView('levers.families', {});
+  const monthly = useView('levers.monthly', {});
   const labels = useLeverLabels();
   const focus = useWizard((s) => s.focusLever);
   const order: readonly string[] = families.payload?.families.flatMap((f) => f.levers) ?? [];
   const shown = focus !== null && order.includes(focus) ? focus : (order[0] ?? null);
+  const familyLabels = useMemo(() => {
+    const out: Record<string, string> = { ...labels };
+    for (const f of families.payload?.families ?? []) out[f.key] = f.label;
+    return out;
+  }, [labels, families.payload]);
   return (
     <section data-wizard-step="2" aria-label="Step 2">
       <Grid>
         <GlassPanel
           as="section"
-          span={4}
+          span={3}
           header={{ label: COPY.chosen, labelAs: 'h2' }}
           loading={families.payload === undefined}
         >
@@ -178,8 +166,9 @@ export function StepTune() {
         {shown !== null ? (
           <Detail key={shown} lever={shown} label={labels[shown] ?? shown} />
         ) : (
-          <GlassPanel as="section" span={8} header={{ label: COPY.levers, labelAs: 'h2' }} loading />
+          <GlassPanel as="section" span={5} header={{ label: COPY.levers, labelAs: 'h2' }} loading />
         )}
+        <MonthlyPanel monthly={monthly.payload} labels={familyLabels} selected={shown} />
       </Grid>
     </section>
   );

@@ -23,6 +23,7 @@ Three tiers in separate containers and networks. **Tier 1, presentation:** a Rea
 | `09_delivery_plan.md` | Milestones M0–M5 to Dec 4, workstreams, demo cut, risks, what the person provides | Planning and status |
 | `10_backlog_conventions.md` | Item YAML (with tier), model/effort rubric, epic skeleton (~113 items) | Step 4 |
 | `11_docker_deployment.md` | Containers, networks, compose sketch, Mac setup, config, backup, moving to cloud | Ops and scaffolding |
+| `12_scope_global_vs_tenant.md` | Audit of global product rules vs tenant data; model-version pinning and the tenant upgrade step | Multitenancy changes |
 | `prompts/00_architecture_planning.md` | First session in the repo: challenge ADRs, scaffold plan, engine port plan | Start of build |
 | `prompts/10_backlog_writer.md` | Step 4: detailed backlog with model and effort per item | After 00 |
 | `prompts/20_orchestrator.md` | Opus master orchestrator: dispatch, gate, review, merge, status | Build |

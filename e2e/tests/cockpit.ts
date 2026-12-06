@@ -94,3 +94,24 @@ export function quoted(preset: string): Record<Headline, number> {
   }
   return byCell as Record<Headline, number>;
 }
+
+/**
+ * UAT-05: the Lever studio lists one category's levers at a time. Opens the category that holds `lever` (trying each
+ * in turn) and selects the lever.
+ */
+export async function pickLever(page: Page, lever: string): Promise<void> {
+  const btn = page.locator(`.gp-lv-list button[data-lever="${lever}"]`);
+  if ((await btn.count()) === 0) {
+    for (const cat of await page.locator('.gp-lv-cat').all()) {
+      await cat.click();
+      if ((await btn.count()) > 0) break;
+    }
+  }
+  await btn.click();
+}
+
+/** The lever count the studio's categories name ("8 levers", "1 lever"), summed. */
+export async function studioLeverCount(page: Page): Promise<number> {
+  const texts = await page.locator('.gp-lv-cat-count').allTextContents();
+  return texts.reduce((s, t) => s + Number(/\d+/.exec(t)?.[0] ?? 0), 0);
+}

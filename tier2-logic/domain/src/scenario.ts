@@ -8,7 +8,9 @@
  */
 import {
   applyInTx,
+  fork,
   forkName,
+  ownDraftFrom,
   type ApplyOptions,
   type ApplyResult,
   type BoundsPolicy,
@@ -228,6 +230,9 @@ export async function createScenario<R = undefined>(
       locked: false,
       created_by: options.actor,
       created_at: now(),
+      // MUS-02: what a person creates is their draft; a solver's saved result is shared (a system scenario).
+      owner_id: options.actor,
+      visibility: spec.kind === 'solver' ? 'shared' : 'draft',
     };
     await tx.createScenario(row);
     await tx.appendAudit({
@@ -551,5 +556,96 @@ export async function patchScenario(
       at: now(),
     });
     return { ...row, ...next };
+  });
+}
+
+// ------------------------------------------------------------------------------------------ drafts (MUS-02)
+
+export interface DraftOptions {
+  /** The member: audit_log.actor, the draft's owner. */
+  readonly actor: UserId;
+  /** The actor's display name (app_user.display_name), for the draft's label. */
+  readonly actorName?: string;
+  /** The actor's tenant_membership.role in the scenario's tenant. */
+  readonly role: TenantRole;
+  readonly newId?: () => string;
+  readonly now?: () => Timestamp;
+}
+
+/**
+ * Make the actor's own draft from any scenario (`POST /scenarios/:id/draft`): a fork with no changes, named
+ * '<First name> · from <label>' and inheriting from the source through `parent_id`. When the actor already has a
+ * draft from this source it is returned (`created: false`). Only `SCENARIO_EDIT_ROLES` (`ScenarioPermissionError`);
+ * `ScenarioNotFoundError` for an unknown scenario. Audited as `scenario.fork`.
+ */
+export async function makeDraft(
+  store: ScenarioStore,
+  sourceId: ScenarioId,
+  options: DraftOptions,
+): Promise<{ readonly scenario: ScenarioRow; readonly created: boolean }> {
+  if (!SCENARIO_EDIT_ROLES.includes(options.role)) {
+    throw new ScenarioPermissionError(
+      `A ${options.role} cannot make a draft; ask an owner or editor.`,
+    );
+  }
+  const ctx = {
+    actor: options.actor,
+    actorName: options.actorName,
+    newId: options.newId ?? (() => crypto.randomUUID()),
+    now: options.now ?? (() => new Date().toISOString()),
+  };
+  return store.transaction(async (tx) => {
+    const source = await tx.loadScenarioForUpdate(sourceId);
+    if (source === null) throw new ScenarioNotFoundError(sourceId);
+    // Your own draft is already yours: nothing to fork.
+    if (source.visibility === 'draft' && source.owner_id === options.actor && !source.locked) {
+      return { scenario: source, created: false };
+    }
+    const existing = await ownDraftFrom(tx, source, ctx);
+    if (existing !== null) return { scenario: existing, created: false };
+    return { scenario: await fork(tx, source, 'ui', ctx), created: true };
+  });
+}
+
+/**
+ * Publish a draft (`POST /scenarios/:id/publish`): it becomes `shared`, with `label` as its new name when given. The
+ * draft's owner (with an editing role) or a tenant owner may. `ScenarioOperationError` when the scenario is not a
+ * draft (already shared, or a preset) or the label is empty; `ScenarioPermissionError` for anyone else. Audited as
+ * `scenario.publish`.
+ */
+export async function publishDraft(
+  store: ScenarioStore,
+  scenarioId: ScenarioId,
+  options: DraftOptions & { readonly label?: string },
+): Promise<ScenarioRow> {
+  const label = options.label === undefined ? undefined : checkedLabel(options.label);
+  const now = options.now ?? (() => new Date().toISOString());
+  return store.transaction(async (tx) => {
+    const row = await tx.loadScenarioForUpdate(scenarioId);
+    if (row === null) throw new ScenarioNotFoundError(scenarioId);
+    const mine = row.owner_id === options.actor && SCENARIO_EDIT_ROLES.includes(options.role);
+    if (!mine && options.role !== 'owner') {
+      throw new ScenarioPermissionError("Only the draft's owner or a tenant owner can publish it.");
+    }
+    if (row.visibility !== 'draft' || row.locked) {
+      throw new ScenarioOperationError(
+        `${row.label} is not a draft: only a personal draft is published.`,
+      );
+    }
+    const patch: ScenarioPatch = {
+      visibility: 'shared',
+      ...(label === undefined ? {} : { label }),
+    };
+    await tx.updateScenario(row.id, patch);
+    await tx.appendAudit({
+      actor: options.actor,
+      action: 'scenario.publish',
+      entity: 'scenario',
+      entity_key: row.id,
+      before: { visibility: 'draft', label: row.label },
+      after: { visibility: 'shared', label: label ?? row.label },
+      at: now(),
+    });
+    return { ...row, visibility: 'shared', label: label ?? row.label };
   });
 }

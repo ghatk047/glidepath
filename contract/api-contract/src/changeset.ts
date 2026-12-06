@@ -65,12 +65,17 @@ export const OverrideChange = z.object({
 /**
  * Insert or update a member of a tenant dimension (`key` = dim id such as `line`, `vendor`,
  * `domain`), with `value` its attributes; `null` deletes the member.
+ *
+ * UAT-8: with `merge: true` the value names only the columns to change, and tier 2 merges them onto the stored row
+ * (`{ name }` renames a line, `{ active: false }` removes it softly, so an undo brings it back with its lever links).
+ * The member must exist. History and the 409 body still show whole rows.
  */
 export const StructuralChange = z.object({
   target: z.literal('structural'),
   key: DimKey,
   member: MemberKey,
   value: z.record(z.string(), Json).nullable(),
+  merge: z.boolean().optional(),
   note: Note,
 });
 
@@ -155,6 +160,21 @@ export const ConflictChange = ChangeRecord.extend({
 });
 export type ConflictChange = z.infer<typeof ConflictChange>;
 
+/** One pending cell that someone else changed meanwhile: who, when, their value and the pending one. */
+export const ConflictOverlap = z.object({
+  target: ChangeTarget,
+  key: z.string().min(1),
+  member: MemberKey,
+  /** The value the pending edit sets (`null`: it clears the cell). */
+  mine: Json.nullable(),
+  /** The value the cell has now, as the last of their changes left it. */
+  theirs: Json.nullable(),
+  /** The author of that last change; `null` for a system changeset or an unknown name. */
+  by: ChangesetAuthor.nullable(),
+  at: Timestamp,
+});
+export type ConflictOverlap = z.infer<typeof ConflictOverlap>;
+
 /**
  * 409 body: a problem with the server's version and the changes made since `baseVersion`.
  * Nothing of the request was applied: tier 1 re-sends its pending edits on `serverVersion`
@@ -164,6 +184,15 @@ export const ChangesetConflict = Problem.extend({
   status: z.literal(409),
   serverVersion: Version,
   changesSince: z.array(ConflictChange),
+  /**
+   * MUS-01: tier 2's classification of the 409 (it runs `rebase()` on the request).
+   * `overlaps` lists the pending cells someone else changed to another value since `baseVersion`
+   * (empty: the edits touch other cells, so re-sending them on `serverVersion` is a safe merge;
+   * absent: tier 2 could not classify, so tier 1 asks the person). `authors` names who committed
+   * the changes since (system changesets are left out), for the "Joe changed X. Merged." toast.
+   */
+  overlaps: z.array(ConflictOverlap).optional(),
+  authors: z.array(ChangesetAuthor).optional(),
 });
 export type ChangesetConflict = z.infer<typeof ChangesetConflict>;
 

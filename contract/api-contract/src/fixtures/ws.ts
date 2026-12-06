@@ -44,6 +44,7 @@ export const clientMessageFixtures = {
   },
   cancelPreview: { v: 1, type: 'cancelPreview', seq: 8 },
   open: { v: 1, type: 'open', scenarioId: 'sc-preset-rates' },
+  presence: { v: 1, type: 'presence', module: 'baseline', editing: true },
 } satisfies { [T in ClientMessageType]: ClientOf<T> };
 
 /**
@@ -205,6 +206,8 @@ export const serverMessageFixtures = {
     changesetId: 'cs-9',
     origin: 'ui',
     author,
+    changeCount: 3,
+    tenantDefaults: false,
   },
   error: {
     v: 1,
@@ -215,6 +218,20 @@ export const serverMessageFixtures = {
       status: 400,
       detail: "View 'levers.weekly' does not exist. Use one of the listed views.",
     },
+  },
+  presence: {
+    v: 1,
+    type: 'presence',
+    people: [
+      {
+        userId: '00000000-0000-4000-8000-000000000001',
+        name: 'Joe',
+        module: 'baseline',
+        scenarioId: 'sc-preset-rates',
+        editing: true,
+        editingTenantDefaults: true,
+      },
+    ],
   },
 } satisfies { [T in ServerMessageType]: ServerOf<T> };
 

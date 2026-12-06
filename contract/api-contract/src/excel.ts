@@ -276,7 +276,11 @@ export const ImportApplyResult = z.object({
   changesetId: ChangesetId,
   editsCount: z.number().int().nonnegative(),
   scenarios: z.array(
-    ChangesetResult.pick({ scenarioId: true, version: true, editsCount: true, forkedFrom: true }),
+    ChangesetResult.pick({ scenarioId: true, version: true, editsCount: true, forkedFrom: true }).extend({
+      /** MUS-02: the scenario the import landed in; `draft` is true when it is the importer's personal draft. */
+      scenarioLabel: z.string().optional(),
+      draft: z.boolean().optional(),
+    }),
   ),
   warnings: z.array(Violation),
 });

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GlassProvider } from '../glass';
-import { Rail, ScenarioBar, TenantButton, shellCss, type RailItem } from './index';
+import { DraftChip, Rail, ScenarioBar, TenantButton, shellCss, type RailItem } from './index';
 import { RAIL_SHORT_QUERY } from './styles';
 
 afterEach(cleanup);
@@ -172,7 +172,7 @@ describe('UI-05 Scenario bar (#2)', () => {
     fireEvent.click(more);
     const menu = screen.getByRole('menu', { name: 'More scenarios' });
     expect(more.getAttribute('aria-expanded')).toBe('true');
-    const custom = within(screen.getByRole('group', { name: 'Custom' }));
+    const custom = within(screen.getByRole('group', { name: 'Shared' }));
     expect(custom.getAllByRole('menuitemradio').map((b) => b.textContent)).toEqual([
       'Custom (from C)',
     ]);
@@ -328,3 +328,59 @@ describe('the rail fits short desktop screens', () => {
   });
 });
 
+
+describe('MUS-02 scenario picker: My drafts / Shared / Others\' drafts, owner initials, Publish', () => {
+  const scenarios = [{ id: 'B', letter: 'B', name: 'Balanced' }];
+  const renderBar = (props: Partial<Parameters<typeof ScenarioBar>[0]> = {}) =>
+    render(
+      <GlassProvider frameSampling={false}>
+        <ScenarioBar
+          scenarios={scenarios}
+          current="B"
+          drafts={[{ id: 'd1', name: 'Ada · from Balanced' }]}
+          customs={[{ id: 's1', name: 'Board case', owner: 'BS', here: ['AL'] }]}
+          others={[{ id: 'd2', name: 'Ben · from Board case', owner: 'BS' }]}
+          onSelect={() => {}}
+          {...props}
+        />
+      </GlassProvider>,
+    );
+
+  it('lists the groups in order with owner initials and who is there now', () => {
+    renderBar();
+    fireEvent.click(screen.getByRole('button', { name: 'More scenarios' }));
+    const groups = screen.getAllByRole('group').filter((g) => g.classList.contains('gp-menu-group'));
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['My drafts', 'Shared', "Others' drafts"]);
+    expect(within(groups[0]!).getByRole('menuitemradio', { name: 'Ada · from Balanced' })).toBeTruthy();
+    // my own drafts carry no initials; shared and others' do
+    expect(within(groups[0]!).queryByTestId('scenario-owner')).toBeNull();
+    expect(within(groups[1]!).getByTestId('scenario-owner').textContent).toBe('BS');
+    expect(within(groups[1]!).getByLabelText('Here now: AL').textContent).toBe('AL');
+    expect(within(groups[2]!).getByTestId('scenario-owner').textContent).toBe('BS');
+  });
+
+  it('Publish is offered on my drafts only, calls onPublish and closes the menu', () => {
+    const onPublish = vi.fn();
+    renderBar({ onPublish });
+    fireEvent.click(screen.getByRole('button', { name: 'More scenarios' }));
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Publish Ada · from Balanced' }));
+    expect(onPublish).toHaveBeenCalledWith('d1');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('no Publish without a handler; a draft as current shows on the overflow button', () => {
+    renderBar({ current: 'd1' });
+    expect(screen.getByRole('button', { name: 'More scenarios, Ada · from Balanced selected' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /More scenarios/ }));
+    expect(screen.queryByRole('menuitem')).toBeNull();
+  });
+
+  it('the draft chip says whose and from what', () => {
+    render(<DraftChip from="Balanced" />);
+    expect(screen.getByTestId('draft-chip').textContent).toBe('Your draft · from Balanced');
+    cleanup();
+    render(<DraftChip />);
+    expect(screen.getByTestId('draft-chip').textContent).toBe('Your draft');
+  });
+});

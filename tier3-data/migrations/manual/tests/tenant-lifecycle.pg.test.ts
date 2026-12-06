@@ -17,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const manualDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const migrationsDir = join(manualDir, '..');
 const M8 = '0008_tenant_lifecycle.sql';
+const M14 = '0014_tenant_model_version.sql';
 
 const id = (suffix: string): string => `00000000-0000-4000-8000-${suffix.padStart(12, '0')}`;
 const MV = id('a001');
@@ -77,7 +78,8 @@ beforeAll(async () => {
   tmp = mkdtempSync(join(tmpdir(), 'gp-m8-'));
   cpSync(migrationsDir, join(tmp, 'migrations'), {
     recursive: true,
-    filter: (src) => !src.includes('node_modules') && !src.includes(`${join('manual', 'tests')}`) && !src.endsWith(M8),
+    // 0014 replaces create_tenant (UAT-03), so it cannot run before 0008 does
+    filter: (src) => !src.includes('node_modules') && !src.includes(`${join('manual', 'tests')}`) && !src.endsWith(M8) && !src.endsWith(M14),
   });
   db = await withTestDatabase({ migrationsDir: join(tmp, 'migrations') });
   if (!db.role) throw new Error('the test server must allow a separate owner role');

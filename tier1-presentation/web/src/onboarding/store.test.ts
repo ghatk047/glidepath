@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { onboardingRouteFixtures as ofx } from '@glidepath/api-contract/testing';
 import { splitEmails } from './EmailChips';
-import { clearDraft, createWizardStore, emptyDraft, hasPendingDraft, loadDraft } from './store';
+import { clearDraft, createWizardStore, emptyDraft, hasPendingDraft, loadDraft, visibleSteps } from './store';
+import { ONBOARDING_UPLOAD_MAX_FILES } from '@glidepath/api-contract';
 import { DRAFT_KEY, RESUME_KEY } from './storage';
 
 afterEach(() => {
@@ -93,5 +94,43 @@ describe('ONB-06 draft store', () => {
       'c@z.com',
       'd@w.com',
     ]);
+  });
+
+  it('UAT-03 depth: the deeper steps join the path only when chosen; files stay in memory, capped, and never in the saved draft', () => {
+    expect(visibleSteps(null)).toEqual(['client', 'company', 'industry', 'size', 'depth', 'team', 'review']);
+    expect(visibleSteps('now')).toEqual(visibleSteps(null));
+    expect(visibleSteps('more')).toEqual(['client', 'company', 'industry', 'size', 'depth', 'business', 'tech', 'goals', 'files', 'team', 'review']);
+    const store = createWizardStore({ ...emptyDraft(), step: 'size' });
+    store.getState().next();
+    expect(store.getState().step).toBe('depth');
+    store.getState().chooseDepth('more');
+    expect(store.getState().step).toBe('business');
+    store.getState().back();
+    expect(store.getState().step).toBe('depth');
+    store.getState().chooseDepth('now');
+    expect(store.getState().step).toBe('review');
+    store.getState().back();
+    expect(store.getState().step).toBe('team');
+    const f = (n: number) => new File(['x'], `f${n}.csv`);
+    const left = store.getState().addFiles(Array.from({ length: ONBOARDING_UPLOAD_MAX_FILES + 2 }, (_, i) => f(i)));
+    expect(store.getState().files).toHaveLength(ONBOARDING_UPLOAD_MAX_FILES);
+    expect(left).toHaveLength(2);
+    store.getState().removeFile(store.getState().files[0]!.id);
+    expect(store.getState().files).toHaveLength(ONBOARDING_UPLOAD_MAX_FILES - 1);
+    // the saved draft keeps the names (to ask for them again after a sign-in), never the files
+    expect(JSON.parse(sessionStorage.getItem(DRAFT_KEY)!)).not.toHaveProperty('files');
+    expect(JSON.parse(sessionStorage.getItem(DRAFT_KEY)!)).toMatchObject({ depth: 'now' });
+    expect(JSON.parse(sessionStorage.getItem(DRAFT_KEY)!).fileNames).toHaveLength(ONBOARDING_UPLOAD_MAX_FILES - 1);
+    // a review row of a deeper answer puts the draft back on the longer path, so Next and Back follow it
+    store.getState().go('business');
+    expect(store.getState().depth).toBe('more');
+    store.getState().next();
+    expect(store.getState().step).toBe('tech');
+    store.getState().back();
+    store.getState().back();
+    expect(store.getState().step).toBe('depth');
+    // a restored draft on a deeper step without the longer path lands on the choice
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...emptyDraft(), step: 'tech', depth: 'now' }));
+    expect(loadDraft()?.step).toBe('depth');
   });
 });

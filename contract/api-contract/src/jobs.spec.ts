@@ -166,7 +166,7 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
 
   it('solver-runs params for every problem id in solvers.json and SolverResult as in 03 §3 (one fixture per problem id)', () => {
     // solvers.json's ids in spec order, then the product's own problems (SRC-03: wave_plan; NXT-02: quant).
-    expect([...extensionProblems]).toEqual(['wave_plan', 'cvar_frontier', 'sobol']);
+    expect([...extensionProblems]).toEqual(['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not']);
     expect([...ProblemId.options]).toEqual([...ids, ...extensionProblems]);
     expect(keys(solverProblemFixtures)).toEqual([...ids, ...extensionProblems].sort());
     const { solverRunStart, solverRunQuick, solverRunGet, solverRunCancel } = jobRoutes;
@@ -315,7 +315,7 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
     expect([route.method, route.response, route.query]).toEqual(['GET', SolverLookup, SolverLookupQuery]);
     expect('body' in route).toBe(false);
     expect(solverRunGet.path).toBe('/api/t/:tenant/solver-runs/:id');
-    expect(shapeKeys(SolverLookup)).toEqual(['current', 'run', 'trials']);
+    expect(shapeKeys(SolverLookup)).toEqual(['current', 'priors', 'run', 'trials']);
     // params are tier 2's defaults when absent; given, they are the JSON object of the problem's params
     const q = { scenarioId: 'sc-1', problem: 'monte_carlo' };
     expect(ok(SolverLookupQuery, q)).toBe(true);

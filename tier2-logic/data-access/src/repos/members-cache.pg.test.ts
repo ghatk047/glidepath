@@ -63,7 +63,7 @@ beforeAll(async () => {
     await tx.insert(tenant_membership).values({ tenant_id: TENANT_C, user_id: ANA, role: 'owner' });
     await tx.insert(scenario).values([
       { tenant_id: TENANT_C, id: PRESET_C, key: 'rates', label: 'Rates', kind: 'preset', parent_id: null, model_version_id: MV1, version: 0, locked: true, created_by: ANA, created_at: at('2026-10-01T00:00:00Z') },
-      { tenant_id: TENANT_C, id: USER_C, key: 'mine', label: 'Mine', kind: 'user', parent_id: PRESET_C, model_version_id: MV1, version: 0, locked: false, created_by: ANA, created_at: at('2026-10-02T00:00:00Z') },
+      { tenant_id: TENANT_C, id: USER_C, key: 'mine', label: 'Mine', kind: 'user', parent_id: PRESET_C, model_version_id: MV1, version: 0, locked: false, created_by: ANA, created_at: at('2026-10-02T00:00:00Z'), owner_id: ANA, visibility: 'draft' },
     ]);
     await tx.insert(changeset).values({ tenant_id: TENANT_C, id: SEED_CS, origin: 'seed', scenario_id: PRESET_C, base_scenario_version: 0, status: 'applied', summary: {}, created_by: ANA, created_at: at('2026-10-01T00:00:00Z'), reverts_id: null });
     await tx.insert(variable_value).values({ tenant_id: TENANT_C, var_key: 'g.target_net', member_key: '', value: '100', source_id: null, confidence: 'H', note: '', changeset_id: SEED_CS, updated_at: at('2026-10-01T00:00:00Z') });

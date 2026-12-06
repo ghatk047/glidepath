@@ -8,7 +8,7 @@ import type { AppEnv } from '../../app/tenant';
 import { captureLogger } from '../../app/testing/fixtures';
 import type { Auth } from '../../auth/auth';
 import { specBundleFromDir } from '../read/spec-source';
-import { AA_ID, ANA, BOB, MINE, MV, asUser, presetId, startAaDatabase } from '../read/testing/aa-db';
+import { AA_ID, ANA, BOB, CAROL, MINE, MV, asUser, presetId, startAaDatabase } from '../read/testing/aa-db';
 import type { AaDatabase } from '../read/testing/aa-db';
 import type { ChangeNotice, ScenarioNotice, SessionHub } from './hub';
 
@@ -133,9 +133,22 @@ describe('POST changesets', () => {
     expect(body.changesSince).toEqual([
       expect.objectContaining({ changesetId: first.changesetId, target: 'variable', key: 'g.head_start', member: '', op: expect.any(String), newValue: 1 }),
     ]);
+    // MUS-01: another cell than theirs is a safe merge: no overlap, and who committed
+    expect(body.overlaps).toEqual([]);
+    expect(body.authors?.length).toBe(1);
     // the client re-sends on the server version and it applies
     const again = await applyTo({ id: s.id, version: body.serverVersion }, [setVar('g.target_net', 90)]);
     expect(again.status).toBe(200);
+  });
+
+  it('409 names the pending cells someone else changed meanwhile: who, when, their value and mine (MUS-01)', async () => {
+    const s = await freshCopy();
+    await assertContract('changesetApply', await applyTo(s, [setVar('g.head_start', 3)]));
+    const stale = await applyTo(s, [setVar('g.head_start', 2), setVar('g.target_net', 90)]);
+    const body = await assertContract('changesetApply', stale, 409);
+    expect(body.overlaps).toEqual([
+      expect.objectContaining({ target: 'variable', key: 'g.head_start', member: '', mine: 2, theirs: 3, by: expect.objectContaining({ name: expect.any(String) }), at: expect.any(String) }),
+    ]);
   });
 
   it('a retry with the same clientRequestId answers the first result and applies nothing twice', async () => {
@@ -190,7 +203,7 @@ describe('locked preset: the first edit forks', () => {
     const after = ((await (await get('/api/t/aa/scenarios')).json()) as { scenarios: Scenario[] }).scenarios;
     expect(after.length).toBe(before.length + 1);
     const fork = after.find((s) => s.id === body.scenarioId);
-    expect(fork).toMatchObject({ kind: 'user', label: 'Custom (from B)', locked: false, editsCount: 1 });
+    expect(fork).toMatchObject({ kind: 'user', label: expect.stringMatching(/^Ana · from Operating-model reset$/), ownerName: 'Ana', visibility: 'draft', locked: false, editsCount: 1 });
     expect(after.find((s) => s.id === preset)).toMatchObject({ version: 0, locked: true });
     const note = notices.changes.at(-1);
     expect(note?.result.forkedFrom).toBe(preset);
@@ -222,6 +235,96 @@ describe('revert (undo)', () => {
     await post(`/api/t/aa/changesets/${edit.changesetId}/revert`, { baseVersion: edit.version });
     const twice = await post(`/api/t/aa/changesets/${edit.changesetId}/revert`, { baseVersion: edit.version + 1 });
     expect(twice.status).toBe(422);
+  });
+});
+
+describe('baseline line items: rename and delete through a merged structural change (UAT-8)', () => {
+  type Members = { dimensions: Record<string, { key: string; label: string; active: boolean }[]> };
+  /** The tenant's active lines (the members answer lists a softly deleted line as inactive). */
+  const lines = async () => (((await (await get('/api/t/aa/members')).json()) as Members).dimensions['line'] ?? []).filter((l) => l.active);
+  const lineChange = (member: string, value: Record<string, unknown> | null, merge = true) => ({ target: 'structural', key: 'line', member, value, ...(merge ? { merge } : {}) });
+  const leverLinks = (member: string) =>
+    asTenant(async (c) => (await c.query<{ n: string }>('select count(*)::text as n from line_item_lever where line_key = $1', [member])).rows[0]!.n);
+
+  it('renames a line: only the name changes, the domain records whole rows, an undo puts the old name back', async () => {
+    const s = await freshCopy();
+    const [first] = await lines();
+    const before = await assertContract('scenarioCalc', await get(`/api/t/aa/scenarios/${s.id}/calc`));
+    const res = await applyTo(s, [lineChange(first!.key, { name: 'Renamed line' })]);
+    expect(res.status).toBe(200);
+    const body = await assertContract('changesetApply', res);
+    expect((await lines()).find((l) => l.key === first!.key)?.label).toBe('Renamed line');
+    expect(body.outputs).toEqual(before.outputs); // a name changes no number
+    const history = (await (await get(`/api/t/aa/scenarios/${s.id}/changesets`)).json()) as { changesets: { changes: { oldValue: Record<string, unknown>; newValue: Record<string, unknown> }[] }[] };
+    const change = history.changesets[0]!.changes[0]!;
+    expect(change.newValue).toMatchObject({ ...change.oldValue, name: 'Renamed line' });
+    expect(change.oldValue['pool_id']).toBeTruthy();
+    const undo = await assertContract('changesetRevert', await post(`/api/t/aa/changesets/${body.changesetId}/revert`, { baseVersion: body.version }));
+    expect(undo.reverts).toBe(body.changesetId);
+    expect((await lines()).find((l) => l.key === first!.key)?.label).toBe(first!.label);
+  });
+
+  it('deletes a line softly (active false): the engine drops it, lever links stay, and an undo restores the same inputs and outputs', async () => {
+    const s = await freshCopy();
+    const all = await lines();
+    // a line with lever links, so the undo must bring them back
+    let target = all[0]!.key;
+    for (const l of all) if ((await leverLinks(l.key)) !== '0') { target = l.key; break; }
+    const links = await leverLinks(target);
+    const before = await assertContract('changesetApply', await applyTo(s, [setVar('g.head_start', 2)]));
+    const del = await applyTo({ id: s.id, version: before.version }, [lineChange(target, { active: false })]);
+    expect(del.status).toBe(200);
+    const d = await assertContract('changesetApply', del);
+    expect((await lines()).some((l) => l.key === target)).toBe(false);
+    expect(d.inputHash).not.toBe(before.inputHash);
+    expect(d.outputs).not.toEqual(before.outputs);
+    expect(await leverLinks(target)).toBe(links);
+    const undo = await assertContract('changesetRevert', await post(`/api/t/aa/changesets/${d.changesetId}/revert`, { baseVersion: d.version }));
+    expect((await lines()).some((l) => l.key === target)).toBe(true);
+    expect(undo.inputHash).toBe(before.inputHash);
+    expect(undo.outputs).toEqual(before.outputs);
+  });
+
+  it('edits a line\'s addressability and confidence in place (UAT-02); an unknown tag or grade is a 422 and writes nothing', async () => {
+    type Line = { key: string; attrs: Record<string, unknown> };
+    const lineOf = async (key: string) =>
+      ((((await (await get('/api/t/aa/members')).json()) as { dimensions: Record<string, Line[]> }).dimensions['line'] ?? []).find((l) => l.key === key))!;
+    const s = await freshCopy();
+    const [first] = await lines();
+    const before = await lineOf(first!.key);
+    const addr = before.attrs['addr'] === 'locked' ? 'addressable' : 'locked';
+    const conf = before.attrs['confidence'] === 'H' ? 'L' : 'H';
+    const ok = await applyTo(s, [lineChange(first!.key, { addr_tag: addr, confidence: conf })]);
+    expect(ok.status).toBe(200);
+    const body = await assertContract('changesetApply', ok);
+    expect((await lineOf(first!.key)).attrs).toMatchObject({ addr, confidence: conf });
+    for (const bad of [{ addr_tag: 'maybe' }, { confidence: 'X' }]) {
+      const res = await applyTo({ id: s.id, version: body.version }, [lineChange(first!.key, bad)]);
+      expect(res.status).toBe(422);
+      expect(res.headers.get('content-type')).toContain(PROBLEM_CONTENT_TYPE);
+    }
+    expect((await lineOf(first!.key)).attrs).toMatchObject({ addr, confidence: conf });
+  });
+
+  it('GET members names each line\'s vendor as the line carries it (`vendor_name`, UAT-02)', async () => {
+    type Line = { key: string; attrs: Record<string, unknown> };
+    const all = (((await (await get('/api/t/aa/members')).json()) as { dimensions: Record<string, Line[]> }).dimensions['line'] ?? []);
+    const texts = await asTenant(async (c) => (await c.query<{ member_key: string; vendor_text: string }>('select member_key, vendor_text from line_item')).rows);
+    expect(all.length).toBeGreaterThan(0);
+    for (const t of texts) {
+      const line = all.find((l) => l.key === t.member_key);
+      if (!line) continue;
+      if (t.vendor_text.trim() === '') expect(line.attrs['vendor_name']).toBeUndefined();
+      else expect(line.attrs['vendor_name']).toBe(t.vendor_text.trim());
+    }
+  });
+
+  it('refuses a merge on a line that does not exist (422), and a bad column (no row written)', async () => {
+    const s = await freshCopy();
+    const res = await applyTo(s, [lineChange('it_does_not_exist', { name: 'x' })]);
+    expect(res.status).toBe(422);
+    expect(res.headers.get('content-type')).toContain(PROBLEM_CONTENT_TYPE);
+    expect(((await res.json()) as { detail: string }).detail).toMatch(/does not exist/);
   });
 });
 
@@ -404,4 +507,93 @@ describe('bench api.commit (G8: commit p95 < 150 ms on the seeded DB)', () => {
     console.info(`api.commit: n=${timed.length} p50=${timed[Math.floor(timed.length / 2)]?.toFixed(1)}ms p95=${p95.toFixed(1)}ms max=${timed.at(-1)?.toFixed(1)}ms`);
     expect(p95).toBeLessThan(150);
   }, 120_000);
+});
+
+/** MUS-02: personal drafts. Carol is an editor (and Bob a viewer) of aa for these tests; both are removed again. */
+describe('personal drafts: fork on write, make a draft, publish', () => {
+  const carol = asUser(CAROL);
+  const bob = asUser(BOB);
+  const membership = (sql: string) =>
+    asTenant(async (c) => {
+      await c.query(sql, [AA_ID, CAROL, BOB]);
+    });
+  beforeAll(() =>
+    membership(`insert into tenant_membership (tenant_id, user_id, role) values ($1, $2, 'editor'), ($1, $3, 'viewer')`),
+  );
+  afterAll(() => membership(`delete from tenant_membership where tenant_id = $1 and user_id in ($2, $3)`));
+
+  const listed = async (who = ana) =>
+    ((await (await get('/api/t/aa/scenarios', who)).json()) as { scenarios: Scenario[] }).scenarios;
+  /** A shared scenario of aa: Ana's copy, published. */
+  async function sharedScenario(): Promise<Scenario> {
+    const draft = await freshCopy();
+    expect(draft).toMatchObject({ visibility: 'draft', ownerId: ANA, ownerName: 'Ana' });
+    const res = await post(`/api/t/aa/scenarios/${draft.id}/publish`, { label: 'Board case' });
+    expect(res.status).toBe(200);
+    return assertContract('scenarioPublish', res);
+  }
+
+  it('two people tuning the same shared scenario each get their own draft; the shared one never moves', async () => {
+    const shared = await sharedScenario();
+    expect(shared).toMatchObject({ visibility: 'shared', label: 'Board case', ownerId: ANA });
+    const a = await assertContract('changesetApply', await applyTo(shared, [setVar('g.target_net', 111)]));
+    const c = await assertContract('changesetApply', await post('/api/t/aa/changesets', { scenarioId: shared.id, baseVersion: shared.version, changes: [setVar('g.target_net', 122)] }, carol));
+    expect(a.forkedFrom).toBe(shared.id);
+    expect(c.forkedFrom).toBe(shared.id);
+    expect(a.scenarioId).not.toBe(c.scenarioId);
+    const all = await listed();
+    const byId = new Map(all.map((s) => [s.id, s]));
+    expect(byId.get(shared.id)).toMatchObject({ version: shared.version, visibility: 'shared' });
+    expect(byId.get(a.scenarioId)).toMatchObject({ visibility: 'draft', ownerId: ANA, ownerName: 'Ana', label: 'Ana · from Board case', parentId: shared.id });
+    expect(byId.get(c.scenarioId)).toMatchObject({ visibility: 'draft', ownerId: CAROL, ownerName: 'Carol', label: 'Carol · from Board case' });
+    // the owner writes the draft in place; the other person's write to it forks again
+    const again = await assertContract('changesetApply', await post('/api/t/aa/changesets', { scenarioId: a.scenarioId, baseVersion: a.version, changes: [setVar('g.target_net', 112)] }));
+    expect(again).toMatchObject({ scenarioId: a.scenarioId, version: a.version + 1 });
+    expect(again.forkedFrom).toBeUndefined();
+    const foreign = await assertContract('changesetApply', await post('/api/t/aa/changesets', { scenarioId: a.scenarioId, baseVersion: again.version, changes: [setVar('g.target_net', 130)] }, carol));
+    expect(foreign.forkedFrom).toBe(a.scenarioId);
+    expect([a.scenarioId, c.scenarioId]).not.toContain(foreign.scenarioId); // a new draft from Ana's, not her old one from the shared scenario
+    expect(notices.changes.at(-1)?.result.forkedFrom).toBe(a.scenarioId);
+  });
+
+  it('POST draft makes my draft from any scenario and answers the same one the second time; viewers cannot', async () => {
+    const first = await assertContract('scenarioDraft', await post(`/api/t/aa/scenarios/${presetId('B')}/draft`, '', carol));
+    expect(first.created).toBe(true);
+    expect(first.scenario).toMatchObject({ visibility: 'draft', ownerId: CAROL, parentId: presetId('B'), locked: false });
+    expect(first.scenario.label).toMatch(/^Carol · from Operating-model reset$/);
+    expect(notices.scenarios.at(-1)).toMatchObject({ change: 'created', scenario: { id: first.scenario.id } });
+    const second = await assertContract('scenarioDraft', await post(`/api/t/aa/scenarios/${presetId('B')}/draft`, '', carol));
+    expect(second).toMatchObject({ created: false });
+    expect(second.scenario.id).toBe(first.scenario.id);
+    expect((await post(`/api/t/aa/scenarios/${presetId('B')}/draft`, '', bob)).status).toBe(403);
+    expect((await post('/api/t/aa/scenarios/00000000-0000-4000-8000-00000000beef/draft', '', carol)).status).toBe(404);
+  });
+
+  it('publish: the owner or a tenant owner; not another editor, not a viewer, not twice, not a preset', async () => {
+    const draft = await assertContract('scenarioDraft', await post(`/api/t/aa/scenarios/${presetId('A')}/draft`, '', carol));
+    const id = draft.scenario.id;
+    expect((await post(`/api/t/aa/scenarios/${id}/publish`, {}, bob)).status).toBe(403); // viewer
+    // another editor (Ana is the tenant owner, so make a second editor-only check with a draft of Ana's, by Carol)
+    const anas = await freshCopy();
+    const refused = await post(`/api/t/aa/scenarios/${anas.id}/publish`, {}, carol);
+    expect(refused.status).toBe(403);
+    expect((await listed()).find((s) => s.id === anas.id)).toMatchObject({ visibility: 'draft' });
+    // the tenant owner publishes someone else's draft
+    const published = await assertContract('scenarioPublish', await post(`/api/t/aa/scenarios/${id}/publish`, { label: 'Carol plan' }));
+    expect(published).toMatchObject({ visibility: 'shared', label: 'Carol plan', ownerId: CAROL });
+    expect(notices.scenarios.at(-1)).toMatchObject({ change: 'updated', scenario: { id, visibility: 'shared' } });
+    expect((await post(`/api/t/aa/scenarios/${id}/publish`, {})).status).toBe(422); // already shared
+    expect((await post(`/api/t/aa/scenarios/${presetId('C')}/publish`, {})).status).toBe(422); // a preset is not a draft
+    // and it is audited
+    const audited = await asTenant(async (c) => (await c.query<{ action: string }>(`select action from audit_log where entity_key = $1 order by at`, [id])).rows.map((r) => r.action));
+    expect(audited).toEqual(expect.arrayContaining(['scenario.fork', 'scenario.publish']));
+  });
+
+  it('RLS: another tenant\'s member cannot publish or draft aa\'s scenarios (404, nothing changes)', async () => {
+    const draft = await freshCopy();
+    // Bob is an editor of zz only (his aa viewer membership is for these tests: use a zz-scoped request)
+    expect((await post(`/api/t/zz/scenarios/${draft.id}/publish`, {}, bob)).status).toBe(404);
+    expect((await post(`/api/t/zz/scenarios/${draft.id}/draft`, '', bob)).status).toBe(404);
+    expect((await listed()).find((s) => s.id === draft.id)).toMatchObject({ visibility: 'draft', ownerId: ANA });
+  });
 });

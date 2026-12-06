@@ -97,7 +97,8 @@ function stretchCap(model: SolverModel, cell: CellKey): number | undefined {
  * - `lever_intensity`: `[registry min, min(registry max, max over model.stretch)]` (04 §1 stretch cap);
  * - other sets: `[registry min, registry max]`;
  * - `model.caps` replaces the upper bound of a listed cell (the user widened it);
- * - a missing registry bound falls back to the start value (that side cannot move).
+ * - a missing registry bound falls back to the start value (that side cannot move);
+ * - `model.pins` (WHY-01) fix a cell: `lo = hi = ` the pinned value.
  */
 export function decisionSet(model: SolverModel, set: DecisionSetId): DecisionVariable[] {
   const rule = RULES[set];
@@ -109,7 +110,7 @@ export function decisionSet(model: SolverModel, set: DecisionSetId): DecisionVar
       const cell = cellKey(v.id, members);
       if (!model.base.has(cell)) continue;
       const value = model.base.get(cell);
-      const lo = v.min ?? value;
+      let lo = v.min ?? value;
       let hi = v.max ?? value;
       if (rule.bounds === 'stretch') {
         const cap = stretchCap(model, cell);
@@ -117,6 +118,11 @@ export function decisionSet(model: SolverModel, set: DecisionSetId): DecisionVar
       }
       const widened = model.caps?.get(cell);
       if (widened !== undefined) hi = widened;
+      const pin = model.pins?.get(cell);
+      if (pin !== undefined) {
+        lo = pin;
+        hi = pin;
+      }
       out.push({
         set,
         cell,

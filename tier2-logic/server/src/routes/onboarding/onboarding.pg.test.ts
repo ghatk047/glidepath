@@ -187,6 +187,75 @@ describe('POST /api/onboarding: a signed-in user creates a tenant that starts br
   });
 });
 
+describe('UAT-03 POST /api/onboarding: deeper answers and spreadsheet uploads reach the brew', () => {
+  const b64 = (text: string): string => Buffer.from(text, 'utf8').toString('base64');
+  const csv = 'Application,Owner,Annual cost\nPayroll,HR,120\nCRM,Sales,340\n';
+
+  it('keeps each file in the tenant imports bucket and names it, with the deeper answers, in the request', async () => {
+    const answers = {
+      employees: 40_000,
+      revenueBand: '$10B–$50B',
+      hqCountry: 'United Kingdom',
+      countries: 60,
+      sites: 120,
+      businessUnits: ['Upstream', 'Downstream', 'Trading'],
+      platforms: ['SAP S/4HANA'],
+      cloudProviders: ['Azure', 'AWS'],
+      outsourcingPartners: ['Partner A'],
+      itEmployees: 2500,
+      itContractors: 1800,
+      initiatives: 'Cloud migration under way; cost pressure from low oil prices.',
+      savingsAmbition: 0.15,
+      horizonYears: 3,
+    };
+    const r = await created(NOBODY.email, {
+      companyName: 'Upload Energy',
+      clientType: 'oil_gas',
+      industry: 'Integrated energy',
+      answers,
+      uploads: [{ name: 'apps.csv', kind: 'application_inventory', contentBase64: b64(csv) }],
+    });
+    const request = jobs.started[0]!.input!.request!;
+    expect(request.answers).toEqual(answers);
+    // the request names the stored file; the brew reads and summarises it (no workbook is parsed on the request path)
+    expect(request.uploads).toEqual([{ name: 'apps.csv', kind: 'application_inventory', format: 'csv', bytes: csv.length, key: 'onboarding/1-apps.csv' }]);
+    const store = new PostgresObjectStore(h.db.db, r.tenant.id, NOBODY.id);
+    const file = await store.get('imports', 'onboarding/1-apps.csv');
+    expect(new TextDecoder().decode(file!.bytes)).toBe(csv);
+    expect(file!.meta.contentType).toBe('text/csv');
+    // the kept request names the files too, so a retry drafts with them
+    const kept = JSON.parse(new TextDecoder().decode((await store.get('ai', 'tenant-generate/request.json'))!.bytes)) as { uploads: unknown[] };
+    expect(kept.uploads).toEqual(request.uploads);
+    // another tenant never sees the file
+    expect(await new PostgresObjectStore(h.db.db, TENANT_A.id, OWNER.id).list('imports', 'onboarding/')).toEqual([]);
+  });
+
+  it('refuses a wrong type (415), a file over IMPORT_MAX_BYTES (413), an unreadable workbook (422) and too many files (422), creating nothing', async () => {
+    const small = createApp({ logger: captureLogger().logger, db: h.db, auth: h.auth, onboarding: { ...deps, uploads: { maxBytes: 16 } } });
+    const before = TenantsResponse.parse(await (await get('/api/tenants', NOBODY.email)).json()).tenants.length;
+    const cases: [unknown, number, RegExp, typeof app?][] = [
+      [[{ name: 'notes.pdf', kind: 'other', contentBase64: b64('%PDF-1.7') }], 415, /only .xlsx and .csv/],
+      [[{ name: 'apps.csv', kind: 'application_inventory', contentBase64: b64(csv) }], 413, /larger than the 16 byte limit/, small],
+      [[{ name: 'hw.xlsx', kind: 'hardware', contentBase64: b64('not a workbook') }], 422, /hw.xlsx: The file is not a valid .xlsx/],
+      [Array.from({ length: 6 }, (_, i) => ({ name: `f${i}.csv`, kind: 'other', contentBase64: b64(csv) })), 422, /./],
+    ];
+    for (const [uploads, status, detail, a] of cases) {
+      const { res, json } = await create(NOBODY.email, wizard({ companyName: 'Refused Uploads', uploads }), a);
+      expect(res.status, JSON.stringify(json)).toBe(status);
+      expect(JSON.stringify(json)).toMatch(detail);
+    }
+    // a body declared larger than five files at the cap is refused before it is read
+    const huge = await small.request('/api/onboarding', {
+      method: 'POST',
+      headers: h.headers(browser(NOBODY.email), { 'content-type': 'application/json', 'content-length': String(10 * 1024 * 1024) }),
+      body: JSON.stringify(wizard({ companyName: 'Huge Body' })),
+    });
+    expect(huge.status).toBe(413);
+    expect(TenantsResponse.parse(await (await get('/api/tenants', NOBODY.email)).json()).tenants).toHaveLength(before);
+    expect(jobs.started).toHaveLength(0);
+  });
+});
+
 describe('POST /api/onboarding/detect: industry and confidence from the company name', () => {
   const detect = (email: string, body: unknown) => post('/api/onboarding/detect', email, body);
 

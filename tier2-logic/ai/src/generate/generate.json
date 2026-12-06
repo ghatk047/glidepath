@@ -58,5 +58,14 @@
     "copied": ["sourcing_param", "vendor_bucket", "consolidation_scope"],
     "note": "Contracts are drafted per client from its lines; the procurement parameters, aggregate vendor names and consolidation scopes are generic and copied from the reference tenant's sourcing seed; benchmarks name the reference tenant's lines and are left for the client to add."
   },
-  "workedExample": { "membersPerDim": 3, "cellsPerValue": 3 }
+  "workedExample": { "membersPerDim": 3, "cellsPerValue": 3 },
+  "research": {
+    "note": "UAT-03: the profile step must read the company's latest annual report, 10-K, 20-F or investor presentation. A fact counts as read from one when the research opened its page and its URL or source title contains one of these markers (lowercase). No such fact raises the no_filing flag; the brew goes on.",
+    "filingMarkers": [
+      "10-k", "10k", "20-f", "20f", "40-f", "annual report", "annual-report", "annual_report", "annualreport",
+      "integrated report", "integrated-report", "universal registration document", "investor presentation",
+      "investor-presentation", "investor day", "capital markets day", "results presentation", "sec.gov/archives",
+      "sec.gov/cgi-bin", "/investors", "/investor-relations", "investor relations"
+    ]
+  }
 }

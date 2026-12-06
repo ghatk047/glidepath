@@ -6,6 +6,7 @@ import type { Change as DraftChange, JsonValue } from '@glidepath/domain';
 import type { SolverResult } from '@glidepath/solvers';
 import type { ModelBundle } from '@glidepath/spec';
 import type { CompiledModel } from '@glidepath/engine';
+import { recordJournalRun } from '../../journal';
 
 /** `scenario.kind` of a saved solver result. */
 export const SOLVER_KIND = 'solver' as const;
@@ -15,6 +16,7 @@ const LABELS: Readonly<Record<string, string>> = {
   min_risk_mix: 'Min-risk mix',
   vp_feasible: 'All-VP feasible plan',
   wave_plan: 'Wave plan',
+  why_not: 'Alternative plan',
 };
 
 /** The solver's cell `lev.start[L03]` as a draft change: variable id and member key (`''` for a scalar). */
@@ -72,7 +74,12 @@ export async function saveAsScenario(
       const inner = createChangesetStore(sp as TenantTx);
       const created = await createScenario(
         inner,
-        { mode: 'copy', from: start.id, kind: SOLVER_KIND, label: `${LABELS[result.problem] ?? result.problem} (from ${start.key})` },
+        {
+          mode: 'copy',
+          from: start.id,
+          kind: SOLVER_KIND,
+          label: `${LABELS[result.problem] ?? result.problem} (from ${start.key})`,
+        },
         { ...base, origin: 'solver' },
       );
       const applied = await applyChangeset(
@@ -85,6 +92,16 @@ export async function saveAsScenario(
         },
         base,
       );
+      // MUS-03: the saved result is a journal run.
+      await recordJournalRun(sp as TenantTx, {
+        scenarioId: created.scenario.id,
+        actor: input.actor,
+        kind: 'solver',
+        bundle: input.bundle,
+        ...(applied.recomputed
+          ? { outputs: applied.recomputed.outputs, inputHash: applied.recomputed.inputHash }
+          : {}),
+      });
       return {
         id: created.scenario.id,
         key: created.scenario.key,
@@ -107,5 +124,8 @@ export async function recordResult(
   result: JsonValue,
   scenarioId: string | null,
 ): Promise<void> {
-  await updateSolverRun(tx, runId, { result, ...(scenarioId === null ? {} : { result_scenario_id: scenarioId }) });
+  await updateSolverRun(tx, runId, {
+    result,
+    ...(scenarioId === null ? {} : { result_scenario_id: scenarioId }),
+  });
 }

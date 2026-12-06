@@ -337,6 +337,22 @@ const scenarioIndexRoute = createRoute({
   },
 });
 
+/**
+ * UAT-08: the in-tenant Airlines module is gone (the landing at `/` is the company switcher); an old
+ * `/:tenant/:scenario/airlines` link opens the Cockpit of the same scenario instead of not-found.
+ */
+const airlinesRoute = createRoute({
+  getParentRoute: () => scenarioRoute,
+  path: 'airlines',
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/$tenant/$scenario/$module',
+      params: { ...params, module: 'cockpit' },
+      replace: true,
+    });
+  },
+});
+
 const moduleRoute = createRoute({
   getParentRoute: () => scenarioRoute,
   path: '$module',
@@ -398,7 +414,7 @@ const routeTree = rootRoute.addChildren([
   adminAccessRoute,
   brewingRoute,
   tenantIndexRoute,
-  scenarioRoute.addChildren([scenarioIndexRoute, moduleRoute]),
+  scenarioRoute.addChildren([scenarioIndexRoute, airlinesRoute, moduleRoute]),
 ]);
 
 export function createAppRouter(

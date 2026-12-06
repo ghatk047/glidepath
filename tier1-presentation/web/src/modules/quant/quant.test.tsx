@@ -52,9 +52,11 @@ const presets = specFixtures.scenarios.scenarios as unknown as Scenario[];
 const leverMembers = specFixtures.members.dimensions['lever']!;
 const leverLabel = (key: string) => leverMembers.find((m) => m.key === key)!.label;
 
-type Problem = 'cvar_frontier' | 'sobol';
+type Problem = 'cvar_frontier' | 'sobol' | 'robust_plan' | 'confidence';
 const FRONTIER = solverProblemFixtures.cvar_frontier.result.detail;
 const SOBOL = solverProblemFixtures.sobol.result.detail;
+const BAD_YEAR = solverProblemFixtures.robust_plan.result.detail;
+const CONFIDENCE = solverProblemFixtures.confidence.result.detail;
 const runOf = (problem: Problem, extra: Record<string, unknown> = {}) => ({
   ...solverRunFixtures[problem],
   scenarioId: PRESET_C,
@@ -103,10 +105,12 @@ interface Served {
   starts: SolverRunRequest[];
   cancels: string[];
   saves: BuilderSaveRequest[];
+  /** Labels of each `GET /scenarios` answer, in order (what the shell's list holds). */
+  scenarioReads: string[][];
 }
 
 function serve(opts: ServeOpts = {}): Served {
-  const served: Served = { lookups: [], starts: [], cancels: [], saves: [] };
+  const served: Served = { lookups: [], starts: [], cancels: [], saves: [], scenarioReads: [] };
   let list: Scenario[] = [...presets];
   let n = 0;
   server.use(
@@ -116,7 +120,10 @@ function serve(opts: ServeOpts = {}): Served {
     ),
     http.get(`${BASE}${apiRoutes.bundle.path}`, () => HttpResponse.json(specFixtures.bundle)),
     http.get(`${BASE}${apiRoutes.members.path}`, () => HttpResponse.json(specFixtures.members)),
-    http.get(`${BASE}${apiRoutes.scenarios.path}`, () => HttpResponse.json({ scenarios: list })),
+    http.get(`${BASE}${apiRoutes.scenarios.path}`, () => {
+      served.scenarioReads.push(list.map((x) => x.label));
+      return HttpResponse.json({ scenarios: list });
+    }),
     http.get(`${BASE}${apiRoutes.scenarioInputs.path}`, ({ params }) =>
       HttpResponse.json({ scenarioId: String(params['id']), version: 0, inputs: [], overrides: [] }),
     ),
@@ -132,7 +139,12 @@ function serve(opts: ServeOpts = {}): Served {
       served.lookups.push({ problem, params: q.get('params'), scenarioId: q.get('scenarioId') });
       if (opts.holdLookup) await opts.holdLookup;
       const run = problem ? (opts.lookup?.[problem] ?? null) : null;
-      return HttpResponse.json({ run, current: run ? (opts.current ?? true) : false, trials: null });
+      return HttpResponse.json({
+        run,
+        current: run ? (opts.current ?? true) : false,
+        trials: null,
+        ...(problem === 'confidence' ? { priors: CONFIDENCE.priors } : {}),
+      });
     }),
     http.post(`${BASE}${apiRoutes.solverRunStart.path}`, async ({ request }) => {
       const body = (await request.json()) as SolverRunRequest;
@@ -448,7 +460,7 @@ describe('QNT-05: frontier', () => {
     expect(t.panel('quant-frontier').textContent).toContain('Select a point');
   });
 
-  it('a point opens its lever mix; Save as scenario posts builder/save with that mix, toasts and lists it in Custom', async () => {
+  it('a point opens its lever mix; Save as scenario posts builder/save with that mix, toasts it and the scenario list is read again with it', async () => {
     const t = await mount(withResults);
     await t.until(() => expect(t.points()).toHaveLength(FRONTIER.points.length));
     const p = FRONTIER.points[1]!;
@@ -485,11 +497,10 @@ describe('QNT-05: frontier', () => {
       expect(screen.getAllByRole('status').map((el) => el.textContent).join(' ')).toContain('Saved Tail-safe mix');
       expect(card.textContent).toContain('Saved as Tail-safe mix');
     });
-    await t.until(() => {
-      fireEvent.click(screen.getByRole('button', { name: /More scenarios/ }));
-      const menu = screen.getByRole('menu', { name: 'More scenarios' });
-      expect(within(menu).getByRole('group', { name: 'Custom' }).textContent).toContain('Tail-safe mix');
-    });
+    // the tenant's scenario list is read again and now holds it (UAT-03: the chips themselves show only on the
+    // Cockpit and Build's Result)
+    await t.until(() => expect(t.served.scenarioReads.at(-1)).toContain('Tail-safe mix'));
+    expect(screen.queryByRole('button', { name: /More scenarios/ })).toBeNull();
     // the run itself never saved anything
     expect(t.served.starts).toHaveLength(0);
   });
@@ -595,4 +606,83 @@ describe('QNT-05: accessibility', () => {
       r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.help}`);
     expect(bad(await axe.run(t.main(), { rules }))).toEqual([]);
   }, 15000);
+});
+
+describe('CNF-01: a plan that survives a bad year', () => {
+  const open = async (t: Mounted) => {
+    await t.until(() => expect(runButton(t).disabled).toBe(false));
+    fireEvent.click(within(t.bar()).getByRole('button', { name: 'Bad year' }));
+    await t.settle();
+  };
+
+  it('shows tier 2\'s sentence and the plan against the start; the bar field starts blank', async () => {
+    const t = await mount({ lookup: { robust_plan: runOf('robust_plan') } });
+    await open(t);
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="sentence"]')).not.toBeNull());
+    const panel = t.panel('quant-badyear');
+    expect(panel.querySelector('[data-part="sentence"]')!.textContent).toBe(BAD_YEAR.sentence);
+    expect(panel.querySelector('[data-field="expected"]')!.textContent).toBe(fmt.money(BAD_YEAR.plan.expectedNet));
+    expect(panel.querySelector('[data-field="clear"]')!.textContent).toBe(fmt.pct(BAD_YEAR.plan.pClear, { digits: 0 }));
+    expect(panel.querySelector('[data-field="worst"]')!.textContent).toBe(fmt.money(BAD_YEAR.plan.worstAvg));
+    const bar = within(t.bar()).getByRole('textbox', { name: /Bar the worst 5% average must clear/ }) as HTMLInputElement;
+    expect(bar.value).toBe('');
+    expect(bar.placeholder).toBe(String(BAD_YEAR.bar));
+    for (const [key, k] of Object.entries(BAD_YEAR.mix)) {
+      expect(panel.querySelector(`[data-lever="${key}"]`)!.textContent).toContain(fmt.mult(k));
+    }
+  });
+
+  it('Find plan sends the typed bar; Save as scenario posts builder/save with the plan\'s lever mix', async () => {
+    const t = await mount({ lookup: { robust_plan: runOf('robust_plan') } });
+    await open(t);
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="sentence"]')).not.toBeNull());
+    fireEvent.change(within(t.bar()).getByRole('textbox', { name: /Bar the worst 5% average must clear/ }), { target: { value: '90' } });
+    fireEvent.click(within(t.bar()).getByRole('button', { name: 'Find plan' }));
+    await t.until(() => expect(t.served.starts).toHaveLength(1));
+    expect(t.served.starts[0]).toEqual({ scenarioId: PRESET_C, spec: { problem: 'robust_plan', params: { bar: 90 } }, save: false });
+
+    fireEvent.click(within(t.panel('quant-badyear')).getByRole('button', { name: 'Save as scenario' }));
+    await t.until(() => expect(t.served.saves).toHaveLength(1));
+    expect(t.served.saves[0]!.recipe.leverIntensities).toEqual(BAD_YEAR.mix);
+    expect(t.served.saves[0]!.recipe.baseScenarioId).toBe(PRESET_C);
+  });
+});
+
+describe('CNF-01: target confidence test', () => {
+  const open = async (t: Mounted) => {
+    await t.until(() => expect(runButton(t).disabled).toBe(false));
+    fireEvent.click(within(t.bar()).getByRole('button', { name: 'Confidence' }));
+    await t.settle();
+  };
+
+  it('shows P at the bar, the exceedance curve and the top drivers, and the ranges from tier 2\'s defaults', async () => {
+    const t = await mount({ lookup: { confidence: runOf('confidence') } });
+    await open(t);
+    await t.until(() => expect(t.panel('quant-confidence').querySelector('[data-part="p-bar"]')).not.toBeNull());
+    const panel = t.panel('quant-confidence');
+    expect(panel.querySelector('[data-part="p-bar"] strong')!.textContent).toBe(fmt.pct(CONFIDENCE.pBar, { digits: 0 }));
+    expect(panel.querySelector('[data-part="curve"]')!.getAttribute('points')!.split(' ')).toHaveLength(CONFIDENCE.curve.length);
+    const drivers = Array.from(panel.querySelectorAll('[data-driver]')).map((e) => e.getAttribute('data-driver'));
+    expect(drivers).toEqual(CONFIDENCE.drivers.map((d) => d.id));
+    for (const p of CONFIDENCE.priors) expect(panel.querySelector(`[data-prior="${p.id}"]`)).not.toBeNull();
+  });
+
+  it('an edited range goes in the request, only for the family touched; Reset drops it', async () => {
+    const t = await mount({ lookup: { confidence: runOf('confidence') } });
+    await open(t);
+    await t.until(() => expect(t.panel('quant-confidence').querySelector('[data-prior]')).not.toBeNull());
+    const slip = CONFIDENCE.priors[0]!;
+    const maxInput = within(t.panel('quant-confidence')).getByRole('slider', { name: `${slip.label} max` });
+    fireEvent.change(maxInput, { target: { value: String(slip.max + 2) } });
+    await t.settle();
+    fireEvent.click(within(t.bar()).getByRole('button', { name: 'Test' }));
+    await t.until(() => expect(t.served.starts).toHaveLength(1));
+    expect(t.served.starts[0]!.spec).toEqual({
+      problem: 'confidence',
+      params: { priors: { [slip.id]: { min: slip.min, mode: slip.mode, max: slip.max + 2 } } },
+    });
+    fireEvent.click(within(t.panel('quant-confidence')).getByRole('button', { name: 'Reset' }));
+    await t.settle();
+    expect(t.panel('quant-confidence').querySelector('[data-edited]')).toBeNull();
+  });
 });

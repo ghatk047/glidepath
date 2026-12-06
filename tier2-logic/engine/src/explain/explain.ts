@@ -10,6 +10,7 @@ import type { CellKey, Evaluation, ExplainDriver, ExplainRef, Explanation } from
 import { catalogOf, type Catalog } from './catalog';
 import { localSensitivities, type SensitivityModel } from './drivers';
 import { isUnreadInputCell, type QueryModel } from './queries';
+import { calcOf } from './calc';
 import { formulaInWords } from './words';
 
 /** What explain needs of a compiled model. */
@@ -88,6 +89,7 @@ export function explainCell(model: ExplainableModel, cell: CellKey, at?: Evaluat
   }
 
   const c = model.cells[id]!;
+  const calc = at ? calcOf(c, catalog, at, self.unit) : null;
   const inputs: ExplainRef[] = [];
   for (let o = g.depOff[id]!; o < g.depOff[id + 1]!; o++) {
     inputs.push(refOf(catalog, g.keys[g.depIds[o]!]!, at));
@@ -100,5 +102,6 @@ export function explainCell(model: ExplainableModel, cell: CellKey, at?: Evaluat
     inputs,
     words: formulaInWords(c.ast, catalog, c.node.dims ?? []),
     drivers: at ? driversOf(model, catalog, cell, at) : [],
+    ...(calc ? { calc } : {}),
   };
 }

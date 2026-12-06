@@ -895,3 +895,47 @@ describe('CON-05: scratch lifecycle around a commit (scratchLifecycleFixtures)',
     },
   );
 });
+
+describe('MUS-01: presence', () => {
+  const people = [
+    { userId: 'u-joe', name: 'Joe', module: 'baseline' as const, scenarioId: C.scenarioId, editing: true, editingTenantDefaults: true },
+  ];
+
+  it('stores the list tier 2 sends as received', async () => {
+    const { session, client, settle } = setup();
+    await settle();
+    expect(client.store.getState().presence).toEqual([]);
+    session.emit({ v: 1, type: 'presence', people });
+    await settle();
+    expect(client.store.getState().presence).toEqual(people);
+    client.close();
+  });
+
+  it('sends where the screen is once per change, again after a reconnect', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { session, client, settle } = setup();
+    await settle();
+    client.sendPresence('levers', false);
+    client.sendPresence('levers', false); // same state: nothing more
+    client.sendPresence('levers', true);
+    expect(session.sentOf('presence')).toMatchObject([
+      { module: 'levers', editing: false },
+      { module: 'levers', editing: true },
+    ]);
+    session.drop();
+    await vi.advanceTimersByTimeAsync(BACKOFF_INITIAL_MS * 2);
+    await settle();
+    expect(session.sentOf('presence').at(-1)).toMatchObject({ module: 'levers', editing: true });
+    expect(session.sentOf('presence')).toHaveLength(3);
+    client.close();
+  });
+
+  it('holds a presence report made while connecting until the socket opens', async () => {
+    const { session, client, settle } = setup();
+    client.sendPresence('plan', false);
+    expect(session.sentOf('presence')).toEqual([]);
+    await settle();
+    expect(session.sentOf('presence')).toMatchObject([{ module: 'plan', editing: false }]);
+    client.close();
+  });
+});

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import {
   useEffect,
   useLayoutEffect,
@@ -67,7 +68,8 @@ export function Tooltip() {
   }, [content, x, y, isOwner]);
 
   if (!isOwner) return null;
-  return (
+  // On the body, so a tip shows above a full-screen panel too (UAT-6).
+  const tip = (
     <>
       <OverlayStyles />
       <div
@@ -87,6 +89,7 @@ export function Tooltip() {
       </div>
     </>
   );
+  return typeof document === 'undefined' ? tip : createPortal(tip, document.body);
 }
 
 /** Show the shared tooltip at a viewport position. */

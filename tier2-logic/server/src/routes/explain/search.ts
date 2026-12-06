@@ -17,11 +17,14 @@ export interface IndexEntry {
   extra: string;
 }
 
-/** The eleven screens of the IA (02 §1, §4; WIZ and SRC add Build, Sourcing and Plan); `hint` is the question each module answers. */
+/**
+ * The ten screens of the IA (02 §1, §4; WIZ and SRC add Build, Sourcing and Plan; UAT-02 drops Airlines, the landing
+ * is the company switcher), in rail order; `hint` is the question each module answers.
+ */
 const SCREENS: readonly { id: AppModule; label: string; hint: string }[] = [
   { id: 'cockpit', label: 'Cockpit', hint: 'Can we reach the bar?' },
-  { id: 'wizard', label: 'Build', hint: 'Which levers make a plan, step by step?' },
   { id: 'baseline', label: 'Baseline', hint: 'Where is the money, and what can move?' },
+  { id: 'wizard', label: 'Build', hint: 'Which levers make a plan, step by step?' },
   { id: 'levers', label: 'Levers', hint: 'What does each lever give, and when?' },
   { id: 'vps', label: 'VPs', hint: 'Is each VP on the hook fairly?' },
   { id: 'path', label: 'Path', hint: 'What is the least risky way there?' },
@@ -29,7 +32,6 @@ const SCREENS: readonly { id: AppModule; label: string; hint: string }[] = [
   { id: 'plan', label: 'Plan', hint: 'Does each lever pay back, and when can it start?' },
   { id: 'market', label: 'Market', hint: 'What is it worth to shareholders?' },
   { id: 'excel', label: 'Excel', hint: 'Can my team work offline?' },
-  { id: 'airlines', label: 'Airlines', hint: 'Can this run for another airline?' },
 ];
 
 /** Module that shows a variable or node of a spec layer (02 §4); null when the layer has no home screen. */

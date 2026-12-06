@@ -1,3 +1,4 @@
+import type { UploadSummarizer } from './uploads';
 import { randomUUID } from 'node:crypto';
 import { createTransport } from 'nodemailer';
 
@@ -77,6 +78,8 @@ export interface GenerateDeps {
    * with results. Absent: nothing is warmed. A failure is logged; the tenant stays ready.
    */
   warm?(who: { readonly tenantId: string; readonly userId: string }): Promise<unknown>;
+  /** UAT-03: summarises an uploaded spreadsheet for the prompts; default `summarizeTabular` (TCO-04 may replace it). */
+  summarizeUpload?: UploadSummarizer;
 }
 
 /** GENERATE_FIXTURE=1 (or `true`): replay the recorded fixture instead of calling a model. */

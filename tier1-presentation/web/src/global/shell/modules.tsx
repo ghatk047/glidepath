@@ -65,11 +65,6 @@ export const MODULE_COPY: Readonly<Record<ModuleId, ModuleCopy>> = {
     title: 'Excel round trip',
     icon: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/>',
   },
-  airlines: {
-    label: 'Airlines',
-    title: 'Airlines',
-    icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/>',
-  },
   // NXT-02: the M6 modules (stub screens until SCN-03, QNT-05, BMK-04 and TEN-05 build them).
   builder: {
     label: 'Builder',
@@ -90,6 +85,12 @@ export const MODULE_COPY: Readonly<Record<ModuleId, ModuleCopy>> = {
     label: 'Data',
     title: 'Tenant data',
     icon: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+  },
+  // MUS-03: scenario memory and decision journal.
+  journal: {
+    label: 'Journal',
+    title: 'Decision journal',
+    icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   },
 };
 

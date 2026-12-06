@@ -416,6 +416,7 @@ export const REFERENCE_NAMES: Readonly<Record<string, string | null>> = {
   reverts_id: null,
   user_id: 'app_user',
   created_by: 'app_user',
+  owner_id: 'app_user',
   actor: 'app_user',
 };
 

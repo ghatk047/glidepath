@@ -9,6 +9,7 @@ import {
   listScenarios,
   loadResolvedInputs,
   withTenant,
+  listScenarioRuns,
 } from '@glidepath/data-access';
 import type { DbHandle, SolverRunRecord, TenantTx } from '@glidepath/data-access';
 import { start, stop } from '@glidepath/pg-local';
@@ -24,7 +25,8 @@ import type { JobContext } from '../../runtime';
 import { defaultSolverDeps } from './deps';
 import { loadSolverInput } from './load';
 import { runSolverJob } from './run';
-import { registerSolverHandlers } from './register';
+import { registerQuantHandlers, registerSolverHandlers } from './register';
+import type { JsonValue } from '@glidepath/domain';
 import type { SolverJobDeps, SolverJobPayload } from './types';
 
 /**
@@ -61,6 +63,7 @@ beforeAll(async () => {
   deps = defaultSolverDeps({ specDir });
   registry = new HandlerRegistry();
   registerSolverHandlers(registry, () => deps);
+  registerQuantHandlers(registry, () => deps);
 }, 300_000);
 
 afterAll(async () => {
@@ -70,9 +73,9 @@ afterAll(async () => {
 
 // ----------------------------------------------------------------------------- helpers
 
-const KIND = { min_risk_mix: 'optimize', vp_feasible: 'optimize', monte_carlo: 'monte_carlo' } as const;
+const KIND = { min_risk_mix: 'optimize', vp_feasible: 'optimize', monte_carlo: 'monte_carlo', why_not: 'optimize' } as const;
 
-async function newRun(problem: keyof typeof KIND, params: Record<string, number>, scenarioKey = 'C'): Promise<SolverRunRecord> {
+async function newRun(problem: keyof typeof KIND, params: { readonly [key: string]: JsonValue }, scenarioKey = 'C'): Promise<SolverRunRecord> {
   const scenario = await scenarioByKey(scenarioKey);
   return inTenant((tx) => createSolverRun(tx, { kind: KIND[problem], scenario_id: scenario.id, spec: { problem, params } }));
 }
@@ -191,7 +194,40 @@ describe('JOB-03 solver job handlers (pg-local, seeded tenant)', () => {
       expect(origins).toContain('solver');
       const solverSet = history.find((h) => h.origin === 'solver' && h.changes.length === moves.size);
       expect(solverSet).toBeDefined();
+      // MUS-03: a saved solver result is a journal run of its scenario
+      const journal = await inTenant((tx) => listScenarioRuns(tx, { scenarioId: saved.id, kind: 'solver' }));
+      expect(journal.runs).toHaveLength(1);
+      expect(Object.keys(journal.runs[0]!.headline)).toContain('res.net[]');
     }
+  }, 240_000);
+
+  it('WHY-01 why_not: re-runs the plan with a lever off from the plan as a client holds it (wire form), answers in one line and saves the alternative as a scenario', async () => {
+    const plan = await work(await newRun('min_risk_mix', {}), 'min_risk_mix');
+    const p = resultOf(plan);
+    const lever = /^lev\.(L\d+)\./.exec(p.changes.find((c) => /^lev\.L\d+\./.test(c.cell))!.cell)![1]!;
+    const wire = {
+      status: p.status,
+      changes: p.changes.map((c) => {
+        const open = c.cell.indexOf('[');
+        return { target: 'variable', key: open < 0 ? c.cell : c.cell.slice(0, open), member: open < 0 ? '' : c.cell.slice(open + 1, -1), value: c.value };
+      }),
+      metrics: { 'res.net[]': ((plan.result as unknown as { metrics: Record<string, number> }).metrics['res.net'] ?? 0) },
+    } satisfies JsonValue;
+    const before = new Set((await inTenant((tx) => listScenarios(tx))).map((s) => s.id));
+    const run = await work(
+      await newRun('why_not', { base: { problem: 'min_risk_mix', params: {} }, forced: [{ kind: 'lever', lever, level: 0 }], original: wire }),
+      'why_not',
+    );
+    expect(run.status).toBe('done');
+    const stored = run.result as unknown as StoredResult & { detail: { sentence: string; possible: boolean; rows: { id: string }[] } };
+    expect(stored.problem).toBe('why_not');
+    expect(stored.detail.possible).toBe(true);
+    expect(stored.detail.sentence).toMatch(/^Keeping .+ off /);
+    expect(stored.detail.rows.map((r) => r.id)).toContain('net');
+    expect(run.result_scenario_id).not.toBeNull();
+    const created = (await inTenant((tx) => listScenarios(tx))).filter((s) => !before.has(s.id));
+    expect(created.map((s) => s.id)).toEqual([run.result_scenario_id]);
+    expect(created[0]!.kind).toBe('solver');
   }, 240_000);
 
   it('Monte Carlo stores its result on solver_run without creating a scenario', async () => {

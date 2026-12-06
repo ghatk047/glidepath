@@ -247,11 +247,11 @@ describe('ops/demo-check.sh against a fixture stack', () => {
   });
 });
 
-describe('storyline beat 11 (OPS-09: AI-07 dropped by the owner)', () => {
-  it('the UA/AS tiles beat stays test.fixme with its item id', () => {
+describe('storyline beat 11 (OPS-09: AI-07 dropped by the owner; UAT-08: the Airlines screen is gone)', () => {
+  it('the UA/AS tiles beat is gone with the Airlines screen; beat 11 is the landing company switcher', () => {
     const story = readFileSync(join(REPO_ROOT, 'e2e/tests/storyline.spec.ts'), 'utf8');
-    expect(story).toContain("test.fixme('beat_11_ua_and_as_tiles [AI-07]'");
-    expect(story).not.toMatch(/\btest\('beat_11_ua_and_as_tiles/);
+    expect(story).not.toMatch(/beat_11_ua_and_as_tiles/);
+    expect(story).toContain("test('beat_11_companies_american_is_the_first_company_on_it'");
   });
 });
 

@@ -149,7 +149,13 @@ describe('ONB-07 brewing screen', () => {
       'pending',
     );
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Brewing Northbank');
-    expect(document.querySelector('[data-elapsed]')?.textContent).toMatch(/^Elapsed \d+:\d\d$/);
+    expect(document.querySelector('[data-elapsed]')?.textContent).toMatch(/^Elapsed (\d+:)?\d+:\d\d$/);
+    // UAT-5: the big timer; the fixture's estimate is in the past by now, so it counts up, running over
+    const timer = document.querySelector<HTMLElement>('[data-timer]')!;
+    expect(timer.getAttribute('role')).toBe('timer');
+    expect(timer.dataset['timer']).toBe('over');
+    expect(timer.querySelector('[data-timer-main]')!.textContent).toMatch(/^\+(\d+:)?\d+:\d\d$/);
+    expect(timer.textContent).toContain('running over the estimate');
     // the fixture's estimate is in the past by now
     expect(document.querySelector('[data-eta]')?.textContent).toBe('Under a minute left');
     expect(document.querySelector('[data-mail-note]')?.textContent).toMatch(
@@ -241,7 +247,36 @@ describe('ONB-07 brewing screen', () => {
     });
   });
 
-  it('the tenant switcher shows a brewing badge for another tenant, and Airlines links to its brewing screen', async () => {
+  it('the tenant switcher shows a brewing badge for another tenant and opens the landing, whose card follows the brew (UAT-08)', async () => {
+    const zz = { ...fx.tenants.response.tenants[0]!, slug: 'zz' };
+    server.use(rest());
+    server.use(
+      http.get(url(apiRoutes.me.path), () => HttpResponse.json(fx.me.response)),
+      http.get(url(apiRoutes.tenants.path), () => HttpResponse.json({ tenants: [zz, nbRow] })),
+      http.get(url(apiRoutes.scenarios.path), () =>
+        HttpResponse.json({ scenarios: presets, defaultScenarioId: null }),
+      ),
+    );
+    const router = mount(`/zz/${presets[0]!.id}/cockpit`);
+    const btn = await screen.findByRole(
+      'button',
+      { name: /1 brewing, switch airline/ },
+      { timeout: 3000 },
+    );
+    expect(btn.getAttribute('data-badge')).toBe('brewing');
+    // the monogram is the company switcher: the landing at `/` (no in-tenant Airlines screen any more)
+    fireEvent.click(btn);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    const card = await waitFor(() => {
+      const a = document.querySelector('[data-company="nb"]');
+      expect(a).not.toBeNull();
+      return a!;
+    }, { timeout: 3000 });
+    expect(card.getAttribute('data-lifecycle')).toBe('brewing');
+    expect(card.getAttribute('href')).toBe('/nb');
+  });
+
+  it('an old /:tenant/:scenario/airlines link opens the same scenario on the Cockpit (UAT-08)', async () => {
     const zz = { ...fx.tenants.response.tenants[0]!, slug: 'zz' };
     server.use(rest());
     server.use(
@@ -252,15 +287,7 @@ describe('ONB-07 brewing screen', () => {
       ),
     );
     const router = mount(`/zz/${presets[0]!.id}/airlines`);
-    const btn = await screen.findByRole(
-      'button',
-      { name: /1 brewing, switch airline/ },
-      { timeout: 3000 },
-    );
-    expect(btn.getAttribute('data-badge')).toBe('brewing');
-    const link = await screen.findByText('Follow progress', {}, { timeout: 3000 });
-    expect(link.getAttribute('href')).toBe('/nb/brewing');
-    expect(router.state.location.pathname).toBe(`/zz/${presets[0]!.id}/airlines`);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/zz/${presets[0]!.id}/cockpit`), { timeout: 3000 });
   });
 });
 

@@ -10,8 +10,15 @@ import {
 } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
 import { Aurora, GlassProvider, Skeleton, type GlassProviderProps } from '@glidepath/ui/glass';
+import {
+  ConflictCard,
+  NoticeBanner,
+  PresenceAvatars,
+  initialsOf,
+  type PresencePerson,
+} from '@glidepath/ui/hud';
 import { EditsTray } from '@glidepath/ui/overlays/palette';
-import { Rail, ScenarioBar, type TenantStatus } from '@glidepath/ui/shell';
+import { DraftChip, Rail, ScenarioBar, type TenantStatus } from '@glidepath/ui/shell';
 import { themeNames, type ThemeName } from '@glidepath/ui/tokens';
 import type { ModuleId } from '../../app/modules';
 import { useViewStore } from '../../app/view-store';
@@ -34,20 +41,22 @@ import {
 import type { SessionClient } from '../../session';
 import { FeedbackLink } from '../../feedback/FeedbackLink';
 import { TourButton, TourHost, tourStore } from '../tour';
-import { editChanges } from './changes';
+import { conflictLines, conflictTitle, editChanges, mergedToast, othersChangeToast } from './changes';
 import { Icon, MODULE_COPY, TOOL_ICONS, railItems } from './modules';
 import { useShellNavigation } from './navigation';
 import { scenarioBarModel } from './scenarios';
 import { StateChips, type ShellState } from './StateChips';
 import { BoundFlightStrip, HUD_NODES } from './BoundFlightStrip';
 import { layoutCss } from './styles';
+import { SaveRun } from './SaveRun';
 import { ToastProvider, useToast } from './toast';
 
 /** The session parts the global layer uses (`createSessionClient()` satisfies it). */
 export type ShellSession = Pick<
   SessionClient,
   'store' | 'subscribe' | 'subscribeView' | 'preview' | 'settleCommit' | 'open'
->;
+> &
+  Partial<Pick<SessionClient, 'sendPresence'>>;
 
 export interface GlobalLayoutProps {
   /** The URL's tenant, scenario and module (`/:tenant/:scenario/:module`). */
@@ -135,7 +144,6 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
   const tenantRow = tenants.data?.tenants.find((t) => t.slug === tenant);
   const list = useMemo(() => scenarios.data?.scenarios ?? [], [scenarios.data]);
   const current = list.find((s) => s.id === scenarioId);
-  const bar = useMemo(() => scenarioBarModel(list, scenarioId), [list, scenarioId]);
 
   // ---- session: switch on a scenario change (a fork is followed by the session itself)
   const shown = useRef(scenarioId);
@@ -181,6 +189,79 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
       }),
     [queue, toast, serverState, tenant],
   );
+
+  // ---- MUS-01: a stale save merged on its own says who changed what
+  const mergedLatest = useRef(bundle.data);
+  mergedLatest.current = bundle.data;
+  useEffect(
+    () =>
+      queue.store.subscribe((s, prev) => {
+        if (s.merged && s.merged !== prev.merged) toast(mergedToast(s.merged, mergedLatest.current));
+      }),
+    [queue, toast],
+  );
+  // ... and someone else's commit on this scenario is named (never mine: my own POST comes back too)
+  const meId = me.data?.user.id;
+  const meRef = useRef(meId);
+  meRef.current = meId;
+  useEffect(
+    () =>
+      session.store.subscribe((s, prev) => {
+        const m = s.changeset;
+        if (!m || m === prev.changeset || meRef.current === undefined) return;
+        if (!m.author || m.author.id === meRef.current) return;
+        const text = othersChangeToast(m);
+        if (text) toast(text);
+      }),
+    [session, toast],
+  );
+
+  // ---- MUS-01: presence: tell tier 2 where I am and whether edits are pending; show who else is here
+  const editing = useCommitState((s) => s.pending > 0 || s.inFlight || s.conflict !== null);
+  useEffect(() => {
+    session.sendPresence?.(module, editing);
+  }, [session, module, editing]);
+  const presence = useStore(session.store, (s) => s.presence);
+  const others = useMemo(
+    () => presence.filter((p) => meId === undefined || p.userId !== meId),
+    [presence, meId],
+  );
+  const people = useMemo<PresencePerson[]>(
+    () =>
+      others.map((p) => {
+        const place = p.module ? MODULE_COPY[p.module].label : null;
+        const scenario = list.find((x) => x.id === p.scenarioId)?.label;
+        return {
+          id: p.userId,
+          name: p.name,
+          editing: p.editing,
+          where: [place, scenario].filter(Boolean).join(' · ') || undefined,
+        };
+      }),
+    [others, list],
+  );
+  // MUS-02: the scenario picker groups My drafts / Shared / Others' drafts; initials of who is on each (presence)
+  const bar = useMemo(() => {
+    const here = new Map<string, string[]>();
+    for (const p of others) {
+      if (p.scenarioId) here.set(p.scenarioId, [...(here.get(p.scenarioId) ?? []), initialsOf(p.name)]);
+    }
+    return scenarioBarModel(list, scenarioId, meId, here);
+  }, [list, scenarioId, meId, others]);
+  const draftFrom =
+    current?.visibility === 'draft' && current.ownerId === meId
+      ? (list.find((s) => s.id === current.parentId)?.shortLabel ?? undefined)
+      : undefined;
+  const publish = (id: string) =>
+    run(async () => {
+      await queue.flush();
+      const published = await api.scenarioPublish({ params: { tenant, id }, body: {} });
+      await serverState.invalidate(dataKeys.scenarios(tenant), { exact: true });
+      toast(`Published ${published.label}`);
+    });
+  // soft lock: they are editing the shared baseline on the screen I am on (never blocks; 409 + card is the net)
+  const baselineEditor = others.find((p) => p.editingTenantDefaults && p.module === module);
+  const conflict = useCommitState((s) => s.conflict);
 
   const [actionError, setActionError] = useState<string | null>(null);
   const run = (job: () => Promise<unknown>) => {
@@ -235,6 +316,9 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
   const theme = useViewStore((s) => s.theme);
   const toggleTheme = useViewStore((s) => s.toggleTheme);
   const openPanel = useViewStore((s) => s.openPanel);
+  // UAT-03: the money headline (scenario chips) only on the Cockpit and on a module's final summary (Build > Result).
+  const summary = useViewStore((s) => s.summary);
+  const headline = module === 'cockpit' || (module === 'wizard' && summary);
   const nextTheme = themeNames[(themeNames.indexOf(theme) + 1) % themeNames.length]!;
 
   // ---- screen states (IA §6)
@@ -254,9 +338,9 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
   const tenantStatus: TenantStatus =
     tenantRow?.status === 'archived' ? 'unavailable' : tenants.isLoading ? 'switching' : 'ready';
   // ONB-07: another of the viewer's tenants is brewing (or its setup failed): a badge on the switcher.
-  const others = tenants.data?.tenants.filter((t) => t.slug !== tenant) ?? [];
-  const brewingCount = others.filter((t) => t.lifecycle === 'brewing').length;
-  const failedCount = others.filter((t) => t.lifecycle === 'failed').length;
+  const otherTenants = tenants.data?.tenants.filter((t) => t.slug !== tenant) ?? [];
+  const brewingCount = otherTenants.filter((t) => t.lifecycle === 'brewing').length;
+  const failedCount = otherTenants.filter((t) => t.lifecycle === 'failed').length;
   const tenantBadge = brewingCount > 0 ? 'brewing' : failedCount > 0 ? 'failed' : undefined;
   const tenantBadgeLabel =
     brewingCount > 0
@@ -286,7 +370,7 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
           tenantStatus={tenantStatus}
           tenantBadge={tenantBadge}
           tenantBadgeLabel={tenantBadgeLabel}
-          onTenant={() => nav.toModule('airlines')}
+          onTenant={() => nav.toLanding()}
           onSelect={onRail}
         />
         <div className="gp-main">
@@ -302,20 +386,25 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
               <h1>{MODULE_COPY[module].title}</h1>
             </div>
             <div className="gp-tools">
+              <PresenceAvatars people={people} />
               <StateChips states={states} />
-              {scenarios.data ? (
+              {!headline ? null : scenarios.data ? (
                 <ScenarioBar
                   scenarios={bar.scenarios}
                   customs={bar.customs}
+                  drafts={bar.drafts}
+                  others={bar.others}
                   paths={bar.paths}
                   current={scenarioId}
                   onSelect={(id) => nav.toScenario(id)}
+                  onPublish={publish}
                 />
               ) : (
                 <span className="gp-bar-skeleton" aria-busy="true" aria-label="Scenarios">
                   <Skeleton size="block" width="100%" />
                 </span>
               )}
+              {current?.visibility === 'draft' && current.ownerId === meId ? <DraftChip from={draftFrom} /> : null}
               <EditsTray
                 count={count}
                 changes={changes}
@@ -327,6 +416,7 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
                 onDiscard={discard}
                 title={current ? `Changeset · ${current.label}` : 'Changeset'}
               />
+              <SaveRun tenant={tenant} scenarioId={scenarioId} />
               <TourButton />
               <button
                 type="button"
@@ -355,7 +445,20 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
               <FeedbackLink variant="icon" tenant={{ slug: tenant, name: tenantRow?.name }} />
             </div>
           </header>
-          <div className="gp-content">{children}</div>
+          <div className="gp-content">
+            {baselineEditor ? (
+              <NoticeBanner>{`${baselineEditor.name} is editing the baseline`}</NoticeBanner>
+            ) : null}
+            {children}
+          </div>
+          {conflict ? (
+            <ConflictCard
+              title={conflictTitle(conflict)}
+              items={conflictLines(conflict, bundle.data)}
+              onKeepMine={() => queue.resolveConflict('mine')}
+              onTakeTheirs={() => queue.resolveConflict('theirs')}
+            />
+          ) : null}
         </div>
       </div>
       <BoundFlightStrip hidden={module === 'cockpit'} />

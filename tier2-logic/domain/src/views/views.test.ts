@@ -25,9 +25,11 @@ import {
   bridge,
   domShareKey,
   engineCell,
+  leverGroupOf,
   leversFamilies,
   leversMonthly,
   leversScale,
+  lineVendorName,
   rampWeights,
   vpsDomainOutlay,
   type ViewEvaluation,
@@ -223,6 +225,18 @@ describe('DOM-06 baseline', () => {
   });
 });
 
+describe('lineVendorName (UAT-02)', () => {
+  const labels = new Map([['acme', 'Acme Systems'], ['blank', '  ']]);
+  it('names the vendor member for a key, else the line text, else nothing', () => {
+    expect(lineVendorName('acme', 'Acme (hosted)', labels)).toBe('Acme Systems');
+    expect(lineVendorName(null, '  Acme (hosted) ', labels)).toBe('Acme (hosted)');
+    expect(lineVendorName('unknown', 'Various', labels)).toBe('Various');
+    expect(lineVendorName('blank', '', labels)).toBeNull();
+    expect(lineVendorName(null, '', labels)).toBeNull();
+    expect(lineVendorName(undefined, undefined, labels)).toBeNull();
+  });
+});
+
 describe('DOM-06 levers', () => {
   it('levers.families: Σ lev.iy by lever category, sums to res.tot_iy (test)', () => {
     for (const sid of PRESETS) {
@@ -252,6 +266,54 @@ describe('DOM-06 levers', () => {
     }
     const view = leversFamilies(evalOf('C'), members);
     expect(view.families.map((f) => [f.key, f.levers])).toEqual([...expected]);
+  });
+
+  it('levers.families groups: one broad category per family from the lever-groups table, one total each (UAT-9)', () => {
+    const ev = evalOf('C');
+    const view = leversFamilies(ev, members);
+    expect(view.groups.map((g) => [g.key, g.label])).toEqual([
+      ['labour', 'Labour'],
+      ['technology', 'Technology'],
+      ['locked', 'Core platforms (mostly locked)'],
+      ['cross_cutting', 'Cross-cutting'],
+    ]);
+    // Every family in exactly one group; a group's levers and value are its families' in order.
+    expect(view.groups.flatMap((g) => g.families).sort()).toEqual(view.families.map((f) => f.key).sort());
+    for (const g of view.groups) {
+      const fams = view.families.filter((f) => f.group === g.key);
+      expect(g.families).toEqual(fams.map((f) => f.key));
+      expect(g.levers).toEqual(fams.flatMap((f) => f.levers));
+      expect(g.value).toBe(fams.reduce((s, f) => s + f.value, 0));
+    }
+    expect(near(sum(view.groups.map((g) => g.value)), view.total)).toBe(true);
+    const tags = Object.fromEntries(view.families.map((f) => [f.key, [f.group, f.tag]]));
+    expect(tags['Labour (SI)']).toEqual(['labour', 'SI']);
+    expect(tags['Cross-cutting (avoidance)']).toEqual(['cross_cutting', 'avoidance']);
+    expect(tags['Technology']).toEqual(['technology', undefined]);
+  });
+
+  it('levers.families groups carry the annualised view: Σ lev.rr per group, shares of res.tot_rr that sum to 1 (UAT-05)', () => {
+    for (const sid of PRESETS) {
+      const ev = evalOf(sid);
+      const view = leversFamilies(ev, members);
+      expect(view.runRateTotal).toBe(get(ev, 'res.tot_rr'));
+      expect(closeGolden(view.runRateTotal, goldenNum(sid, 'res.tot_rr'))).toBe(true);
+      for (const g of view.groups) {
+        expect(near(g.runRate, sum(g.levers.map((id) => get(ev, 'lev.rr', id)))), `${sid} ${g.key}`).toBe(true);
+        expect(near(g.runRateShare, g.runRate / view.runRateTotal)).toBe(true);
+      }
+      expect(near(sum(view.groups.map((g) => g.runRate)), view.runRateTotal), sid).toBe(true);
+      expect(near(sum(view.groups.map((g) => g.runRateShare)), 1), sid).toBe(true);
+    }
+    // No run-rate at all: every share is 0, not a division by zero.
+    const empty = leversFamilies({ get: () => 0, has: () => false }, members);
+    for (const g of empty.groups) expect(g.runRateShare).toBe(0);
+  });
+
+  it('leverGroupOf: a family the table does not know falls back to "Name (tag)", else a group of its own (UAT-9)', () => {
+    expect(leverGroupOf('Labour (offshore)')).toEqual({ group: 'labour', groupLabel: 'Labour', tag: 'offshore' });
+    expect(leverGroupOf('Facilities (energy)')).toEqual({ group: 'facilities', groupLabel: 'Facilities', tag: 'energy' });
+    expect(leverGroupOf('Vendor management')).toEqual({ group: 'vendor_management', groupLabel: 'Vendor management' });
   });
 
   it('levers.scale: max lev.iy across levers in preset D (test)', () => {

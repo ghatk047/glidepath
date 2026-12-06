@@ -56,6 +56,8 @@ describe('schemas.spec: core REST routes (04 §3)', () => {
         'GET /api/t/:tenant/scenarios',
         'POST /api/t/:tenant/scenarios',
         'PATCH /api/t/:tenant/scenarios/:id',
+        'POST /api/t/:tenant/scenarios/:id/draft',
+        'POST /api/t/:tenant/scenarios/:id/publish',
         'GET /api/t/:tenant/scenarios/:id/inputs',
         'POST /api/t/:tenant/changesets',
         'POST /api/t/:tenant/changesets/:id/revert',
@@ -132,10 +134,10 @@ describe('schemas.spec: enums match docs/spec/schema.json', () => {
 });
 
 describe('schemas.spec: app modules', () => {
-  it('AppModule.options has fifteen ids, wizard second, sourcing and plan after path, NXT-02 modules last', () => {
+  it('AppModule.options has fifteen ids, baseline second and wizard third (UAT-02), no airlines, NXT-02 modules last', () => {
     expect([...AppModule.options]).toEqual([
-      'cockpit', 'wizard', 'baseline', 'levers', 'vps', 'path', 'sourcing', 'plan', 'market', 'excel', 'airlines',
-      'builder', 'quant', 'benchmarks', 'data',
+      'cockpit', 'baseline', 'wizard', 'levers', 'vps', 'path', 'sourcing', 'plan', 'market', 'excel',
+      'builder', 'quant', 'benchmarks', 'data', 'journal',
     ]);
   });
   it('SearchResult parses for every module including wizard', () => {

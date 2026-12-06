@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import { AppModule } from '@glidepath/api-contract';
 
-/** The modules, in site-map order (IA §1; SRC adds Sourcing and Plan after Path; NXT-02 appends the M6 four). The list itself is owned by the contract. */
+/** The modules, in site-map order (IA §1; SRC adds Sourcing and Plan after Path; NXT-02 appends the M6 four; UAT-02 puts Baseline second and drops Airlines). The list itself is owned by the contract. */
 export const MODULE_IDS = AppModule.options;
 export type ModuleId = AppModule;
 
@@ -15,8 +15,8 @@ type ModuleLoader = () => Promise<{ default: ComponentType }>;
  */
 export const moduleLoaders: Record<ModuleId, ModuleLoader> = {
   cockpit: () => import('../modules/cockpit'),
-  wizard: () => import('../modules/wizard'),
   baseline: () => import('../modules/baseline'),
+  wizard: () => import('../modules/wizard'),
   levers: () => import('../modules/levers'),
   vps: () => import('../modules/vps'),
   path: () => import('../modules/path'),
@@ -24,11 +24,11 @@ export const moduleLoaders: Record<ModuleId, ModuleLoader> = {
   plan: () => import('../modules/plan'),
   market: () => import('../modules/market'),
   excel: () => import('../modules/excel'),
-  airlines: () => import('../modules/airlines'),
   builder: () => import('../modules/builder'),
   quant: () => import('../modules/quant'),
   benchmarks: () => import('../modules/benchmarks'),
   data: () => import('../modules/data'),
+  journal: () => import('../modules/journal'),
 };
 
 /** Modules whose chunks are fetched right after first paint (07 §5: Cockpit, Levers, Path). */

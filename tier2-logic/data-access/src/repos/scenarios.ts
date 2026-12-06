@@ -12,9 +12,12 @@ import { isUuid, iso } from './rows';
 export interface ScenarioRecord extends ScenarioRow {
   readonly archived: boolean;
   readonly is_default?: boolean;
+  /** `app_user.name` of `owner_id`, null for a scenario with no owner. */
+  readonly owner_name?: string | null;
 }
+// owner_id and visibility (manual migration 0015, MUS-02) come with ScenarioRow.
 
-const toRecord = (r: typeof scenario.$inferSelect): ScenarioRecord => ({
+const toRecord = (r: typeof scenario.$inferSelect, owners: ReadonlyMap<string, string>): ScenarioRecord => ({
   id: r.id,
   key: r.key,
   label: r.label,
@@ -27,7 +30,22 @@ const toRecord = (r: typeof scenario.$inferSelect): ScenarioRecord => ({
   created_at: iso(r.created_at),
   archived: r.archived,
   is_default: r.is_default,
+  owner_id: r.owner_id,
+  visibility: r.visibility === 'draft' ? 'draft' : 'shared',
+  owner_name: r.owner_id === null ? null : (owners.get(r.owner_id) ?? null),
 });
+
+/** Display names of the owners of `rows` (`app_user.name`), by user id. */
+async function ownerNames(tx: TenantTx, rows: readonly (typeof scenario.$inferSelect)[]): Promise<Map<string, string>> {
+  const ids = [...new Set(rows.map((r) => r.owner_id).filter((id): id is string => id !== null))];
+  const out = new Map<string, string>();
+  if (ids.length === 0) return out;
+  const res = await tx.execute<{ id: string; name: string }>(
+    sql`select id::text as id, name from app_user where id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`,
+  );
+  for (const r of res.rows) out.set(r.id, r.name);
+  return out;
+}
 
 /**
  * Every scenario of the current tenant (archived ones too): presets in seed order (`sort_order`, set by the seeder
@@ -40,7 +58,8 @@ export async function listScenarios(tx: TenantTx): Promise<ScenarioRecord[]> {
     .from(scenario)
     .where(eq(scenario.tenant_id, tenantId))
     .orderBy(sql`${scenario.sort_order} asc nulls last`, asc(scenario.created_at), sql`${scenario.key} collate "C"`);
-  return rows.map(toRecord);
+  const owners = await ownerNames(tx, rows);
+  return rows.map((r) => toRecord(r, owners));
 }
 
 /** One scenario of the current tenant, or null (also for an id of another tenant or not a uuid). */
@@ -51,7 +70,7 @@ export async function getScenario(tx: TenantTx, scenarioId: string): Promise<Sce
     .select()
     .from(scenario)
     .where(and(eq(scenario.tenant_id, tenantId), eq(scenario.id, scenarioId)));
-  return row ? toRecord(row) : null;
+  return row ? toRecord(row, await ownerNames(tx, [row])) : null;
 }
 
 /**

@@ -1,14 +1,10 @@
-import type { DimKey } from '@glidepath/api-contract';
-import { MONTH_NAMES } from '@glidepath/ui/charts/monthly';
 import { Grid, GlassPanel } from '@glidepath/ui/glass';
-import { Toggle } from '@glidepath/ui/inputs/controls';
-import { BoundEditable, BoundSlider, Value, useBindContext, useVariable } from '../../bind';
+import { BoundSlider, Value, useBindContext } from '../../bind';
 import { useBundle, useMembers } from '../../data';
 import { Controls } from '../vps/Controls';
 import { OwnershipPanel } from '../vps/OwnershipPanel';
 import { vpsCss } from '../vps/styles';
-import { COPY, DIM, NODES, POLICY, TARGET_MODE_PCT, VP } from './copyResult';
-import { useWizardOptimizer } from './optimizer';
+import { COPY, DIM, NODES, POLICY, VP } from './copyResult';
 import { ResultStyles } from './resultStyles';
 
 /** A labelled output read-out; the number is tier 2's. */
@@ -20,35 +16,6 @@ function Stat({ label, node, member = '' }: { label: string; node: string; membe
         <Value node={node} member={member} format="money" />
       </dd>
     </div>
-  );
-}
-
-function Target() {
-  const mode = useVariable(POLICY.targetMode);
-  const absorb = useVariable(POLICY.absorb);
-  return (
-    <GlassPanel span={4} header={{ label: COPY.target }} data-testid="wizard-target">
-      <div className="gp-wzr-stack">
-        <BoundSlider
-          variable={mode.value === TARGET_MODE_PCT ? POLICY.targetPct : POLICY.targetNet}
-        />
-        <div className="gp-wzr-row">
-          <span>{COPY.absorbGrowth}</span>
-          <Toggle
-            variableId={POLICY.absorb}
-            label={COPY.absorbGrowth}
-            value={absorb.value === 1}
-            disabled={absorb.value === undefined}
-            onChange={(on) => void absorb.commit(on ? 1 : 0).catch(() => undefined)}
-          />
-        </div>
-        <dl className="gp-wzr-stats">
-          <Stat label={COPY.target} node={NODES.target} />
-          <Stat label={COPY.growth} node={NODES.headwinds} />
-          <Stat label={COPY.bar} node={NODES.bar} />
-        </dl>
-      </div>
-    </GlassPanel>
   );
 }
 
@@ -66,55 +33,13 @@ function Funding() {
   );
 }
 
-/** One chosen lever: start month and ramp. Renders nothing when the lever is off. */
-function TimingRow({ lever, label }: { lever: string; label: string }) {
-  const on = useVariable(POLICY.leverOn, lever);
-  const start = useVariable(POLICY.start, lever);
-  if (on.value !== 1) return null;
-  const id = `gp-wzr-start-${lever}`;
-  return (
-    <li className="gp-wzr-timing-row" data-lever={lever} data-stale={start.stale || undefined}>
-      <span className="gp-wzr-lever" title={label}>
-        {label}
-      </span>
-      <label className="gp-wzr-eyebrow" htmlFor={id}>
-        {COPY.start}
-      </label>
-      <select
-        id={id}
-        className="gp-wzr-select"
-        data-variable-id={POLICY.start}
-        value={typeof start.value === 'number' ? String(start.value) : ''}
-        disabled={typeof start.value !== 'number'}
-        onChange={(e) => void start.commit(Number(e.target.value)).catch(() => undefined)}
-      >
-        {typeof start.value !== 'number' && <option value="" />}
-        {MONTH_NAMES.map((name, i) => (
-          <option key={name} value={String(i + 1)}>
-            {name}
-          </option>
-        ))}
-      </select>
-      <span className="gp-wzr-eyebrow">
-        {COPY.ramp} <BoundEditable variable={POLICY.ramp} member={lever} />
-      </span>
-    </li>
-  );
-}
-
+/** Head start (`g.head_start`); each lever's own start and ramp are set in the Lever studio (UAT-07). */
 function Timing() {
-  const { tenant } = useBindContext();
-  const members = useMembers(tenant);
-  const levers = (members.data?.dimensions[DIM.lever as DimKey] ?? []).filter((m) => m.active);
   return (
     <GlassPanel span={4} header={{ label: COPY.timing }} data-testid="wizard-timing">
       <div className="gp-wzr-stack">
         <BoundSlider variable={POLICY.headStart} />
-        <ul className="gp-wzr-timing" aria-label={COPY.timing}>
-          {levers.map((m) => (
-            <TimingRow key={m.key} lever={m.key} label={m.label} />
-          ))}
-        </ul>
+        <p className="gp-wzr-faint">{COPY.leverTiming}</p>
       </div>
     </GlassPanel>
   );
@@ -124,7 +49,6 @@ function Ownership() {
   const { tenant } = useBindContext();
   const members = useMembers(tenant);
   const bundle = useBundle(tenant);
-  const { moved } = useWizardOptimizer();
   const dims = members.data?.dimensions;
   const active = (id: string) =>
     (Object.entries(dims ?? {}).find(([k]) => k === id)?.[1] ?? [])
@@ -141,7 +65,6 @@ function Ownership() {
       <div
         className="gp-wzr-own"
         data-testid="wizard-ownership"
-        data-moved={moved.has(POLICY.domShare) || undefined}
       >
         <Controls />
         <Grid>
@@ -165,15 +88,15 @@ function Ownership() {
 }
 
 /**
- * Step 3 · Policy (WIZ-06): target and growth, outside funding share, timing per chosen lever,
- * VP ownership and method. Every control is bound to its registry id; every number is tier 2's.
+ * Step 3 · Policy (WIZ-06; UAT-07): outside funding share, head start, VP ownership and method. The target moved to
+ * Path (the solver's screen) and each lever's start and ramp to the Lever studio, so each setting has one home.
+ * Every control is bound to its registry id; every number is tier 2's.
  */
 export function StepPolicy() {
   return (
     <section data-wizard-step="3" aria-label={COPY.policy}>
       <ResultStyles />
       <Grid>
-        <Target />
         <Funding />
         <Timing />
       </Grid>

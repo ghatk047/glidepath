@@ -151,7 +151,7 @@ describe('sourcing.spec: schema rules', () => {
 });
 
 describe('sourcing.spec: modules and the wave_plan problem', () => {
-  it('AppModule has 15 options (NXT-02 appends four) with sourcing and plan after path', () => {
+  it('AppModule has 15 options (NXT-02 appends four, UAT-02 drops airlines) with sourcing and plan after path', () => {
     const m = [...AppModule.options];
     expect(m).toHaveLength(15);
     expect(m.slice(m.indexOf('path'), m.indexOf('path') + 3)).toEqual(['path', 'sourcing', 'plan']);

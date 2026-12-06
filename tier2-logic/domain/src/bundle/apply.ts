@@ -19,7 +19,8 @@ import type { BundleImportPlan } from './plan';
 import { BUNDLE_IMPORT_ORIGIN } from './types';
 
 /** Step 3 and the edits counter for an import: values as they were stored, no edits. */
-const IMPORT_MODE: WriteMode = { bounds: 'warn', uncounted: true };
+/** A tenant import writes its scenarios where they are (shared ones too): it is not a person tuning levers (MUS-02). */
+const IMPORT_MODE: WriteMode = { bounds: 'warn', uncounted: true, inPlace: true };
 
 export interface ApplyBundleOptions<R = undefined> {
   readonly actor: UserId;
@@ -113,6 +114,8 @@ export async function applyBundleImport<R = undefined>(
           locked: false,
           created_by: options.actor,
           created_at: at,
+          owner_id: options.actor,
+          visibility: 'shared',
         };
         await tx.createScenario(row);
         await tx.appendAudit({

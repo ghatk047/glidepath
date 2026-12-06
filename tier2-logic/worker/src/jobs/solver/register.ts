@@ -6,14 +6,17 @@ import { runSolverJob } from './run';
 import type { SolverHandlerSpec } from './run';
 import {
   NO_FLAGS,
+  QUEUE_CONFIDENCE,
   QUEUE_CVAR_FRONTIER,
   QUEUE_MIN_RISK_MIX,
   QUEUE_MONTE_CARLO,
   QUEUE_PARETO,
+  QUEUE_ROBUST_PLAN,
   QUEUE_SENSITIVITY,
   QUEUE_SOBOL,
   QUEUE_VP_FEASIBLE,
   QUEUE_WAVE_PLAN,
+  QUEUE_WHY_NOT,
   solverFlagsFromEnv,
 } from './types';
 import type { SolverFlags, SolverJobDeps, SolverJobPayload } from './types';
@@ -51,6 +54,11 @@ export const solverQueues = (flags: SolverFlags = NO_FLAGS): string[] => defsFor
 export const QUANT_QUEUES: readonly QueueDef[] = [
   { queue: QUEUE_CVAR_FRONTIER, handler: { problem: 'cvar_frontier' } },
   { queue: QUEUE_SOBOL, handler: { problem: 'sobol' } },
+  // CNF-01
+  { queue: QUEUE_ROBUST_PLAN, handler: { problem: 'robust_plan' } },
+  { queue: QUEUE_CONFIDENCE, handler: { problem: 'confidence' } },
+  // WHY-01
+  { queue: QUEUE_WHY_NOT, handler: { problem: 'why_not' } },
 ];
 
 /** Queue names `registerQuantHandlers` registers. */

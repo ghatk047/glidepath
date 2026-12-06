@@ -66,6 +66,8 @@ export function CommitProvider({
           const data = latest.current.inputs;
           return data && data.scenarioId === id ? data.version : undefined;
         },
+        // MUS-01: the person took what others saved: the screen refetches it.
+        onTakeTheirs: (id) => void invalidateForChangeset(serverState, tenant, { scenarioId: id }),
         onFork: (id, from) => {
           void invalidateForChangeset(serverState, tenant, { scenarioId: id, forkedFrom: from });
           latest.current.onFork?.(id, from);

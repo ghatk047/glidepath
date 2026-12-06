@@ -5,6 +5,7 @@ import {
   type SolverResult,
   type SolverRun,
   type SolverSpec,
+  type StressPrior,
   type TenantSlug,
 } from '@glidepath/api-contract';
 import { useApiClient } from '../../data';
@@ -39,6 +40,8 @@ export interface QuantRun {
   /** Started here (not the look-up's run): the run tape follows it. */
   readonly live: boolean;
   readonly error: string | null;
+  /** Default stress families the look-up carried (confidence only). */
+  readonly priors: readonly StressPrior[] | null;
   start(spec: SolverSpec): Promise<void>;
 }
 
@@ -60,6 +63,8 @@ export function useQuantRun(
   scenarioId: ScenarioId,
   problem: QuantProblem,
   failed: string,
+  /** false = no look-up yet (a problem the user has not opened); it starts when this turns true and stays. */
+  enabled = true,
 ): QuantRun {
   const api = useApiClient();
   const key = `${tenant}|${scenarioId}|${problem}`;
@@ -68,6 +73,7 @@ export function useQuantRun(
   const [looked, setLooked] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [priorsHeld, setPriorsHeld] = useState<{ key: string; priors: readonly StressPrior[] } | null>(null);
   const keyRef = useRef(key);
   keyRef.current = key;
 
@@ -81,12 +87,14 @@ export function useQuantRun(
 
   // Look-up once per scenario and problem (a read: nothing is queued, run, saved or written).
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     api
       .solverRunLookup({ params: { tenant }, query: { scenarioId, problem } })
       .then((found) => {
         if (!live) return;
         setLooked(key);
+        if (found.priors) setPriorsHeld({ key, priors: found.priors });
         if (!found.run || found.run.spec.problem !== problem) return;
         const r = found.run;
         // A run started here meanwhile wins.
@@ -97,7 +105,7 @@ export function useQuantRun(
     return () => {
       live = false;
     };
-  }, [api, tenant, scenarioId, problem, key]);
+  }, [api, tenant, scenarioId, problem, key, enabled]);
 
   // When the job ends, read the run with its result once.
   useEffect(() => {
@@ -149,6 +157,7 @@ export function useQuantRun(
     cached: !!mine?.live && mine.run.cached && terminal(mine.run.status),
     live: !!mine?.live,
     error,
+    priors: priorsHeld && priorsHeld.key === key ? priorsHeld.priors : null,
     start,
   };
 }

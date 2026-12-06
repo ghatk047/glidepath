@@ -9,6 +9,8 @@ export interface GenerateRequestInput {
   readonly clientType?: string;
   readonly industry?: string;
   readonly answers?: Readonly<Record<string, unknown>>;
+  /** UAT-03: summaries of the wizard's uploaded spreadsheets (the files are in the tenant's `imports` bucket). */
+  readonly uploads?: readonly unknown[];
 }
 
 /** The port ONB-03's onboarding and status-retry routes use to start a brew. */

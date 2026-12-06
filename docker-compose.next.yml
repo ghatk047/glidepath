@@ -117,6 +117,8 @@ services:
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env.next}
       DEMO_USER_EMAIL: ${DEMO_USER_EMAIL:-}
       WARM: ${WARM:-1}
+      # 1 re-pins every tenant to the seed's model version after a spec bump (UAT-03, manual migration 0014).
+      UPGRADE_TENANTS: ${UPGRADE_TENANTS:-0}
     networks: [data]
     depends_on:
       db: { condition: service_healthy }
@@ -130,6 +132,10 @@ services:
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env.next}
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env.next}
       SESSION_IDLE_MIN: ${SESSION_IDLE_MIN:-}
+      PRESENCE_EDITING_SEC: ${PRESENCE_EDITING_SEC:-}
+      PRESENCE_DEBOUNCE_MS: ${PRESENCE_DEBOUNCE_MS:-}
+      JOURNAL_BURST_GAP_MIN: ${JOURNAL_BURST_GAP_MIN:-}
+      JOURNAL_HEADLINE_NODES: ${JOURNAL_HEADLINE_NODES:-}
       AUTH_LINK_TTL_MIN: ${AUTH_LINK_TTL_MIN:-}
       AUTH_OPEN_SIGNUP: ${AUTH_OPEN_SIGNUP:-1}
       AUTH_LINK_MAX_PER_IP: ${AUTH_LINK_MAX_PER_IP:-}

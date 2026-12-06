@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../app/app';
 import type { AppEnv } from '../../app/tenant';
 import { captureLogger } from '../../app/testing/fixtures';
+import { LINE_VENDOR_NAME_ATTR } from './mappers';
 import { specBundleFromDir } from './spec-source';
 import { ANA, BOB, CAROL, CS, MINE, MV, ZZ_SCENARIO, applyStoredStep, asUser, createUserScenario, presetId, startAaDatabase } from './testing/aa-db';
 import type { AaDatabase, StoredStep } from './testing/aa-db';
@@ -147,10 +148,17 @@ describe('GET members with members_hash', () => {
 
   it('members_hash is the spec hash of the active members as the engine takes them', async () => {
     const body = await assertContract('members', await get('/api/t/aa/members'));
+    // UAT-02: a line's `vendor_name` is display only (line_item.vendor_text); the engine does not take it
+    const engineAttrs = (attrs: Record<string, unknown>) => {
+      const { [LINE_VENDOR_NAME_ATTR]: vendor, ...rest } = attrs;
+      void vendor;
+      return rest;
+    };
+    expect(dimOf(body, 'line').some((m) => typeof m.attrs[LINE_VENDOR_NAME_ATTR] === 'string')).toBe(true);
     const asEngine = Object.fromEntries(
       Object.entries(body.dimensions).map(([dim, ms]) => [
         dim,
-        ms.filter((m) => m.active).map((m) => ({ ...m.attrs, id: m.key, label: m.label })),
+        ms.filter((m) => m.active).map((m) => ({ ...engineAttrs(m.attrs), id: m.key, label: m.label })),
       ]),
     );
     expect(body.membersHash).toBe(membersHash(asEngine as never));
@@ -175,7 +183,9 @@ describe('GET scenarios (kind, parent, version, locked)', () => {
     expect(c).toMatchObject({ id: presetId('C'), kind: 'preset', parentId: null, version: 0, locked: true, archived: false, editsCount: 0, modelVersionId: MV });
     expect(scenarios.find((s) => s.key === 'custom-c')).toMatchObject({
       id: MINE, kind: 'user', parentId: presetId('C'), version: 4, locked: false, createdBy: ANA, label: 'Custom (from C)',
+      ownerId: ANA, ownerName: 'Ana', visibility: 'draft',
     });
+    expect(c).toMatchObject({ ownerId: null, ownerName: null, visibility: 'shared' });
   });
 
   it('names the seed default_scenario as defaultScenarioId (WEB-12)', async () => {

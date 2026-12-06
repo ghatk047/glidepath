@@ -19,8 +19,9 @@ const v = (id: string, impact: string | null, n = 1) => ({
 });
 
 describe('a11y gate helpers', () => {
-  it('covers the fifteen modules and both themes', () => {
+  it('covers the fifteen modules (UAT-08 dropped Airlines, MUS-03 added Journal) and both themes', () => {
     expect(A11Y_MODULES).toHaveLength(15);
+    expect(A11Y_MODULES).toContain('journal');
     expect([...A11Y_THEMES].sort()).toEqual(['cruise', 'daylight']);
     for (const m of LIGHTHOUSE_MODULES) expect(A11Y_MODULES).toContain(m);
   });

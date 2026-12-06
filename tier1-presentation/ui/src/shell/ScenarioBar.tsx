@@ -12,20 +12,31 @@ export interface ScenarioOption {
 export interface ScenarioMenuItem {
   id: string;
   name: string;
+  /** Initials of whose scenario it is (MUS-02); shown beside the name. Text only. */
+  owner?: string;
+  /** Initials of the people on it now (MUS-01 presence). */
+  here?: readonly string[];
 }
 
 export interface ScenarioBarProps {
   scenarios: readonly ScenarioOption[];
   /** id of the current scenario: a preset, a custom or a path. */
   current: string;
+  /** Shared scenarios (MUS-02: the group is titled "Shared"). */
   customs?: readonly ScenarioMenuItem[];
+  /** My personal drafts, listed first; each has a Publish action when `onPublish` is given. */
+  drafts?: readonly ScenarioMenuItem[];
+  /** Other people's drafts (read-only: an edit forks them into mine). */
+  others?: readonly ScenarioMenuItem[];
   paths?: readonly ScenarioMenuItem[];
   onSelect: (id: string) => void;
+  /** Publish my draft (turns it into a shared scenario). */
+  onPublish?: (id: string) => void;
   /** Accessible name of the group. */
   label?: string;
 }
 
-const MENU_ITEMS = '[role="menuitemradio"]';
+const MENU_ITEMS = '[role="menuitemradio"], [role="menuitem"]';
 
 /**
  * Scenario bar (#2): segmented letters + names (letters only on a phone), pressed = glass-3.
@@ -35,16 +46,19 @@ export function ScenarioBar({
   scenarios,
   current,
   customs = [],
+  drafts = [],
+  others = [],
   paths = [],
   onSelect,
+  onPublish,
   label = 'Scenario',
 }: ScenarioBarProps) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-  const hasMore = customs.length + paths.length > 0;
-  const more = [...customs, ...paths].find((s) => s.id === current);
+  const hasMore = customs.length + drafts.length + others.length + paths.length > 0;
+  const more = [...drafts, ...customs, ...others, ...paths].find((s) => s.id === current);
 
   const items = () =>
     Array.from(wrapRef.current?.querySelectorAll<HTMLButtonElement>(MENU_ITEMS) ?? []);
@@ -94,24 +108,59 @@ export function ScenarioBar({
     }
   };
 
-  const group = (key: string, heading: string, list: readonly ScenarioMenuItem[]) =>
+  const group = (
+    key: string,
+    heading: string,
+    list: readonly ScenarioMenuItem[],
+    publishable = false,
+  ) =>
     list.length > 0 && (
       <div className="gp-menu-group" role="group" aria-label={heading} key={key}>
         <span className="gp-menu-label" aria-hidden="true">
           {heading}
         </span>
         {list.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            role="menuitemradio"
-            aria-checked={s.id === current}
-            tabIndex={-1}
-            data-scenario={s.id}
-            onClick={() => choose(s.id)}
-          >
-            {s.name}
-          </button>
+          <div className="gp-menu-row" key={s.id}>
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={s.id === current}
+              tabIndex={-1}
+              data-scenario={s.id}
+              onClick={() => choose(s.id)}
+            >
+              <span className="gp-menu-name">{s.name}</span>
+              {s.owner || (s.here && s.here.length > 0) ? (
+                <span className="gp-menu-meta">
+                  {s.owner ? (
+                    <span className="gp-menu-owner" data-testid="scenario-owner">
+                      {s.owner}
+                    </span>
+                  ) : null}
+                  {s.here && s.here.length > 0 ? (
+                    <span className="gp-menu-here" aria-label={`Here now: ${s.here.join(', ')}`}>
+                      {s.here.join(' ')}
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
+            </button>
+            {publishable && onPublish ? (
+              <button
+                type="button"
+                role="menuitem"
+                className="gp-menu-publish"
+                tabIndex={-1}
+                aria-label={`Publish ${s.name}`}
+                onClick={() => {
+                  onPublish(s.id);
+                  close(true);
+                }}
+              >
+                Publish
+              </button>
+            ) : null}
+          </div>
         ))}
       </div>
     );
@@ -157,13 +206,31 @@ export function ScenarioBar({
           <div className="gp-menu-pop" onKeyDown={onMenuKey}>
             <GlassPanel level={3} as="div" padding="tight">
               <div id={menuId} className="gp-menu" role="menu" aria-label="More scenarios">
-                {group('customs', 'Custom', customs)}
+                {group('drafts', 'My drafts', drafts, true)}
+                {group('customs', 'Shared', customs)}
+                {group('others', "Others' drafts", others)}
                 {group('paths', 'Paths', paths)}
               </div>
             </GlassPanel>
           </div>
         )}
       </div>
+    </ShellStyles>
+  );
+}
+
+export interface DraftChipProps {
+  /** Name of the scenario the draft was made from ("Balanced"). */
+  from?: string | undefined;
+}
+
+/** "Your draft · from Balanced": shown where the scenario name is, when the scenario on screen is my draft (MUS-02). */
+export function DraftChip({ from }: DraftChipProps) {
+  return (
+    <ShellStyles>
+      <span className="gp-draft-chip" data-testid="draft-chip">
+        {from ? `Your draft · from ${from}` : 'Your draft'}
+      </span>
     </ShellStyles>
   );
 }

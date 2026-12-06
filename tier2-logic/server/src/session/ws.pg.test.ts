@@ -263,6 +263,19 @@ describe('a preview issues no SQL (query spy)', () => {
 });
 
 describe('open{scenarioId} through tier 3', () => {
+  it('MUS-01: a presence frame is answered with the tenant\'s people (screen, scenario, editing) over the real socket', async () => {
+    const { socket } = await openAs(cookies.ana, C);
+    socket.send({ v, type: 'presence', module: 'baseline', editing: true });
+    const until = Date.now() + 5000;
+    while (!socket.lastPresence?.people.some((p) => p.module === 'baseline') && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+    expect(socket.lastPresence?.people.find((p) => p.userId === ANA)).toMatchObject({
+      module: 'baseline',
+      scenarioId: C,
+      editing: true,
+      editingTenantDefaults: true,
+    });
+  });
+
   it('switches the session to another scenario with a snapshot of the subscribed cells; an unknown one is an error', async () => {
     const { socket, session } = await openAs(cookies.ana, C);
     socket.send({ v, type: 'subscribe', cells: ['res.net[]'] });

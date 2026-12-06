@@ -1,6 +1,8 @@
 export { Rail, type RailProps, type RailItem } from './Rail';
 export {
+  DraftChip,
   ScenarioBar,
+  type DraftChipProps,
   type ScenarioBarProps,
   type ScenarioOption,
   type ScenarioMenuItem,

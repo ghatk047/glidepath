@@ -35,6 +35,13 @@ const moduleChunks = () =>
 const entryChunk = () => Object.values(manifest).find((c) => c.isEntry)!;
 const base = (file: string) => file.split('/').pop()!;
 
+describe('UAT-03 tutorial', () => {
+  it('ships the hands-on tutorial PDF at /docs/glidepath-tutorial.pdf (public/docs, refreshed by `pnpm tutorial:sync`)', () => {
+    const pdf = readFileSync(join(outDir, 'docs/glidepath-tutorial.pdf'));
+    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  });
+});
+
 describe('build manifest', () => {
   it('has one chunk per module: 11 distinct module chunks', () => {
     const chunks = moduleChunks();

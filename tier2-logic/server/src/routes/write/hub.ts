@@ -23,6 +23,9 @@ export interface ChangeNotice {
   readonly origin: ChangesetOrigin;
   /** The author as the toast and history show them; null when the name is unknown. */
   readonly author: ChangesetAuthor | null;
+  /** MUS-01: cells the changeset changed; and whether it changed the shared baseline (structural rows, tenant defaults). */
+  readonly changeCount?: number;
+  readonly tenantDefaults?: boolean;
   /** The changeset an undo or redo reverted. */
   readonly reverts?: ChangesetId;
 }

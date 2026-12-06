@@ -151,6 +151,8 @@ export { stepCall, type StepCall, type StepResult } from './steps/result';
 export { reviewPlan, scope, scopeStep } from './steps/scope';
 export {
   checkFactSources,
+  checkFilingResearch,
+  looksLikeFiling,
   research,
   researchStep,
   researchTools,
@@ -309,6 +311,9 @@ export {
   GenerateRequest,
   GenerateVendorsDraft,
   OnboardingAnswers,
+  UploadRef,
+  UploadSheetSummary,
+  UploadSummary,
   type GenerateFixtureInput,
   type GenerateRequestInput,
 } from './generate/schemas';

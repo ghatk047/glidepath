@@ -1,0 +1,23 @@
+{
+  "$comment": "UAT batch 1, item 9: the broad category of each lever family (the lever `category` attribute, verbatim), for the Lever studio and Build > Levers. `group` is the broad category's key, `tag` the family's short sub-family tag shown on each lever (none when the family is the whole group). Groups list in `groups` order; a family this table does not know is grouped by tier 2's fallback (`Name (tag)` → group `Name`, tag `tag`; else a group of its own).",
+  "groups": [
+    { "key": "labour", "label": "Labour" },
+    { "key": "technology", "label": "Technology" },
+    { "key": "cross_cutting", "label": "Cross-cutting" },
+    { "key": "locked", "label": "Core platforms (mostly locked)" }
+  ],
+  "families": {
+    "Labour (SI)": { "group": "labour", "tag": "SI" },
+    "Labour (consulting)": { "group": "labour", "tag": "consulting" },
+    "Labour (location)": { "group": "labour", "tag": "location" },
+    "Labour (sourcing)": { "group": "labour", "tag": "sourcing" },
+    "Labour (internal)": { "group": "labour", "tag": "internal" },
+    "Labour (productivity)": { "group": "labour", "tag": "productivity" },
+    "Labour (commercial)": { "group": "labour", "tag": "commercial" },
+    "Labour (price)": { "group": "labour", "tag": "price" },
+    "Technology": { "group": "technology" },
+    "Cross-cutting": { "group": "cross_cutting" },
+    "Cross-cutting (avoidance)": { "group": "cross_cutting", "tag": "avoidance" },
+    "Mostly locked": { "group": "locked" }
+  }
+}

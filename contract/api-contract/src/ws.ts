@@ -7,9 +7,11 @@ import {
   OneLine,
   ScenarioId,
   TenantSlug,
+  UserId,
   VarKey,
   Version,
 } from './ids';
+import { AppModule } from './core';
 import { Problem, Violation } from './problem';
 import { SolverTrace } from './quant';
 import {
@@ -171,8 +173,33 @@ export const LeversFamiliesView = z.object({
       value: z.number(),
       /** Lever member keys in display order. */
       levers: z.array(MemberKey),
+      /** UAT-9: the family's broad category (`groups[].key`); absent from servers that predate it. */
+      group: z.string().min(1).optional(),
+      /** UAT-9: the family's short tag shown on each of its levers (`SI`, `avoidance`); none for a whole group. */
+      tag: z.string().min(1).optional(),
     }),
   ),
+  /**
+   * UAT-9: broad categories (Labour, Technology, Cross-cutting, …) with one total each (tier 2's sum of their
+   * families), levers in display order, in order of their first lever. Absent from servers that predate it.
+   */
+  groups: z
+    .array(
+      z.object({
+        key: z.string().min(1),
+        label: z.string(),
+        value: z.number(),
+        levers: z.array(MemberKey),
+        families: z.array(z.string().min(1)),
+        /** UAT-05: the annualised view, Σ `lev.rr` (run-rate) of the group's levers; absent from older servers. */
+        runRate: z.number().optional(),
+        /** UAT-05: the group's share of the run-rate total (0..1, tier 2's division; 0 when the total is 0). */
+        runRateShare: z.number().min(0).max(1).optional(),
+      }),
+    )
+    .optional(),
+  /** UAT-05: `res.tot_rr`, the run-rate total the groups' `runRate` add up to; absent from older servers. */
+  runRateTotal: z.number().optional(),
 });
 export type LeversFamiliesView = z.infer<typeof LeversFamiliesView>;
 
@@ -284,6 +311,19 @@ export const CancelPreview = message('cancelPreview', { seq: Seq });
  */
 export const Open = message('open', { scenarioId: ScenarioId });
 
+/**
+ * MUS-01 presence: where this session is, sent on connect-time navigation (module change) and
+ * whenever the person starts or stops editing. Tier 2 keeps it per session, merges it with what
+ * it knows (recent commits count as editing) and answers every session of the tenant with a
+ * `presence` list. `module` is the `AppModule` id of the screen; `editing` is true while edits
+ * are pending in the commit queue. Additive to protocol v1: it adds two message types and
+ * changes none.
+ */
+export const PresenceFrame = message('presence', {
+  module: AppModule.nullable(),
+  editing: z.boolean().optional(),
+});
+
 export const ClientMessage = z.discriminatedUnion('type', [
   Subscribe,
   Unsubscribe,
@@ -292,6 +332,7 @@ export const ClientMessage = z.discriminatedUnion('type', [
   Preview,
   CancelPreview,
   Open,
+  PresenceFrame,
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 export type ClientMessageType = ClientMessage['type'];
@@ -303,6 +344,7 @@ export const clientMessageTypes = [
   'preview',
   'cancelPreview',
   'open',
+  'presence',
 ] as const satisfies readonly ClientMessageType[];
 
 // ---------------------------------------------------------------------------
@@ -390,7 +432,28 @@ export const ChangesetApplied = message('changeset', {
   changesetId: ChangesetId.optional(),
   origin: ChangesetOrigin.optional(),
   author: ChangesetAuthor.nullable().optional(),
+  /** MUS-01: how many cells the changeset changed, for "Joe changed 3 inputs". */
+  changeCount: z.number().int().nonnegative().optional(),
+  /** MUS-01: it changed the shared baseline (a structural row or the tenant defaults), for "Joe updated the baseline". */
+  tenantDefaults: z.boolean().optional(),
 });
+
+/** One person on the tenant, as tier 2 aggregates their live sessions (MUS-01). */
+export const PresenceEntry = z.object({
+  userId: UserId,
+  name: z.string(),
+  /** The screen they are on; `null` until their client says. */
+  module: AppModule.nullable(),
+  scenarioId: ScenarioId,
+  /** Committed or is editing within the editing window (`PRESENCE_EDITING_SEC`). */
+  editing: z.boolean(),
+  /** True while `editing` and on a screen whose edits change the tenant defaults (baseline, company inputs). */
+  editingTenantDefaults: z.boolean(),
+});
+export type PresenceEntry = z.infer<typeof PresenceEntry>;
+
+/** Everyone on the tenant now (one entry per person, their latest session), including the receiver. */
+export const PresenceList = message('presence', { people: z.array(PresenceEntry) });
 
 export const ServerMessage = z.discriminatedUnion('type', [
   Snapshot,
@@ -399,6 +462,7 @@ export const ServerMessage = z.discriminatedUnion('type', [
   Warnings,
   Job,
   ChangesetApplied,
+  PresenceList,
   ErrorMessage,
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;
@@ -410,6 +474,7 @@ export const serverMessageTypes = [
   'warnings',
   'job',
   'changeset',
+  'presence',
   'error',
 ] as const satisfies readonly ServerMessageType[];
 

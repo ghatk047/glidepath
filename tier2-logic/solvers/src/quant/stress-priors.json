@@ -1,0 +1,81 @@
+{
+  "$comment": "CNF-01 expert priors of the target confidence test: one triangular range (min <= mode <= max) per stress family, a common shock to every cell of its target variables. effect 'scale' multiplies the cell by the draw, 'add' adds it. FX has no input of its own in the IT cost model (corp.usd only moves the corporate P&L), so it is mapped onto the same CY27 cost growth input as inflation (pool.growth, as growth points on foreign-currency contracts). bounds are the slider extents of the editor (lo, hi, step). Editable per run (ConfidenceParams.priors); a tenant lacking a target variable drops the family.",
+  "families": [
+    {
+      "id": "slippage",
+      "label": "Start delays",
+      "unit": "months",
+      "targets": [
+        {
+          "variable": "lev.start",
+          "effect": "add"
+        }
+      ],
+      "min": 0,
+      "mode": 1,
+      "max": 3,
+      "bounds": {
+        "lo": 0,
+        "hi": 12,
+        "step": 0.5
+      }
+    },
+    {
+      "id": "vendor_pushback",
+      "label": "Vendor pushback",
+      "unit": "x",
+      "targets": [
+        {
+          "variable": "lev.realize",
+          "effect": "scale"
+        }
+      ],
+      "min": 0.75,
+      "mode": 0.95,
+      "max": 1,
+      "bounds": {
+        "lo": 0.4,
+        "hi": 1.2,
+        "step": 0.01
+      }
+    },
+    {
+      "id": "fx",
+      "label": "FX",
+      "unit": "%",
+      "targets": [
+        {
+          "variable": "pool.growth",
+          "effect": "add"
+        }
+      ],
+      "min": -0.005,
+      "mode": 0,
+      "max": 0.02,
+      "bounds": {
+        "lo": -0.03,
+        "hi": 0.08,
+        "step": 0.001
+      }
+    },
+    {
+      "id": "inflation",
+      "label": "Inflation",
+      "unit": "%",
+      "targets": [
+        {
+          "variable": "pool.growth",
+          "effect": "add"
+        }
+      ],
+      "min": -0.01,
+      "mode": 0.005,
+      "max": 0.04,
+      "bounds": {
+        "lo": -0.03,
+        "hi": 0.1,
+        "step": 0.001
+      }
+    }
+  ]
+}

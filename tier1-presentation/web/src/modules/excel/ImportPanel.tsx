@@ -30,6 +30,15 @@ function readBytes(file: File): Promise<Uint8Array> {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** MUS-02: "Landed in your draft Ana · from Balanced" (one or several scenarios); null when nothing says. */
+function landedIn(applied: ImportApplyResult): string | null {
+  const named = applied.scenarios.filter((s) => s.scenarioLabel !== undefined);
+  if (named.length === 0) return null;
+  return `Landed in ${named
+    .map((s) => (s.draft === true ? `your draft ${s.scenarioLabel}` : String(s.scenarioLabel)))
+    .join(', ')}`;
+}
+
 /**
  * Import review: drop a workbook, tier 2 parses and diffs it (`POST imports`, then `GET imports/:id`
  * until it has a report), the user takes File or App per row, and tier 2 applies the result as
@@ -320,6 +329,7 @@ export function ImportPanel({ lastExport }: { lastExport: ExportResult | null })
           {applied !== null && (
             <p className="gp-xl-note" role="status">
               {`Applied as changeset ${applied.changesetId} · ${plural(applied.editsCount, 'edit')}`}
+              {landedIn(applied) !== null && ` · ${landedIn(applied)}`}
               {applied.warnings.length > 0 &&
                 ` · ${applied.warnings.map((w) => `${w.rule}: ${w.message}`).join(' · ')}`}
             </p>

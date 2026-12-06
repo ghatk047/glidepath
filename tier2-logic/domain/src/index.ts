@@ -84,6 +84,9 @@ export {
   benchmarkOverrideRowEntries,
   dataRowEntries,
   isDataDimension,
+  // UAT-02: a baseline line's addressability and confidence, checked when a change moves them.
+  LINE_CONFIDENCE_GRADES,
+  lineRowEntries,
   // DOM-05: output rules on an evaluation, and the preview of a what-if session.
   MANAGED_SERVICES_NODE,
   OUTPUT_RULES,
@@ -115,12 +118,17 @@ export { engineOverrides, engineValues, headlineOutputs, recomputeHook } from '.
 export type { CompileModel, Outputs, RecomputeOptions, RecomputeResult } from './recompute';
 export {
   BOUNDS_POLICY,
+  DRAFT_FORK_ORIGINS,
   FORK_KIND,
   LOCKED_WRITE_ORIGINS,
   UNCOUNTED_ORIGINS,
   UNDO_BOUNDS_POLICY,
   applyChangeset,
+  draftName,
+  plainLabel,
+  firstName,
   forkName,
+  forksOnWrite,
   messagesOf,
   noRecompute,
   summaryOf,
@@ -146,7 +154,7 @@ export {
 } from './apply-errors';
 export type { StaleChange } from './apply-errors';
 export { LINE_ITEM_ATTRIBUTES, LINE_ITEM_JOINED_ATTRIBUTES, memberOfRow } from './member-rows';
-export { SCENARIO_KINDS, membersHashOf, modelCacheKey } from './ports';
+export { SCENARIO_KINDS, SCENARIO_VISIBILITIES, membersHashOf, modelCacheKey } from './ports';
 export type {
   AuditEntry,
   CalcRunRow,
@@ -161,6 +169,7 @@ export type {
   ScenarioRow,
   ScenarioStore,
   ScenarioTx,
+  ScenarioVisibility,
   ValueWrite,
 } from './ports';
 export {
@@ -173,7 +182,9 @@ export {
   TENANT_ROLES,
   blendFrom,
   createScenario,
+  makeDraft,
   patchScenario,
+  publishDraft,
   scenarioName,
 } from './scenario';
 export type {
@@ -182,11 +193,14 @@ export type {
   CreateScenarioOptions,
   CreateScenarioResult,
   CreateScenarioSpec,
+  DraftOptions,
   PatchScenarioOptions,
   TenantRole,
 } from './scenario';
 export { revert, undoRedo } from './history';
 export type { UndoRedo } from './history';
+export { classifyConflict } from './conflict';
+export type { ConflictClassification, ConflictOverlapData } from './conflict';
 export { rebase } from './rebase';
 export type { RebaseConflict, RebaseResult, TheirChange } from './rebase';
 // DOM-06: display view-models for derived series (ADR-021).
@@ -205,7 +219,9 @@ export {
   bridge,
   domShareKey,
   engineCell,
+  leverGroupOf,
   leversFamilies,
+  lineVendorName,
   leversMonthly,
   leversScale,
   rampWeights,
@@ -237,3 +253,53 @@ export * from './builder';
 export * from './benchmarks';
 // TEN-03: the tenant bundle (export, check, import plan and apply).
 export * from './bundle';
+
+// MUS-03: scenario memory and decision journal (pure: diffs, summaries, burst rule, restore plan, insights).
+export {
+  DEFAULT_BURST_GAP_MS,
+  DEFAULT_HEADLINE_NODES,
+  JOURNAL_KINDS,
+  LEVER_VARIABLE_PREFIX,
+  SUMMARY_TOP,
+  autoRunAction,
+  challengedAssumptions,
+  diffHeadline,
+  diffInputs,
+  headlineMoves,
+  headlineOf,
+  inputKey,
+  inputsSnapshot,
+  leverGroups,
+  orderHeadline,
+  overridesSnapshot,
+  planDrift,
+  recordRun,
+  restoreChanges,
+  restoreOverrideChanges,
+  restoredLabel,
+  splitInputKey,
+  summarizeRun,
+  unusedLevers,
+} from './journal';
+export type {
+  AutoRunAction,
+  AutoRunInput,
+  ChallengedAssumption,
+  ChangeFact,
+  ChangedInputEntry,
+  ChangedSummaryData,
+  DriftRun,
+  DriftSeries,
+  Headline,
+  HeadlineDeltaRow,
+  InputDiffRow,
+  JournalKind,
+  JournalPort,
+  LeverGroup,
+  NewRunData,
+  RecordRunOptions,
+  RecordableRun,
+  RecordedRun,
+  RunInputs,
+  SummarizeOptions,
+} from './journal';

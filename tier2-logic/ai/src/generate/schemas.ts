@@ -24,8 +24,61 @@ export const OnboardingAnswers = z.object({
   regions: z.array(OneLine).optional(),
   cloudShare: z.number().min(0).max(1).optional(),
   sourcingModel: OneLine.optional(),
+  // UAT-03: the deeper questions
+  revenueBand: OneLine.optional(),
+  hqCountry: OneLine.optional(),
+  countries: z.number().int().positive().optional(),
+  sites: z.number().int().positive().optional(),
+  businessUnits: z.array(OneLine).optional(),
+  platforms: z.array(OneLine).optional(),
+  cloudProviders: z.array(OneLine).optional(),
+  outsourcingPartners: z.array(OneLine).optional(),
+  itEmployees: z.number().int().nonnegative().optional(),
+  itContractors: z.number().int().nonnegative().optional(),
+  initiatives: z.string().trim().min(1).max(2000).optional(),
+  savingsAmbition: z.number().min(0).max(1).optional(),
+  horizonYears: z.number().int().positive().optional(),
 });
 export type OnboardingAnswers = z.infer<typeof OnboardingAnswers>;
+
+/**
+ * UAT-03: what the brew sees of a spreadsheet uploaded in the wizard: its name and kind, and per sheet the header row,
+ * the data row count and a few sample rows (cells as text, capped by the summarizer). Built in tier 2 from the stored
+ * file (`UploadSummarizer`); the asset importer (TCO-04) can replace the summarizer. Untrusted data in the prompt.
+ */
+export const UploadSheetSummary = z.object({
+  name: z.string(),
+  rows: z.number().int().nonnegative(),
+  columns: z.number().int().nonnegative(),
+  headers: z.array(z.string()),
+  sample: z.array(z.array(z.string())),
+});
+export const UploadSummary = z.object({
+  name: OneLine,
+  kind: z.string().regex(/^[a-z][a-z_]{0,31}$/),
+  format: z.enum(['xlsx', 'csv']),
+  bytes: z.number().int().nonnegative(),
+  sheets: z.array(UploadSheetSummary),
+  /** True when the summary left sheets, columns or rows out (the file is kept whole). */
+  truncated: z.boolean(),
+  /** Why the file could not be read (a damaged workbook); its sheets are then empty. */
+  error: z.string().min(1).optional(),
+});
+export type UploadSummary = z.infer<typeof UploadSummary>;
+
+/**
+ * UAT-03: an uploaded file as the onboarding request names it: kept in the tenant's `imports` bucket under `key`, checked
+ * (type, size) by the server, read and summarised by the brew (`UploadSummary`), so no workbook is parsed on the
+ * request path.
+ */
+export const UploadRef = z.object({
+  name: OneLine,
+  kind: z.string().regex(/^[a-z][a-z_]{0,31}$/),
+  format: z.enum(['xlsx', 'csv']),
+  bytes: z.number().int().nonnegative(),
+  key: z.string().min(1).max(1024),
+});
+export type UploadRef = z.infer<typeof UploadRef>;
 
 /** What `tenant.generate` drafts for: the tenant as created (slug, name) and the onboarding answers. */
 export const GenerateRequest = z.object({
@@ -35,6 +88,8 @@ export const GenerateRequest = z.object({
   /** Free-text industry label, e.g. `Integrated energy`. */
   industry: OneLine,
   answers: OnboardingAnswers.default({}),
+  /** UAT-03: summaries of the spreadsheets uploaded in the wizard (none: the brew works from research and answers). */
+  uploads: z.array(UploadSummary).default([]),
 });
 export type GenerateRequest = z.infer<typeof GenerateRequest>;
 export type GenerateRequestInput = z.input<typeof GenerateRequest>;
@@ -161,6 +216,7 @@ export type GenerateFixtureInput = z.input<typeof GenerateFixture>;
 export const GenerateFlagKind = z.enum([
   'unsourced',
   'source_not_seen',
+  'no_filing',
   'unknown_fact',
   'missing_value',
   'tuning_dropped',

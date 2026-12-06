@@ -6,7 +6,7 @@ import { SOLVER_TOLERANCES } from '@glidepath/parity';
 import { fmt } from '@glidepath/ui/format';
 import type { Locator, Page } from '@playwright/test';
 import { M3_BUDGET_MS } from '../playwright.int-m3.config';
-import { edits, expectCockpitValue, scenarioButton } from './cockpit';
+import { edits, expectCockpitValue, pickLever, scenarioButton } from './cockpit';
 import { expect, goldenOf, test } from './fixtures';
 
 /**
@@ -171,8 +171,8 @@ test.describe('M3 storyline 0:00–18:00 on the compose stack (INT-04)', () => {
         const label = labelOf('pool', pool);
         await treemap.getByRole('button', { name: new RegExp(`^${label} `) }).click();
         await expect(page).toHaveURL(new RegExp(`[?&]key=${pool}`));
-        const detail = page.locator(`.gp-bl-detail[data-group="${pool}"]`);
-        await expect(detail.getByRole('heading', { name: label })).toBeVisible();
+        // UAT-04: no group detail card; the line table names the selected pool
+        await expect(page.locator('.gp-bl-lines').getByRole('heading', { name: `Line items · ${label}` })).toBeVisible();
         await expect(page.getByRole('table')).toBeVisible();
       }
     });
@@ -193,7 +193,7 @@ test.describe('M3 storyline 0:00–18:00 on the compose stack (INT-04)', () => {
       await scenarioButton(page, presetC).click();
       await expect(scenarioButton(page, presetC)).toHaveAttribute('aria-pressed', 'true');
       await toModule(page, 'levers');
-      await page.locator(`[data-lever="${SOFTWARE}"]`).click();
+      await pickLever(page, SOFTWARE);
       const detail = page.locator('[data-lever-detail]');
       await expect(detail.getByRole('heading', { name: labelOf('lever', SOFTWARE) })).toBeVisible();
       const netBefore = await settled(stripNet(page));
@@ -232,7 +232,9 @@ test.describe('M3 storyline 0:00–18:00 on the compose stack (INT-04)', () => {
 
   test('beat_1000_path_find_a_path_from_c', async () => {
     await beat('10:00', async () => {
-      // the reference path starts from Balanced (preset C), not from the fork of the earlier beats
+      // the reference path starts from Balanced (preset C), not from the fork of the earlier beats; the scenario chips
+      // are on the Cockpit (UAT-03)
+      await toModule(page, 'cockpit');
       await scenarioButton(page, presetC).click();
       await expect(scenarioButton(page, presetC)).toHaveAttribute('aria-pressed', 'true');
       await toModule(page, 'path');

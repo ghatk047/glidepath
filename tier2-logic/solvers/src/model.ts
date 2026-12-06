@@ -23,6 +23,11 @@ export interface SolverModel {
   /** User-widened caps per cell (04 §1: "The user can widen it"); replace the stretch-capped upper bound. */
   readonly caps?: ReadonlyMap<CellKey, number>;
   /**
+   * WHY-01: decisions forced to a value. A pinned cell's decision bounds are `[value, value]`; `base` must already
+   * hold the value (`pinModel` builds both), so no search moves it.
+   */
+  readonly pins?: ReadonlyMap<CellKey, number>;
+  /**
    * Named shocks of `solvers.json` `problems[stress_presets].examples` (`parseStressPresets`). Tenant and
    * spec data the caller supplies; the `stress_presets` problem has no list of its own.
    */

@@ -23,6 +23,7 @@ import {
   type CreateScenarioRequest,
 } from '@glidepath/api-contract';
 import {
+  changesetOverlapFixture,
   coreRouteFixtures,
   createMockSession,
   presetSnapshot,
@@ -33,7 +34,7 @@ import { formatByUnit } from '@glidepath/ui/inputs/slider';
 import { MODULE_IDS, isModuleId, type ModuleId } from '../../app/modules';
 import { viewStore } from '../../app/view-store';
 import { Value } from '../../bind';
-import { useCommit, type CommitQueue } from '../../commit';
+import { ConflictPendingError, useCommit, type CommitQueue } from '../../commit';
 import { DataProvider, createDataClient, createServerState } from '../../data';
 import { createSessionClient } from '../../session';
 import { resolveStep, tourStore } from '../tour';
@@ -116,6 +117,8 @@ interface ServeOptions {
   hold?: Promise<void>;
   /** Extra fields of the `GET /api/me` answer (NXT-05 feedback form). */
   me?: Record<string, unknown>;
+  /** The `GET /scenarios` list (MUS-02: drafts and shared scenarios); the default list otherwise. */
+  scenarios?: readonly object[];
 }
 
 function serve(opts: ServeOptions = {}) {
@@ -123,6 +126,7 @@ function serve(opts: ServeOptions = {}) {
   const reverts: string[] = [];
   const creates: CreateScenarioRequest[] = [];
   const patches: { id: string; body: unknown }[] = [];
+  const publishes: { id: string; body: unknown }[] = [];
   const hold = async () => {
     if (opts.hold) await opts.hold;
   };
@@ -135,7 +139,11 @@ function serve(opts: ServeOptions = {}) {
     http.get(`${BASE}${apiRoutes.bundle.path}`, () => HttpResponse.json(specFixtures.bundle)),
     http.get(`${BASE}${apiRoutes.scenarios.path}`, async () => {
       await hold();
-      return HttpResponse.json({ scenarios: scenarioList });
+      return HttpResponse.json({ scenarios: opts.scenarios ?? scenarioList });
+    }),
+    http.post(`${BASE}${apiRoutes.scenarioPublish.path}`, async ({ params, request }) => {
+      publishes.push({ id: String(params['id']), body: await request.json() });
+      return HttpResponse.json({ ...custom, visibility: 'shared', ownerId: null, ownerName: null });
     }),
     http.get(`${BASE}${apiRoutes.scenarioInputs.path}`, ({ params }) =>
       HttpResponse.json({
@@ -195,7 +203,7 @@ function serve(opts: ServeOptions = {}) {
       return HttpResponse.json({ ...custom, archived: true });
     }),
   );
-  return { posts, reverts, creates, patches };
+  return { posts, reverts, creates, patches, publishes };
 }
 
 const variable = (key: string, value: number): Change =>
@@ -311,14 +319,16 @@ const commit = async (change: Change) => {
 // ---------------------------------------------------------------------------------------------
 
 describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', () => {
-  it('rail lists the 15 modules (Build second) and the tenant monogram opens Airlines', async () => {
+  it('rail lists the 15 modules (Baseline second, Build third) and the tenant monogram opens the landing', async () => {
     const t = await mount(`/${tenant}/${PRESET_C}/levers`);
     const nav = await screen.findByRole('navigation', { name: 'Modules' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((a) => a.textContent)).toEqual(MODULE_IDS.map((id) => MODULE_COPY[id].label));
     expect(links).toHaveLength(MODULE_IDS.length);
     expect(links).toHaveLength(15);
-    expect(links[1]!.textContent).toBe(MODULE_COPY.wizard.label);
+    expect(links[1]!.textContent).toBe(MODULE_COPY.baseline.label);
+    expect(links[2]!.textContent).toBe(MODULE_COPY.wizard.label);
+    expect(links.some((a) => a.getAttribute('href')?.endsWith('/airlines'))).toBe(false);
     expect(within(nav).getByRole('link', { current: 'page' }).textContent).toBe(
       MODULE_COPY.levers.label,
     );
@@ -329,9 +339,13 @@ describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', 
 
     fireEvent.click(mono);
     await t.until(() =>
-      expect(t.router.state.location.pathname).toBe(`/${tenant}/${PRESET_C}/airlines`),
+      expect(t.router.state.location.pathname).toBe('/'),
     );
-    fireEvent.click(within(nav).getByRole('link', { name: MODULE_COPY.vps.label }));
+    await act(async () => {
+      await t.router.navigate({ to: `/${tenant}/${PRESET_C}/levers` } as never);
+    });
+    const back = await screen.findByRole('navigation', { name: 'Modules' });
+    fireEvent.click(within(back).getByRole('link', { name: MODULE_COPY.vps.label }));
     await t.until(() =>
       expect(t.router.state.location.pathname).toBe(`/${tenant}/${PRESET_C}/vps`),
     );
@@ -390,7 +404,7 @@ describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', 
   });
 
   it('scenario bar shows R/A/B/C/D from /scenarios, customs and paths in the menu', async () => {
-    const t = await mount(`/${tenant}/${PRESET_C}/levers`);
+    const t = await mount(`/${tenant}/${PRESET_C}/cockpit`);
     const group = await screen.findByRole('group', { name: 'Scenario' });
     const expected = scenarioBarModel(
       ScenariosResponse.parse({ scenarios: scenarioList }).scenarios,
@@ -424,15 +438,41 @@ describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', 
 
     fireEvent.click(within(group).getByRole('button', { name: /More scenarios/ }));
     const menu = screen.getByRole('menu', { name: 'More scenarios' });
-    expect(within(menu).getByRole('group', { name: 'Custom' }).textContent).toContain(custom.label);
+    expect(within(menu).getByRole('group', { name: 'Shared' }).textContent).toContain(custom.label);
     expect(within(menu).getByRole('group', { name: 'Paths' }).textContent).toContain(
       pathScenario.label,
     );
     expect(t.posts).toHaveLength(0);
   });
 
+  it('MUS-02: my draft is grouped under My drafts with a chip and a Publish action; others\' work is grouped apart', async () => {
+    const me = fx.me.response.user;
+    const mine = { ...custom, visibility: 'draft' as const, ownerId: me.id, ownerName: me.name };
+    const theirs = {
+      ...custom,
+      id: SAVED,
+      key: 'user-2',
+      label: 'Ben · from C',
+      shortLabel: 'Ben · from C',
+      visibility: 'draft' as const,
+      ownerId: 'u-ben',
+      ownerName: 'Ben Smith',
+    };
+    const t = await mount(`/${tenant}/${CUSTOM}/cockpit`, { scenarios: [...presets, mine, theirs] });
+    const chip = await screen.findByTestId('draft-chip');
+    expect(chip.textContent).toBe(`Your draft · from ${presets.find((p) => p.id === PRESET_C)!.shortLabel}`);
+    fireEvent.click(await screen.findByRole('button', { name: /More scenarios/ }));
+    const menu = screen.getByRole('menu', { name: 'More scenarios' });
+    expect(within(menu).getByRole('group', { name: 'My drafts' }).textContent).toContain(custom.label);
+    const others = within(menu).getByRole('group', { name: "Others' drafts" });
+    expect(others.textContent).toContain('Ben · from C');
+    expect(within(others).getByTestId('scenario-owner').textContent).toBe('BS');
+    fireEvent.click(within(menu).getByRole('menuitem', { name: `Publish ${custom.label}` }));
+    await t.until(() => expect(t.publishes).toEqual([{ id: CUSTOM, body: {} }]));
+  });
+
   it('switching updates the URL, opens the scenario on the session and every bound number rolls', async () => {
-    const t = await mount(`/${tenant}/${PRESET_C}/levers?lever=L10`);
+    const t = await mount(`/${tenant}/${PRESET_C}/cockpit?lever=L10`);
     await t.until(() => {
       expect(moduleNet()).toBe(String(C.cells[NET]));
       expect(hudValue('net')).toBe(String(C.cells[NET]));
@@ -441,7 +481,7 @@ describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', 
     fireEvent.click(group.querySelector<HTMLElement>(`[data-scenario="${PRESET_B}"]`)!);
 
     await t.until(() => {
-      expect(t.router.state.location.pathname).toBe(`/${tenant}/${PRESET_B}/levers`);
+      expect(t.router.state.location.pathname).toBe(`/${tenant}/${PRESET_B}/cockpit`);
       expect(t.router.state.location.search).toMatchObject({ lever: 'L10' });
       expect(t.mock.sentOf('open').map((m) => m.scenarioId)).toEqual([PRESET_B]);
       // Every bound number has the new scenario's value: the module's and the strip's.
@@ -456,6 +496,25 @@ describe('AC1: rail, tenant monogram, scenario bar from /scenarios, switching', 
     act(() => t.router.history.back());
     await t.until(() => expect(moduleNet()).toBe(String(C.cells[NET])));
     expect(t.mock.sentOf('open').map((m) => m.scenarioId)).toEqual([PRESET_B, PRESET_C]);
+  });
+
+  it('the scenario chips (money headline) show only on the Cockpit and on a final summary (UAT-03)', async () => {
+    const t = await mount(`/${tenant}/${PRESET_C}/levers`);
+    await t.until(() => expect(moduleNet()).toBe(String(C.cells[NET])));
+    expect(screen.queryByRole('group', { name: 'Scenario' })).toBeNull();
+    expect(screen.queryByLabelText('Scenarios')).toBeNull();
+    await act(async () => {
+      await t.router.navigate({ to: `/${tenant}/${PRESET_C}/wizard` } as never);
+    });
+    await t.until(() => expect(document.querySelector('.gp-app')?.getAttribute('data-module')).toBe('wizard'));
+    expect(screen.queryByRole('group', { name: 'Scenario' })).toBeNull();
+    // Build's Result step marks its summary: the chips come back there
+    act(() => viewStore.getState().setSummary(true));
+    await t.until(() => expect(screen.getByRole('group', { name: 'Scenario' })).toBeTruthy());
+    act(() => viewStore.getState().setSummary(false));
+    await t.until(() => expect(screen.queryByRole('group', { name: 'Scenario' })).toBeNull());
+    fireEvent.click(screen.getByRole('link', { name: MODULE_COPY.cockpit.label }));
+    await t.until(() => expect(screen.getByRole('group', { name: 'Scenario' })).toBeTruthy());
   });
 });
 
@@ -571,7 +630,7 @@ describe('AC4: theme, toast after commit, screen states', () => {
   it('loading: skeletons rest in the bar and the strip until tier 2 answers', async () => {
     let release!: () => void;
     const hold = new Promise<void>((r) => (release = r));
-    const t = await mount(`/${tenant}/${PRESET_C}/levers`, { hold });
+    const t = await mount(`/${tenant}/${PRESET_C}/cockpit`, { hold });
     await waitFor(() =>
       expect(screen.getByLabelText('Scenarios').getAttribute('aria-busy')).toBe('true'),
     );
@@ -612,9 +671,98 @@ describe('AC4: theme, toast after commit, screen states', () => {
   });
 });
 
+describe('MUS-01: others on the company: names, presence, baseline notice', () => {
+  const joe = { id: 'u-joe', name: 'Joe' };
+  const v = 1 as const;
+
+  it('names the author of a commit that is not mine, and stays quiet for my own', async () => {
+    const t = await mount(`/${tenant}/${CUSTOM}/levers`);
+    await t.until(() => expect(screen.getByRole('button', { name: /Theme/ })).toBeTruthy());
+    await t.until(() => expect(document.querySelector('.gp-bar-skeleton')).toBeNull());
+    await new Promise((r) => setTimeout(r, 50)); // `GET /api/me` lands: my own commits are known
+    t.mock.emit({ v, type: 'changeset', scenarioId: CUSTOM, version: 9, editsCount: 4, changesetId: 'cs-x', origin: 'ui', author: joe, changeCount: 3 });
+    await t.until(() => expect(document.querySelector('.gp-toast-region')!.textContent).toBe('Joe changed 3 inputs'));
+    t.mock.emit({ v, type: 'changeset', scenarioId: CUSTOM, version: 10, editsCount: 5, changesetId: 'cs-y', origin: 'ui', author: joe, tenantDefaults: true });
+    await t.until(() => expect(document.querySelector('.gp-toast-region')!.textContent).toBe('Joe updated the baseline'));
+    t.mock.emit({ v, type: 'changeset', scenarioId: CUSTOM, version: 11, editsCount: 6, changesetId: 'cs-z', origin: 'ui', author: { id: 'u-1', name: 'Pat Owner' }, changeCount: 1 });
+    await t.settle();
+    expect(document.querySelector('.gp-toast-region')!.textContent).toBe('Joe updated the baseline');
+  });
+
+  it('tells tier 2 the screen and shows monogram avatars of the others, with name and place on hover', async () => {
+    const t = await mount(`/${tenant}/${CUSTOM}/levers`);
+    await t.until(() => expect(t.mock.sentOf('presence').at(-1)).toMatchObject({ module: 'levers', editing: false }));
+    t.mock.emit({
+      v,
+      type: 'presence',
+      people: [
+        { userId: 'u-1', name: 'Pat Owner', module: 'levers', scenarioId: CUSTOM, editing: false, editingTenantDefaults: false },
+        { userId: 'u-joe', name: 'Joe', module: 'baseline', scenarioId: CUSTOM, editing: true, editingTenantDefaults: true },
+      ],
+    });
+    await t.until(() => expect(screen.getAllByTestId('presence-avatar').map((a) => a.textContent)).toEqual(['J']));
+    const pop = document.querySelector('.gp-presence-pop')!;
+    expect(pop.textContent).toContain('Joe');
+    expect(pop.textContent).toContain(MODULE_COPY.baseline.label);
+  });
+
+  it('banner "Joe is editing the baseline" shows only on the screen he edits it on, and blocks nothing', async () => {
+    const t = await mount(`/${tenant}/${CUSTOM}/baseline`);
+    await t.until(() => expect(screen.getByRole('main', { name: 'Module' })).toBeTruthy());
+    const joeEditing = (module: string) => ({
+      v,
+      type: 'presence' as const,
+      people: [{ userId: 'u-joe', name: 'Joe', module: module as ModuleId, scenarioId: CUSTOM, editing: true, editingTenantDefaults: true }],
+    });
+    t.mock.emit(joeEditing('levers'));
+    await t.settle();
+    expect(screen.queryByText('Joe is editing the baseline')).toBeNull();
+    t.mock.emit(joeEditing('baseline'));
+    await t.until(() => expect(screen.getByText('Joe is editing the baseline')).toBeTruthy());
+    expect(screen.getByRole('main', { name: 'Module' })).toBeTruthy();
+  });
+
+  it('a stale save with an overlapping cell shows the conflict card; Keep mine re-sends, Take theirs drops', async () => {
+    const overlap = coreRouteFixtures.changesetApply.body.changes[0]!;
+    let n = 0;
+    const t = await mount(`/${tenant}/${CUSTOM}/levers`, {
+      apply: () => {
+        n += 1;
+        if (n > 1) return HttpResponse.json(fx.changesetApply.response);
+        return HttpResponse.json(
+          {
+            ...changesetOverlapFixture,
+            overlaps: [{ ...changesetOverlapFixture.overlaps[0]!, key: overlap.key, member: overlap.member, mine: 130, theirs: 120 }],
+          },
+          { status: 409, headers: { 'content-type': 'application/problem+json' } },
+        );
+      },
+    });
+    await t.until(() => expect(queueRef).not.toBeNull());
+    let flushed: unknown;
+    await act(async () => {
+      void queueRef!.commit(variable(overlap.key, 130)).catch(() => undefined);
+      flushed = await queueRef!.flush().then(
+        () => null,
+        (e: unknown) => e,
+      );
+    });
+    // a flush while the card waits rejects with the conflict (nothing saved, nothing lost); the card stays
+    expect(flushed).toBeInstanceOf(ConflictPendingError);
+    const card = await screen.findByRole('alertdialog');
+    expect(card.textContent).toContain('Joe changed the same numbers');
+    expect(card.textContent).toMatch(/Joe set .* to .* at .*\. Yours: .*\./);
+    expect(t.posts).toHaveLength(1);
+    fireEvent.click(within(card).getByRole('button', { name: 'Keep mine' }));
+    await waitFor(() => expect(t.posts).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
+});
+
 describe('G12: accessibility', () => {
   it('has no serious or critical axe violations', async () => {
-    const t = await mount(`/${tenant}/${CUSTOM}/levers`);
+    // the Cockpit carries every shell part: rail, scenario chips, edits tray, tools
+    const t = await mount(`/${tenant}/${CUSTOM}/cockpit`);
     await t.until(() => expect(hud()).not.toBeNull());
     await screen.findByRole('group', { name: 'Scenario' });
     const result = await axe.run(t.view.container, {

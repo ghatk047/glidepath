@@ -4,6 +4,7 @@ import {
   ChangesetRequest,
   CreateScenarioRequest,
   PatchScenarioRequest,
+  PublishScenarioRequest,
   RevertRequest,
   RevertResult,
   ScenarioParams,
@@ -16,11 +17,15 @@ import {
   ChangesetConflictError,
   applyChangeset,
   createScenario,
+  makeDraft,
   patchScenario,
+  publishDraft,
   revert,
 } from '@glidepath/domain';
+import { CHANGE_ROW_TARGET_KIND } from '@glidepath/domain';
 import type {
   Change,
+  Changeset,
   ChangesetDraft,
   ChangesetStore,
   CreateScenarioSpec,
@@ -33,22 +38,35 @@ import { ApiError } from '../../app/problem';
 import type { AppEnv } from '../../app/tenant';
 import { checked } from '../read/mappers';
 import type { SpecBundleSource } from '../read/spec-source';
-import { guarded } from './errors';
+import { conflictResponse, guarded } from './errors';
+import { journalContext, recordJournalRun, registerJournalRoutes } from './journal';
+import type { JournalOptions } from './journal';
 import { afterCommit, noSessionHub } from './hub';
 import type { SessionHub } from './hub';
 import { LruModelCache } from './model-cache';
-import { authorOf, loadScenario, pinnedModel, scenarioStore, toChangesetResult, writeContext } from './support';
+import {
+  authorOf,
+  classifiedConflict,
+  loadScenario,
+  pinnedModel,
+  scenarioStore,
+  toChangesetResult,
+  writeContext,
+} from './support';
 
 export interface WriteRoutesDeps {
   /** The spec bundle of the pinned model version: the registry bounds, rules and the engine's formulas. */
   specBundle: SpecBundleSource;
   /** Told after each commit (the WS session hub, API-07); `noSessionHub` by default. */
   hub?: SessionHub;
+  /** MUS-03: the decision journal's edit-burst gap and headline nodes; the domain's defaults when absent. */
+  journal?: JournalOptions;
 }
 
 const RevertParams = z.object({ tenant: TenantSlug, id: ChangesetId });
 
-const noSuchScenario = (): ApiError => ApiError.notFound('No such scenario in this tenant. Check the scenario id.');
+const noSuchScenario = (): ApiError =>
+  ApiError.notFound('No such scenario in this tenant. Check the scenario id.');
 
 /** The request body as JSON; an empty or malformed one is a 400 (the error handler maps the SyntaxError). */
 const bodyOf = (c: Context<AppEnv>): Promise<unknown> => c.req.json();
@@ -59,15 +77,21 @@ const bodyOf = (c: Context<AppEnv>): Promise<unknown> => c.req.json();
  * `insert` of a member the tenant does not have and a `set` (replace) of one it has; the value is the
  * row content, as history and the 409 body show it (`ChangeRecord.oldValue` / `newValue`).
  */
-async function toDraftChanges(store: ChangesetStore, changes: readonly ContractChange[]): Promise<Change[]> {
+async function toDraftChanges(
+  store: ChangesetStore,
+  changes: readonly ContractChange[],
+): Promise<Change[]> {
   const dims = new Map<string, Set<string>>();
-  for (const ch of changes) if (ch.target === 'structural') (dims.get(ch.key) ?? dims.set(ch.key, new Set()).get(ch.key)!).add(ch.member);
-  const exists = new Set<string>();
+  for (const ch of changes)
+    if (ch.target === 'structural')
+      (dims.get(ch.key) ?? dims.set(ch.key, new Set()).get(ch.key)!).add(ch.member);
+  /** The stored row of each structural member the request names (dim \0 member), as later changes of it will see it. */
+  const rows = new Map<string, JsonObject>();
   if (dims.size > 0) {
     await store.transaction(async (tx) => {
       for (const [dim, members] of dims) {
-        const rows = await tx.loadMemberRows(dim, [...members]);
-        for (const m of rows.keys()) exists.add(`${dim}\u0000${m}`);
+        const found = await tx.loadMemberRows(dim, [...members]);
+        for (const [m, row] of found) rows.set(`${dim}\u0000${m}`, row);
       }
     });
   }
@@ -83,19 +107,35 @@ async function toDraftChanges(store: ChangesetStore, changes: readonly ContractC
       };
     }
     const k = `${ch.key}\u0000${ch.member}`;
-    const op = ch.value === null ? 'delete' : exists.has(k) ? 'set' : 'insert';
-    if (op === 'delete') exists.delete(k);
-    else exists.add(k);
+    const current = rows.get(k);
+    // UAT-8: a merge names only the columns it changes; the domain sees (and history records) the whole row. A merge
+    // of a member that does not exist stays a `set`, which the domain refuses ("insert it first").
+    const merged =
+      ch.merge === true && ch.value !== null
+        ? { ...(current ?? {}), ...(ch.value as JsonObject) }
+        : (ch.value as JsonObject | null);
+    const op =
+      merged === null ? 'delete' : current !== undefined || ch.merge === true ? 'set' : 'insert';
+    if (merged === null) rows.delete(k);
+    else rows.set(k, merged);
     return {
       target: 'structural',
       key: ch.key,
       member_key: ch.member,
       op,
-      new_value: ch.value as JsonObject | null,
+      new_value: merged,
       ...(ch.note === undefined ? {} : { note: ch.note }),
     };
   });
 }
+
+/** MUS-01: what the WS `changeset` message tells others about the commit: how many cells, and whether the shared baseline changed. */
+const changeFacts = (cs: Changeset): { changeCount: number; tenantDefaults: boolean } => ({
+  changeCount: cs.changes.length,
+  tenantDefaults:
+    cs.scenario_id === null ||
+    cs.changes.some((ch) => CHANGE_ROW_TARGET_KIND[ch.target] === 'structural'),
+});
 
 /**
  * The write half of 04 section 3, on `/api/t/:tenant/*` after the tenant middleware (authenticated,
@@ -108,6 +148,7 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
   const hub = deps.hub ?? noSessionHub;
   const cache = new LruModelCache();
   const ctxOf = (c: Context<AppEnv>) => writeContext(c, { specBundle: deps.specBundle, cache });
+  const journal = deps.journal ?? {};
 
   // Apply a changeset: one write path, then recompute and store calc_run; a locked preset is forked.
   app.post('/api/t/:tenant/changesets', (c) =>
@@ -116,22 +157,49 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
       const req = ChangesetRequest.parse(await bodyOf(c));
       const t = c.get('tenant');
       const ctx = await ctxOf(c);
+      const author = await authorOf(t.tx, t.userId);
       const draft: ChangesetDraft = {
         origin: 'ui',
         scenario_id: req.scenarioId,
         base_scenario_version: req.baseVersion,
         changes: await toDraftChanges(ctx.store, req.changes),
       };
-      const applied = await applyChangeset(ctx.store, draft, {
-        actor: t.userId,
-        bundle: ctx.bundle,
-        recompute: ctx.recompute,
-        ...(req.clientRequestId === undefined ? {} : { clientRequestId: req.clientRequestId }),
-      });
+      let applied;
+      try {
+        applied = await applyChangeset(ctx.store, draft, {
+          actor: t.userId,
+          ...(author === null ? {} : { actorName: author.name }),
+          bundle: ctx.bundle,
+          recompute: ctx.recompute,
+          ...(req.clientRequestId === undefined ? {} : { clientRequestId: req.clientRequestId }),
+        });
+      } catch (err) {
+        // MUS-01: a stale save is classified (safe merge or overlap) so tier 1 never overwrites unasked.
+        if (err instanceof ChangesetConflictError)
+          return conflictResponse(c, err, await classifiedConflict(t.tx, draft, err));
+        throw err;
+      }
       const result = await toChangesetResult(t.tx, applied);
       if (!applied.replayed) {
-        const author = await authorOf(t.tx, t.userId);
-        afterCommit(c, () => hub.changeApplied({ tenantId: t.tenantId, kind: 'apply', result, origin: applied.changeset.origin, author }));
+        // MUS-03: nothing is lost without a click: one automatic journal run per person per scenario per edit burst.
+        await recordJournalRun(journalContext(c, ctx, journal), {
+          scenarioId: result.scenarioId,
+          kind: 'auto',
+          outputs: result.outputs,
+          inputHash: result.inputHash,
+          ...(applied.recomputed === undefined ? {} : { resolved: applied.recomputed.resolved }),
+          changesetId: result.changesetId,
+        });
+        afterCommit(c, () =>
+          hub.changeApplied({
+            tenantId: t.tenantId,
+            kind: 'apply',
+            result,
+            origin: applied.changeset.origin,
+            author,
+            ...changeFacts(applied.changeset),
+          }),
+        );
       }
       return c.json(result, 200);
     }),
@@ -158,15 +226,39 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
           version = s.version;
         }
         if (version !== baseVersion) {
-          throw new ChangesetConflictError(baseVersion, version, await tx.changesSince(cs.scenario_id, baseVersion));
+          throw new ChangesetConflictError(
+            baseVersion,
+            version,
+            await tx.changesSince(cs.scenario_id, baseVersion),
+          );
         }
       });
-      const applied = await revert(ctx.store, id, { actor: t.userId, bundle: ctx.bundle, recompute: ctx.recompute });
+      const applied = await revert(ctx.store, id, {
+        actor: t.userId,
+        bundle: ctx.bundle,
+        recompute: ctx.recompute,
+      });
       const base = await toChangesetResult(t.tx, applied);
       const result = checked('revert result', RevertResult, { ...base, reverts: id });
       const author = await authorOf(t.tx, t.userId);
+      await recordJournalRun(journalContext(c, ctx, journal), {
+        scenarioId: result.scenarioId,
+        kind: 'auto',
+        outputs: result.outputs,
+        inputHash: result.inputHash,
+        ...(applied.recomputed === undefined ? {} : { resolved: applied.recomputed.resolved }),
+        changesetId: result.changesetId,
+      });
       afterCommit(c, () =>
-        hub.changeApplied({ tenantId: t.tenantId, kind: 'revert', result, origin: applied.changeset.origin, author, reverts: result.reverts }),
+        hub.changeApplied({
+          tenantId: t.tenantId,
+          kind: 'revert',
+          result,
+          origin: applied.changeset.origin,
+          author,
+          ...changeFacts(applied.changeset),
+          reverts: result.reverts,
+        }),
       );
       return c.json(result, 200);
     }),
@@ -185,11 +277,62 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
           ? { mode: 'copy', from: req.from, ...label }
           : req.mode === 'child'
             ? { mode: 'child', parent_id: req.parentId, ...label }
-            : { mode: 'blend', parts: req.parts.map((p) => ({ scenario_id: p.scenarioId, weight: p.weight })), ...label };
-      const created = await createScenario(ctx.store, spec, { actor: t.userId, bundle: ctx.bundle, recompute: ctx.recompute });
+            : {
+                mode: 'blend',
+                parts: req.parts.map((p) => ({ scenario_id: p.scenarioId, weight: p.weight })),
+                ...label,
+              };
+      const created = await createScenario(ctx.store, spec, {
+        actor: t.userId,
+        bundle: ctx.bundle,
+        recompute: ctx.recompute,
+      });
       const scenario = await loadScenario(t.tx, created.scenario.id);
-      afterCommit(c, () => hub.scenarioChanged({ tenantId: t.tenantId, change: 'created', scenario }));
+      afterCommit(c, () =>
+        hub.scenarioChanged({ tenantId: t.tenantId, change: 'created', scenario }),
+      );
       return c.json(scenario, 201);
+    }),
+  );
+
+  // MUS-02: my own draft from any scenario (a fork with no changes); the one I already have when there is one.
+  app.post('/api/t/:tenant/scenarios/:id/draft', (c) =>
+    guarded(c, async () => {
+      const { id } = ScenarioParams.parse(c.req.param());
+      const t = c.get('tenant');
+      const author = await authorOf(t.tx, t.userId);
+      const made = await makeDraft(scenarioStore(t.tx), id, {
+        actor: t.userId,
+        ...(author === null ? {} : { actorName: author.name }),
+        role: t.role,
+      });
+      const scenario = await loadScenario(t.tx, made.scenario.id);
+      if (made.created)
+        afterCommit(c, () =>
+          hub.scenarioChanged({ tenantId: t.tenantId, change: 'created', scenario }),
+        );
+      return c.json({ scenario, created: made.created }, 200);
+    }),
+  );
+
+  // MUS-02: publish a draft (its owner or a tenant owner): it becomes shared, optionally under a new label.
+  app.post('/api/t/:tenant/scenarios/:id/publish', (c) =>
+    guarded(c, async () => {
+      const { id } = ScenarioParams.parse(c.req.param());
+      const req = PublishScenarioRequest.parse(await bodyOf(c));
+      const t = c.get('tenant');
+      await publishDraft(scenarioStore(t.tx), id, {
+        actor: t.userId,
+        role: t.role,
+        ...(req.label === undefined ? {} : { label: req.label }),
+      });
+      const scenario = await loadScenario(t.tx, id);
+      const ctx = await ctxOf(c);
+      await recordJournalRun(journalContext(c, ctx, journal), { scenarioId: id, kind: 'publish' });
+      afterCommit(c, () =>
+        hub.scenarioChanged({ tenantId: t.tenantId, change: 'updated', scenario }),
+      );
+      return c.json(scenario, 200);
     }),
   );
 
@@ -208,11 +351,16 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
       await patchScenario(scenarioStore(t.tx), id, patch, { actor: t.userId, role: t.role });
       const scenario = await loadScenario(t.tx, id);
       if (JSON.stringify(before) !== JSON.stringify(scenario)) {
-        afterCommit(c, () => hub.scenarioChanged({ tenantId: t.tenantId, change: 'updated', scenario }));
+        afterCommit(c, () =>
+          hub.scenarioChanged({ tenantId: t.tenantId, change: 'updated', scenario }),
+        );
       }
       return c.json(scenario, 200);
     }),
   );
+
+  // MUS-03: scenario memory and decision journal.
+  registerJournalRoutes(app, { ctxOf, options: journal, hub });
 
   // Latest stored calc_run: cold start, printing, export. `stale` when it predates the scenario or the pinned model.
   app.get('/api/t/:tenant/scenarios/:id/calc', async (c) => {
@@ -221,7 +369,10 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
     const scenario = await getScenario(tx, id);
     if (!scenario) throw noSuchScenario();
     const run = await getLatestCalcRun(tx, scenario.id);
-    if (!run) throw ApiError.notFound('This scenario has no calculation yet. Make an edit to calculate it.');
+    if (!run)
+      throw ApiError.notFound(
+        'This scenario has no calculation yet. Make an edit to calculate it.',
+      );
     const pin = await pinnedModel(tx, tenantId);
     const body = checked('calc', CalcResponse, {
       scenarioId: scenario.id,

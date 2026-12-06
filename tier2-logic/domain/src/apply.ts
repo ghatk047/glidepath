@@ -4,7 +4,8 @@
  *
  * 1. lock the target (the scenario row, or the tenant-default lock), replay a known
  *    `clientRequestId`, and check `base_scenario_version` (else `ChangesetConflictError`);
- * 2. fork a locked preset into 'Custom (from X)' and retarget the draft (the seed writes in place);
+ * 2. fork a locked preset, a shared scenario or another user's draft into the actor's own draft
+ *    ('<First name> · from X', MUS-02) and retarget the draft (the seed writes in place);
  * 3. clamp, reject or flag values outside their registry min/max, per origin (`BOUNDS_POLICY`; an
  *    undo or redo restores values as they were, `UNDO_BOUNDS_POLICY`);
  * 4. run the input rules on the post-change resolved state (any error: `ChangesetRejectedError`);
@@ -33,6 +34,7 @@ import {
 } from './apply-errors';
 import {
   ChangesetDraftError,
+  LINE_ITEM_DIM,
   changeRowTarget,
   checkDraft,
   type Change,
@@ -53,7 +55,7 @@ import {
   type ValueChange,
 } from './changeset';
 import { splitMemberKey } from './member-key';
-import { memberOfRow } from './member-rows';
+import { LINE_ITEM_JOINED_ATTRIBUTES, memberOfRow } from './member-rows';
 import type {
   ChangesetStore,
   ChangesetTx,
@@ -65,6 +67,7 @@ import type {
 import { resolveInputs, type InputValueRow, type NodeOverrideRow } from './resolve';
 import {
   dataRowEntries,
+  lineRowEntries,
   isDataDimension,
   toCellKey,
   validateInputs,
@@ -109,6 +112,28 @@ export const LOCKED_WRITE_ORIGINS: readonly ChangesetOrigin[] = ['seed'];
 /** Origins whose changes are not edits: they leave the edits counter as it is (a preset's stays 0). */
 export const UNCOUNTED_ORIGINS: readonly ChangesetOrigin[] = ['seed'];
 
+/**
+ * Origins that are people (or their agents) writing: their write to a shared scenario or to someone else's draft
+ * forks into their own draft (MUS-02). Solver, market refresh and seed are system writes and keep writing in place.
+ */
+export const DRAFT_FORK_ORIGINS: readonly ChangesetOrigin[] = ['ui', 'excel_import', 'api', 'ai_reconfig'];
+
+/**
+ * Whether a write by `actor` with `origin` to `scenario` forks into the actor's draft: a locked scenario (not for the
+ * seed); else, for a person's origin, a `shared` scenario or a draft owned by someone else. The owner of a draft, and
+ * a scenario without `visibility` (legacy), are written in place.
+ */
+export function forksOnWrite(
+  scenario: Pick<ScenarioRow, 'locked' | 'visibility' | 'owner_id'>,
+  origin: ChangesetOrigin,
+  actor: UserId,
+): boolean {
+  if (scenario.locked) return !LOCKED_WRITE_ORIGINS.includes(origin);
+  if (!DRAFT_FORK_ORIGINS.includes(origin)) return false;
+  if (scenario.visibility === 'shared') return true;
+  return scenario.visibility === 'draft' && scenario.owner_id !== actor;
+}
+
 /** `scenario.kind` of a fork. */
 export const FORK_KIND: ScenarioKind = 'user';
 
@@ -123,6 +148,37 @@ export function forkName(
   return n === 1
     ? { key: `custom-${preset.key}`, label: `Custom (from ${preset.key})` }
     : { key: `custom-${preset.key}-${n}`, label: `Custom (from ${preset.key}) ${n}` };
+}
+
+/** The first word of a display name, for a draft's label ('Ada Lovelace' gives 'Ada'). */
+export const firstName = (displayName: string): string => displayName.trim().split(/\s+/)[0] ?? '';
+
+/**
+ * A scenario's plain name for a draft's label: the label without its key prefix ('C. ') and a closing remark in
+ * parentheses ('(recommended)'), so 'C. Balanced (recommended)' reads 'Balanced'. A label with neither is unchanged.
+ */
+export function plainLabel(source: Pick<ScenarioRow, 'key' | 'label'>): string {
+  const prefix = `${source.key}. `;
+  const bare = source.label.startsWith(prefix) ? source.label.slice(prefix.length) : source.label;
+  const plain = bare.replace(/\s*\([^()]*\)\s*$/, '').trim();
+  return plain === '' ? source.label : plain;
+}
+
+/**
+ * Key and label of the `n`-th draft `owner` forked from `source` (n from 1): key `draft-ada-A`, label
+ * 'Ada · from Balanced'; then `draft-ada-A-2`, 'Ada · from Balanced 2', ... The key slug is the first name
+ * lower-cased to a-z, 0-9 and `-`.
+ */
+export function draftName(
+  ownerName: string,
+  source: Pick<ScenarioRow, 'key' | 'label'>,
+  n: number,
+): { readonly key: string; readonly label: string } {
+  const first = firstName(ownerName) || 'Draft';
+  const slug = first.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'draft';
+  return n === 1
+    ? { key: `draft-${slug}-${source.key}`, label: `${first} · from ${plainLabel(source)}` }
+    : { key: `draft-${slug}-${source.key}-${n}`, label: `${first} · from ${plainLabel(source)} ${n}` };
 }
 
 // ------------------------------------------------------------------------------------------ records
@@ -244,6 +300,11 @@ export interface ApplyOptions<R = undefined> {
    * created_by. Explicit: the store's context carries the tenant only.
    */
   readonly actor: UserId;
+  /**
+   * The actor's display name (app_user.display_name), for the label of a draft they fork (MUS-02). The domain does not
+   * look it up; without one a fork is named 'Custom (from X)'.
+   */
+  readonly actorName?: string;
   /** The tenant's pinned model: registry bounds (step 3), rules (step 4), keys of changes. */
   readonly bundle: ApplyBundle;
   /**
@@ -331,6 +392,8 @@ export async function applyChangeset<R = undefined>(
 export interface WriteMode {
   readonly bounds?: BoundsPolicy;
   readonly uncounted?: boolean;
+  /** Write the target where it is, never forking it into the actor's draft (tenant import; MUS-02). */
+  readonly inPlace?: boolean;
 }
 
 /**
@@ -347,8 +410,9 @@ export function applyInTx<R = undefined>(
   return applyIn(tx, draft, contextOf(options), mode);
 }
 
-interface Context<R> {
+export interface Context<R> {
   readonly actor: UserId;
+  readonly actorName: string | undefined;
   readonly bundle: ApplyBundle;
   readonly clientRequestId: string | undefined;
   readonly recompute: Recompute<R>;
@@ -359,6 +423,7 @@ interface Context<R> {
 function contextOf<R>(options: ApplyOptions<R>): Context<R> {
   return {
     actor: options.actor,
+    actorName: options.actorName,
     bundle: options.bundle,
     clientRequestId: options.clientRequestId,
     recompute: options.recompute ?? (noRecompute as Recompute<R>),
@@ -389,17 +454,30 @@ async function applyIn<R>(
     if (prior !== null) return replayResult(prior, draft.scenario_id);
   }
   const previous = await checkVersion(tx, draft, scenario);
-  const reverted = await revertTarget(tx, draft, scenario);
+  const reverted = await revertTarget(tx, draft, scenario, ctx.actor);
 
   // Step 2: a locked preset forks; the draft is retargeted to the fork.
   let target = scenario;
   let base = draft.base_scenario_version;
   let previousCount = previous === null ? 0 : summaryOf(previous).edits_count;
   let forkedFrom: ScenarioId | undefined;
-  if (scenario?.locked && !LOCKED_WRITE_ORIGINS.includes(draft.origin)) {
-    target = await fork(tx, scenario, draft.origin, ctx);
+  let planDraft = draft;
+  if (scenario !== null && mode.inPlace !== true && forksOnWrite(scenario, draft.origin, ctx.actor)) {
+    const existing = await ownDraftFrom(tx, scenario, ctx);
+    if (existing === null) {
+      target = await fork(tx, scenario, draft.origin, ctx);
+      previousCount = 0;
+    } else {
+      // The actor's own draft of this scenario: retarget to it. The cells' old values were read from the source, so
+      // they are not checked against the draft's own values.
+      target = existing;
+      previousCount = await editsCountOf(tx, existing);
+      planDraft = {
+        ...draft,
+        changes: draft.changes.map((c) => withoutOldValue(c)),
+      };
+    }
     base = target.version;
-    previousCount = 0;
     forkedFrom = scenario.id;
   }
 
@@ -407,7 +485,7 @@ async function applyIn<R>(
   const changesetId = ctx.newId();
   const policy =
     mode.bounds ?? (reverted !== null ? UNDO_BOUNDS_POLICY : BOUNDS_POLICY[draft.origin]);
-  const plan = await planChanges(tx, draft, target, base, changesetId, policy, ctx);
+  const plan = await planChanges(tx, planDraft, target, base, changesetId, policy, ctx);
   const entries = validateInputs(plan.state);
   const errors = entries.filter((e) => e.severity === 'error');
   if (errors.length > 0) throw new ChangesetRejectedError(errors);
@@ -500,7 +578,7 @@ async function applyIn<R>(
     tx,
     changeset,
     scenario: after,
-    state: plan.state,
+    state: plan.reloadLines.length > 0 ? await withJoinedLineAttributes(tx, plan.state, plan.reloadLines) : plan.state,
     overrides: plan.overrides,
   });
   return {
@@ -586,6 +664,7 @@ async function revertTarget(
   tx: ChangesetTx,
   draft: ChangesetDraft,
   scenario: ScenarioRow | null,
+  actor: UserId,
 ): Promise<Changeset | null> {
   const id = draft.reverts_id ?? null;
   if (id === null) return null;
@@ -597,32 +676,70 @@ async function revertTarget(
   if (target.status !== 'applied') {
     throw draftError(`reverts_id ${id}: the changeset is ${target.status}, not applied`);
   }
-  if (scenario?.locked && !LOCKED_WRITE_ORIGINS.includes(draft.origin)) {
+  if (scenario !== null && forksOnWrite(scenario, draft.origin, actor)) {
     throw draftError(
-      `reverts_id ${id}: scenario ${scenario.key} is locked; its changesets cannot be undone`,
+      `reverts_id ${id}: scenario ${scenario.key} is ${scenario.locked ? 'locked' : 'not your draft'}; its changesets cannot be undone`,
     );
   }
   return target;
 }
 
+/** The change without its `old_value` check. */
+function withoutOldValue(c: Change): Change {
+  const copy: { old_value?: unknown } & Record<string, unknown> = { ...c };
+  delete copy.old_value;
+  return copy as unknown as Change;
+}
+
+/** The actor's live draft forked from `source` (MUS-02: one draft per source, reused by later writes), or null. */
+export async function ownDraftFrom(
+  tx: ChangesetTx,
+  source: ScenarioRow,
+  ctx: Pick<Context<unknown>, 'actor'>,
+): Promise<ScenarioRow | null> {
+  const found = (await tx.loadScenarios()).find(
+    (s) =>
+      s.parent_id === source.id &&
+      s.visibility === 'draft' &&
+      s.owner_id === ctx.actor &&
+      s.archived !== true &&
+      !s.locked,
+  );
+  if (found === undefined) return null;
+  return (await tx.loadScenarioForUpdate(found.id)) ?? found;
+}
+
+/** The edits counter of a scenario as its latest applied changeset left it. */
+async function editsCountOf(tx: ChangesetTx, row: ScenarioRow): Promise<number> {
+  if (row.version === 0) return 0;
+  const last = (await tx.changesSince(row.id, row.version - 1)).find(
+    (c) => c.base_scenario_version === row.version - 1,
+  );
+  return last === undefined ? 0 : summaryOf(last).edits_count;
+}
+
 /**
- * Step 2: create the fork of a locked preset, version 0, inheriting the preset's values through
+ * Step 2: create the fork of a locked preset (or of a shared scenario or another's draft: the actor's draft), version 0, inheriting the preset's values through
  * `parent_id`. Node overrides are not inherited, so the preset's pins are copied in a changeset of
  * their own (version 1), which an undo of the first edit leaves in place.
  */
-async function fork<R>(
+export async function fork(
   tx: ChangesetTx,
   preset: ScenarioRow,
   origin: ChangesetOrigin,
-  ctx: Context<R>,
+  ctx: Pick<Context<unknown>, 'actor' | 'actorName' | 'newId' | 'now'>,
 ): Promise<ScenarioRow> {
   const taken = new Set((await tx.loadScenarios()).map((s) => s.key));
   let n = 1;
-  while (taken.has(forkName(preset, n).key)) n += 1;
+  const name = (k: number) =>
+    ctx.actorName === undefined || firstName(ctx.actorName) === ''
+      ? forkName(preset, k)
+      : draftName(ctx.actorName, preset, k);
+  while (taken.has(name(n).key)) n += 1;
   const at = ctx.now();
   const row: ScenarioRow = {
     id: ctx.newId(),
-    ...forkName(preset, n),
+    ...name(n),
     kind: FORK_KIND,
     parent_id: preset.id,
     model_version_id: preset.model_version_id,
@@ -630,6 +747,8 @@ async function fork<R>(
     locked: false,
     created_by: ctx.actor,
     created_at: at,
+    owner_id: ctx.actor,
+    visibility: 'draft',
   };
   await tx.createScenario(row);
   await tx.appendAudit({
@@ -710,6 +829,12 @@ interface Plan {
   readonly clamped: readonly ClampedValue[];
   readonly state: ValidationState;
   readonly overrides: readonly NodeOverrideRow[];
+  /**
+   * Lines that came (back) into the members (an insert, or an undo of a soft delete): their joined attributes
+   * (`LINE_ITEM_JOINED_ATTRIBUTES`, from other tables such as the lever links) are only known once written, so the
+   * recompute takes them from the members as the store serves them after the writes.
+   */
+  readonly reloadLines: readonly MemberId[];
 }
 
 const STRUCTURAL_OPS: Readonly<Record<StructuralChange['op'], ChangeRowOp>> = {
@@ -803,6 +928,7 @@ async function planChanges<R>(
     (x): x is { change: StructuralChange; index: number } => x.change.target === 'structural',
   );
   const rowsOf = new Map<DimId, Map<MemberId, JsonObject>>();
+  const reloadLines: MemberId[] = [];
   for (const { change } of structural) {
     if (rowsOf.has(change.key) || !isWritableDim(dimensions, change.key)) continue;
     const keys = [
@@ -860,11 +986,16 @@ async function planChanges<R>(
       }
       continue;
     }
+    if (c.key === LINE_ITEM_DIM && c.new_value !== null) {
+      // UAT-02: an addressability or confidence a change moves must be one the model knows.
+      rejected.push(...lineRowEntries(c.member_key, c.new_value, current, members.get('addr_tag')));
+    }
     const list = members.get(c.key) ?? [];
     members.set(c.key, list);
     const at = list.findIndex((m) => m.id === c.member_key);
     const next =
       c.new_value === null ? null : memberOfRow(c.key, c.member_key, c.new_value, list[at]);
+    if (c.key === LINE_ITEM_DIM && at < 0 && next !== null) reloadLines.push(c.member_key);
     if (at >= 0 && next !== null) list[at] = next;
     else if (at >= 0) list.splice(at, 1);
     else if (next !== null) list.push(next);
@@ -1005,7 +1136,28 @@ async function planChanges<R>(
     clamped,
     state: { bundle, members: postMembers, values: resolved.values },
     overrides: resolved.overrides,
+    reloadLines,
   };
+}
+
+/**
+ * The post-change state with the joined attributes (`LINE_ITEM_JOINED_ATTRIBUTES`) of `lines` as the store serves them
+ * after the writes: a line inserted or brought back by an undo has no member before the change to keep them from.
+ */
+async function withJoinedLineAttributes(
+  tx: ChangesetTx,
+  state: ValidationState,
+  lines: readonly MemberId[],
+): Promise<ValidationState> {
+  const fresh = new Map(((await tx.loadMembers())[LINE_ITEM_DIM] ?? []).map((m) => [m.id, m]));
+  const wanted = new Set(lines);
+  const list = (state.members[LINE_ITEM_DIM] ?? []).map((m) => {
+    const served = wanted.has(m.id) ? fresh.get(m.id) : undefined;
+    if (served === undefined) return m;
+    const joined = LINE_ITEM_JOINED_ATTRIBUTES.flatMap((a) => (served[a] === undefined ? [] : [[a, served[a]] as const]));
+    return joined.length === 0 ? m : ({ ...m, ...Object.fromEntries(joined) } as Member);
+  });
+  return { ...state, members: { ...state.members, [LINE_ITEM_DIM]: list } };
 }
 
 /** The scenario's own rows: the last level of its chain. */

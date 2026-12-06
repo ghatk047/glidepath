@@ -38,7 +38,8 @@ const SOLVE_END = 0.95;
  * - `min_risk_mix`, `vp_feasible` and `wave_plan` (SRC-15; a feasible plan only): a new scenario of kind `solver` through `applyChangeset` with origin
  *   `solver` (unless the payload says `save: false`, the run was cancelled, or nothing moved); the ranked moves
  *   and binding constraints stay in `solver_run.result`, and `result_scenario_id` points at the scenario;
- * - every other problem (`monte_carlo`, `pareto`, `sensitivity`, `cvar_frontier`, `sobol`): the result only, no scenario.
+ * - every other problem (`monte_carlo`, `pareto`, `sensitivity`, `cvar_frontier`, `sobol`, `robust_plan`, `confidence`): the result only, no scenario (a frontier point or a bad-year plan
+ *   is saved by the client through the scenario builder).
  *
  * A run whose signal fired returns its partial result without saving a scenario (the runtime marks it cancelled).
  *

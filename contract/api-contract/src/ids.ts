@@ -67,6 +67,10 @@ export type InviteId = z.infer<typeof InviteId>;
 export const BenchmarkId = id<'BenchmarkId'>();
 export type BenchmarkId = z.infer<typeof BenchmarkId>;
 
+/** A `scenario_run` row (MUS-03): one entry of the decision journal. */
+export const JournalRunId = id<'JournalRunId'>();
+export type JournalRunId = z.infer<typeof JournalRunId>;
+
 /** Registry variable id, e.g. `g.target_net`. */
 export const VarKey = id<'VarKey'>();
 export type VarKey = z.infer<typeof VarKey>;

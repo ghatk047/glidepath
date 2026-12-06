@@ -87,6 +87,9 @@ export interface AppliedImport {
     readonly version: number;
     readonly editsCount: number;
     readonly forkedFrom?: string;
+    /** MUS-02: the scenario it landed in (the importer's draft when the target was not their own draft). */
+    readonly label?: string;
+    readonly draft?: boolean;
   }[];
   readonly editsCount: number;
   readonly warnings: readonly JsonValue[];

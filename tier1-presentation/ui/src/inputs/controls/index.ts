@@ -1,4 +1,4 @@
-export { Dial, type DialProps } from './Dial';
+export { Dial, dialFraction, type DialProps } from './Dial';
 export { Toggle, type ToggleProps } from './Toggle';
 export { Stepper, type StepperProps } from './Stepper';
 export { Segmented, type SegmentedProps, type SegmentedOption } from './Segmented';

@@ -20,6 +20,7 @@ export const COPY = {
   start: 'Start',
   ramp: 'Ramp',
   outlay: 'Outlay',
+  leverTiming: 'Each lever starts and ramps as set in the Lever studio.',
   // Step 4
   result: 'Result',
   netVsBar: 'Net vs bar',

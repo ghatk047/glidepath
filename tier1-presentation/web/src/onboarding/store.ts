@@ -1,12 +1,14 @@
 import { createStore, useStore } from 'zustand';
 import {
   ClientType,
+  ONBOARDING_UPLOAD_MAX_FILES,
   type DetectSource,
   type IndustryDetectResponse,
   type OnboardingAnswers,
   type OnboardingRequest,
+  type OnboardingUploadKind,
 } from '@glidepath/api-contract';
-import { STEP_IDS, type StepId } from './copy';
+import { DEEP_STEPS, STEP_IDS, type StepId } from './copy';
 import { DRAFT_KEY, RESUME_KEY, readItem, removeItem, writeItem } from './storage';
 
 /**
@@ -41,6 +43,30 @@ export interface Draft {
   invites: string[];
   /** A sign-in link was requested at Create: resume on the review step after sign-in. */
   awaitingSignIn: boolean;
+  /** UAT-03: the depth step's choice: the longer path (`more`), straight to the review (`now`), not chosen yet. */
+  depth: Depth | null;
+  /**
+   * Names of the files picked on the files step. The files themselves live in memory only, so a draft restored after a
+   * sign-in knows which ones must be attached again.
+   */
+  fileNames: string[];
+}
+
+export type Depth = 'more' | 'now';
+
+/**
+ * A file picked on the files step (UAT-03). Kept in memory only (a File cannot go to sessionStorage): leaving the page
+ * or a sign-in round trip drops it. Read as base64 at Create; tier 2 checks size and type.
+ */
+export interface PickedFile {
+  id: string;
+  file: File;
+  kind: OnboardingUploadKind;
+}
+
+/** The steps on the rail for this draft: the deeper ones only on the longer path. */
+export function visibleSteps(depth: Depth | null): readonly StepId[] {
+  return depth === 'more' ? STEP_IDS : STEP_IDS.filter((s) => !DEEP_STEPS.includes(s));
 }
 
 export const emptyDraft = (): Draft => ({
@@ -55,6 +81,8 @@ export const emptyDraft = (): Draft => ({
   prefilled: [],
   invites: [],
   awaitingSignIn: false,
+  depth: null,
+  fileNames: [],
 });
 
 /** Answers detect may prefill. `sizeBand` is not asked on the footprint step, so a suggested one is not carried (tier 2 drafts what is missing). */
@@ -75,12 +103,18 @@ function parseDraft(raw: string | null): Draft | null {
     return {
       ...base,
       ...v,
-      step: STEP_IDS.includes(v.step as StepId) ? (v.step as StepId) : base.step,
+      step: !STEP_IDS.includes(v.step as StepId)
+        ? base.step
+        : DEEP_STEPS.includes(v.step as StepId) && v.depth !== 'more'
+          ? 'depth'
+          : (v.step as StepId),
       clientType: ClientType.safeParse(v.clientType).success ? (v.clientType as ClientType) : null,
       answers: typeof v.answers === 'object' && v.answers !== null ? v.answers : {},
       touched: Array.isArray(v.touched) ? v.touched : [],
       prefilled: Array.isArray(v.prefilled) ? v.prefilled : [],
       invites: Array.isArray(v.invites) ? v.invites.filter((e) => typeof e === 'string') : [],
+      depth: v.depth === 'more' || v.depth === 'now' ? v.depth : null,
+      fileNames: Array.isArray(v.fileNames) ? v.fileNames.filter((n) => typeof n === 'string') : [],
     };
   } catch {
     return null;
@@ -109,29 +143,53 @@ export interface WizardActions {
   addInvites(emails: readonly string[]): void;
   removeInvite(email: string): void;
   setAwaitingSignIn(on: boolean): void;
+  /** Choose the path at the depth step and move on: the first deeper step, or the review. */
+  chooseDepth(depth: Depth): void;
+  /** Files of the files step (in memory only). Adds up to the contract's cap; returns the files left out. */
+  addFiles(files: readonly File[]): File[];
+  setFileKind(id: string, kind: OnboardingUploadKind): void;
+  removeFile(id: string): void;
   /** Request body of `POST /api/onboarding` from the draft (tier 2 validates it). */
   request(): OnboardingRequest;
   reset(): void;
 }
 
-export type WizardState = Draft & WizardActions;
+export type WizardState = Draft & WizardActions & { files: PickedFile[] };
 
 const without = <T>(list: readonly T[], item: T): T[] => list.filter((x) => x !== item);
 
 export function createWizardStore(initial: Draft = loadDraft() ?? emptyDraft()) {
   const store = createStore<WizardState>()((set, get) => ({
     ...initial,
-    go: (step) => set({ step }),
+    files: [],
+    // a deeper step (from a review row or the tape) puts the draft on the longer path, so Next and Back follow it
+    go: (step) => set(DEEP_STEPS.includes(step) ? { step, depth: 'more' } : { step }),
     next: () => {
-      const i = STEP_IDS.indexOf(get().step);
-      const to = STEP_IDS[i + 1];
+      const steps = visibleSteps(get().depth);
+      const to = steps[steps.indexOf(get().step) + 1];
       if (to) set({ step: to });
     },
     back: () => {
-      const i = STEP_IDS.indexOf(get().step);
-      const to = STEP_IDS[i - 1];
+      const steps = visibleSteps(get().depth);
+      const to = steps[steps.indexOf(get().step) - 1];
       if (to) set({ step: to });
     },
+    chooseDepth: (depth) => set({ depth, step: depth === 'more' ? DEEP_STEPS[0]! : 'review' }),
+    addFiles: (picked) => {
+      const room = Math.max(0, ONBOARDING_UPLOAD_MAX_FILES - get().files.length);
+      const taken = picked.slice(0, room);
+      set((s) => {
+        const files = [...s.files, ...taken.map((file, i) => ({ id: `${Date.now()}-${s.files.length + i}-${file.name}`, file, kind: 'other' as const }))];
+        return { files, fileNames: files.map((f) => f.file.name) };
+      });
+      return picked.slice(room);
+    },
+    setFileKind: (id, kind) => set((s) => ({ files: s.files.map((f) => (f.id === id ? { ...f, kind } : f)) })),
+    removeFile: (id) =>
+      set((s) => {
+        const files = s.files.filter((f) => f.id !== id);
+        return { files, fileNames: files.map((f) => f.file.name) };
+      }),
     setClientType: (clientType) => set({ clientType }),
     setCompanyName: (companyName) => set({ companyName }),
     setIndustry: (industry) => set({ industry, industryEdited: true }),
@@ -202,7 +260,7 @@ export function createWizardStore(initial: Draft = loadDraft() ?? emptyDraft()) 
         invites: s.invites,
       };
     },
-    reset: () => set(emptyDraft()),
+    reset: () => set({ ...emptyDraft(), files: [] }),
   }));
 
   // Persist the draft (data fields only) on every change.
@@ -219,6 +277,8 @@ export function createWizardStore(initial: Draft = loadDraft() ?? emptyDraft()) 
       prefilled: s.prefilled,
       invites: s.invites,
       awaitingSignIn: s.awaitingSignIn,
+      depth: s.depth,
+      fileNames: s.fileNames,
     };
     const json = JSON.stringify(draft);
     writeItem('session', DRAFT_KEY, json);

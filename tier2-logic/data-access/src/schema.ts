@@ -249,6 +249,8 @@ export const scenario = pgTable(
     archived: boolean('archived').notNull().default(false), // manual/0001_solver_run_progress_scenario_archived.sql
     sort_order: integer('sort_order'), // manual/0005_scenario_sort_order.sql
     is_default: boolean('is_default').notNull().default(false), // manual/0007_scenario_is_default.sql
+    owner_id: uuid('owner_id'), // manual/0015_scenario_owner_visibility.sql
+    visibility: text('visibility').notNull().default('shared'), // manual/0015_scenario_owner_visibility.sql
   },
   (t) => [
     primaryKey({ name: 'scenario_pkey', columns: [t.id] }),
@@ -696,6 +698,34 @@ export const market_benchmark = pgTable(
   ],
 );
 
+// Manual migration manual/0016_scenario_run.sql (ADR-023); declared in tools/gen-schema manual-overlay.ts.
+export const scenario_run = pgTable(
+  'scenario_run',
+  {
+    tenant_id: uuid('tenant_id').notNull(),
+    id: uuid('id').notNull().defaultRandom(),
+    scenario_id: uuid('scenario_id').notNull(),
+    scenario_version: integer('scenario_version').notNull(),
+    input_hash: text('input_hash').notNull(),
+    kind: text('kind').notNull(),
+    created_by: uuid('created_by').notNull(),
+    created_at: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    note: text('note'),
+    headline: jsonb('headline').notNull().default({}),
+    changed_summary: jsonb('changed_summary').notNull().default({}),
+    inputs: jsonb('inputs').notNull().default({}),
+    node_overrides: jsonb('node_overrides').notNull().default({}),
+  },
+  (t) => [
+    primaryKey({ name: 'scenario_run_pkey', columns: [t.id] }),
+    foreignKey({ name: 'scenario_run_tenant_id_fkey', columns: [t.tenant_id], foreignColumns: [tenant.id] }),
+    foreignKey({ name: 'scenario_run_scenario_id_fkey', columns: [t.tenant_id, t.scenario_id], foreignColumns: [scenario.tenant_id, scenario.id] }),
+    foreignKey({ name: 'scenario_run_created_by_fkey', columns: [t.created_by], foreignColumns: [app_user.id] }),
+    index('scenario_run_tenant_id_created_at_idx').on(t.tenant_id, t.created_at),
+    index('scenario_run_tenant_id_scenario_id_created_at_idx').on(t.tenant_id, t.scenario_id, t.created_at),
+  ],
+);
+
 // Manual migration manual/0010_access_domain_rule.sql (ADR-023); declared in tools/gen-schema manual-overlay.ts.
 export const access_domain_rule = pgTable(
   'access_domain_rule',
@@ -747,5 +777,6 @@ export const tables = {
   stored_object,
   tenant_invite,
   market_benchmark,
+  scenario_run,
   access_domain_rule,
 } as const;

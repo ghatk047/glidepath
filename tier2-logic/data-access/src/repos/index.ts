@@ -7,7 +7,8 @@ export { loadModelDefs } from './model';
 export { loadMembers } from './members';
 export { listScenarios, getScenario, loadEditsCounts } from './scenarios';
 export { loadResolvedInputs } from './inputs';
-export { listChangesetHistory, getChangeset } from './changesets';
+export { listChangesetHistory, getChangeset, loadCellChangesByOthers } from './changesets';
+export type { CellChangedByOther } from './changesets';
 export { getLatestCalcRun } from './calc';
 export {
   getTenant,
