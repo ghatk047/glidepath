@@ -2,6 +2,8 @@ import type { LicenceMixDetail, LicenceProductRow } from '@glidepath/api-contrac
 import { fmt } from '@glidepath/ui/format';
 import { useBindContext } from '../../../bind';
 import { Icon } from '../../../global/shell/modules';
+import { Assumes } from '../Assumes';
+import { headlineText } from '../format';
 import type { StudyStepProps } from '../registry';
 import { LIC, MONTHS, MOVE_LABEL } from './copy';
 import { useRunDetail } from './useRunDetail';
@@ -108,8 +110,9 @@ export function LicencesResult({ tile }: StudyStepProps) {
     <div className="gp-lc-result" data-part="result">
       <header className="gp-dv-hero">
         <p className="gp-st-hero" data-part="hero">
-          <strong>{LIC.save(fmt.money(detail.headline.value))}</strong>
+          <strong>{LIC.save(headlineText(detail.headline))}</strong>
         </p>
+        <Assumes assumed={detail.handoff.assumed} />
         <span className="gp-lc-inyear" data-part="in-year">
           {LIC.inYear(fmt.money(detail.inYear))}
         </span>

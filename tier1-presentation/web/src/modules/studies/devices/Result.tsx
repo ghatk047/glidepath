@@ -2,6 +2,8 @@ import type { DeviceClassRow, DeviceLifecycleDetail } from '@glidepath/api-contr
 import { fmt } from '@glidepath/ui/format';
 import { useBindContext } from '../../../bind';
 import { Icon } from '../../../global/shell/modules';
+import { Assumes } from '../Assumes';
+import { headlineText } from '../format';
 import type { StudyStepProps } from '../registry';
 import { DEV, OPTION_LABEL } from './copy';
 import { useRunDetail } from './useRunDetail';
@@ -102,8 +104,9 @@ export function DevicesResult({ tile }: StudyStepProps) {
     <div className="gp-dv-result" data-part="result">
       <header className="gp-dv-hero">
         <p className="gp-st-hero" data-part="hero">
-          <strong>{DEV.save(fmt.money(detail.headline.value))}</strong>
+          <strong>{DEV.save(headlineText(detail.headline))}</strong>
         </p>
+        <Assumes assumed={detail.handoff.assumed} />
         {detail.sample && (
           <span className="gp-st-chip" data-part="sample">
             {DEV.sample}

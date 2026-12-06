@@ -690,7 +690,7 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
   });
 
   // DEV-17: Studies, Devices, Use sample, Run: one hero number on the sample scaled to the tenant's end-user spend. A run is a
-  // quick solver run (nothing is added to the plan here; Add to plan is covered by the route and screen tests).
+  // quick solver run (nothing is added to the plan here; Update plan is covered by the route and screen tests).
   test('q_devices_study_use_sample_run_shows_one_saving', async () => {
     await open(page, presetC, 'studies');
     const main = page.getByRole('main', { name: 'Studies' });
@@ -703,7 +703,7 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
   });
 
   // LIC-20: Studies, Licences, Use sample, Run: one hero number and a waterfall on the sample scaled to the tenant's software
-  // spend. A run is a quick solver run (nothing is added to the plan here; Add to plan is covered by the route and screen tests).
+  // spend. A run is a quick solver run (nothing is added to the plan here; Update plan is covered by the route and screen tests).
   test('q_licences_study_use_sample_run_shows_one_saving', async () => {
     await open(page, presetC, 'studies');
     const main = page.getByRole('main', { name: 'Studies' });
@@ -715,29 +715,29 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
     await expect(main.locator('[data-part="waterfall"] li')).toHaveCount(7);
   });
 
-  // TEL-16: Studies, Network, Use sample, Run: one designed-cost hero, the site map and three tiles on the sample scaled to the
-  // tenant's network spend. A run is a quick solver run (Add to plan is covered by the route and screen tests).
+  // TEL-16: Studies, Network, Use sample, Run: one saving hero, the site map and three tiles on the sample scaled to the
+  // tenant's network spend. A run is a quick solver run (Update plan is covered by the route and screen tests).
   test('q_network_study_use_sample_run_shows_designed_cost_and_map', async () => {
     await open(page, presetC, 'studies');
     const main = page.getByRole('main', { name: 'Studies' });
     await main.getByRole('button', { name: /^Open Network/ }).click();
     await main.getByRole('button', { name: 'Use sample' }).click();
     await main.locator('[data-part="run"]').click();
-    await expect(main.locator('[data-part="hero"]')).toContainText(/^\$.*\/yrDesigned$/);
+    await expect(main.locator('[data-part="hero"]')).toContainText(/^Save \$.*\/yr$/);
     await expect(main.locator('[data-part="sample"]')).toHaveText('Sample');
     await expect(main.locator('[data-part="sitemap"] [data-site]').first()).toBeVisible();
     await expect(main.locator('[data-kpi]')).toHaveCount(3);
   });
 
-  // SLB-15: Studies, Leaseback, Use sample, Run: one cash-now hero, the covenant headroom before and after, three tiles and the
-  // plans side by side on the sample scaled to the tenant's own spend. Cash goes to corp.slb (Add to plan: route and screen tests).
+  // SLB-15: Studies, Leaseback, Use sample, Run: one cash hero, the leverage before and after, three tiles and the
+  // plans side by side on the sample scaled to the tenant's own spend. Cash goes to corp.slb (Update plan: route and screen tests).
   test('q_leaseback_study_use_sample_run_shows_cash_now_and_headroom', async () => {
     await open(page, presetC, 'studies');
     const main = page.getByRole('main', { name: 'Studies' });
     await main.getByRole('button', { name: /^Open Leaseback/ }).click();
     await main.getByRole('button', { name: 'Use sample' }).click();
     await main.locator('[data-part="run"]').click();
-    await expect(main.locator('[data-part="hero"]')).toContainText(/^\$.*Cash now$/);
+    await expect(main.locator('[data-part="hero"]')).toContainText(/^Cash \$/);
     await expect(main.locator('[data-part="sample"]')).toHaveText('Sample');
     await expect(main.locator('[data-part="gauge"]')).toBeVisible();
     await expect(main.locator('[data-part="compare"] thead th')).toHaveCount(2);
@@ -745,7 +745,7 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
   });
 
   // LOC-24: Studies, Footprint, Settings, Run: one saving hero, heads by location as bars (today and each year), three tiles; Check
-  // staffing waits for Add to plan (the write and the hand-off to the wave plan are covered by the route and screen tests).
+  // staffing waits for Update plan (the write and the hand-off to the wave plan are covered by the route and screen tests).
   test('q_footprint_study_run_shows_saving_bars_and_gcc_path', async () => {
     await open(page, presetC, 'studies');
     const main = page.getByRole('main', { name: 'Studies' });
@@ -753,12 +753,12 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
     await expect(main.locator('[data-part="today"] .gp-fp-stack').first()).toBeVisible();
     await main.getByRole('button', { name: 'Settings' }).click();
     await main.locator('[data-part="run"]').click();
-    await expect(main.locator('[data-part="hero"]')).toContainText(/^\$.*saved over \d years$/);
+    await expect(main.locator('[data-part="hero"]')).toContainText(/^Save \$.*\/yr$/);
     await expect(main.locator('rect.gp-monthly-bar').first()).toBeVisible();
     await expect(main.locator('[data-kpi]')).toHaveCount(3);
     await expect(main.locator('[data-part="gcc-path"]')).toBeVisible();
-    await main.getByRole('button', { name: 'Add to plan' }).first().click();
-    await expect(main.locator('[data-part="check-staffing"]')).toBeDisabled();
+    await main.getByRole('button', { name: 'Plan' }).first().click();
+    await expect(main.locator('[data-part="check-staffing"]')).toHaveCount(0);
   });
 
   // ASK-01 "Ask the model": a plain-English what-if answered from the recorded reply (a stack started with

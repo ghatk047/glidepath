@@ -1,6 +1,6 @@
 /** Licence study wording (UX copy only; every number is tier 2's). Short nouns and verbs; icons carry the rest. */
 export const LIC = {
-  save: (v: string) => `Save ${v}/yr`,
+  save: (v: string) => `Save ${v}`,
   inYear: (v: string) => `In-year ${v}`,
   today: 'Today',
   best: 'Best',

@@ -1,9 +1,10 @@
 import type { LeasebackDetail, LeasebackPlan } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
 import { useBindContext } from '../../../bind';
+import { headlineText } from '../format';
 import type { StudyStepProps } from '../registry';
 import { SLB } from './copy';
-import { Headroom } from './Headroom';
+import { Leverage } from './Leverage';
 import { useRunDetail } from './useRunDetail';
 
 const money = (v: number | null): string => (v === null ? SLB.none : fmt.money(v));
@@ -12,6 +13,7 @@ function kpiText(k: LeasebackDetail['kpis'][number]): string {
   if (k.unit === '$M') return fmt.money(k.value);
   if (k.unit === '$M/yr') return `${fmt.money(k.value)}/yr`;
   if (k.unit === 'pct') return fmt.pct(k.value, { digits: 0 });
+  if (k.unit === 'x') return fmt.mult(k.value);
   return fmt.fte(k.value);
 }
 
@@ -28,7 +30,7 @@ function Compare({ detail }: { detail: LeasebackDetail }) {
     { id: 'cash', label: SLB.cash, of: (p) => money(p.cashNow) },
     { id: 'npv', label: SLB.npv, of: (p) => money(p.npv) },
     { id: 'pnl', label: SLB.pnl, of: (p) => money(p.pnlY1) },
-    { id: 'headroom', label: SLB.headroom, of: (p) => (p.headroom === null ? SLB.none : fmt.money(p.headroom, { digits: 0 })) },
+    { id: 'leverage', label: SLB.leverage, of: (p) => (p.leverage === null ? SLB.none : fmt.mult(p.leverage)) },
     { id: 'run', label: SLB.itRun, of: (p) => money(p.itRunDelta) },
   ];
   return (
@@ -59,8 +61,8 @@ function Compare({ detail }: { detail: LeasebackDetail }) {
 }
 
 /**
- * Leaseback, step 3: one hero number (cash now, with the NPV and implied rate muted), the covenant headroom before and
- * after, three tiles, and the plans side by side. Everything shown is tier 2's; the geometry only places its numbers.
+ * Leaseback, step 3: one hero number (the cash, with the NPV and the implied rate against the model's debt rate muted),
+ * leverage before and after, three tiles, and the plans side by side. Everything shown is tier 2's; the geometry only places its numbers.
  */
 export function LeasebackResult({ tile }: StudyStepProps) {
   const { tenant } = useBindContext();
@@ -89,13 +91,17 @@ export function LeasebackResult({ tile }: StudyStepProps) {
     <div className="gp-sb-result" data-part="result">
       <header className="gp-dv-hero">
         <p className="gp-st-hero" data-part="hero">
-          <strong>{fmt.money(detail.headline.value)}</strong>
-          <span>{SLB.cash}</span>
+          <strong>{SLB.cashSave(headlineText(detail.headline))}</strong>
         </p>
         <span className="gp-sb-sub" data-part="sub">
           {SLB.npv} {money(lb.npv)}
-          {lb.implicitRate !== null && ` · ${fmt.pct(lb.implicitRate, { digits: 1 })} ${SLB.implied}`}
+          {lb.implicitRate !== null && ` · ${detail.debtRate === null ? `${fmt.pct(lb.implicitRate, { digits: 1 })} ${SLB.implied}` : SLB.versusDebt(fmt.pct(lb.implicitRate, { digits: 1 }), fmt.pct(detail.debtRate, { digits: 1 }))}`}
         </span>
+        {lb.implicitRate !== null && detail.debtRate !== null && lb.implicitRate > detail.debtRate && (
+          <span className="gp-st-chip" data-tone="warn" data-part="dearer">
+            {SLB.dearer}
+          </span>
+        )}
         {detail.sample && (
           <span className="gp-st-chip" data-part="sample">
             {SLB.sample}
@@ -108,7 +114,13 @@ export function LeasebackResult({ tile }: StudyStepProps) {
         )}
       </header>
       <div className="gp-sb-mid">
-        {detail.covenant !== null && <Headroom before={detail.covenant.before} after={detail.covenant.after} />}
+        {detail.leverage !== null ? (
+          <Leverage before={detail.leverage.before} after={detail.leverage.after} cap={detail.leverage.cap} />
+        ) : (
+          <span className="gp-st-chip" data-part="not-checked">
+            {SLB.notChecked}
+          </span>
+        )}
         <ul className="gp-dv-kpis" aria-label="KPIs">
           {detail.kpis.map((k) => (
             <li key={k.id} data-kpi={k.id} data-tone={k.tone}>

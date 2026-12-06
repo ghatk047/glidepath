@@ -4,6 +4,8 @@ import { Sitemap, type SitemapEdge, type SitemapNode } from '@glidepath/ui/chart
 import { fmt } from '@glidepath/ui/format';
 import { useBindContext } from '../../../bind';
 import { Icon } from '../../../global/shell/modules';
+import { Assumes } from '../Assumes';
+import { headlineText } from '../format';
 import type { StudyStepProps } from '../registry';
 import { NET } from './copy';
 import { useRunDetail } from './useRunDetail';
@@ -72,19 +74,15 @@ export function NetworkResult({ tile }: StudyStepProps) {
         {NET.running}
       </p>
     );
-  const delta = detail.designed - detail.bill;
   return (
     <div className="gp-nt-result" data-part="result">
       <header className="gp-dv-hero">
         <p className="gp-st-hero" data-part="hero">
-          <strong>{NET.perYear(fmt.money(detail.headline.value))}</strong>
-          <span>{NET.designed}</span>
+          <strong>{NET.save(headlineText(detail.headline))}</strong>
         </p>
+        <Assumes assumed={detail.handoff.assumed} />
         <span className="gp-nt-vs" data-part="today">
-          {NET.vsToday(fmt.money(detail.bill))}
-        </span>
-        <span className="gp-nt-delta" data-part="delta" data-tone={delta < 0 ? 'pos' : 'warn'}>
-          {fmt.signed(delta)}
+          {NET.fromTo(fmt.money(detail.bill), fmt.money(detail.designed))}
         </span>
         {detail.sample && (
           <span className="gp-st-chip" data-part="sample">

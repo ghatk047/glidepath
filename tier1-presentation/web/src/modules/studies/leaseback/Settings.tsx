@@ -17,7 +17,9 @@ const AMOUNT_STEP = 10;
 const AMOUNT_MIN = 10;
 const CAP_STEP = 0.5;
 const CAP_MIN = 0.5;
-const CAP_MAX = 10;
+const CAP_MAX = 20;
+const FAMILIES = ['dc', 'network', 'facility', 'end_user'] as const;
+const FAMILY_LABEL: Readonly<Record<(typeof FAMILIES)[number], string>> = { dc: SLB.dc, network: SLB.network, facility: SLB.facility, end_user: SLB.endUser };
 const RATE_STEP = 0.01;
 const RATE_MAX = 0.3;
 const HAIRCUT_MAX = 0.5;
@@ -56,8 +58,9 @@ const round2 = (v: number): number => Math.round(v * ROUND) / ROUND;
 const num = (v: string): number | undefined => (v.trim() === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
 
 /**
- * Leaseback, step 2: four controls and one action. The cash target (the most the limits allow, or an amount), the lease
- * terms, what happens at the end of a lease, and whether to price the carve-out. Covenant and rate choices sit behind More.
+ * Leaseback, step 2: four controls and one action. The cash target (the most the limits allow, or an amount), the asset
+ * kinds, the lease terms, and whether to price the carve-out. The end of a lease, the leverage cap and the rate choices sit
+ * behind More.
  * Nothing is computed here: Run sends what was chosen and tier 2 answers.
  */
 export function LeasebackSettings({ tile, scenarioId, go, canWrite }: StudyStepProps) {
@@ -72,13 +75,19 @@ export function LeasebackSettings({ tile, scenarioId, go, canWrite }: StudyStepP
   const ends = s.ends ?? [...ENDS];
   const target = s.target ?? 'max';
   const seeded = last.detail === null ? AMOUNT_MIN * AMOUNT_STEP : Math.max(AMOUNT_MIN, Math.round(last.detail.maxCash / 2 / AMOUNT_STEP) * AMOUNT_STEP);
-  const cap = s.cap ?? SHOWN_DEFAULTS.cap;
+  const cap = s.cap ?? null;
+  const families = s.families ?? [...SHOWN_DEFAULTS.families];
+  const capSeed = last.detail?.leverage == null ? CAP_MIN : Math.min(CAP_MAX, Math.max(CAP_MIN, Math.ceil(last.detail.leverage.before / CAP_STEP) * CAP_STEP));
   const haircut = s.haircut ?? SHOWN_DEFAULTS.haircut;
   const discount = s.discount ?? SHOWN_DEFAULTS.discount;
 
   const toggleTerm = (t: (typeof TERMS)[number]) => {
     const next = terms.includes(t) ? terms.filter((x) => x !== t) : TERMS.filter((x) => x === t || terms.includes(x));
     if (next.length > 0) set({ terms: next });
+  };
+  const toggleFamily = (f: (typeof FAMILIES)[number]) => {
+    const next = families.includes(f) ? families.filter((x) => x !== f) : FAMILIES.filter((x) => x === f || families.includes(x));
+    if (next.length > 0) set({ families: next });
   };
   const toggleEnd = (e: LeasebackEnd) => {
     const next = ends.includes(e) ? ends.filter((x) => x !== e) : ENDS.filter((x) => x === e || ends.includes(x));
@@ -123,22 +132,22 @@ export function LeasebackSettings({ tile, scenarioId, go, canWrite }: StudyStepP
           />
         </div>
       )}
+      <div className="gp-dv-row" role="group" aria-label={SLB.assets}>
+        <span className="gp-dv-label">{SLB.assets}</span>
+        <span className="gp-dv-chips">
+          {FAMILIES.map((f) => (
+            <button key={f} type="button" className="gp-dv-chip" aria-pressed={families.includes(f)} onClick={() => toggleFamily(f)}>
+              {FAMILY_LABEL[f]}
+            </button>
+          ))}
+        </span>
+      </div>
       <div className="gp-dv-row" role="group" aria-label={SLB.terms}>
         <span className="gp-dv-label">{SLB.terms}</span>
         <span className="gp-dv-chips">
           {TERMS.map((t) => (
             <button key={t} type="button" className="gp-dv-chip" aria-pressed={terms.includes(t)} onClick={() => toggleTerm(t)}>
-              {t}
-            </button>
-          ))}
-        </span>
-      </div>
-      <div className="gp-dv-row" role="group" aria-label={SLB.end}>
-        <span className="gp-dv-label">{SLB.end}</span>
-        <span className="gp-dv-chips">
-          {ENDS.map((e) => (
-            <button key={e} type="button" className="gp-dv-chip" aria-pressed={ends.includes(e)} onClick={() => toggleEnd(e)}>
-              {END_LABEL[e]}
+              {SLB.months(t)}
             </button>
           ))}
         </span>
@@ -147,19 +156,28 @@ export function LeasebackSettings({ tile, scenarioId, go, canWrite }: StudyStepP
       <details className="gp-dv-more">
         <summary>{SLB.more}</summary>
         <div className="gp-dv-more-body">
+          <div className="gp-dv-row" role="group" aria-label={SLB.end}>
+            <span className="gp-dv-label">{SLB.end}</span>
+            <span className="gp-dv-chips">
+              {ENDS.map((e) => (
+                <button key={e} type="button" className="gp-dv-chip" aria-pressed={ends.includes(e)} onClick={() => toggleEnd(e)}>
+                  {END_LABEL[e]}
+                </button>
+              ))}
+            </span>
+          </div>
           <div className="gp-dv-row">
             <span className="gp-dv-label">{SLB.cap}</span>
             <Stepper
               label={SLB.cap}
-              text={fmt.mult(cap, { digits: 1 })}
-              minusOff={cap <= CAP_MIN}
-              plusOff={cap >= CAP_MAX}
-              onMinus={() => set({ cap: Math.max(CAP_MIN, cap - CAP_STEP) })}
-              onPlus={() => set({ cap: Math.min(CAP_MAX, cap + CAP_STEP) })}
+              text={cap === null ? SLB.noCap : fmt.mult(cap, { digits: 1 })}
+              minusOff={cap === null}
+              plusOff={cap !== null && cap >= CAP_MAX}
+              onMinus={() => set({ cap: cap === null || cap <= CAP_MIN ? null : cap - CAP_STEP })}
+              onPlus={() => set({ cap: cap === null ? capSeed : Math.min(CAP_MAX, cap + CAP_STEP) })}
             />
           </div>
           <Switch label={SLB.leaseDebt} on={s.leaseDebt ?? SHOWN_DEFAULTS.leaseDebt} onToggle={() => set({ leaseDebt: !(s.leaseDebt ?? SHOWN_DEFAULTS.leaseDebt) })} />
-          <Switch label={SLB.leaseEbitda} on={s.leaseEbitda ?? SHOWN_DEFAULTS.leaseEbitda} onToggle={() => set({ leaseEbitda: !(s.leaseEbitda ?? SHOWN_DEFAULTS.leaseEbitda) })} />
           <div className="gp-dv-row">
             <span className="gp-dv-label">{SLB.haircut}</span>
             <Stepper

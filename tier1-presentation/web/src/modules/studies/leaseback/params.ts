@@ -8,13 +8,15 @@ export interface LeasebackSettings {
   terms?: (24 | 36 | 48)[];
   ends?: LeasebackEnd[];
   carve?: boolean;
-  cap?: number;
+  /** Leverage cap (net debt over EBITDAR); absent or null: none. */
+  cap?: number | null;
+  /** Asset families offered; absent: tier 2's (data centre, network, facilities). */
+  families?: string[];
   leaseDebt?: boolean;
-  leaseEbitda?: boolean;
   haircut?: number;
   discount?: number;
   bookLoss?: number;
-  ebitda?: number;
+  ebitdar?: number;
   netDebt?: number;
   taxRate?: number;
   /** Set by "Use sample"; absent = the tenant's own register when it has one, else the sample. */
@@ -51,10 +53,9 @@ export const setLeasebackSource = (source: 'sample' | 'tenant'): void => {
 export function leasebackParams(s: LeasebackSettings, tile: StudyTile): LeasebackParams {
   const source = s.source ?? (tile.ready ? 'tenant' : 'sample');
   const covenant = {
-    ...(s.cap === undefined ? {} : { cap: s.cap }),
+    ...(s.cap === undefined || s.cap === null ? {} : { cap: s.cap }),
     ...(s.leaseDebt === undefined ? {} : { leaseIsDebt: s.leaseDebt }),
-    ...(s.leaseEbitda === undefined ? {} : { leaseInEbitda: s.leaseEbitda }),
-    ...(s.ebitda === undefined ? {} : { ebitda: s.ebitda }),
+    ...(s.ebitdar === undefined ? {} : { ebitdar: s.ebitdar }),
     ...(s.netDebt === undefined ? {} : { netDebt: s.netDebt }),
   };
   return {
@@ -62,6 +63,7 @@ export function leasebackParams(s: LeasebackSettings, tile: StudyTile): Leasebac
     ...(s.target === undefined ? {} : { cashTarget: s.target }),
     ...(s.terms === undefined ? {} : { terms: s.terms }),
     ...(s.ends === undefined ? {} : { ends: s.ends }),
+    ...(s.families === undefined ? {} : { families: s.families }),
     ...(s.carve === undefined ? {} : { carveOut: { enabled: s.carve } }),
     ...(Object.keys(covenant).length === 0 ? {} : { covenant }),
     ...(s.haircut === undefined ? {} : { haircut: s.haircut }),

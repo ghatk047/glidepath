@@ -1,8 +1,7 @@
 /** Network study wording (UX copy only; every number is tier 2's). Short nouns and verbs; icons and the map carry the rest. */
 export const NET = {
-  designed: 'Designed',
-  vsToday: (v: string) => `vs ${v} today`,
-  perYear: (v: string) => `${v}/yr`,
+  save: (v: string) => `Save ${v}`,
+  fromTo: (today: string, designed: string) => `Today ${today} → ${designed}`,
   redundancy: 'Redundancy',
   gold: 'Gold',
   silver: 'Silver',

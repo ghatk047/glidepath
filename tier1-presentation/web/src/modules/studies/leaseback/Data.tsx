@@ -7,7 +7,7 @@ import { useRunDetail } from './useRunDetail';
 
 const PCT = 100;
 
-type FactId = 'ebitda' | 'netDebt' | 'taxRate';
+type FactId = 'ebitdar' | 'netDebt' | 'taxRate';
 
 /**
  * Leaseback, step 1 (under the asset card): the three finance facts the covenant and the tax use, each with where it came
@@ -20,7 +20,7 @@ export function LeasebackFacts({ tile }: StudyStepProps) {
   const [s, set] = useLeasebackSettings();
   if (detail === null) return null;
   const facts: { id: FactId; label: string; shown: string; patch: (v: number | undefined) => Partial<LeasebackSettings>; value: number | undefined; scale: number }[] = [
-    { id: 'ebitda', label: SLB.ebitda, shown: fmt.money(detail.finance.ebitda.value, { digits: 0 }), patch: (v) => ({ ebitda: v }), value: s.ebitda, scale: 1 },
+    { id: 'ebitdar', label: SLB.ebitdar, shown: fmt.money(detail.finance.ebitdar.value, { digits: 0 }), patch: (v) => ({ ebitdar: v }), value: s.ebitdar, scale: 1 },
     { id: 'netDebt', label: SLB.netDebt, shown: fmt.money(detail.finance.netDebt.value, { digits: 0 }), patch: (v) => ({ netDebt: v }), value: s.netDebt, scale: 1 },
     { id: 'taxRate', label: SLB.tax, shown: fmt.pct(detail.finance.taxRate.value, { digits: 0 }), patch: (v) => ({ taxRate: v }), value: s.taxRate, scale: PCT },
   ];

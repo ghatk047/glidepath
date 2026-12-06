@@ -23,6 +23,7 @@ import Studies from './index';
 import { resetLicenceSettings } from './licences/params';
 import { resetFootprintSettings } from './footprint/params';
 import { resetLeasebackSettings } from './leaseback/params';
+import { Leverage } from './leaseback/Leverage';
 import { resetNetworkSettings } from './network/params';
 
 /** STU-01: the Studies home (five tiles), the shared four-step flow, "Add to plan" and the data sheet, msw answering as tier 2. */
@@ -179,6 +180,9 @@ type Mounted = Awaited<ReturnType<typeof mount>>;
 const tiles = (t: Mounted) => t.until(() => expect(t.main().querySelectorAll('[data-study]').length).toBe(5));
 const footerAction = (t: Mounted) => t.main().querySelector<HTMLButtonElement>('.gp-flow-foot [data-primary]')!;
 const tile = (t: Mounted, id: string) => within(t.main()).getByTestId(`study-${id}`);
+const addData = (t: Mounted) => within(t.main()).getByRole('button', { name: /^Add data/ }) as HTMLButtonElement;
+const planBtn = (steps: HTMLElement) => within(steps).getByRole('button', { name: 'Plan' });
+const update = (t: Mounted) => t.main().querySelector<HTMLButtonElement>('.gp-flow-foot [data-part="update"]')!;
 
 describe('STU-01: Studies home', () => {
   it('shows the five studies as tiles with one state each, the headline of a run and the backed amount', async () => {
@@ -191,33 +195,70 @@ describe('STU-01: Studies home', () => {
     expect(tile(t, 'loc').getAttribute('data-state')).toBe('ready');
     expect(tile(t, 'dev').getAttribute('data-state')).toBe('plan');
     expect(within(tile(t, 'dev')).getByText('In plan')).toBeTruthy();
-    expect(tile(t, 'tel').querySelector('[data-part="headline"]')!.textContent).toBe('—');
-    expect(t.main().querySelector('[data-part="backed"]')!.textContent).toContain('$41');
+    // a chip only says something: no Ready, no Result
+    expect(t.main().textContent).not.toMatch(/\bReady\b|\bResult\b/);
+    expect(tile(t, 'tel').querySelector('[data-part="state"]')).toBeNull();
+    expect(tile(t, 'tel').querySelector('[data-part="headline"]')!.textContent).toBe('Not run');
+    // one unit on every tile: a yearly figure reads /yr, cash does not; nothing says Designed or over 5 years
+    expect(tile(t, 'dev').querySelector('[data-part="headline"]')!.textContent).toBe('$4.2M/yr');
+    expect(tile(t, 'slb').querySelector('[data-part="headline"]')!.textContent).toBe('$89.0M');
+    expect(t.main().textContent).not.toMatch(/Designed|over 5 years/);
+    expect([...t.main().querySelectorAll('[data-part="sub"]')].map((e) => e.textContent)).toEqual(['WAN redesign', 'Refresh, buy or lease', 'Unused and over-licensed', 'Cash from IT assets', 'Where work is done']);
+    const hero = t.main().querySelector('[data-part="backed"]')!;
+    expect(hero.textContent).toContain('Study-backed $41.0M');
+    expect(hero.textContent).toContain('of $143.0M run-rate');
   });
 
-  it('opens a study as four steps: later steps are locked until there is a result, and Add to plan writes the run', async () => {
+  it('opens a study as four steps: later steps are locked until there is a result, and Update plan writes the run', async () => {
     const t = await mount();
     await tiles(t);
     fireEvent.click(within(tile(t, 'dev')).getByRole('button', { name: /^Open/ }));
     const steps = await within(t.main()).findByRole('list', { name: 'Study steps' });
     expect(within(steps).getAllByRole('listitem').map((i) => i.getAttribute('data-step'))).toEqual(['data', 'settings', 'result', 'plan']);
-    fireEvent.click(within(steps).getByRole('button', { name: 'Add to plan' }));
-    expect(t.main().querySelector('[data-part="hero"]')).toBeTruthy();
-    fireEvent.click(footerAction(t));
+    fireEvent.click(planBtn(steps));
+    await t.until(() => expect(t.main().querySelector('[data-part="plan"]')).toBeTruthy());
+    expect(t.served.applies).toHaveLength(0);
+    fireEvent.click(update(t));
     await waitFor(() => expect(t.served.applies).toHaveLength(1));
     expect(t.served.applies[0]!.id).toBe('run-dev-1');
     expect((t.served.applies[0]!.body as { clientRequestId: string }).clientRequestId).toMatch(/\S/);
-    await t.until(() => expect(within(t.main()).getAllByText('Added to plan').length).toBeGreaterThan(0));
+    await t.until(() => expect(footerAction(t).textContent).toBe('In plan'));
+    expect(footerAction(t).disabled).toBe(true);
   });
 
-  it('a study not in this build keeps Result and Add to plan locked and says it arrives soon', async () => {
+  it('Not now returns to the tiles and writes nothing', async () => {
+    const t = await mount();
+    await tiles(t);
+    fireEvent.click(within(tile(t, 'dev')).getByRole('button', { name: /^Open/ }));
+    const steps = await within(t.main()).findByRole('list', { name: 'Study steps' });
+    fireEvent.click(planBtn(steps));
+    await t.until(() => expect(t.main().querySelector('[data-part="plan"]')).toBeTruthy());
+    fireEvent.click(t.main().querySelector<HTMLButtonElement>('[data-part="not-now"]')!);
+    await tiles(t);
+    expect(t.main().querySelector('[data-part="tiles"]')).toBeTruthy();
+    expect(t.served.applies).toHaveLength(0);
+  });
+
+  it('every step has one primary action: Settings has the Run in its body and only Back in the footer', async () => {
+    const t = await mount();
+    await tiles(t);
+    fireEvent.click(within(tile(t, 'dev')).getByRole('button', { name: /^Open/ }));
+    const steps = await within(t.main()).findByRole('list', { name: 'Study steps' });
+    fireEvent.click(within(steps).getByRole('button', { name: 'Settings' }));
+    await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
+    expect(t.main().querySelectorAll('[data-primary]')).toHaveLength(1);
+    expect(t.main().querySelector('.gp-flow-foot [data-primary]')).toBeNull();
+    expect(t.main().querySelector('[data-part="run"]')!.hasAttribute('data-primary')).toBe(true);
+  });
+
+  it('a study not in this build keeps Result and Plan locked and says it arrives soon', async () => {
     const base = studiesRouteFixtures.studiesView.response;
     VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'loc' ? { ...x, available: false } : x)) };
     const t = await mount();
     await tiles(t);
     fireEvent.click(within(tile(t, 'loc')).getByRole('button', { name: /^Open/ }));
     const steps = await within(t.main()).findByRole('list', { name: 'Study steps' });
-    for (const name of ['Settings', 'Result', 'Add to plan']) expect((within(steps).getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
+    for (const name of ['Settings', 'Result', 'Plan']) expect((within(steps).getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
     expect(t.main().querySelector('[data-part="soon"]')).toBeTruthy();
   });
 
@@ -226,15 +267,16 @@ describe('STU-01: Studies home', () => {
     await tiles(t);
     fireEvent.click(within(tile(t, 'dev')).getByRole('button', { name: /^Open/ }));
     const steps = await within(t.main()).findByRole('list', { name: 'Study steps' });
-    fireEvent.click(within(steps).getByRole('button', { name: 'Add to plan' }));
-    fireEvent.click(footerAction(t));
+    fireEvent.click(planBtn(steps));
+    await t.until(() => expect(update(t)).toBeTruthy());
+    fireEvent.click(update(t));
     await t.until(() => expect(within(t.main()).getByRole('alert').textContent).toContain('plan moved'));
   });
 
   it('a viewer cannot add data or write', async () => {
     const t = await mount('viewer');
     await tiles(t);
-    await t.until(() => expect((within(tile(t, 'tel')).getByRole('button', { name: /Add data/ }) as HTMLButtonElement).disabled).toBe(true));
+    await t.until(() => expect(addData(t).disabled).toBe(true));
   });
 
   it('has no serious or critical accessibility violation', async () => {
@@ -249,7 +291,7 @@ describe('INV-01: the data sheet', () => {
   it('takes a file, shows what was recognised and how many rows are kept, then saves', async () => {
     const t = await mount();
     await tiles(t);
-    fireEvent.click(within(tile(t, 'tel')).getByRole('button', { name: /Add data/ }));
+    fireEvent.click(addData(t));
     const sheet = await screen.findByRole('dialog', { name: 'Add data' });
     const file = new File(['Site ID,Site name\nS-1,Main\n'], 'sites.csv', { type: 'text/csv' });
     fireEvent.change(within(sheet).getByLabelText('Choose file', { selector: 'input' }), { target: { files: [file] } });
@@ -265,7 +307,7 @@ describe('INV-01: the data sheet', () => {
   it('Escape closes the sheet', async () => {
     const t = await mount();
     await tiles(t);
-    fireEvent.click(within(tile(t, 'tel')).getByRole('button', { name: /Add data/ }));
+    fireEvent.click(addData(t));
     await screen.findByRole('dialog', { name: 'Add data' });
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add data' })).toBeNull());
@@ -285,6 +327,7 @@ describe('DEV-17: the device study', () => {
     await openDev(t);
     await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
     expect(t.main().querySelector('[data-part="hero"]')!.textContent).toBe('Save $4.9M/yr');
+    expect(t.main().querySelector('[data-part="assumes"]')!.textContent).toBe('Plan assumes $4.3M');
     expect(t.main().querySelector('[data-part="sample"]')!.textContent).toBe('Sample');
     expect(t.main().querySelector('[data-part="basis"]')!.textContent).toBe('Covers 100% of End-user spend');
     const row = t.main().querySelector('[data-class="mobile"]')!;
@@ -340,16 +383,21 @@ describe('DEV-17: the device study', () => {
     await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
   });
 
-  it('Add to plan shows the lever inputs the study sets, from and to, and the net it moved', async () => {
+  it('Plan shows what Update plan does in dollars first: the change in net, the rate and the run-rate of the lever', async () => {
     const t = await mount();
     const steps = await openDev(t);
-    fireEvent.click(stepBtn(steps, 'Add to plan'));
+    fireEvent.click(stepBtn(steps, 'Plan'));
     await t.until(() => expect(t.main().querySelector('[data-part="handoff"]')).toBeTruthy());
+    expect(t.main().querySelector('[data-part="plan"] [data-part="hero"]')!.textContent).toBe('Plan +$0.5M');
+    expect(t.main().querySelector('[data-part="plan"] [data-part="hero"]')!.getAttribute('data-tone')).toBe('pos');
+    expect(t.main().querySelector('[data-part="net-line"]')!.textContent).toBe('Net $119.3M → $119.8M');
+    expect(t.main().querySelector('[data-part="lower"]')).toBeNull();
     const row = t.main().querySelector('[data-lever="L14"]')!;
-    expect(row.textContent).toContain('15.0%');
-    expect(row.textContent).toContain('17.0%');
-    fireEvent.click(footerAction(t));
-    await t.until(() => expect(t.main().querySelector('[data-part="net"]')!.textContent).toBe('Net +$3.1M'));
+    expect(row.textContent).toContain('15% → 17% of spend');
+    expect(row.textContent).toContain('$4.3M → $4.8M');
+    fireEvent.click(update(t));
+    await t.until(() => expect(t.main().querySelector('[data-part="net"]')!.textContent).toBe('Plan updated · Net $122.4M (+$3.1M)'));
+    expect(t.main().querySelector('.gp-st-bar [data-part="state"]')!.textContent).toBe('In plan');
   });
 });
 
@@ -431,18 +479,21 @@ describe('LIC-20: the licence study', () => {
     expect((t.served.quick[0] as { spec: { params: unknown } }).spec.params).toEqual({ data: { source: 'tenant' }, sampleUsage: true });
   });
 
-  it('Add to plan shows the lever input the study sets, from and to, and the net it moved', async () => {
+  it('Plan shows the cap before the click: 10% to 15% of spend, $33.5M to $38.6M, Capped at 15%, and writes once on Update plan', async () => {
     const t = await mount();
     const steps = await openLic(t);
-    fireEvent.click(stepBtn(steps, 'Add to plan'));
+    fireEvent.click(stepBtn(steps, 'Plan'));
     await t.until(() => expect(t.main().querySelector('[data-part="handoff"]')).toBeTruthy());
+    expect(t.main().querySelector('[data-part="plan"] [data-part="hero"]')!.textContent).toBe('Plan +$5.1M');
     const row = t.main().querySelector('[data-lever="L10"]')!;
-    expect(row.textContent).toContain('2.0%');
-    expect(row.textContent).toContain('9.0%');
-    fireEvent.click(footerAction(t));
+    expect(row.textContent).toContain('10% → 15% of spend');
+    expect(row.textContent).toContain('$33.5M → $38.6M');
+    expect(row.querySelector('[data-part="capped"]')!.textContent).toBe('Capped at 15%');
+    fireEvent.click(update(t));
     await waitFor(() => expect(t.served.applies).toHaveLength(1));
     expect(t.served.applies[0]!.id).toBe('run-lic-1');
-    await t.until(() => expect(t.main().querySelector('[data-part="net"]')!.textContent).toBe('Net +$3.1M'));
+    await t.until(() => expect(t.main().querySelector('[data-part="net"]')!.textContent).toBe('Plan updated · Net $122.4M (+$3.1M)'));
+    expect(t.served.applies).toHaveLength(1);
   });
 });
 
@@ -451,7 +502,7 @@ describe('TEL-16: the network study', () => {
   /** The tenant has sites and a finished network run. */
   const withRun = () => {
     const base = studiesRouteFixtures.studiesView.response;
-    VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'tel' ? { ...x, run: { runId: 'run-tel-1', at, status: 'done' as const, sample: true, headline: { value: 7.9, unit: '$M/yr', label: 'Designed' }, stale: false } } : x)) };
+    VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'tel' ? { ...x, run: { runId: 'run-tel-1', at, status: 'done' as const, sample: true, headline: { value: 2.5, unit: '$M/yr', label: 'Run-rate' }, stale: false } } : x)) };
   };
   const openTel = async (t: Mounted) => {
     await tiles(t);
@@ -460,14 +511,15 @@ describe('TEL-16: the network study', () => {
   };
   const stepBtn = (steps: HTMLElement, name: string) => within(steps).getByRole('button', { name });
 
-  it('opens at the result: designed cost against today with the difference, the price and sample marks, the map and three tiles', async () => {
+  it('opens at the result: the saving as the one hero, today against designed, the price and sample marks, the map and three tiles', async () => {
     withRun();
     const t = await mount();
     await openTel(t);
     await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
-    expect(t.main().querySelector('[data-part="hero"]')!.textContent).toBe('$7.9M/yrDesigned');
-    expect(t.main().querySelector('[data-part="today"]')!.textContent).toBe('vs $10.4M today');
-    expect(t.main().querySelector('[data-part="delta"]')!.textContent).toBe('−$2.5M');
+    expect(t.main().querySelector('[data-part="hero"]')!.textContent).toBe('Save $2.5M/yr');
+    expect(t.main().querySelector('[data-part="assumes"]')!.textContent).toBe('Plan assumes $8.3M');
+    expect(t.main().querySelector('[data-part="today"]')!.textContent).toBe('Today $10.4M → $7.9M');
+    expect(t.main().querySelector('[data-part="delta"]')).toBeNull();
     expect(t.main().querySelector('[data-part="sample"]')!.textContent).toBe('Sample');
     expect(t.main().querySelector('[data-part="prices"]')!.textContent).toBe('Sample prices');
     expect(t.main().querySelector('[data-part="basis"]')!.textContent).toBe('Covers 100% of Network spend');
@@ -510,19 +562,22 @@ describe('TEL-16: the network study', () => {
     await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
   });
 
-  it('Add to plan shows the lever input the study sets, from and to, and the net it moved', async () => {
+  it('Plan says so when the study supports less than the plan assumed: Plan −$6.0M in the warn tone and the one line', async () => {
     withRun();
     const t = await mount();
     const steps = await openTel(t);
-    fireEvent.click(stepBtn(steps, 'Add to plan'));
+    fireEvent.click(stepBtn(steps, 'Plan'));
     await t.until(() => expect(t.main().querySelector('[data-part="handoff"]')).toBeTruthy());
+    const hero = t.main().querySelector('[data-part="plan"] [data-part="hero"]')!;
+    expect(hero.textContent).toBe('Plan −$6.0M');
+    expect(hero.getAttribute('data-tone')).toBe('warn');
+    expect(t.main().querySelector('[data-part="lower"]')!.textContent).toBe('The study supports less than the plan assumed.');
     const row = t.main().querySelector('[data-lever="L13"]')!;
-    expect(row.textContent).toContain('22.0%');
-    expect(row.textContent).toContain('18.0%');
-    fireEvent.click(footerAction(t));
+    expect(row.textContent).toContain('22% → 7% of spend');
+    expect(row.textContent).toContain('$8.3M → $2.3M');
+    fireEvent.click(update(t));
     await waitFor(() => expect(t.served.applies).toHaveLength(1));
     expect(t.served.applies[0]!.id).toBe('run-tel-1');
-    await t.until(() => expect(t.main().querySelector('[data-part="net"]')!.textContent).toBe('Net +$3.1M'));
   });
 
   it('with no sites the data step says Sample prices and offers Use sample, which runs on the sample', async () => {
@@ -546,7 +601,7 @@ describe('SLB-15: the leaseback study', () => {
   /** The tenant has a finished leaseback run (on the sample). */
   const withRun = () => {
     const base = studiesRouteFixtures.studiesView.response;
-    VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'slb' ? { ...x, run: { runId: 'run-slb-1', at, status: 'done' as const, sample: true, headline: { value: 38, unit: '$M', label: 'Cash now' }, stale: false } } : x)) };
+    VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'slb' ? { ...x, run: { runId: 'run-slb-1', at, status: 'done' as const, sample: true, headline: { value: 38, unit: '$M', label: 'Cash' }, stale: false } } : x)) };
   };
   const openSlb = async (t: Mounted) => {
     await tiles(t);
@@ -555,26 +610,31 @@ describe('SLB-15: the leaseback study', () => {
   };
   const stepBtn = (steps: HTMLElement, name: string) => within(steps).getByRole('button', { name });
 
-  it('opens at the result: cash now as the one hero, the NPV and implied rate muted, headroom before and after, three tiles and the three plans', async () => {
+  it('opens at the result: the cash as the one hero, the NPV and the implied rate against the debt rate, leverage before and after, three tiles and the three plans', async () => {
     withRun();
     const t = await mount();
     await openSlb(t);
     await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
-    expect(t.main().querySelector('[data-part="hero"]')!.textContent).toBe('$38.0MCash now');
-    expect(t.main().querySelector('[data-part="sub"]')!.textContent).toBe('NPV −$4.1M · 7.9% implied');
+    expect(t.main().querySelector('[data-part="hero"]')!.textContent).toBe('Cash $38.0M');
+    expect(t.main().querySelector('[data-part="assumes"]')).toBeNull();
+    expect(t.main().querySelector('[data-part="sub"]')!.textContent).toBe('NPV −$4.1M · 7.9% vs debt 5.2%');
+    expect(t.main().querySelector('[data-part="dearer"]')!.textContent).toBe('Dearer than debt');
     expect(t.main().querySelector('[data-part="sample"]')!.textContent).toBe('Sample');
     const gauge = t.main().querySelector('[data-part="gauge"]')!;
     expect(gauge.querySelector('[data-mark="before"]')).toBeTruthy();
     expect(gauge.querySelector('[data-mark="after"]')).toBeTruthy();
-    expect(gauge.querySelector('[data-part="before"]')!.textContent).toBe('Before $10M');
-    expect(gauge.querySelector('[data-part="after"]')!.textContent).toBe('After $12M');
-    expect([...t.main().querySelectorAll('[data-kpi]')].map((k) => k.getAttribute('data-kpi'))).toEqual(['pnl', 'run', 'headroom']);
+    expect(gauge.querySelector('[data-part="before"]')!.textContent).toBe('Today 5.83×');
+    expect(gauge.querySelector('[data-part="after"]')!.textContent).toBe('After 5.80×');
+    // no cap set: no cap marker
+    expect(gauge.querySelector('[data-mark="cap"]')).toBeNull();
+    expect([...t.main().querySelectorAll('[data-kpi]')].map((k) => k.getAttribute('data-kpi'))).toEqual(['pnl', 'lease', 'leverage']);
     expect(t.main().querySelector('[data-kpi="pnl"]')!.getAttribute('data-tone')).toBe('warn');
-    expect(t.main().querySelector('[data-kpi="run"]')!.textContent).toContain('$3.1M/yr');
+    expect(t.main().querySelector('[data-kpi="lease"]')!.textContent).toContain('$3.1M/yr');
+    expect(t.main().querySelector('[data-kpi="leverage"]')!.textContent).toContain('5.80×');
     const compare = t.main().querySelector('[data-part="compare"]')!;
     expect([...compare.querySelectorAll('thead th')].map((h) => h.getAttribute('data-plan'))).toEqual(['hold', 'leaseback', 'carveOut']);
     expect(compare.querySelector('[data-part="bold"]')!.textContent).toBe('Bold');
-    expect([...compare.querySelectorAll('tbody tr')].map((r) => r.getAttribute('data-row'))).toEqual(['cash', 'npv', 'pnl', 'headroom', 'run']);
+    expect([...compare.querySelectorAll('tbody tr')].map((r) => r.getAttribute('data-row'))).toEqual(['cash', 'npv', 'pnl', 'leverage', 'run']);
     expect([...compare.querySelectorAll('[data-row="cash"] td')].map((c) => c.textContent)).toEqual(['$0.0M', '$38.0M', '$21.0M']);
   });
 
@@ -604,11 +664,11 @@ describe('SLB-15: the leaseback study', () => {
     await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
     const set = t.main().querySelector<HTMLElement>('[data-part="settings"]')!;
     const btn = (name: string) => within(set).getByRole('button', { name }) as HTMLButtonElement;
-    fireEvent.click(btn('24'));
-    expect(btn('24').getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(btn('36'));
-    fireEvent.click(btn('48'));
-    expect(btn('48').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(btn('24 mo'));
+    expect(btn('24 mo').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(btn('36 mo'));
+    fireEvent.click(btn('48 mo'));
+    expect(btn('48 mo').getAttribute('aria-pressed')).toBe('true');
     expect(set.querySelector('[data-part="amount"]')).toBeNull();
     fireEvent.click(btn('Amount'));
     expect(set.querySelector('[data-part="amount"]')).toBeTruthy();
@@ -638,33 +698,45 @@ describe('SLB-15: the leaseback study', () => {
     fireEvent.click(stepBtn(steps, 'Data'));
     await t.until(() => expect(t.main().querySelector('[data-part="finance"]')).toBeTruthy());
     const facts = t.main().querySelector('[data-part="finance"]')!;
-    expect([...facts.querySelectorAll('li')].map((l) => l.getAttribute('data-fact'))).toEqual(['ebitda', 'netDebt', 'taxRate']);
+    expect([...facts.querySelectorAll('li')].map((l) => l.getAttribute('data-fact'))).toEqual(['ebitdar', 'netDebt', 'taxRate']);
     expect([...facts.querySelectorAll('[data-part="source"]')].map((c) => c.textContent)).toEqual(['Model', 'Model', 'Model']);
-    fireEvent.change(within(facts as HTMLElement).getByLabelText('EBITDA'), { target: { value: '4100' } });
-    expect(facts.querySelector('[data-fact="ebitda"] [data-part="source"]')!.textContent).toBe('Set');
+    fireEvent.change(within(facts as HTMLElement).getByLabelText('EBITDAR'), { target: { value: '4100' } });
+    expect(facts.querySelector('[data-fact="ebitdar"] [data-part="source"]')!.textContent).toBe('Set');
     fireEvent.click(stepBtn(steps, 'Settings'));
     await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
     fireEvent.click(t.main().querySelector<HTMLButtonElement>('[data-part="run"]')!);
     await waitFor(() => expect(t.served.quick).toHaveLength(1));
-    expect((t.served.quick[0] as { spec: { params: unknown } }).spec.params).toEqual({ data: { source: 'sample' }, covenant: { ebitda: 4100 } });
+    expect((t.served.quick[0] as { spec: { params: unknown } }).spec.params).toEqual({ data: { source: 'sample' }, covenant: { ebitdar: 4100 } });
   });
 
-  it('Add to plan shows the cash input from and to and the net debt, writes it, and says nothing of net savings', async () => {
+  it('Plan shows the cash row, the leverage line and the lease payments not in the plan; Update plan writes it and says nothing of net', async () => {
     withRun();
     const t = await mount();
     const steps = await openSlb(t);
-    fireEvent.click(stepBtn(steps, 'Add to plan'));
+    fireEvent.click(stepBtn(steps, 'Plan'));
     await t.until(() => expect(t.main().querySelector('[data-part="handoff"]')).toBeTruthy());
+    expect(t.main().querySelector('[data-part="plan"] [data-part="hero"]')!.textContent).toBe('Cash +$38.0M');
     const row = t.main().querySelector('[data-lever="SLB"]')!;
     expect(row.textContent).toContain('$300M');
     expect(row.textContent).toContain('$338M');
-    expect(t.main().querySelector('[data-part="net-debt"]')!.textContent).toContain('$110M');
-    expect(t.main().querySelector('[data-part="handoff"]')!.textContent).toContain('IT run-cost change is shown, not written');
-    fireEvent.click(footerAction(t));
+    expect(t.main().querySelector('[data-part="leverage-line"]')!.textContent).toBe('Leverage 5.83× → 5.80×');
+    expect(t.main().querySelector('[data-part="lease-warn"]')!.textContent).toBe('Lease payments $3.1M/yr · not in the plan');
+    expect(t.main().querySelector('[data-part="net-line"]')).toBeNull();
+    fireEvent.click(update(t));
     await waitFor(() => expect(t.served.applies).toHaveLength(1));
     expect(t.served.applies[0]!.id).toBe('run-slb-1');
-    await t.until(() => expect(within(t.main()).getAllByText('Added to plan').length).toBeGreaterThan(0));
+    await t.until(() => expect(footerAction(t).textContent).toBe('In plan'));
     expect(t.main().querySelector('[data-part="net"]')).toBeNull();
+  });
+
+  it('the leverage gauge draws the cap marker only when a cap is set, and warns when the plan ends over it', () => {
+    const none = render(<Leverage before={2.5} after={2.4} cap={null} />);
+    expect(none.container.querySelector('[data-mark="cap"]')).toBeNull();
+    expect(none.container.querySelector('[data-part="gauge"]')!.getAttribute('data-tone')).toBe('pos');
+    none.unmount();
+    const capped = render(<Leverage before={2.5} after={2.4} cap={2} />);
+    expect(capped.container.querySelector('[data-mark="cap"]')).toBeTruthy();
+    expect(capped.container.querySelector('[data-part="gauge"]')!.getAttribute('data-tone')).toBe('warn');
   });
 
   it('with no register the data step offers Use sample, which runs on the sample', async () => {
@@ -684,7 +756,7 @@ describe('LOC-24: the footprint study', () => {
   const at = '2026-12-01T00:00:00.000Z';
   const withRun = () => {
     const base = studiesRouteFixtures.studiesView.response;
-    VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'loc' ? { ...x, run: { runId: 'run-loc-1', at, status: 'done' as const, sample: false, headline: { value: 46, unit: '$M', label: 'Saved over 5 years' }, stale: false } } : x)) };
+    VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'loc' ? { ...x, run: { runId: 'run-loc-1', at, status: 'done' as const, sample: false, headline: { value: 8, unit: '$M/yr', label: 'Run-rate' }, stale: false } } : x)) };
   };
   const openLoc = async (t: Mounted) => {
     await tiles(t);
@@ -715,8 +787,8 @@ describe('LOC-24: the footprint study', () => {
     const t = await mount();
     await openLoc(t);
     await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
-    expect(t.main().querySelector('[data-part="hero"]')!.textContent).toBe('$46.0Msaved over 5 years');
-    expect(t.main().querySelector('[data-part="sub"]')!.textContent).toBe('NPV $33.0M');
+    expect(t.main().querySelector('[data-part="hero"]')!.textContent).toBe('Save $8.0M/yr');
+    expect(t.main().querySelector('[data-part="sub"]')!.textContent).toBe('5-yr total $46.0M · NPV $33.0M');
     // today plus two years, two locations
     expect(t.main().querySelectorAll('rect.gp-monthly-bar')).toHaveLength(6);
     expect([...t.main().querySelectorAll('[data-part="legend"] li')].map((l) => l.textContent)).toEqual(['US', 'IN']);
@@ -751,23 +823,24 @@ describe('LOC-24: the footprint study', () => {
     withRun();
     const t = await mount();
     const steps = await openLoc(t);
-    fireEvent.click(stepBtn(steps, 'Add to plan'));
+    fireEvent.click(stepBtn(steps, 'Plan'));
     await t.until(() => expect(t.main().querySelector('[data-part="handoff"]')).toBeTruthy());
     const row = t.main().querySelector('[data-lever="L05"]')!;
-    expect(row.textContent).toContain('1.50%');
-    expect(row.textContent).toContain('0.75%');
-    expect(t.main().querySelector('[data-part="handoff"]')!.textContent).toContain('Moves to Poland stay in the study');
+    expect(row.textContent).toContain('1.5% → 0.8% of spend');
+    expect(t.main().querySelector('[data-part="unmapped"]')!.textContent).toContain('Moves to Poland stay in the study');
     const check = () => t.main().querySelector<HTMLButtonElement>('[data-part="check-staffing"]')!;
-    expect(check().disabled).toBe(true);
-    fireEvent.click(footerAction(t));
+    // hidden until the plan is updated, then it becomes the footer primary
+    expect(check()).toBeNull();
+    fireEvent.click(update(t));
     await waitFor(() => expect(t.served.applies).toHaveLength(1));
-    await t.until(() => expect(check().disabled).toBe(false));
+    await t.until(() => expect(check()).toBeTruthy());
+    expect(check().disabled).toBe(false);
     fireEvent.click(check());
     await waitFor(() => expect(t.served.starts).toHaveLength(1));
     expect(t.served.starts[0]).toEqual({ scenarioId: 'sc-custom-c', spec: { problem: 'wave_plan', params: { useCapacity: true } }, save: false });
   });
 
-  it('has no serious or critical accessibility violation on Today, Settings, Result and Add to plan', async () => {
+  it('has no serious or critical accessibility violation on Today, Settings, Result and Plan', async () => {
     withRun();
     const t = await mount();
     const steps = await openLoc(t);
@@ -781,7 +854,7 @@ describe('LOC-24: the footprint study', () => {
     await t.until(() => expect(t.main().querySelector('[data-part="locations"] button')).toBeTruthy());
     t.main().querySelector<HTMLDetailsElement>('.gp-dv-more')!.open = true;
     expect(await bad()).toEqual([]);
-    fireEvent.click(stepBtn(steps, 'Add to plan'));
+    fireEvent.click(stepBtn(steps, 'Plan'));
     await t.until(() => expect(t.main().querySelector('[data-part="handoff"]')).toBeTruthy());
     expect(await bad()).toEqual([]);
   });

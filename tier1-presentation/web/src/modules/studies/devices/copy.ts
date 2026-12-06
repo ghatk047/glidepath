@@ -1,6 +1,6 @@
 /** Device study wording (UX copy only; every number is tier 2's). Short nouns and verbs; icons carry the rest. */
 export const DEV = {
-  save: (v: string) => `Save ${v}/yr`,
+  save: (v: string) => `Save ${v}`,
   today: 'Today',
   best: 'Best',
   buy: 'Buy',

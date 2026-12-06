@@ -2,6 +2,8 @@ import type { LeversMonthlyView, LocationPlanDetail } from '@glidepath/api-contr
 import { fmt } from '@glidepath/ui/format';
 import { MonthlyCurve } from '@glidepath/ui/charts/monthly';
 import { useBindContext } from '../../../bind';
+import { Assumes } from '../Assumes';
+import { headlineText } from '../format';
 import type { StudyStepProps } from '../registry';
 import { LOC } from './copy';
 import { Legend, monogram } from './Legend';
@@ -58,12 +60,12 @@ export function FootprintResult({ tile }: StudyStepProps) {
   return (
     <div className="gp-fp-result" data-part="result">
       <header className="gp-dv-hero">
-        <p className="gp-st-hero" data-part="hero" aria-label={LOC.save(fmt.money(detail.cumulative), detail.horizon)}>
-          <strong>{fmt.money(detail.cumulative)}</strong>
-          <span>{LOC.over(detail.horizon)}</span>
+        <p className="gp-st-hero" data-part="hero">
+          <strong>{LOC.saveHero(headlineText(detail.headline))}</strong>
         </p>
+        <Assumes assumed={detail.handoff.assumed} />
         <span className="gp-fp-sub" data-part="sub">
-          {LOC.npv} {fmt.money(detail.npv)}
+          {LOC.total(detail.horizon)} {fmt.money(detail.cumulative)} · {LOC.npv} {fmt.money(detail.npv)}
         </span>
         {detail.sample && (
           <span className="gp-st-chip" data-part="sample">
