@@ -74,5 +74,8 @@ export function toEngineSpec(spec: QuickSolverSpec): EngineSolverSpec {
     // LIC-20: likewise.
     case 'licence_mix':
       return { problem: 'licence_mix', params: spec.params as never };
+    // TEL-16: likewise.
+    case 'network_design':
+      return { problem: 'network_design', params: spec.params as never };
   }
 }

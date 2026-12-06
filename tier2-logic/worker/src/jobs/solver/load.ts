@@ -12,7 +12,7 @@ import {
 } from '@glidepath/data-access';
 import type { ScenarioRecord, SolverRunRecord, TenantRow, TenantTx } from '@glidepath/data-access';
 import type { JsonValue } from '@glidepath/domain';
-import { assetRowsOf, engineOverrides, engineValues, isStale, licenceRowsOf, modelCacheKey, usageRowsOf } from '@glidepath/domain';
+import { assetRowsOf, engineOverrides, engineValues, isStale, licenceRowsOf, modelCacheKey, offerRowsOf, siteRowsOf, usageRowsOf } from '@glidepath/domain';
 import { compile } from '@glidepath/engine';
 import type { CellKey } from '@glidepath/engine';
 import { SolverError, withDecisionBounds } from '@glidepath/solvers';
@@ -208,6 +208,15 @@ export async function loadSolverInput(tx: TenantTx, runId: string, deps: SolverJ
       if (isStale(licParams.data.hashes?.inv_usage, usage)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
       studyData = { licences: licenceRowsOf(licences), usage: usageRowsOf(usage) };
     }
+  }
+  // TEL-16: a tenant network run reads the sites and price quotes it pinned; a changed upload is a stale run.
+  const netParams = spec.problem === 'network_design' ? (spec.params as { data?: { source?: string; hashes?: { inv_site?: string; inv_offer?: string } } }) : undefined;
+  if (netParams?.data?.source === 'tenant') {
+    const sites = await loadInventoryMembers(tx, 'site');
+    if (isStale(netParams.data.hashes?.inv_site, sites)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+    const offers = await loadInventoryMembers(tx, 'offer');
+    if (isStale(netParams.data.hashes?.inv_offer, offers)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+    studyData = { sites: siteRowsOf(sites), offers: offerRowsOf(offers) };
   }
 
   const model: SolverModel = withDecisionBounds(

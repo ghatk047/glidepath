@@ -1,7 +1,7 @@
 import { CapacityInput, SolverSpec as SolverSpecSchema } from '@glidepath/api-contract';
 import type { SolverSpec } from '@glidepath/api-contract';
 import { loadCapacityRoles, loadInventoryMembers, loadLeverDemand, loadMembers, loadSourcingMembers } from '@glidepath/data-access';
-import { capacityInputOf, deviceCatalog, inventoryHash, licenceCatalog, resolveCapacity, studyOfProblem } from '@glidepath/domain';
+import { capacityInputOf, deviceCatalog, inventoryHash, licenceCatalog, networkCatalog, resolveCapacity, studyOfProblem } from '@glidepath/domain';
 import type { TenantTx } from '@glidepath/data-access';
 
 /**
@@ -71,6 +71,7 @@ export async function withCapacity(tx: TenantTx, params: WavePlanParams): Promis
 export async function withTenantDefaults(tx: TenantTx, spec: SolverSpec): Promise<SolverSpec> {
   if (spec.problem === 'device_lifecycle') return withDeviceDefaults(tx, spec);
   if (spec.problem === 'licence_mix') return withLicenceDefaults(tx, spec);
+  if (spec.problem === 'network_design') return withNetworkDefaults(tx, spec);
   if (spec.problem !== 'wave_plan') return spec;
   const { members } = await loadSourcingMembers(tx);
   const values = sourcingParamValues(members['sourcing_param'] ?? []);
@@ -120,6 +121,29 @@ async function withLicenceDefaults(tx: TenantTx, spec: Extract<SolverSpec, { pro
       ...spec.params,
       data: sample ? { source: 'sample' as const } : { source: 'tenant' as const, hashes },
       catalog: spec.params.catalog ?? licenceCatalog(),
+      ...(spec.params.basis === undefined && study.basis !== null ? { basis: study.basis } : {}),
+    },
+  });
+}
+
+/**
+ * TEL-16: a `network_design` spec with the study's data pinned. A tenant run carries the hashes of the site list and of the
+ * price quotes (recomputed here, never taken from the request); the sample carries none: it reads nothing of the tenant's.
+ */
+async function withNetworkDefaults(tx: TenantTx, spec: Extract<SolverSpec, { problem: 'network_design' }>): Promise<SolverSpec> {
+  const study = studyOfProblem('network_design')!;
+  const sample = spec.params.data.source === 'sample';
+  const hashes: Record<string, string> = {};
+  if (!sample) {
+    hashes['inv_site'] = inventoryHash(await loadInventoryMembers(tx, 'site'));
+    hashes['inv_offer'] = inventoryHash(await loadInventoryMembers(tx, 'offer'));
+  }
+  return SolverSpecSchema.parse({
+    ...spec,
+    params: {
+      ...spec.params,
+      data: sample ? { source: 'sample' as const } : { source: 'tenant' as const, hashes },
+      catalog: spec.params.catalog ?? networkCatalog(),
       ...(spec.params.basis === undefined && study.basis !== null ? { basis: study.basis } : {}),
     },
   });

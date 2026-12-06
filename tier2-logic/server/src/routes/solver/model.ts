@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { QuickSolverSpec } from '@glidepath/api-contract';
 import { listScenarios, loadInventoryMembers, loadResolvedInputs } from '@glidepath/data-access';
 import type { TenantTx } from '@glidepath/data-access';
-import { assetRowsOf, isStale, licenceRowsOf, usageRowsOf } from '@glidepath/domain';
+import { assetRowsOf, isStale, licenceRowsOf, offerRowsOf, siteRowsOf, usageRowsOf } from '@glidepath/domain';
 import { SolverError, withDecisionBounds } from '@glidepath/solvers';
 import type { SolverModel } from '@glidepath/solvers';
 import { decisionBoundsFor } from '@glidepath/spec';
@@ -131,6 +131,15 @@ export async function solverModelFor(
       const usage = await loadInventoryMembers(tx, 'usage');
       if (isStale(spec.params.data.hashes?.inv_usage, usage)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
       return { ...base, studyData: { licences: licenceRowsOf(licences), usage: usageRowsOf(usage) } };
+    }
+    // TEL-16: the sites (and the price quotes) it pinned; a changed upload is a stale run.
+    case 'network_design': {
+      if (spec.params.data.source !== 'tenant') return base;
+      const sites = await loadInventoryMembers(tx, 'site');
+      if (isStale(spec.params.data.hashes?.inv_site, sites)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      const offers = await loadInventoryMembers(tx, 'offer');
+      if (isStale(spec.params.data.hashes?.inv_offer, offers)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      return { ...base, studyData: { sites: siteRowsOf(sites), offers: offerRowsOf(offers) } };
     }
     default:
       return base;
