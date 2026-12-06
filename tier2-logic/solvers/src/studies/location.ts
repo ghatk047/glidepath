@@ -21,7 +21,7 @@ import type { LinearProgram, LpPhase } from '../quant/lp';
 import { seek } from '../problems/seek';
 import type { SolverRun } from '../run';
 import type { Change, LocationPlanParams, SolverDetailMap, SolverOutcome } from '../types';
-import { buildHandoff } from './handoff';
+import { buildHandoff, priceHandoff } from './handoff';
 import type { Figure, HandoffTarget } from './handoff';
 
 /** Dollars in a model $M (a unit conversion, not a business number). */
@@ -95,6 +95,8 @@ export interface LocationCatalog {
   readonly today: Readonly<Record<string, string>>;
   readonly defaults: { readonly horizon: number; readonly concentrationCap: number; readonly discountRate: number; readonly demandGrowth: number; readonly allowSeverance: boolean };
   readonly handoff: readonly Pair[];
+  /** The plan year the hand-off cumulates moves through. */
+  readonly handoffYear: number;
   /** Knowledge-transfer cost of a new hire as a share of the family's home rate. */
   readonly kt: number;
 }
@@ -502,6 +504,9 @@ const labelOf = (run: SolverRun<'location_plan'>, variable: string): { label: st
 
 const perM = (x: number): number => x / USD_PER_M;
 
+/** `A`, `A and B`, `A, B and C`. */
+const joinLabels = (xs: readonly string[]): string => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
 export async function locationPlanProblem(run: SolverRun<'location_plan'>, params: LocationPlanParams): Promise<SolverOutcome<'location_plan'>> {
   const cat = params.catalog as LocationCatalog | undefined;
   if (cat === undefined || !Array.isArray(cat.locations) || cat.locations.length === 0 || !Array.isArray(cat.families) || cat.families.length === 0) throw bad('the study catalog is missing');
@@ -555,13 +560,13 @@ export async function locationPlanProblem(run: SolverRun<'location_plan'>, param
     seed: 0,
     detail: {
       ...base,
-      headline: { value: 0, unit: '$M', label: `Saved over ${horizon} years` },
+      headline: { value: 0, unit: '$M/yr', label: 'Run-rate' },
       kpis: [
         { id: 'gcc', label: 'GCC', value: 0, unit: 'FTE' },
         { id: 'year1', label: 'Year-1 saving', value: 0, unit: '$M' },
         { id: 'binding', label: 'Binding', value: 0, unit: 'units' },
       ],
-      handoff: { rows: [], unmapped: [], warnings: [message, ...today.warnings] },
+      handoff: { rows: [], net: null, assumed: null, unmapped: [], warnings: [message, ...today.warnings] },
       years: [],
       families: today.families.map((f) => ({ family: f.family, label: f.label, icon: f.icon, today: f.today, end: f.today })),
       gccPath: [],
@@ -604,16 +609,18 @@ export async function locationPlanProblem(run: SolverRun<'location_plan'>, param
   const KIND_ORDER: readonly BindingKindName[] = ['talent', 'cap', 'zone', 'onshore'];
   const binding = [...groups.values()].sort((a, b) => a.years[0]! - b.years[0]! || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)).slice(0, MAX_BINDING);
 
-  // Hand-off: year-1 moves by channel pair, matched to the target node by its share input.
+  // Hand-off: moves cumulated through the run-rate year, by channel pair, matched to the target node by its share input.
+  // A pair with no moves is kept as the model has it: a study never writes a lever down for a route it did not pick.
   const unmapped: string[] = [];
   const warnings: string[] = [...today.warnings, ...plan.warnings];
   const entries: HandoffTarget[] = [];
   const figures: Record<string, Figure> = {};
   const channelOf = (id: string): string => shown[idx.get(id)!]!.channel;
-  const y1 = moves.filter((m) => m.year === 1);
+  const hYear = Math.min(cat.handoffYear, horizon);
+  const upto = moves.filter((m) => m.year <= hYear);
   const mapped = new Set<string>();
   for (const p of cat.handoff) {
-    const heads = sum(y1.filter((m) => channelOf(m.from) === p.from && channelOf(m.to) === p.to).map((m) => m.heads));
+    const heads = sum(upto.filter((m) => channelOf(m.from) === p.from && channelOf(m.to) === p.to).map((m) => m.heads));
     const variable = run.model.bundle.variables.find((v) => v.id === p.var);
     const onCell = `lev.on[${p.lever}]` as CellKey;
     if (variable === undefined || variable.min === null || variable.max === null || !run.model.base.has(p.var as CellKey) || !run.model.base.has(p.target as CellKey) || !run.model.base.has(onCell)) {
@@ -621,33 +628,43 @@ export async function locationPlanProblem(run: SolverRun<'location_plan'>, param
       continue;
     }
     mapped.add(`${p.from}>${p.to}`);
+    const entry: HandoffTarget = { id: p.id, lever: p.lever, var: p.var, target: p.target, ...(p.member === undefined ? {} : { member: p.member }) };
+    if (heads < NOTE_HEADS) {
+      entries.push(entry);
+      figures[p.id] = { value: 0, kept: true };
+      continue;
+    }
     const found = await seekInput(run, p.var as CellKey, p.target as CellKey, heads, [variable.min, variable.max], new Map([[onCell, 1]]));
     if (!found.reachable) warnings.push(found.value <= variable.min ? `${labelOf(run, p.var).label}: study finds less than the lever's other terms give` : `${labelOf(run, p.var).label}: study finds more than the lever allows`);
-    entries.push({ id: p.id, lever: p.lever, var: p.var, target: p.target, ...(p.member === undefined ? {} : { member: p.member }) }, { id: `${p.id}.on`, lever: p.lever, var: 'lev.on', target: p.target, member: p.lever });
+    entries.push(entry, { id: `${p.id}.on`, lever: p.lever, var: 'lev.on', target: p.target, member: p.lever });
     figures[p.id] = { value: found.value };
     figures[`${p.id}.on`] = { value: 1 };
   }
-  // Moves that no lever carries stay in the study.
+  // Moves that no lever carries stay in the study, in one line.
   const stay = new Map<string, number>();
-  for (const m of y1) if (!mapped.has(`${channelOf(m.from)}>${channelOf(m.to)}`)) stay.set(m.to, (stay.get(m.to) ?? 0) + m.heads);
-  for (const [to, n] of stay) if (n >= NOTE_HEADS) unmapped.push(`Moves to ${shown[idx.get(to)!]!.label} stay in the study`);
+  for (const m of upto) if (!mapped.has(`${channelOf(m.from)}>${channelOf(m.to)}`)) stay.set(m.to, (stay.get(m.to) ?? 0) + m.heads);
+  const stayLabels = [...stay].filter(([, n]) => n >= NOTE_HEADS).map(([to]) => shown[idx.get(to)!]!.label);
+  if (stayLabels.length > 0) unmapped.push(`Moves to ${joinLabels(stayLabels)} stay in the study`);
   const handoff = buildHandoff(entries, figures, (v, member) => {
     const key = (member === '' ? v : `${v}[${member}]`) as CellKey;
     return run.model.base.has(key) ? run.model.base.get(key) : undefined;
   });
   const changes: Change[] = handoff.changes.map((c) => ({ ...c, cell: c.cell.replace(/\[\]$/, '') as CellKey }));
+  const priced = await priceHandoff(run, changes, handoff.rows);
 
   const year1 = years[0]?.saving ?? 0;
   const detail: Detail = {
     ...base,
-    headline: { value: cumulative, unit: '$M', label: `Saved over ${horizon} years` },
+    headline: { value: years[hYear - 1]?.saving ?? 0, unit: '$M/yr', label: 'Run-rate' },
     kpis: [
       { id: 'gcc', label: 'GCC', value: gccPath[0] ?? 0, unit: 'FTE' },
       { id: 'year1', label: 'Year-1 saving', value: year1, unit: '$M', ...(year1 < 0 ? { tone: 'warn' as const } : {}) },
       { id: 'binding', label: 'Binding', value: groups.size, unit: 'units' },
     ],
     handoff: {
-      rows: handoff.rows.map((r) => ({ lever: r.lever, var: r.var, ...labelOf(run, r.var), from: r.from, to: r.to })),
+      rows: priced.rows.map((r) => ({ lever: r.lever, var: r.var, ...labelOf(run, r.var), from: r.from, to: r.to, rate: r.rate, rr: r.rr, capped: r.capped, kept: r.kept })),
+      net: priced.net,
+      assumed: priced.assumed,
       unmapped: [...unmapped, ...handoff.unmapped.filter((u) => !unmapped.includes(u))],
       warnings: [...warnings, ...handoff.warnings],
     },

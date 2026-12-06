@@ -116,6 +116,7 @@ const catalog = (over: Partial<LocationCatalog> = {}): LocationCatalog => ({
   today: { employee_onshore: 'hc.us', captive: 'hc.gcc', si_offshore: 'lev.L01.off1' },
   defaults: { horizon: 3, concentrationCap: 0.6, discountRate: 0, demandGrowth: 0, allowSeverance: true },
   handoff: [],
+  handoffYear: 1,
   kt: 0,
   ...over,
 });
@@ -167,6 +168,7 @@ describe('LOC-24 seed smoke (seed tenant, 3 years, all seven locations)', () => 
       today: readRepoJson<Record<string, string>>(`${dir}/location/today-map.json`),
       defaults: readRepoJson<LocationCatalog['defaults']>(`${dir}/location/defaults.json`),
       handoff: readRepoJson<{ pairs: LocationCatalog['handoff'] }>(`${dir}/location/handoff.json`).pairs,
+      handoffYear: readRepoJson<{ year: number }>(`${dir}/location/handoff.json`).year,
       kt: 0.15,
     };
   };
@@ -204,5 +206,21 @@ describe('LOC-24 seed smoke (seed tenant, 3 years, all seven locations)', () => 
     const after = model.compiled.rerun(model.base, r.changes).get('res.net' as never);
     expect(after).toBeGreaterThanOrEqual(before - 1e-9);
     console.info('LOC-24 seed net', before, after);
+    // the hand-off is priced and the headline is the run-rate year
+    expect(d.headline.unit).toBe('$M/yr');
+    expect(d.headline.value).toBeCloseTo(d.years[1]!.saving, 9);
+    expect(d.handoff.net!.to).toBeCloseTo(after, 9);
+    // a lever whose route the study did not pick is kept, never written to its minimum
+    expect(r.changes.some((c) => /^lev\.(L04|L05)\./.test(String(c.cell)))).toBe(false);
+    expect(d.handoff.rows.filter((x) => x.lever === 'L04' || x.lever === 'L05').map((x) => [x.kept, x.from === x.to])).toEqual([[true, true], [true, true]]);
+  });
+  it('a pair with no moves leaves its lever input unchanged (toy catalog: no SI location, no onshore staff to move)', async () => {
+    const full = resolved();
+    const toy: LocationCatalog = { ...full, locations: full.locations.filter((l) => l.channel === 'employee_onshore' || l.channel === 'captive') };
+    const r = await runSolver(model, { problem: 'location_plan', params: { catalog: toy, horizon: 3, locations: toy.locations.map((l) => l.id), allowSeverance: false } }, { yield: noYield });
+    const rows = r.detail!.handoff.rows;
+    for (const row of rows.filter((x) => x.kept)) expect(row.to).toBe(row.from);
+    expect(rows.find((x) => x.lever === 'L04')?.kept).toBe(true);
+    expect(r.changes.some((c) => /^lev\.L04\./.test(String(c.cell)))).toBe(false);
   });
 });
