@@ -75,6 +75,7 @@ import {
   VendorSpend,
 } from './sourcing';
 import { BusinessCase, PlanQuery } from './plan';
+import { InteractionOverrideRequest, InteractionParams, InteractionsQuery, LeverInteractions } from './interactions';
 import { QualityOverrideRequest, QualityParams, QualityQuery, SavingsQuality } from './quality';
 import {
   JournalCompare,
@@ -692,6 +693,28 @@ export const qualityRoutes = {
 
 export type QualityRouteId = keyof typeof qualityRoutes;
 
+/** Lever interaction effects (LIX-01): the overlap between levers on the same cost pool and the tenant's dials. */
+export const interactionRoutes = {
+  interactionsRead: {
+    method: 'GET',
+    path: '/api/t/:tenant/interactions',
+    status: 200,
+    params: TenantParams,
+    query: InteractionsQuery,
+    response: LeverInteractions,
+  },
+  interactionsOverride: {
+    method: 'POST',
+    path: '/api/t/:tenant/interactions/:a/:b',
+    status: 200,
+    params: InteractionParams,
+    body: InteractionOverrideRequest,
+    response: LeverInteractions,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type InteractionRouteId = keyof typeof interactionRoutes;
+
 /** Scenario memory and decision journal (MUS-03). */
 export const journalRoutes = {
   runSave: {
@@ -754,6 +777,7 @@ export const apiRoutes = {
   ...builderRoutes,
   ...benchmarkRoutes,
   ...qualityRoutes,
+  ...interactionRoutes,
   ...journalRoutes,
 } as const satisfies Record<
   string,

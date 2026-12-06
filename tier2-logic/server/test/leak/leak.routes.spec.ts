@@ -52,6 +52,9 @@ const BMK: Record<TenantName, number> = { A: 0.7319427, B: 0.6182739, C: 0.52946
 /** Each tenant's own share for lever L03 (SQW-01, a lever_quality member), set in act(). */
 const QUAL: Record<TenantName, number> = { A: 0.371941, B: 0.428317, C: 0.519173 };
 
+/** Each tenant's own overlap dial for the pair L03 × L06 (LIX-01, a lever_overlap member), set in act(). */
+const OVL: Record<TenantName, number> = { A: 0.263917, B: 0.581729, C: 0.714283 };
+
 /** Tenant A's own edits. */
 const OWN = { net: 117.25931, again: 116.41327, pct: 0.088813, def: 107.31337, preview: 111.11923 };
 
@@ -242,6 +245,9 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
 
   // SQW-01: the tenant's own savings-quality share for a lever (a lever_quality member)
   okJson(await req('POST', '/quality/levers/L03', json({ scenarioId: presetC, hard: QUAL[t] })), 200);
+
+  // LIX-01: the tenant's own overlap dial for a pair of levers (a lever_overlap member)
+  okJson(await req('POST', '/interactions/L03/L06', json({ scenarioId: presetC, factor: OVL[t] })), 200);
 
   return {
     presetC,
@@ -627,6 +633,28 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
       await p.aimed('quality override on their scenario', 'POST', (s) => at(s, '/quality/levers/L03'), json({ scenarioId: other[t].fork, hard: 0.9137 }), t, [other[t].fork]);
     }
     await p.foreign('quality override', 'POST', (s) => at(s, '/quality/levers/L03'), json({ scenarioId: A.fork, hard: 0.9137 }));
+  },
+
+  // ----- lever interactions (LIX-01): the overlap view of the tenant's own scenario with the tenant's own dials only
+  'GET /api/t/:tenant/interactions': async (p) => {
+    const r = await p.own('lever interactions', 'ana', 'GET', own(`/interactions?scenario=${A.fork}`));
+    const pair = (r.json as { pairs: { a: string; b: string; overridden: boolean; factor: number }[] }).pairs.find((x) => x.a === 'L03' && x.b === 'L06')!;
+    expect([pair.overridden, pair.factor]).toEqual([true, OVL.A]);
+    await p.own('lever interactions by a member of the copy too', 'max', 'GET', own(`/interactions?scenario=${A.presetC}`));
+    for (const t of OTHERS) {
+      for (const id of [other[t].fork, other[t].presetC]) await p.aimed('lever interactions', 'GET', (s) => at(s, `/interactions?scenario=${id}`), undefined, t, [id]);
+    }
+    await p.foreign('lever interactions', 'GET', (s) => at(s, `/interactions?scenario=${A.fork}`));
+  },
+  'POST /api/t/:tenant/interactions/:a/:b': async (p) => {
+    const path = own('/interactions/L03/L06');
+    const r = await p.own('interaction dial', 'ana', 'POST', path, json({ scenarioId: A.fork, factor: 0.847392 }));
+    expect((r.json as { pairs: { a: string; b: string; factor: number }[] }).pairs.find((x) => x.a === 'L03' && x.b === 'L06')!.factor).toBe(0.847392);
+    await p.own('interaction dial reset by a member of the copy too', 'max', 'POST', path, json({ scenarioId: A.fork, factor: null }));
+    for (const t of OTHERS) {
+      await p.aimed('interaction dial on their scenario', 'POST', (s) => at(s, '/interactions/L03/L06'), json({ scenarioId: other[t].fork, factor: 0.9137 }), t, [other[t].fork]);
+    }
+    await p.foreign('interaction dial', 'POST', (s) => at(s, '/interactions/L03/L06'), json({ scenarioId: A.fork, factor: 0.9137 }));
   },
 
   // ----- scenario builder (SCN-02): preview and compare evaluate without writing; save writes tenant A's own scenario

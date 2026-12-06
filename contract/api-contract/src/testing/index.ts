@@ -46,6 +46,7 @@ export {
   onboardingRouteFixtures,
   peopleRouteFixtures,
   qualityRouteFixtures,
+  interactionRouteFixtures,
   tenancyRouteFixtures,
   type AdminRouteFixtures,
   type AuthRouteFixtures,
@@ -53,6 +54,7 @@ export {
   type BuilderRouteFixtures,
   type PeopleRouteFixtures,
   type QualityRouteFixtures,
+  type InteractionRouteFixtures,
   type OnboardingRouteFixtures,
   type TenancyRouteFixtures,
 } from '../fixtures/m6';

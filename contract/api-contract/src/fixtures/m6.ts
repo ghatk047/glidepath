@@ -13,11 +13,14 @@ import type {
   PeopleRouteId,
   qualityRoutes,
   QualityRouteId,
+  interactionRoutes,
+  InteractionRouteId,
   tenancyRoutes,
   TenancyRouteId,
 } from '../routes';
 import type { z } from 'zod';
 import type { TenantStatusResponse } from '../onboarding';
+import type { LeverInteractions } from '../interactions';
 import type { SavingsQuality } from '../quality';
 import type { TenantBundle } from '../tenancy';
 import type { RouteFixture } from './core';
@@ -47,6 +50,9 @@ export type BuilderRouteFixtures = {
 };
 export type BenchmarkRouteFixtures = {
   [Id in BenchmarkRouteId]: RouteFixture<(typeof benchmarkRoutes)[Id]>;
+};
+export type InteractionRouteFixtures = {
+  [Id in InteractionRouteId]: RouteFixture<(typeof interactionRoutes)[Id]>;
 };
 export type QualityRouteFixtures = {
   [Id in QualityRouteId]: RouteFixture<(typeof qualityRoutes)[Id]>;
@@ -577,3 +583,40 @@ export const qualityRouteFixtures = {
     },
   },
 } satisfies QualityRouteFixtures;
+
+/**
+ * LIX-01 fixtures. Three fictional levers; lv_a and lv_b both save on pool pl_x (a 20 / b 10, min 10, default 0.1,
+ * the engine already removes 1.5 for the pair), lv_c saves on another pool. net 28, adjustment 1 → adjusted 27.
+ */
+const interactionsView: z.input<typeof LeverInteractions> = {
+  scenarioId: 'sc-preset-c',
+  net: 28,
+  adjustment: 1,
+  adjustedNet: 27,
+  levers: [
+    { lever: 'lv_a', label: 'Renegotiate vendor rates' },
+    { lever: 'lv_b', label: 'Contain cost growth' },
+    { lever: 'lv_c', label: 'Retire legacy hosting' },
+  ],
+  pairs: [{ a: 'lv_a', b: 'lv_b', pools: ['pl_x'], base: 10, engine: 1.5, defaultFactor: 0.1, factor: 0.1, overridden: false, adjustment: 1 }],
+  top: [{ a: 'lv_a', b: 'lv_b', adjustment: 1 }],
+};
+
+export const interactionRouteFixtures = {
+  interactionsRead: {
+    params: { tenant },
+    query: { scenario: 'sc-preset-c' },
+    response: interactionsView,
+  },
+  interactionsOverride: {
+    params: { tenant, a: 'lv_a', b: 'lv_b' },
+    body: { scenarioId: 'sc-preset-c', factor: 0.5 },
+    response: {
+      ...interactionsView,
+      adjustment: 5,
+      adjustedNet: 23,
+      pairs: [{ ...interactionsView.pairs[0]!, factor: 0.5, overridden: true, adjustment: 5 }],
+      top: [{ a: 'lv_a', b: 'lv_b', adjustment: 5 }],
+    },
+  },
+} satisfies InteractionRouteFixtures;

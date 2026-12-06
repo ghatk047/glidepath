@@ -11,6 +11,7 @@ import {
   authRouteFixtures,
   benchmarkRouteFixtures,
   builderRouteFixtures,
+  interactionRouteFixtures,
   onboardingRouteFixtures,
   peopleRouteFixtures,
   qualityRouteFixtures,
@@ -865,5 +866,6 @@ export const apiRouteFixtures = {
   ...builderRouteFixtures,
   ...benchmarkRouteFixtures,
   ...qualityRouteFixtures,
+  ...interactionRouteFixtures,
   ...journalRouteFixtures,
 } satisfies ApiRouteFixtures;
