@@ -674,4 +674,28 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
     }
     await expect(edits(page)).toHaveAccessibleName(SOME_EDITS);
   });
+
+  // ASK-01 "Ask the model": a plain-English what-if answered from the recorded reply (a stack started with
+  // AI_ASK_FIXTURES=1 and this run started with it too; never a real model), previewed, applied to the draft.
+  // Not part of the smoke suite: skipped unless the run says the stack answers from recordings.
+  test('q_ask_the_model_what_if_150_contractors_to_india_in_q2_previews_then_applies_to_the_draft', async () => {
+    test.skip(process.env['AI_ASK_FIXTURES'] !== '1', 'needs a stack started with AI_ASK_FIXTURES=1');
+    await open(page, presetC, 'cockpit');
+    await page.keyboard.press('Control+J');
+    const sheet = page.getByRole('dialog', { name: 'Ask the model' });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId('ask-estimate')).toHaveText('Recorded');
+    await sheet.getByLabel('Your question').fill('What if we move 150 contractors to India in Q2?');
+    await sheet.getByRole('button', { name: 'Ask' }).click();
+    await expect(sheet.getByRole('region', { name: 'Changes' })).toBeVisible({ timeout: 30_000 });
+    await expect(sheet.getByRole('region', { name: 'Result' })).toBeVisible();
+    // the locked preset is untouched until the person applies
+    await expect(page).toHaveURL(new RegExp(presetC));
+    await sheet.getByRole('button', { name: 'Apply to draft' }).click();
+    const openDraft = sheet.getByRole('button', { name: 'Open draft' });
+    await expect(openDraft).toBeVisible();
+    await openDraft.click();
+    await expect(page).not.toHaveURL(new RegExp(presetC));
+    await page.keyboard.press('Escape');
+  });
 });

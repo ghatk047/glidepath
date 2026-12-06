@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   toCellKey,
   type ScenarioId,
   type SearchResult,
   type TenantSlug,
 } from '@glidepath/api-contract';
-import { CommandPalette, type PaletteItem } from '@glidepath/ui/overlays/palette';
+import { CommandPalette, MAX_RESULTS, type PaletteItem } from '@glidepath/ui/overlays/palette';
 import { useBundle, useInputs } from '../../data';
 import { BoundEditPopover } from './BoundEditPopover';
+import { BoundAskSheet } from './ask/BoundAskSheet';
+import { ASK_ROW_ID, askQualifies } from './ask/copy';
 import { BoundTraceDrawer } from './BoundTraceDrawer';
 import {
   overlayController,
@@ -84,21 +86,50 @@ export function GlobalOverlays({
   const onOpenChange = (open: boolean) =>
     open ? controller.openPalette() : controller.closePalette();
 
+  // ASK-01: ⌘J opens the ask sheet; ⌘K's last row asks what was typed when it reads as a question
+  const [typed, setTyped] = useState('');
+  useEffect(() => {
+    if (!paletteOpen) setTyped('');
+  }, [paletteOpen]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        controller.openAsk();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [controller]);
+  const askRow = useMemo<PaletteItem>(() => ({ id: ASK_ROW_ID, label: 'Ask the model', kind: '⏎' }), []);
+  const items = useMemo(
+    () => (askQualifies(typed) ? [...search.items.slice(0, MAX_RESULTS - 1), askRow] : search.items),
+    [search.items, typed, askRow],
+  );
+
   return (
     <>
       <CommandPalette
         open={paletteOpen}
         onOpenChange={onOpenChange}
-        items={search.items}
+        items={items}
         filter={false}
-        onQueryChange={search.setQuery}
+        onQueryChange={(q) => {
+          setTyped(q);
+          search.setQuery(q);
+        }}
         onSelect={(item: PaletteItem) => {
+          if (item.id === ASK_ROW_ID) {
+            controller.openAsk(typed.trim());
+            return;
+          }
           const r = search.resultOf(item);
           if (r) onPick(r);
         }}
       />
       {popover && <BoundEditPopover target={popover} onClose={controller.closePopover} />}
       <BoundTraceDrawer cell={traceCell} onClose={controller.closeTrace} />
+      <BoundAskSheet tenant={tenant} scenarioId={scenarioId} controller={controller} />
     </>
   );
 }

@@ -95,6 +95,8 @@ export const AskCallRow = z.object({
   tool: z.enum(['set_input', 'run_solver', 'explain']),
   status: z.enum(['ok', 'rejected']),
   reason: z.string().optional(),
+  /** What the call was about, a spec id verbatim (`lev.L03.pct`, `wave_plan`); names a rejected call. */
+  target: z.string().optional(),
   change: AskChange.optional(),
   cell: z.string().optional(),
 });

@@ -13,7 +13,7 @@ import { SEARCH_KEYS, type ViewSearch } from '../search';
 export type Selection = { [K in (typeof SEARCH_KEYS)[number]]: string | null };
 
 /** Global-layer panels (IA §2) that can be open at once. */
-export const PANEL_IDS = ['editsTray', 'commandPalette', 'editPopover', 'traceDrawer'] as const;
+export const PANEL_IDS = ['editsTray', 'commandPalette', 'editPopover', 'traceDrawer', 'askSheet'] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
 /** A control being dragged: the thumb and its label move locally; tier 2 gets the previews. */

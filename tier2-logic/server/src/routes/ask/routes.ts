@@ -92,6 +92,15 @@ function resultOf(job: AskJobRecord) {
   };
 }
 
+/** `lev.L03.pct` or `lev.start[L03]`, or the solver problem, of a stored call (spec ids, verbatim). */
+function targetOf(c: Json): { target?: string } {
+  const a = obj(c.args);
+  const id = str(c.tool === 'run_solver' ? a.problem : a.var);
+  if (id === null || id === '') return {};
+  const member = str(a.member);
+  return { target: member === null || member === '' ? id : `${id}[${member}]` };
+}
+
 /** The ask as the wire shape: the stored result, the usage's source, and the trace read from the engine. */
 function toAskJob(job: AskJobRecord, trace: readonly AskTraceRow[]): AskJob {
   const r = resultOf(job);
@@ -108,6 +117,7 @@ function toAskJob(job: AskJobRecord, trace: readonly AskTraceRow[]): AskJob {
       tool: c.tool,
       status: c.status,
       ...(c.reason === undefined ? {} : { reason: c.reason }),
+      ...targetOf(c),
       ...(c.change === undefined ? {} : { change: c.change }),
       ...(c.cell === undefined ? {} : { cell: c.cell }),
     })),
