@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Grid, GridCell } from '@glidepath/ui/glass';
 import { useBindContext } from '../../bind';
+import { QualityPanel, qualityCss, useQuality } from '../quality';
 import { useApiClient, useScenarios, useTenants } from '../../data';
 import { JobsProvider, solverRunCanceller } from '../../jobs';
 import { COPY, cy } from './copy';
@@ -44,6 +45,20 @@ function CockpitJobs({ children }: { children: ReactNode }) {
   );
 }
 
+/** The savings quality waterfall (SQW-01), full width under the tiles. */
+function CockpitQuality() {
+  const { tenant, scenarioId } = useBindContext();
+  const quality = useQuality(tenant, scenarioId);
+  return (
+    <GridCell span={12}>
+      <style href="glidepath-web-quality" precedence="glidepath">
+        {qualityCss}
+      </style>
+      <QualityPanel quality={quality} />
+    </GridCell>
+  );
+}
+
 /**
  * Cockpit · "Path to the bar" (03_screens; cockpit-*-1440 / -390 renders). Hero row (MOD-01):
  * Net savings gauge (5) beside the CY26 → CY27 outlay bridge and Your inputs (7, stacked).
@@ -76,6 +91,7 @@ export default function Cockpit() {
           <ShareholderPanel year={row ? row.targetYear : null} />
           <OddsPanel />
           <FastestPathPanel />
+          <CockpitQuality />
         </Grid>
       </CockpitJobs>
     </main>

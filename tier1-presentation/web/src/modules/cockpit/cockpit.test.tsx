@@ -20,6 +20,7 @@ import {
   coreRouteFixtures,
   createMockSession,
   presetSnapshot,
+  qualityRouteFixtures,
   solverRunFixtures,
   specFixtures,
   type MockSession,
@@ -211,6 +212,7 @@ function serve(options: MountOptions = {}) {
             { status: 404, headers: { 'content-type': 'application/problem+json' } },
           );
     }),
+    http.get(`${BASE}${apiRoutes.qualityRead.path}`, () => HttpResponse.json(qualityRouteFixtures.qualityRead.response)),
     http.get(`${BASE}${apiRoutes.me.path}`, () => HttpResponse.json(fx.me.response)),
     http.get(`${BASE}${apiRoutes.tenants.path}`, () =>
       HttpResponse.json({ tenants: [options.tenantRow ?? tenantRow] }),
@@ -720,6 +722,33 @@ async function expectVpTiles(
     ).toBe(vpColour(i));
   }
 }
+
+describe('SQW-01 Cockpit savings quality', () => {
+  it('draws tier 2\'s waterfall: the headline, the five bars, the bar line, opex / capex and what counts toward the target', async () => {
+    const q = qualityRouteFixtures.qualityRead.response;
+    const t = await mount();
+    await loaded(t);
+    const quality = await screen.findByTestId('quality-headline');
+    expect(quality.textContent).toBe(
+      `Of ${fmt.money(q.headline.identified)} identified, ${fmt.money(q.headline.hardRecurring)} is hard recurring budget reduction.`,
+    );
+    const panelEl = panel('cockpit-quality');
+    const chart = within(panelEl).getByRole('group', { name: 'Savings quality' });
+    // the first bar opens the trace drawer for res.tot_iy
+    expect(within(chart).getByRole('button', { name: `Identified ${fmt.money(q.steps[0].value)}` })).toBeTruthy();
+    expect(within(chart).getByRole('img', { name: `Soft ${fmt.signed(q.steps[1].value)}` })).toBeTruthy();
+    expect(within(chart).getByRole('img', { name: `Avoidance ${fmt.signed(q.steps[2].value)}` })).toBeTruthy();
+    expect(within(chart).getByRole('img', { name: `One-time ${fmt.signed(q.steps[3].value)}` })).toBeTruthy();
+    expect(within(chart).getByRole('img', { name: `Hard recurring ${fmt.money(q.steps[4].value)}` })).toBeTruthy();
+    expect(within(chart).getByRole('img', { name: `Bar ${fmt.money(q.target.bar)}` })).toBeTruthy();
+    expect(screen.getByTestId('quality-opex').textContent).toBe(fmt.money(q.split.opex));
+    expect(screen.getByTestId('quality-capex').textContent).toBe(fmt.money(q.split.capex));
+    expect(screen.getByTestId('quality-counts').textContent).toBe(`${fmt.money(q.target.countable)} of ${fmt.money(q.target.bar)}`);
+    // the stacked last bar and the bar's extent are tier 2's, not summed here
+    expect(chart.querySelectorAll('.gp-cascade-part')).toHaveLength(2);
+    expect(t.posts).toHaveLength(0);
+  });
+});
 
 describe('MOD-02 Cockpit tiles', () => {
   it('AC1 VP rings bind vp.net, vp.bar, vp.gap, vp.outlay for each vp member from /members: 4 rings for the generated tenant fixture', async () => {

@@ -4,6 +4,7 @@ import { GlassPanel, Grid } from '@glidepath/ui/glass';
 import { useViewStore, viewStore } from '../../app/view-store';
 import { DimKey } from '@glidepath/api-contract';
 import { useBindContext, useView } from '../../bind';
+import { qualityCss, useQuality } from '../quality';
 import { useBundle, useMembers } from '../../data';
 import { Categories } from './Categories';
 import { leverGroups, leverTags } from './groups';
@@ -16,9 +17,14 @@ const LEVER_DIM = DimKey.parse('lever');
 
 function LeversStyles() {
   return (
-    <style href="glidepath-web-levers" precedence="glidepath">
-      {leversCss}
-    </style>
+    <>
+      <style href="glidepath-web-levers" precedence="glidepath">
+        {leversCss}
+      </style>
+      <style href="glidepath-web-quality" precedence="glidepath">
+        {qualityCss}
+      </style>
+    </>
   );
 }
 
@@ -49,7 +55,8 @@ function useSelectLever(): (lever: string) => void {
  * category on screen is the selected lever's.
  */
 export default function Levers() {
-  const { tenant } = useBindContext();
+  const { tenant, scenarioId } = useBindContext();
+  const quality = useQuality(tenant, scenarioId);
   const families = useView('levers.families', {});
   const scale = useView('levers.scale', {});
   const members = useMembers(tenant);
@@ -122,6 +129,7 @@ export default function Levers() {
                 family={family?.label}
                 hypothesis={hypothesis}
                 variables={bundle.data?.variables}
+                quality={quality}
               />
             </div>
           ) : null}
