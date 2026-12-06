@@ -55,6 +55,10 @@ const QUAL: Record<TenantName, number> = { A: 0.371941, B: 0.428317, C: 0.519173
 /** Each tenant's own overlap dial for the pair L03 × L06 (LIX-01, a lever_overlap member), set in act(). */
 const OVL: Record<TenantName, number> = { A: 0.263917, B: 0.581729, C: 0.714283 };
 
+/** Each tenant's own architects FTE (every month) and own demand of L03 on them (CAP-01: capacity_role and lever_demand members), set in act(). */
+const CAP_FTE: Record<TenantName, number> = { A: 3.141593, B: 5.271828, C: 7.389056 };
+const CAP_DEMAND: Record<TenantName, number> = { A: 4.472136, B: 6.164414, C: 8.246211 };
+
 /** Tenant A's own edits. */
 const OWN = { net: 117.25931, again: 116.41327, pct: 0.088813, def: 107.31337, preview: 111.11923 };
 
@@ -248,6 +252,10 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
 
   // LIX-01: the tenant's own overlap dial for a pair of levers (a lever_overlap member)
   okJson(await req('POST', '/interactions/L03/L06', json({ scenarioId: presetC, factor: OVL[t] })), 200);
+
+  // CAP-01: the tenant's own capacity calendar (capacity_role members) and its own demand of a lever (a lever_demand member)
+  okJson(await req('PUT', `/capacity/roles/architects?scenarioId=${presetC}`, json({ fte: new Array<number>(12).fill(CAP_FTE[t]) })), 200);
+  okJson(await req('PUT', `/capacity/levers/L03?scenarioId=${presetC}`, json({ role: 'architects', total: CAP_DEMAND[t], months: 3, lag: 0 })), 200);
 
   return {
     presetC,
@@ -705,6 +713,46 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
       await p.aimed('interaction dial on their scenario', 'POST', (s) => at(s, '/interactions/L03/L06'), json({ scenarioId: other[t].fork, factor: 0.9137 }), t, [other[t].fork]);
     }
     await p.foreign('interaction dial', 'POST', (s) => at(s, '/interactions/L03/L06'), json({ scenarioId: A.fork, factor: 0.9137 }));
+  },
+
+  // ----- change capacity (CAP-01): the calendar and demand of the tenant's own rows only, against the load of its own scenario
+  'GET /api/t/:tenant/capacity': async (p) => {
+    const r = await p.own('capacity', 'ana', 'GET', own(`/capacity?scenarioId=${A.fork}`));
+    const v = r.json as { roles: { id: string; available: number[]; source: string }[]; levers: { lever: string; profile: { role: string; total: number }[] }[] };
+    expect(v.roles.find((x) => x.id === 'architects')).toMatchObject({ available: new Array<number>(12).fill(CAP_FTE.A), source: 'tenant' });
+    expect(v.levers.find((x) => x.lever === 'L03')!.profile.find((x) => x.role === 'architects')!.total).toBe(CAP_DEMAND.A);
+    await p.own('capacity by a member of the copy too', 'max', 'GET', own(`/capacity?scenarioId=${A.presetC}`));
+    for (const t of OTHERS) {
+      for (const id of [other[t].fork, other[t].presetC]) await p.aimed('capacity', 'GET', (s) => at(s, `/capacity?scenarioId=${id}`), undefined, t, [id]);
+    }
+    await p.foreign('capacity', 'GET', (s) => at(s, `/capacity?scenarioId=${A.fork}`));
+  },
+  'PUT /api/t/:tenant/capacity/roles/:role': async (p) => {
+    const fte = new Array<number>(12).fill(2.718282);
+    const r = await p.own('capacity role', 'ana', 'PUT', own(`/capacity/roles/qa?scenarioId=${A.fork}`), json({ label: 'QA leads', fte }));
+    expect((r.json as { roles: { id: string }[] }).roles.map((x) => x.id)).toContain('qa');
+    for (const t of OTHERS) {
+      await p.aimed('capacity role on their scenario', 'PUT', (s) => at(s, `/capacity/roles/qa?scenarioId=${other[t].fork}`), json({ fte }), t, [other[t].fork]);
+    }
+    await p.foreign('capacity role', 'PUT', (s) => at(s, `/capacity/roles/qa?scenarioId=${A.fork}`), json({ fte }));
+  },
+  'DELETE /api/t/:tenant/capacity/roles/:role': async (p) => {
+    const r = await p.own('capacity role removed', 'ana', 'DELETE', own(`/capacity/roles/qa?scenarioId=${A.fork}`));
+    expect((r.json as { roles: { id: string }[] }).roles.map((x) => x.id)).not.toContain('qa');
+    for (const t of OTHERS) {
+      await p.aimed('capacity role removal on their scenario', 'DELETE', (s) => at(s, `/capacity/roles/architects?scenarioId=${other[t].fork}`), undefined, t, [other[t].fork]);
+    }
+    await p.foreign('capacity role removal', 'DELETE', (s) => at(s, `/capacity/roles/architects?scenarioId=${A.fork}`));
+  },
+  'PUT /api/t/:tenant/capacity/levers/:lever': async (p) => {
+    const path = own(`/capacity/levers/L05?scenarioId=${A.fork}`);
+    const r = await p.own('capacity demand', 'ana', 'PUT', path, json({ role: 'architects', total: 1.618034 }));
+    expect((r.json as { levers: { lever: string; profile: { role: string; total: number }[] }[] }).levers.find((x) => x.lever === 'L05')!.profile.find((x) => x.role === 'architects')!.total).toBe(1.618034);
+    await p.own('capacity demand reset by a member of the copy too', 'max', 'PUT', path, json({ role: 'architects', reset: true }));
+    for (const t of OTHERS) {
+      await p.aimed('capacity demand on their scenario', 'PUT', (s) => at(s, `/capacity/levers/L05?scenarioId=${other[t].fork}`), json({ role: 'architects', total: 9.1371 }), t, [other[t].fork]);
+    }
+    await p.foreign('capacity demand', 'PUT', (s) => at(s, `/capacity/levers/L05?scenarioId=${A.fork}`), json({ role: 'architects', total: 9.1371 }));
   },
 
   // ----- scenario builder (SCN-02): preview and compare evaluate without writing; save writes tenant A's own scenario

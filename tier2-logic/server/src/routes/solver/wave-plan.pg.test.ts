@@ -169,6 +169,30 @@ describe('SRC-15 wave_plan runs as a solver job', () => {
     expect(answer.run?.result?.problem).toBe('wave_plan');
   });
 
+  it('CAP-01: useCapacity false is the spec of today; true stores the tenant calendar the run used, the job reports slips, and lookup finds it', async () => {
+    const off = await assertContract(
+      'solverRunStart',
+      await post('/api/t/aa/solver-runs', { scenarioId: C, spec: { problem: 'wave_plan', params: { useCapacity: false } } }),
+    );
+    expect(off.spec.params).not.toHaveProperty('useCapacity');
+    expect(off.spec.params).not.toHaveProperty('capacity');
+
+    const before = sent.length;
+    const params = { useCapacity: true, quarterlyOneTimeCap: 20, maxLaunchesPerQuarter: 8 };
+    const run = await assertContract('solverRunStart', await post('/api/t/aa/solver-runs', { scenarioId: C, spec: { problem: 'wave_plan', params } }));
+    const stored = run.spec.params as { useCapacity?: boolean; capacity?: { roles: { id: string }[]; demand: { lever: string }[] } };
+    expect(stored.useCapacity).toBe(true);
+    expect(stored.capacity!.roles.map((r) => r.id)).toEqual(['architects', 'sourcing', 'change_pmo']);
+    expect(stored.capacity!.demand.length).toBeGreaterThan(17);
+    const out = await work(sent[before]!.payload);
+    const detail = out.result.detail as { capacity?: { slips: unknown[]; costOfCapacity: number } };
+    expect(detail.capacity).toBeDefined();
+    expect(Number.isFinite(detail.capacity!.costOfCapacity)).toBe(true);
+    await inTenant((tx) => updateSolverRun(tx, run.id, { status: 'done', progress: 1, result: out.stored as never }));
+    const lookup = await get(`/api/t/aa/solver-runs/lookup?scenarioId=${C}&problem=wave_plan&params=${encodeURIComponent(JSON.stringify(params))}`);
+    expect(((await lookup.json()) as SolverLookup).run?.id).toBe(run.id);
+  }, 120_000);
+
   it('a request value out of range is 422', async () => {
     const res = await post('/api/t/aa/solver-runs', { scenarioId: C, spec: { problem: 'wave_plan', params: { maxLaunchesPerQuarter: 0 } } });
     expect(res.status).toBe(422);

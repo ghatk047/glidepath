@@ -83,6 +83,14 @@ import {
   VendorSpend,
 } from './sourcing';
 import { BusinessCase, PlanQuery } from './plan';
+import {
+  CapacityDemandRequest,
+  CapacityLeverParams,
+  CapacityQuery,
+  CapacityRoleParams,
+  CapacityRoleRequest,
+  CapacityView,
+} from './capacity';
 import { InteractionOverrideRequest, InteractionParams, InteractionsQuery, LeverInteractions } from './interactions';
 import { QualityOverrideRequest, QualityParams, QualityQuery, SavingsQuality } from './quality';
 import {
@@ -755,6 +763,46 @@ export const interactionRoutes = {
 
 export type InteractionRouteId = keyof typeof interactionRoutes;
 
+/** Change capacity (CAP-01): the calendar per role and month, each lever's demand, and the load of a scenario. */
+export const capacityRoutes = {
+  capacityRead: {
+    method: 'GET',
+    path: '/api/t/:tenant/capacity',
+    status: 200,
+    params: TenantParams,
+    query: CapacityQuery,
+    response: CapacityView,
+  },
+  capacityRoleSet: {
+    method: 'PUT',
+    path: '/api/t/:tenant/capacity/roles/:role',
+    status: 200,
+    params: CapacityRoleParams,
+    query: CapacityQuery,
+    body: CapacityRoleRequest,
+    response: CapacityView,
+  },
+  capacityRoleDelete: {
+    method: 'DELETE',
+    path: '/api/t/:tenant/capacity/roles/:role',
+    status: 200,
+    params: CapacityRoleParams,
+    query: CapacityQuery,
+    response: CapacityView,
+  },
+  capacityDemandSet: {
+    method: 'PUT',
+    path: '/api/t/:tenant/capacity/levers/:lever',
+    status: 200,
+    params: CapacityLeverParams,
+    query: CapacityQuery,
+    body: CapacityDemandRequest,
+    response: CapacityView,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type CapacityRouteId = keyof typeof capacityRoutes;
+
 /** Scenario memory and decision journal (MUS-03). */
 export const journalRoutes = {
   runSave: {
@@ -818,6 +866,7 @@ export const apiRoutes = {
   ...benchmarkRoutes,
   ...qualityRoutes,
   ...interactionRoutes,
+  ...capacityRoutes,
   ...journalRoutes,
 } as const satisfies Record<
   string,

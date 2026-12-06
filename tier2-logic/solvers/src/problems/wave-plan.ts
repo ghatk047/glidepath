@@ -49,6 +49,7 @@
 import { cellKey, type CellKey, type Evaluation } from '@glidepath/engine';
 import { SolverError } from '../errors';
 import type { ProblemSolver, SolverRun } from '../run';
+import { demandMonths } from './demand-months';
 import type { BindingConstraint, Change, SolverDetailMap, SolverOutcome, WavePlanParams } from '../types';
 
 // ---------------------------------------------------------------------------------------------------
@@ -96,25 +97,10 @@ export const WAVE_OBJECTIVES = { net: NET, risk_adjusted: RISK } as const;
 /** Constraint ids of the binding list, with the quarter as member: `quarterly_one_time[Q2]`, `launches[Q2]`. */
 export const WAVE_CONSTRAINTS = { oneTime: 'quarterly_one_time', launches: 'launches' } as const;
 
+export { demandMonths };
+
 /** Id of a capacity constraint of the binding list: `capacity[architects,M3]` (month 1..12). */
 export const capacityConstraint = (role: string, month: number): string => `capacity[${role},M${month}]`;
-
-/**
- * FTE per month of the plan year of a demand starting in month `start` (index 0 = month 1), and the FTE-months past month
- * 12. The same arithmetic as the domain's `demandSeries` (a test in the server checks the two agree; the solvers do not
- * depend on the domain).
- */
-export function demandMonths(d: { total: number; months: number; lag: number }, start: number): { series: number[]; spill: number } {
-  const series = new Array<number>(CAL_MONTHS).fill(0);
-  const each = d.total / d.months;
-  let spill = 0;
-  for (let k = 0; k < d.months; k++) {
-    const month = start + d.lag + k;
-    if (month >= FIRST_MONTH && month <= CAL_MONTHS) series[month - 1] = each;
-    else if (month > CAL_MONTHS) spill += each;
-  }
-  return { series, spill };
-}
 
 /** Quarter (1..4) of a start month (1..12). */
 export const quarterOf = (month: number): number =>

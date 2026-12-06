@@ -1,6 +1,7 @@
-import { SolverSpec as SolverSpecSchema } from '@glidepath/api-contract';
+import { CapacityInput, SolverSpec as SolverSpecSchema } from '@glidepath/api-contract';
 import type { SolverSpec } from '@glidepath/api-contract';
-import { loadSourcingMembers } from '@glidepath/data-access';
+import { loadCapacityRoles, loadLeverDemand, loadMembers, loadSourcingMembers } from '@glidepath/data-access';
+import { capacityInputOf, resolveCapacity } from '@glidepath/domain';
 import type { TenantTx } from '@glidepath/data-access';
 
 /**
@@ -47,6 +48,23 @@ export function withWavePlanDefaults(params: WavePlanParams, values: SourcingPar
 }
 
 /**
+ * CAP-01: `params` with the capacity settled. `useCapacity` defaults to on when the request names a `capacity` or the tenant
+ * has a calendar of its own (any `capacity_role` member), else off. Off: both fields are left out, so the spec is the one
+ * a run before CAP-01 had (same cache key, same result). On: `capacity` is filled from the tenant's calendar and demand
+ * (the illustrative defaults for what it has no rows for), so the stored spec carries the exact calendar the run used.
+ */
+export async function withCapacity(tx: TenantTx, params: WavePlanParams): Promise<WavePlanParams> {
+  const { capacity: given, ...rest } = params;
+  delete (rest as { useCapacity?: boolean }).useCapacity;
+  const roles = await loadCapacityRoles(tx);
+  const on = params.useCapacity ?? (given !== undefined || roles.length > 0);
+  if (!on) return rest;
+  if (given !== undefined) return { ...rest, useCapacity: true, capacity: given };
+  const levers = (await loadMembers(tx)).members['lever'] ?? [];
+  return { ...rest, useCapacity: true, capacity: CapacityInput.parse(capacityInputOf(resolveCapacity(levers, roles, await loadLeverDemand(tx)))) };
+}
+
+/**
  * A `wave_plan` spec with the tenant's defaults filled in, checked against the contract again (a tenant value out of
  * range is a 422 like a bad request); any other spec as given.
  */
@@ -54,5 +72,6 @@ export async function withTenantDefaults(tx: TenantTx, spec: SolverSpec): Promis
   if (spec.problem !== 'wave_plan') return spec;
   const { members } = await loadSourcingMembers(tx);
   const values = sourcingParamValues(members['sourcing_param'] ?? []);
-  return SolverSpecSchema.parse({ ...spec, params: withWavePlanDefaults(spec.params, values) });
+  const params = await withCapacity(tx, withWavePlanDefaults(spec.params, values));
+  return SolverSpecSchema.parse({ ...spec, params });
 }

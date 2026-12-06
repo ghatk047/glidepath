@@ -47,6 +47,7 @@ export type {
 } from './types';
 export { EXTENSION_PROBLEMS, PROBLEM_IDS } from './types';
 export type { ReferenceScenario, SolverModel } from './model';
+export { demandMonths } from './problems/demand-months';
 export { ALL_VPS_KEY, referenceMetricKeys } from './problems/reference-points';
 export {
   DECISION_SET_IDS,

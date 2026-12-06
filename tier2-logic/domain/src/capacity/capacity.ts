@@ -37,6 +37,9 @@ interface DefaultsFile {
 export type CapacityDefaults = DefaultsFile;
 export const CAPACITY_DEFAULTS: CapacityDefaults = defaults;
 
+/** Calendar month names of the plan year, for labels: index 0 = month 1 (`lev.start` = 1). */
+export const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
 /** A cell is over its calendar when the load exceeds it by more than this, relative to max(1, available). */
 export const OVER_TOL = 1e-9;
 
@@ -184,14 +187,18 @@ export function loadView(resolved: ResolvedCapacity, starts: Readonly<Record<str
 
 // ---------------------------------------------------------------------------------- the changes
 
-const roleRow = (label: string, fte: readonly number[], current: JsonObject | null): JsonObject => ({
+/** A role's row; `sort` keeps the calendar's order (the stored one, else the one given). */
+const roleRow = (label: string, fte: readonly number[], current: JsonObject | null, sort = 0): JsonObject => ({
   label,
   attrs: { label, fte: [...fte] },
-  sort: current !== null && typeof current.sort === 'number' ? current.sort : 0,
+  sort: current !== null && typeof current.sort === 'number' ? current.sort : sort,
   active: true,
 });
 
-const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** JSON text with keys in order: stored rows come back from jsonb with their keys reordered. */
+const canon = (v: unknown): string =>
+  JSON.stringify(v, (_k, x: unknown) => (isObject(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
+const sameJson = (a: unknown, b: unknown): boolean => canon(a) === canon(b);
 
 export interface CapacityRoleChangeInput {
   readonly role: string;
@@ -217,7 +224,7 @@ export function capacityRoleChanges(input: CapacityRoleChangeInput): StructuralC
   const { role, stored, usingDefaults } = input;
   const d = input.defaults ?? CAPACITY_DEFAULTS;
   const before = new Map<string, JsonObject>();
-  if (usingDefaults) for (const r of defaultRoles(d)) before.set(r.id, roleRow(r.label, r.available, null));
+  if (usingDefaults) defaultRoles(d).forEach((r, i) => before.set(r.id, roleRow(r.label, r.available, null, i)));
   else for (const [id, row] of stored) before.set(id, row);
   const after = new Map(before);
   if (input.remove === true) after.delete(role);
@@ -226,7 +233,8 @@ export function capacityRoleChanges(input: CapacityRoleChangeInput): StructuralC
     const attrs = row !== null && isObject(row.attrs) ? row.attrs : {};
     const label = input.label ?? (typeof attrs.label === 'string' ? attrs.label : role);
     const fte = input.fte ?? (Array.isArray(attrs.fte) ? (attrs.fte as number[]) : new Array<number>(CAPACITY_MONTHS).fill(0));
-    after.set(role, roleRow(label, fte, row));
+    const last = Math.max(-1, ...[...before.values()].map((r) => (typeof r.sort === 'number' ? r.sort : 0)));
+    after.set(role, roleRow(label, fte, row, last + 1));
   }
   const changes: StructuralChange[] = [];
   const change = (id: string, op: 'insert' | 'set' | 'delete', old_value: JsonObject | null, new_value: JsonObject | null): void => {

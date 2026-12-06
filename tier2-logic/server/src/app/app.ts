@@ -12,6 +12,7 @@ import { registerAiRoutes, registerMarketRoutes } from '../routes/ai';
 import type { AiRoutesDeps } from '../routes/ai';
 import { registerBenchmarkRoutes } from '../routes/benchmarks';
 import { registerBuilderRoutes } from '../routes/builder';
+import { registerCapacityRoutes } from '../routes/capacity';
 import { registerInteractionRoutes } from '../routes/interactions';
 import { registerQualityRoutes } from '../routes/quality';
 import { registerExcelRoutes } from '../routes/excel';
@@ -182,6 +183,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   registerQualityRoutes(app, { specBundle });
   // LIX-01: the overlap between levers on one cost pool and the tenant's dials.
   registerInteractionRoutes(app, { specBundle });
+  // CAP-01: the change-capacity calendar, lever demand and load, and the tenant's edits.
+  registerCapacityRoutes(app, { specBundle });
   // TEN-03: the tenant bundle, owners only.
   registerTenancyRoutes(app, { specBundle, ...deps.tenancy });
   if (deps.onboarding) {

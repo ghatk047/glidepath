@@ -1,5 +1,6 @@
 export {
   CAPACITY_DEFAULTS,
+  MONTH_NAMES,
   OVER_TOL,
   capacityInputOf,
   capacityRoleChanges,
