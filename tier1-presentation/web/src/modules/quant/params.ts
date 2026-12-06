@@ -57,6 +57,26 @@ export const FIELDS: Readonly<Record<QuantProblem, readonly FieldDef[]>> = {
   ],
 };
 
+/** The worst-case set as edited on screen: only what differs from tier 2's defaults is sent. */
+export interface WorstSet {
+  /** Reach by family id (the stepper's value). */
+  readonly reach: Readonly<Record<string, number>>;
+  /** Most families off centre at once; null = tier 2's default. */
+  readonly atOnce: number | null;
+}
+
+/** `robust_plan` in mode `worst_case`: `{mode}` alone for an untouched set (the key the look-up files it under). */
+function worstSpec(worst: WorstSet): SpecOutcome {
+  const families = Object.fromEntries(Object.entries(worst.reach).map(([id, reach]) => [id, { reach }]));
+  const set = {
+    ...(Object.keys(families).length > 0 ? { families } : {}),
+    ...(worst.atOnce === null ? {} : { atOnce: worst.atOnce }),
+  };
+  const parsed = RobustPlanParams.safeParse({ mode: 'worst_case', ...(Object.keys(set).length > 0 ? { set } : {}) });
+  if (!parsed.success) return { ok: false, errors: {} };
+  return { ok: true, spec: { problem: 'robust_plan', params: parsed.data } as SolverSpec };
+}
+
 /** What the user typed, by field; '' or absent = tier 2's default. */
 export type Draft = Partial<Record<FieldKey, string>>;
 export type FieldErrors = Partial<Record<FieldKey, string>>;
@@ -70,7 +90,8 @@ export type SpecOutcome =
  * (`CvarFrontierParams`, `SobolParams`, `RobustPlanParams`, `ConfidenceParams`), so tier 1 holds no bounds of its own. An untouched bar sends `{}`, the
  * same key the look-up (API-13) and the demo cache use.
  */
-export function toSpec(problem: QuantProblem, draft: Draft, notNumber: string, priors?: PriorEdits): SpecOutcome {
+export function toSpec(problem: QuantProblem, draft: Draft, notNumber: string, priors?: PriorEdits, worst?: WorstSet): SpecOutcome {
+  if (problem === 'robust_plan' && worst !== undefined) return worstSpec(worst);
   const params: Record<string, unknown> = {};
   const errors: FieldErrors = {};
   for (const f of FIELDS[problem]) {

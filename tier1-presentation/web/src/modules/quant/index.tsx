@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DimKey, type Scenario } from '@glidepath/api-contract';
 import { Grid } from '@glidepath/ui/glass';
 import { useBindContext, useNode } from '../../bind';
@@ -6,16 +6,17 @@ import { useApiClient, useMembers, useScenarios, useTenants } from '../../data';
 import { presetLetter } from '../../global/shell';
 import { useToast } from '../../global/shell/toast';
 import { JobsProvider, solverRunCanceller } from '../../jobs';
-import { BadYearPanel } from './BadYearPanel';
+import { BadYearPanel, type RobustMode } from './BadYearPanel';
 import { ConfidencePanel, confidenceOf } from './ConfidencePanel';
 import { COPY } from './copy';
 import { FrontierPanel, type LeverName } from './FrontierPanel';
-import { effective, toSpec, type Draft, type FieldKey, type PriorEdits, type QuantProblem } from './params';
+import { effective, toSpec, type Draft, type FieldKey, type PriorEdits, type QuantProblem, type WorstSet } from './params';
 import { RunBar } from './RunBar';
 import { SobolPanel } from './SobolPanel';
 import { quantCss } from './styles';
 import { TapePanel } from './TapePanel';
-import { useQuantRun } from './useQuantRun';
+import { terminal, useQuantRun } from './useQuantRun';
+import { useRobustSet } from './useRobustSet';
 import { useTrace } from './useTrace';
 
 function QuantStyles() {
@@ -34,6 +35,10 @@ export interface QuantProps {
 }
 
 const LEVER_DIM = DimKey.parse('lever');
+/** The look-up of a worst-case plan: its mode alone, so the newest one of any set shows. */
+const WORST_LOOKUP = { mode: 'worst_case' } as const;
+/** Γ is 1..3 (tier 2's cap); the stepper's bounds, not a business number. */
+const AT_ONCE_BOUNDS = { lo: 1, hi: 3 } as const;
 const randomId = () => crypto.randomUUID();
 const wallClock = () => Date.now();
 
@@ -70,20 +75,29 @@ function QuantScreen({ now = wallClock, newRequestId = randomId }: QuantProps) {
   const [priorEdits, setPriorEdits] = useState<PriorEdits>({});
   const frontier = useQuantRun(tenant, scenarioId, 'cvar_frontier', COPY.failed);
   const sobol = useQuantRun(tenant, scenarioId, 'sobol', COPY.failed);
+  // RMO-11: the robust plan has two modes; each looks up its own newest run (the worst-case one names its mode).
+  const [mode, setMode] = useState<RobustMode>('bad_year');
+  const [reach, setReach] = useState<Record<string, number>>({});
+  const [atOnce, setAtOnce] = useState<number | null>(null);
+  const worstOn = mode === 'worst_case';
+  const robustSet = useRobustSet(tenant, scenarioId, opened.has('robust_plan') && worstOn);
   const badYear = useQuantRun(tenant, scenarioId, 'robust_plan', COPY.failed, opened.has('robust_plan'));
+  const worstCase = useQuantRun(tenant, scenarioId, 'robust_plan', COPY.failed, opened.has('robust_plan') && worstOn, WORST_LOOKUP);
+  const robust = worstOn ? worstCase : badYear;
   const confidence = useQuantRun(tenant, scenarioId, 'confidence', COPY.failed, opened.has('confidence'));
-  const runners = { cvar_frontier: frontier, sobol, robust_plan: badYear, confidence };
+  const runners = { cvar_frontier: frontier, sobol, robust_plan: robust, confidence };
   const runner = runners[problem];
   const frontierTape = useTrace(frontier.live ? (frontier.run?.id ?? null) : null, now);
   const sobolTape = useTrace(sobol.live ? (sobol.run?.id ?? null) : null, now);
-  const badYearTape = useTrace(badYear.live ? (badYear.run?.id ?? null) : null, now);
+  const badYearTape = useTrace(robust.live ? (robust.run?.id ?? null) : null, now);
   const confidenceTape = useTrace(confidence.live ? (confidence.run?.id ?? null) : null, now);
   const tape = { cvar_frontier: frontierTape, sobol: sobolTape, robust_plan: badYearTape, confidence: confidenceTape }[problem];
 
   // The bar a blank field stands for: the scenario's gross bar (tier 2's `res.bar`), shown as the placeholder.
   const bar = useNode('res.bar').value;
   const draft = drafts[problem];
-  const outcome = toSpec(problem, draft, COPY.notNumber, priorEdits);
+  const worstSet: WorstSet | undefined = worstOn ? { reach, atOnce: atOnce !== null && atOnce !== robustSet?.atOnce ? atOnce : null } : undefined;
+  const outcome = toSpec(problem, draft, COPY.notNumber, priorEdits, worstSet);
   const placeholders = {
     ...(typeof bar === 'number' ? { bar: Math.round(bar * 10) / 10 } : {}),
     ...effective(runner.shown?.result.detail),
@@ -104,6 +118,40 @@ function QuantScreen({ now = wallClock, newRequestId = randomId }: QuantProps) {
   const run = () => {
     if (outcome.ok) void runner.start(outcome.spec);
   };
+  const onReach = useCallback(
+    (id: string, value: number | null) =>
+      setReach((prev) => {
+        const rest = Object.fromEntries(Object.entries(prev).filter(([k]) => k !== id));
+        return value === null ? rest : { ...rest, [id]: value };
+      }),
+    [],
+  );
+  // The contrast's `Run`: a bad-year plan, then the worst-case plan again so its table has the new column.
+  const [awaiting, setAwaiting] = useState(false);
+  const runBadYear = () => {
+    const asked = toSpec('robust_plan', {}, COPY.notNumber);
+    if (!asked.ok) return;
+    setAwaiting(true);
+    void badYear.start(asked.spec);
+  };
+  const ended = badYear.live && !badYear.busy && badYear.run !== null && terminal(badYear.run.status);
+  useEffect(() => {
+    if (!awaiting || !(ended || badYear.error !== null)) return;
+    setAwaiting(false);
+    if (ended && outcome.ok && worstOn) void worstCase.start(outcome.spec);
+  }, [awaiting, ended, badYear.error]);
+  const worstView =
+    worstOn && robustSet
+      ? {
+          families: robustSet.families,
+          edits: reach,
+          onEdit: onReach,
+          atOnce: atOnce ?? robustSet.atOnce,
+          atOnceBounds: AT_ONCE_BOUNDS,
+          onAtOnce: setAtOnce,
+          onRunBadYear: runBadYear,
+        }
+      : null;
 
   const list = scenarios.data?.scenarios ?? [];
   const current = list.find((s) => s.id === scenarioId);
@@ -132,6 +180,7 @@ function QuantScreen({ now = wallClock, newRequestId = randomId }: QuantProps) {
           error={runner.error}
           canRun={outcome.ok}
           onRun={run}
+          hideFields={problem === 'robust_plan' && worstOn}
         />
         <TapePanel
           problem={problem}
@@ -159,10 +208,13 @@ function QuantScreen({ now = wallClock, newRequestId = randomId }: QuantProps) {
         ) : problem === 'robust_plan' ? (
           <BadYearPanel
             tenant={tenant}
-            run={badYear.shown}
-            current={badYear.current}
-            busy={badYear.busy}
-            looked={badYear.looked}
+            mode={mode}
+            onMode={setMode}
+            worst={worstView}
+            run={robust.shown}
+            current={robust.current}
+            busy={robust.busy}
+            looked={robust.looked}
             levers={levers}
             canWrite={canWrite}
             newRequestId={newRequestId}

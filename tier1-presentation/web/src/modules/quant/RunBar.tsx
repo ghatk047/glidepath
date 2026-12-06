@@ -26,6 +26,8 @@ export interface RunBarProps {
   error: string | null;
   canRun: boolean;
   onRun: () => void;
+  /** RMO-11: the worst-case mode has no field to fill (its set is edited in the panel). */
+  hideFields?: boolean;
 }
 
 /**
@@ -51,13 +53,13 @@ export function RunBar(props: RunBarProps) {
           options={[
             { id: 'cvar_frontier', label: COPY.frontier },
             { id: 'sobol', label: COPY.sobol },
-            { id: 'robust_plan', label: COPY.badYear },
+            { id: 'robust_plan', label: COPY.robustPlan },
             { id: 'confidence', label: COPY.confidence },
           ]}
           onChange={props.onProblem}
         />
         <div className="gp-qt-fields" title={COPY.fieldHint}>
-          {FIELDS[problem].map((f) => {
+          {(props.hideFields ? [] : FIELDS[problem]).map((f) => {
             const err = errors[f.key];
             const ph = placeholders[f.key];
             return (
