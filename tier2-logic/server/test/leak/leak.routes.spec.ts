@@ -49,6 +49,9 @@ const EDIT: Record<TenantName, { net: number; pct: number; pin: number; tmp: num
 /** Each tenant's override of the benchmark BENCHMARK_ID (BMK-03), set in act(). */
 const BMK: Record<TenantName, number> = { A: 0.7319427, B: 0.6182739, C: 0.5294613 };
 
+/** Each tenant's own share for lever L03 (SQW-01, a lever_quality member), set in act(). */
+const QUAL: Record<TenantName, number> = { A: 0.371941, B: 0.428317, C: 0.519173 };
+
 /** Tenant A's own edits. */
 const OWN = { net: 117.25931, again: 116.41327, pct: 0.088813, def: 107.31337, preview: 111.11923 };
 
@@ -236,6 +239,9 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
   });
   // BMK-03: the tenant's own value for a global benchmark (a bmk_override member, after the import is applied)
   okJson(await req('POST', `/benchmarks/${BENCHMARK_ID}/override`, json({ value: BMK[t] })), 200);
+
+  // SQW-01: the tenant's own savings-quality share for a lever (a lever_quality member)
+  okJson(await req('POST', '/quality/levers/L03', json({ scenarioId: presetC, hard: QUAL[t] })), 200);
 
   return {
     presetC,
@@ -599,6 +605,28 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
       for (const id of [other[t].fork, other[t].presetC]) await p.aimed('business case', 'GET', (s) => at(s, `/plan/business-case?scenario=${id}`), undefined, t, [id]);
     }
     await p.foreign('business case', 'GET', (s) => at(s, `/plan/business-case?scenario=${A.fork}`));
+  },
+
+  // ----- savings quality (SQW-01): the waterfall of the tenant's own scenario with the tenant's own shares only
+  'GET /api/t/:tenant/quality': async (p) => {
+    const r = await p.own('savings quality', 'ana', 'GET', own(`/quality?scenario=${A.fork}`));
+    const l3 = (r.json as { levers: { lever: string; overridden: { hard: boolean }; effective: { hard: number } }[] }).levers.find((l) => l.lever === 'L03')!;
+    expect([l3.overridden.hard, l3.effective.hard]).toEqual([true, QUAL.A]);
+    await p.own('savings quality by a member of the copy too', 'max', 'GET', own(`/quality?scenario=${A.presetC}`));
+    for (const t of OTHERS) {
+      for (const id of [other[t].fork, other[t].presetC]) await p.aimed('savings quality', 'GET', (s) => at(s, `/quality?scenario=${id}`), undefined, t, [id]);
+    }
+    await p.foreign('savings quality', 'GET', (s) => at(s, `/quality?scenario=${A.fork}`));
+  },
+  'POST /api/t/:tenant/quality/levers/:lever': async (p) => {
+    const path = own('/quality/levers/L03');
+    const r = await p.own('quality override', 'ana', 'POST', path, json({ scenarioId: A.fork, hard: 0.847392 }));
+    expect((r.json as { levers: { lever: string; effective: { hard: number } }[] }).levers.find((l) => l.lever === 'L03')!.effective.hard).toBe(0.847392);
+    await p.own('quality override reset by a member of the copy too', 'max', 'POST', path, json({ scenarioId: A.fork, hard: null }));
+    for (const t of OTHERS) {
+      await p.aimed('quality override on their scenario', 'POST', (s) => at(s, '/quality/levers/L03'), json({ scenarioId: other[t].fork, hard: 0.9137 }), t, [other[t].fork]);
+    }
+    await p.foreign('quality override', 'POST', (s) => at(s, '/quality/levers/L03'), json({ scenarioId: A.fork, hard: 0.9137 }));
   },
 
   // ----- scenario builder (SCN-02): preview and compare evaluate without writing; save writes tenant A's own scenario

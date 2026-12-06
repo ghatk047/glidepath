@@ -12,6 +12,7 @@ import { registerAiRoutes, registerMarketRoutes } from '../routes/ai';
 import type { AiRoutesDeps } from '../routes/ai';
 import { registerBenchmarkRoutes } from '../routes/benchmarks';
 import { registerBuilderRoutes } from '../routes/builder';
+import { registerQualityRoutes } from '../routes/quality';
 import { registerExcelRoutes } from '../routes/excel';
 import type { ExcelRoutesDeps } from '../routes/excel';
 import { registerExplainRoutes } from '../routes/explain';
@@ -176,6 +177,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   registerBuilderRoutes(app, { specBundle, ...(hub ? { hub } : {}) });
   // BMK-03: the global market benchmarks merged with the tenant's overrides.
   registerBenchmarkRoutes(app, { specBundle });
+  // SQW-01: the savings quality waterfall and the tenant's per-lever shares.
+  registerQualityRoutes(app, { specBundle });
   // TEN-03: the tenant bundle, owners only.
   registerTenancyRoutes(app, { specBundle, ...deps.tenancy });
   if (deps.onboarding) {

@@ -11,11 +11,14 @@ import type {
   OnboardingRouteId,
   peopleRoutes,
   PeopleRouteId,
+  qualityRoutes,
+  QualityRouteId,
   tenancyRoutes,
   TenancyRouteId,
 } from '../routes';
 import type { z } from 'zod';
 import type { TenantStatusResponse } from '../onboarding';
+import type { SavingsQuality } from '../quality';
 import type { TenantBundle } from '../tenancy';
 import type { RouteFixture } from './core';
 
@@ -44,6 +47,9 @@ export type BuilderRouteFixtures = {
 };
 export type BenchmarkRouteFixtures = {
   [Id in BenchmarkRouteId]: RouteFixture<(typeof benchmarkRoutes)[Id]>;
+};
+export type QualityRouteFixtures = {
+  [Id in QualityRouteId]: RouteFixture<(typeof qualityRoutes)[Id]>;
 };
 
 const tenant = 'zz';
@@ -503,3 +509,71 @@ export const benchmarkRouteFixtures = {
     },
   },
 } satisfies BenchmarkRouteFixtures;
+
+const shares = { hard: 1, recurring: 1, capex: 0.2, avoid: 0 } as const;
+const marks = { hard: false, recurring: false, capex: false, avoid: false } as const;
+
+/**
+ * SQW-01 fixtures. Two fictional levers; the numbers reconcile: gross 30 = soft 6 + avoidance 4 + one-time 2.4 +
+ * hard recurring 17.6 (lever A: gross 20, hard 0.7, recurring 0.8286; lever B: gross 10, avoid 0.4).
+ */
+const qualityView: z.input<typeof SavingsQuality> = {
+  scenarioId: 'sc-preset-c',
+  steps: [
+    { key: 'gross', cell: 'res.tot_iy[]', value: 30, from: 0, to: 30 },
+    { key: 'soft', cell: null, value: -6, from: 30, to: 24 },
+    { key: 'avoidance', cell: null, value: -4, from: 24, to: 20 },
+    { key: 'oneTime', cell: null, value: -2.4, from: 20, to: 17.6 },
+    { key: 'hardRecurring', cell: null, value: 17.6, from: 0, to: 17.6 },
+  ],
+  split: { opex: 14.08, capex: 3.52 },
+  headline: { identified: 30, hardRecurring: 17.6, share: 17.6 / 30 },
+  target: { target: 10, bar: 14, costToAchieve: 2, reported: 28, countable: 18, gap: 4, reportedGap: 14 },
+  levers: [
+    {
+      lever: 'lv_a',
+      label: 'Renegotiate vendor rates',
+      gross: 20,
+      soft: 6,
+      avoidance: 0,
+      oneTime: 2.4,
+      hardRecurring: 11.6,
+      hardRecurringCapex: 2.32,
+      defaults: { ...shares, hard: 0.7, recurring: 0.8286 },
+      effective: { ...shares, hard: 0.7, recurring: 0.8286 },
+      overridden: marks,
+    },
+    {
+      lever: 'lv_b',
+      label: 'Contain cost growth',
+      gross: 10,
+      soft: 0,
+      avoidance: 4,
+      oneTime: 0,
+      hardRecurring: 6,
+      hardRecurringCapex: 1.2,
+      defaults: { ...shares, avoid: 0.4 },
+      effective: { ...shares, avoid: 0.4 },
+      overridden: marks,
+    },
+  ],
+};
+
+export const qualityRouteFixtures = {
+  qualityRead: {
+    params: { tenant },
+    query: { scenario: 'sc-preset-c' },
+    response: qualityView,
+  },
+  qualityOverride: {
+    params: { tenant, lever: 'lv_b' },
+    body: { scenarioId: 'sc-preset-c', avoid: 0.4, hard: null },
+    response: {
+      ...qualityView,
+      levers: [
+        qualityView.levers[0]!,
+        { ...qualityView.levers[1]!, defaults: { ...shares, avoid: 0 }, overridden: { ...marks, avoid: true } },
+      ],
+    },
+  },
+} satisfies QualityRouteFixtures;

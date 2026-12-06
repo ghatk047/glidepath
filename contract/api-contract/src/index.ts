@@ -10,6 +10,7 @@ export * from './ai';
 export * from './market';
 export * from './sourcing';
 export * from './plan';
+export * from './quality';
 export * from './onboarding';
 export * from './tenancy';
 export * from './auth';

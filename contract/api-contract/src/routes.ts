@@ -75,6 +75,7 @@ import {
   VendorSpend,
 } from './sourcing';
 import { BusinessCase, PlanQuery } from './plan';
+import { QualityOverrideRequest, QualityParams, QualityQuery, SavingsQuality } from './quality';
 import {
   JournalCompare,
   JournalCompareQuery,
@@ -669,6 +670,28 @@ export const benchmarkRoutes = {
 
 export type BenchmarkRouteId = keyof typeof benchmarkRoutes;
 
+/** Savings quality waterfall (SQW-01): the classified savings of a scenario and the tenant's per-lever shares. */
+export const qualityRoutes = {
+  qualityRead: {
+    method: 'GET',
+    path: '/api/t/:tenant/quality',
+    status: 200,
+    params: TenantParams,
+    query: QualityQuery,
+    response: SavingsQuality,
+  },
+  qualityOverride: {
+    method: 'POST',
+    path: '/api/t/:tenant/quality/levers/:lever',
+    status: 200,
+    params: QualityParams,
+    body: QualityOverrideRequest,
+    response: SavingsQuality,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type QualityRouteId = keyof typeof qualityRoutes;
+
 /** Scenario memory and decision journal (MUS-03). */
 export const journalRoutes = {
   runSave: {
@@ -730,6 +753,7 @@ export const apiRoutes = {
   ...peopleRoutes,
   ...builderRoutes,
   ...benchmarkRoutes,
+  ...qualityRoutes,
   ...journalRoutes,
 } as const satisfies Record<
   string,
