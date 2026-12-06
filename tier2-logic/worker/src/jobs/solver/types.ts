@@ -16,6 +16,9 @@ export const QUEUE_SENSITIVITY = 'solver.sensitivity';
 /** QNT-04: the quant problems, CVaR efficient frontier (QNT-02) and Sobol indices (QNT-03). */
 export const QUEUE_CVAR_FRONTIER = 'solver.cvar_frontier';
 export const QUEUE_SOBOL = 'solver.sobol';
+/** CNF-01: the bad-year plan and the target confidence test. */
+export const QUEUE_ROBUST_PLAN = 'solver.robust_plan';
+export const QUEUE_CONFIDENCE = 'solver.confidence';
 
 /** Problems whose result is saved as a scenario (UX 02 section 3: "a solver run lands as a new scenario"). */
 export const SAVING_PROBLEMS: readonly string[] = ['min_risk_mix', 'vp_feasible', 'wave_plan'];

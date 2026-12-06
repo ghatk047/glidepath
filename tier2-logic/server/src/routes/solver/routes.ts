@@ -13,7 +13,7 @@ import type { SolverRunRecord, TenantTx } from '@glidepath/data-access';
 import { applyChangeset, createScenario } from '@glidepath/domain';
 import type { Change as DomainChange, JsonValue } from '@glidepath/domain';
 import { EngineError } from '@glidepath/engine';
-import { MONTE_CARLO_DEFAULTS, SolverError, runSolver } from '@glidepath/solvers';
+import { MONTE_CARLO_DEFAULTS, STRESS_PRIORS, SolverError, runSolver } from '@glidepath/solvers';
 import type { Context, Hono } from 'hono';
 import { ApiError } from '../../app/problem';
 import type { AppEnv } from '../../app/tenant';
@@ -283,6 +283,8 @@ export function registerSolverRoutes(app: Hono<AppEnv>, deps: SolverRoutesDeps):
         run: run === null ? null : { ...toSolverRun(run), ...(current ? { scenarioVersion: scenario.version } : {}) },
         current,
         trials: spec.problem === 'monte_carlo' ? (spec.params.iterations ?? MONTE_CARLO_DEFAULTS.iterations) : null,
+        // CNF-01: the stress families a confidence run starts from, so the card shows the ranges before any run.
+        ...(spec.problem === 'confidence' ? { priors: STRESS_PRIORS.map(({ id, label, unit, min, mode, max }) => ({ id, label, unit, min, mode, max })) } : {}),
       };
       return c.json(answer, 200, { 'cache-control': 'private, no-cache' });
     }),

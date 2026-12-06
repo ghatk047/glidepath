@@ -41,6 +41,8 @@ const CELL_PARAMS: Readonly<Record<string, { readonly one?: readonly string[]; r
   sensitivity: { many: ['outputs', 'inputs'] },
   cvar_frontier: { one: ['output'] },
   sobol: { one: ['output'], many: ['inputs'] },
+  robust_plan: { one: ['output'] },
+  confidence: { one: ['output'] },
 };
 
 const WIRE_SCALAR = /^[^[\]\s]+\[\]$/;

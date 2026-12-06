@@ -17,13 +17,13 @@ describe('QNT-04 quant queues', () => {
   it('solver.cvar_frontier and solver.sobol are registered beside the JOB-03 set, and on the default registry', () => {
     const reg = new HandlerRegistry();
     registerQuantHandlers(reg, deps);
-    expect(reg.queues()).toEqual(['solver.cvar_frontier', 'solver.sobol']);
-    expect(quantQueues()).toEqual(reg.queues());
+    expect(reg.queues()).toEqual(['solver.confidence', 'solver.cvar_frontier', 'solver.robust_plan', 'solver.sobol']);
+    expect(quantQueues().sort()).toEqual(reg.queues());
     // The JOB-03 registration is unchanged by them.
     const core = new HandlerRegistry();
     registerSolverHandlers(core, deps);
     expect(core.queues()).not.toContain('solver.sobol');
-    expect(defaultRegistry.queues()).toEqual(expect.arrayContaining(['solver.cvar_frontier', 'solver.sobol', 'solver.monte_carlo']));
+    expect(defaultRegistry.queues()).toEqual(expect.arrayContaining(['solver.cvar_frontier', 'solver.sobol', 'solver.robust_plan', 'solver.confidence', 'solver.monte_carlo']));
   });
 });
 
@@ -38,6 +38,9 @@ describe('QNT-04 stored specs as the solvers take them', () => {
       inputs: ['lev.realize[L01]', 'lev.L01.cut'],
       top: 2,
     });
+    // CNF-01
+    expect(toEngineParams('robust_plan', { output: 'res.net[]', bar: 90 })).toEqual({ output: 'res.net', bar: 90 });
+    expect(toEngineParams('confidence', { output: 'res.net[]', priors: { slippage: { max: 4 } } })).toEqual({ output: 'res.net', priors: { slippage: { max: 4 } } });
     expect(toEngineParams('monte_carlo', { outputs: ['res.net[]', 'val.px[fy27it]'] })).toEqual({ outputs: ['res.net', 'val.px[fy27it]'] });
     expect(toEngineParams('goal_seek', { var: 'lev.L01.cut[]', output: 'res.net[]', target: 1 })).toEqual({ var: 'lev.L01.cut', output: 'res.net', target: 1 });
     // Idempotent; problems without cells (and unknown ones) unchanged.
