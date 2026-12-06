@@ -223,6 +223,20 @@ describe('m6.spec: quant solvers and trace', () => {
     );
   });
 
+  it('robust_plan and confidence (CNF-01) are worker problems with spec, result and detail', () => {
+    for (const id of ['robust_plan', 'confidence'] as const) {
+      expect(ProblemId.options).toContain(id);
+      expect((quickProblems as readonly string[]).includes(id)).toBe(false);
+      const fx = solverProblemFixtures[id];
+      expectParses(SolverSpec, fx.spec, `${id}.spec`);
+      expectParses(SolverResult, fx.result, `${id}.result`);
+    }
+    const plan = solverProblemFixtures.robust_plan.result.detail;
+    expect(Object.keys(plan.plan).sort()).toEqual(['expectedNet', 'pClear', 'worstAvg']);
+    expect(ok(SolverSpec, { problem: 'confidence', params: { priors: { slippage: { max: 4 } } } })).toBe(true);
+    expect(solverProblemFixtures.confidence.result.detail.drivers.length).toBeLessThanOrEqual(3);
+  });
+
   it('SolverTrace rides on the WS job message, optional', () => {
     const trace = {
       iter: 12,

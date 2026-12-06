@@ -110,6 +110,121 @@ export const SobolDetail = z.object({
 export type SobolDetail = z.infer<typeof SobolDetail>;
 
 // ---------------------------------------------------------------------------
+// robust_plan (CNF-01): a plan that survives a bad year
+// ---------------------------------------------------------------------------
+
+/**
+ * Maximise E[`output`] over lever intensities subject to the average of the worst `1 − alpha` of the futures
+ * (CVaR of the absolute outcome) being at least `bar`, on a seeded Monte Carlo set (5,000 futures by default).
+ * An absent `bar` is the start scenario's gross bar to clear; tier 2 defaults every optional field. The plan
+ * comes back as `SolverResult.changes`, so `save: true` on the run saves it as a scenario like any solver result.
+ */
+export const RobustPlanParams = z.object({
+  /** The floor the worst-case average must clear, $M. */
+  bar: z.number().optional(),
+  scenarios: z.number().int().positive().optional(),
+  seed: z.number().int().nonnegative().optional(),
+  /** Tail level, e.g. 0.95 for the worst 5 %. */
+  alpha: z.number().gt(0).lt(1).optional(),
+  /** `lever` members the plan may move; absent = every lever in the decision set. */
+  levers: z.array(MemberKey).min(1).optional(),
+  output: CellKey.optional(),
+  method: z.enum(['lp', 'projected_gradient']).optional(),
+});
+export type RobustPlanParams = z.infer<typeof RobustPlanParams>;
+
+/** What a lever mix delivers over the futures, $M. */
+export const PlanFigures = z.object({
+  expectedNet: z.number(),
+  /** Share of the futures whose output is at least the bar. */
+  pClear: z.number().min(0).max(1),
+  /** Average of the worst `1 − alpha` of the futures. */
+  worstAvg: z.number(),
+});
+export type PlanFigures = z.infer<typeof PlanFigures>;
+
+export const RobustPlanDetail = z.object({
+  problem: z.literal('robust_plan'),
+  bar: z.number(),
+  alpha: z.number().gt(0).lt(1),
+  scenarios: z.number().int().positive(),
+  seed: z.number().int().nonnegative(),
+  /** false when no mix of the levers lifts the worst-case average to the bar: `plan` is then the best reachable. */
+  clears: z.boolean(),
+  plan: PlanFigures,
+  /** The start scenario, on the same futures. */
+  current: PlanFigures,
+  /** `lever` member key → intensity (1 = the start scenario's values). */
+  mix: z.record(MemberKey, z.number()),
+  /** One line: what the plan clears in a bad year. */
+  sentence: OneLine,
+});
+export type RobustPlanDetail = z.infer<typeof RobustPlanDetail>;
+
+// ---------------------------------------------------------------------------
+// confidence (CNF-01): the target confidence test
+// ---------------------------------------------------------------------------
+
+/**
+ * Stress the start scenario with slippage, vendor pushback, FX and inflation (tier 2's data: the families, their
+ * target inputs and default ranges). `priors` edits a family's range by family id; absent fields keep the default.
+ */
+export const ConfidenceParams = z.object({
+  priors: z.record(z.string().min(1), z.object({ min: z.number().optional(), mode: z.number().optional(), max: z.number().optional() })).optional(),
+  /** Base sample size N: 2N points on the curve. */
+  samples: z.number().int().min(2).optional(),
+  seed: z.number().int().nonnegative().optional(),
+  output: CellKey.optional(),
+  /** The bar the probability is read at, $M; absent = the start scenario's gross bar. */
+  bar: z.number().optional(),
+  /** Points of the exceedance grid. */
+  grid: z.number().int().min(2).optional(),
+});
+export type ConfidenceParams = z.infer<typeof ConfidenceParams>;
+
+/** A stress family and the range it was run with. */
+export const StressPrior = z.object({
+  id: z.string().min(1),
+  label: OneLine,
+  unit: z.string(),
+  min: z.number(),
+  mode: z.number(),
+  max: z.number(),
+});
+export type StressPrior = z.infer<typeof StressPrior>;
+
+/** P(output ≥ s) at one savings level. */
+export const ExceedancePoint = z.object({ s: z.number(), p: z.number().min(0).max(1) });
+export type ExceedancePoint = z.infer<typeof ExceedancePoint>;
+
+/** One family's share of the output's variance (Sobol indices). */
+export const DriverRow = z.object({ id: z.string().min(1), label: OneLine, first: z.number(), total: z.number() });
+export type DriverRow = z.infer<typeof DriverRow>;
+
+export const ConfidenceDetail = z.object({
+  problem: z.literal('confidence'),
+  output: CellKey,
+  samples: z.number().int().positive(),
+  seed: z.number().int().nonnegative(),
+  bar: z.number(),
+  /** P(output ≥ bar). */
+  pBar: z.number().min(0).max(1),
+  mean: z.number(),
+  p10: z.number(),
+  p50: z.number(),
+  p90: z.number(),
+  /** s ascending over the grid; p non-increasing. */
+  curve: z.array(ExceedancePoint),
+  /** The ranges the run used. */
+  priors: z.array(StressPrior),
+  /** The three leading families by total index, largest first. */
+  drivers: z.array(DriverRow),
+  /** Every family's indices, largest total first. */
+  families: z.array(DriverRow),
+});
+export type ConfidenceDetail = z.infer<typeof ConfidenceDetail>;
+
+// ---------------------------------------------------------------------------
 // SolverTrace (QNT-01)
 // ---------------------------------------------------------------------------
 

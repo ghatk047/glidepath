@@ -362,6 +362,69 @@ export const solverProblemFixtures = {
       },
     },
   },
+  robust_plan: {
+    spec: { problem: 'robust_plan', params: { bar: 90, scenarios: 500, seed: 7, alpha: 0.95 } },
+    result: {
+      problem: 'robust_plan',
+      status: 'feasible',
+      changes: [{ target: 'variable', key: 'lev.L01.pct', member: '', value: 0.7 }],
+      ranked: [],
+      metrics: { expected_net: 112, p_clear_bar: 0.81, worst_avg: 91.2 },
+      diagnostics: { iterations: 40, ms: 9200, seed: 7 },
+      detail: {
+        problem: 'robust_plan',
+        bar: 90,
+        alpha: 0.95,
+        scenarios: 500,
+        seed: 7,
+        clears: true,
+        plan: { expectedNet: 112, pClear: 0.81, worstAvg: 91.2 },
+        current: { expectedNet: 104, pClear: 0.7, worstAvg: 80.5 },
+        mix: { L01: 0.7, L09: 0.9 },
+        sentence: 'This plan clears $90M in a bad year (worst 5% average).',
+      },
+    },
+  },
+  confidence: {
+    spec: { problem: 'confidence', params: { priors: { slippage: { max: 4 } }, samples: 512, seed: 7, bar: 100 } },
+    result: {
+      problem: 'confidence',
+      status: 'feasible',
+      changes: [],
+      ranked: [],
+      metrics: { p_at_bar: 0.42 },
+      diagnostics: { iterations: 4, ms: 400, seed: 7 },
+      detail: {
+        problem: 'confidence',
+        output: 'res.net[]',
+        samples: 512,
+        seed: 7,
+        bar: 100,
+        pBar: 0.42,
+        mean: 98,
+        p10: 82,
+        p50: 98,
+        p90: 113,
+        curve: [
+          { s: 70, p: 1 },
+          { s: 100, p: 0.42 },
+          { s: 125, p: 0 },
+        ],
+        priors: [
+          { id: 'slippage', label: 'Start delays', unit: 'months', min: 0, mode: 1, max: 4 },
+          { id: 'inflation', label: 'Inflation', unit: 'growth pts', min: -0.01, mode: 0.005, max: 0.04 },
+        ],
+        drivers: [
+          { id: 'slippage', label: 'Start delays', first: 0.6, total: 0.62 },
+          { id: 'inflation', label: 'Inflation', first: 0.2, total: 0.22 },
+        ],
+        families: [
+          { id: 'slippage', label: 'Start delays', first: 0.6, total: 0.62 },
+          { id: 'inflation', label: 'Inflation', first: 0.2, total: 0.22 },
+        ],
+      },
+    },
+  },
 } satisfies { [P in ProblemId]: ProblemFixture<P> };
 
 const solverRun = (

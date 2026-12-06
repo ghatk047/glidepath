@@ -14,7 +14,17 @@ import {
 import { Problem } from './problem';
 import { Outputs, VariableChange } from './changeset';
 import { JobProgressFraction, JobStatus } from './ws';
-import { CvarFrontierDetail, CvarFrontierParams, SobolDetail, SobolParams } from './quant';
+import {
+  ConfidenceDetail,
+  ConfidenceParams,
+  CvarFrontierDetail,
+  CvarFrontierParams,
+  RobustPlanDetail,
+  RobustPlanParams,
+  SobolDetail,
+  StressPrior,
+  SobolParams,
+} from './quant';
 
 /**
  * Solver runs (CON-03): `POST /solver-runs` (worker job), `POST /solver-runs/quick` (≤ 2 s in
@@ -29,9 +39,10 @@ import { CvarFrontierDetail, CvarFrontierParams, SobolDetail, SobolParams } from
 /**
  * Problems the product adds beyond `solvers.json` (which is read-only): `wave_plan`, the SRC epic's
  * wave planner (F10), then the QNT epic's `cvar_frontier` (CVaR efficient frontier) and `sobol` (Sobol
- * indices with confidence intervals; quant.ts, NXT-02). Listed after the spec's ids in `ProblemId`.
+ * indices with confidence intervals; quant.ts, NXT-02), then the CNF epic's `robust_plan` (a plan that survives a bad year)
+ * and `confidence` (target confidence test; quant.ts, CNF-01). Listed after the spec's ids in `ProblemId`.
  */
-export const extensionProblems = ['wave_plan', 'cvar_frontier', 'sobol'] as const;
+export const extensionProblems = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence'] as const;
 
 /** `solvers.json` `problems[].id`, in spec order, then `extensionProblems`. */
 export const ProblemId = z.enum([
@@ -243,6 +254,8 @@ export const SolverSpec = z.discriminatedUnion('problem', [
   spec('wave_plan', WavePlanParams),
   spec('cvar_frontier', CvarFrontierParams),
   spec('sobol', SobolParams),
+  spec('robust_plan', RobustPlanParams),
+  spec('confidence', ConfidenceParams),
 ]);
 export type SolverSpec = z.infer<typeof SolverSpec>;
 
@@ -481,6 +494,8 @@ export const SolverDetail = z.discriminatedUnion('problem', [
   }),
   CvarFrontierDetail,
   SobolDetail,
+  RobustPlanDetail,
+  ConfidenceDetail,
 ]);
 export type SolverDetail = z.infer<typeof SolverDetail>;
 
@@ -600,10 +615,13 @@ export type SolverLookupQuery = z.infer<typeof SolverLookupQuery>;
  * - `trials`: the draws a Monte Carlo run with these params would make (`params.iterations`, else
  *   the solver default held by tier 2); `null` for the other problems. Tier 1 prints it, never
  *   holds the number.
+ * - `priors` (CNF-01): for `confidence` only, the default stress families and their ranges as tier 2 holds them
+ *   (data), so the card can show the editable ranges before any run; absent for the other problems.
  */
 export const SolverLookup = z.object({
   run: SolverRun.nullable(),
   current: z.boolean(),
   trials: z.number().int().positive().nullable(),
+  priors: z.array(StressPrior).optional(),
 });
 export type SolverLookup = z.infer<typeof SolverLookup>;
