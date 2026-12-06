@@ -23,6 +23,7 @@ export const leversCss = [
   `.gp-lv-namerow { display: contents; }`,
   `.gp-lv-namerow > .gp-lv-name { grid-column: 1 / -1; }`,
   `.gp-lv-main > .gp-lv-bar { grid-column: 1; grid-row: 2; }`,
+  `.gp-st-mark { display: inline-grid; place-items: center; width: ${rem(14)}; height: ${rem(14)}; color: var(--accent); flex: none; } .gp-st-mark svg { width: 100%; height: 100%; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }`,
   `.gp-lv-tag { grid-column: 2; grid-row: 2; padding: 0 ${rem(5)}; border-radius: var(--radius-pill); border: ${rem(1)} solid var(--glass-line); color: var(--ink-3); font: 500 ${rem(10)}/1.25 var(--font-mono), ui-monospace, monospace; letter-spacing: .02em; white-space: nowrap; }`,
   `.gp-lv-name { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink); font: inherit; padding: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
   `.gp-lv-name:focus-visible { ${focus} }`,

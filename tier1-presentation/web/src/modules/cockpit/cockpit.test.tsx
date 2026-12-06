@@ -24,6 +24,7 @@ import {
   qualityRouteFixtures,
   solverRunFixtures,
   specFixtures,
+  studiesRouteFixtures,
   type MockSession,
 } from '@glidepath/api-contract/testing';
 import { vpColour } from '@glidepath/ui/charts/gauge';
@@ -229,6 +230,7 @@ function serve(options: MountOptions = {}) {
         overrides: [],
       }),
     ),
+    http.get(`${BASE}/api/t/:tenant/studies`, () => HttpResponse.json(studiesRouteFixtures.studiesView.response)),
     http.get(`${BASE}${apiRoutes.scenarioCalc.path}`, ({ params }) =>
       HttpResponse.json({
         ...fx.scenarioCalc.response,
@@ -337,6 +339,12 @@ const loaded = async (t: Awaited<ReturnType<typeof mount>>) =>
 // ---------------------------------------------------------------------------------------------
 
 describe('MOD-01 Cockpit hero', () => {
+  it('STU-01 shows what the studies back as one chip on the net savings panel', async () => {
+    const t = await mount();
+    await loaded(t);
+    await t.until(() => expect(panel('cockpit-net').querySelector('[data-part="study-backed"]')?.textContent).toBe(fmt.money(studiesRouteFixtures.studiesView.response.backed.amount)));
+  });
+
   it('AC1 net savings panel binds res.net, res.bar, res.target, res.gap, res.risk, res.tot_rr, res.tot_ot_it to the mock-session values', async () => {
     const t = await mount();
     await loaded(t);

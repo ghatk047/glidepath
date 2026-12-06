@@ -15,3 +15,4 @@ export {
 } from './queue';
 export { CommitProvider, useCommit, useCommitState, type CommitProviderProps } from './context';
 export { useForkNavigation } from './useForkNavigation';
+export { useAddToPlan, type AddToPlan, type AddToPlanOutcome } from './useAddToPlan';

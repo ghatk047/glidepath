@@ -675,6 +675,20 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
     await expect(edits(page)).toHaveAccessibleName(SOME_EDITS);
   });
 
+  // STU-01: the Studies home on the live stack: five tiles in their designed empty state (no solver is in this build
+  // yet), reachable from the rail, and the data sheet opens and closes. Nothing is written.
+  test('q_studies_home_shows_five_tiles_and_the_data_sheet_opens', async () => {
+    await open(page, presetC, 'studies');
+    const main = page.getByRole('main', { name: 'Studies' });
+    await expect(main.locator('[data-study]')).toHaveCount(5);
+    await expect(main.getByRole('button', { name: /^Open/ }).first()).toBeVisible();
+    await main.getByRole('button', { name: /^Add data/ }).first().click();
+    const sheet = page.getByRole('dialog', { name: 'Add data' });
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  });
+
   // ASK-01 "Ask the model": a plain-English what-if answered from the recorded reply (a stack started with
   // AI_ASK_FIXTURES=1 and this run started with it too; never a real model), previewed, applied to the draft.
   // Not part of the smoke suite: skipped unless the run says the stack answers from recordings.

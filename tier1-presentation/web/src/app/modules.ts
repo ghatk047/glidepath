@@ -29,6 +29,7 @@ export const moduleLoaders: Record<ModuleId, ModuleLoader> = {
   benchmarks: () => import('../modules/benchmarks'),
   data: () => import('../modules/data'),
   journal: () => import('../modules/journal'),
+  studies: () => import('../modules/studies'),
 };
 
 /** Modules whose chunks are fetched right after first paint (07 §5: Cockpit, Levers, Path). */

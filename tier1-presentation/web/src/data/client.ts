@@ -37,4 +37,6 @@ export const STALE_TIME_MS = {
   inputs: 15 * MINUTE,
   calc: 15 * MINUTE,
   history: 15 * MINUTE,
+  studies: 15 * MINUTE,
+  inventory: 15 * MINUTE,
 } as const;

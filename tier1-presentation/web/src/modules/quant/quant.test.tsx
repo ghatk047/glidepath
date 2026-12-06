@@ -135,12 +135,13 @@ interface Served {
   starts: SolverRunRequest[];
   cancels: string[];
   saves: BuilderSaveRequest[];
+  applies: string[];
   /** Labels of each `GET /scenarios` answer, in order (what the shell's list holds). */
   scenarioReads: string[][];
 }
 
 function serve(opts: ServeOpts = {}): Served {
-  const served: Served = { lookups: [], starts: [], cancels: [], saves: [], scenarioReads: [] };
+  const served: Served = { lookups: [], starts: [], cancels: [], saves: [], applies: [], scenarioReads: [] };
   let list: Scenario[] = [...presets];
   let n = 0;
   server.use(
@@ -193,6 +194,10 @@ function serve(opts: ServeOpts = {}): Served {
       const id = String(params['id']);
       served.cancels.push(id);
       return HttpResponse.json({ ...queued('cvar_frontier', id), status: 'running', cancelRequested: true });
+    }),
+    http.post(`${BASE}/api/t/:tenant/solver-runs/:id/apply`, ({ params }) => {
+      served.applies.push(String(params['id']));
+      return HttpResponse.json({ changesetId: 'cs-apply-1', scenarioId: 'sc-user-9', forkedFrom: PRESET_C, net: { from: 119.3, to: 125 } });
     }),
     http.post(`${BASE}${apiRoutes.builderSave.path}`, async ({ request }) => {
       const body = (await request.json()) as BuilderSaveRequest;
@@ -787,6 +792,18 @@ describe('RMO-11: worst-case mode of the robust plan', () => {
     expect(t.served.saves[0]!.recipe.leverIntensities).toEqual(WORST_DETAIL.mix);
     expect(t.served.lookups.some((l) => l.problem === 'robust_plan' && l.params === null)).toBe(true);
     expect(t.served.lookups.some((l) => l.problem === 'robust_plan' && l.params === '{"mode":"worst_case"}')).toBe(true);
+  });
+
+  it('STU-01: Add to plan sends the worst-case run to the generic apply route (an own draft) and says so', async () => {
+    const t = await mount({ lookupWorst: worstRun({ id: 'job-worst-1' }) });
+    await open(t);
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="worst-case"]')).not.toBeNull());
+    const add = t.panel('quant-badyear').querySelector<HTMLButtonElement>('[data-part="add-to-plan"]')!;
+    expect(add.textContent).toBe('Add to plan');
+    fireEvent.click(add);
+    await t.until(() => expect(t.served.applies).toEqual(['job-worst-1']));
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="add-to-plan"]')!.textContent).toBe('Added to plan'));
+    // the bad-year mode keeps its own save: no Add to plan there
   });
 
   it('passes axe', async () => {

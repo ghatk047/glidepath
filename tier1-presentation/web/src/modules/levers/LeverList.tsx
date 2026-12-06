@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Toggle } from '@glidepath/ui/inputs/controls';
 import { Value, useNode, useVariable } from '../../bind';
+import { EvidenceMark } from '../studies/backing';
 
 export interface LeverListProps {
   /** The levers of the category on screen, in tier 2's order. */
@@ -58,6 +59,7 @@ function LeverRow({ lever, label, tag, scaleMax, selected, onSelect }: RowProps)
           >
             {label}
           </button>
+          <EvidenceMark lever={lever} />
           {tag ? (
             <span className="gp-lv-tag" data-lever-tag={tag}>
               {tag}

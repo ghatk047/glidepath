@@ -59,3 +59,10 @@ export {
   type TenancyRouteFixtures,
 } from '../fixtures/m6';
 export { journalRouteFixtures, type JournalRouteFixtures } from '../fixtures/journal';
+export {
+  inventoryReady,
+  inventoryRouteFixtures,
+  studiesRouteFixtures,
+  type InventoryRouteFixtures,
+  type StudiesRouteFixtures,
+} from '../fixtures/studies';

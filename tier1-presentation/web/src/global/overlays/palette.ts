@@ -8,18 +8,35 @@ import {
 import { MAX_RESULTS, type PaletteItem } from '@glidepath/ui/overlays/palette';
 import { MODULE_IDS } from '../../app/modules';
 import { useApiClient } from '../../data';
+import { STUDY_KINDS } from '../../modules/studies/registry';
 import { MODULE_COPY } from '../shell/modules';
 
-/** The eight screens, listed before anything is typed (labels are the rail's copy). */
-export const SCREEN_RESULTS: readonly SearchResult[] = MODULE_IDS.map((m) => ({
+/** STU-01: one row per study, opening the Studies screen (the person picks the tile there). */
+const STUDY_RESULTS: readonly SearchResult[] = STUDY_KINDS.map((k) => ({
   kind: 'screen',
-  id: m,
-  label: MODULE_COPY[m].title,
+  id: `studies.${k.id}`,
+  label: `${k.short} study`,
   unit: null,
-  group: MODULE_COPY[m].label,
-  module: m,
+  group: MODULE_COPY.studies.label,
+  module: 'studies',
   hint: null,
 }));
+
+/** The screens, then the studies, listed before anything is typed (labels are the rail's copy). */
+export const SCREEN_RESULTS: readonly SearchResult[] = [
+  ...MODULE_IDS.map(
+    (m): SearchResult => ({
+      kind: 'screen',
+      id: m,
+      label: MODULE_COPY[m].title,
+      unit: null,
+      group: MODULE_COPY[m].label,
+      module: m,
+      hint: null,
+    }),
+  ),
+  ...STUDY_RESULTS,
+];
 
 const toItem = (r: SearchResult): PaletteItem => ({
   id: r.id,

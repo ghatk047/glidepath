@@ -7,6 +7,7 @@ import { useApiClient, useScenarios, useTenants } from '../../data';
 import { JobsProvider, solverRunCanceller } from '../../jobs';
 import { COPY, cy } from './copy';
 import { FastestPathPanel } from './FastestPathPanel';
+import { StudyBackedChip } from '../studies/backing';
 import { NetSavingsPanel } from './NetSavingsPanel';
 import { OddsPanel } from './OddsPanel';
 import { OutlayBridgePanel } from './OutlayBridgePanel';
@@ -85,7 +86,12 @@ export default function Cockpit() {
           <NetSavingsPanel
             year={to}
             runRateYear={row ? row.targetYear + 1 : null}
-            status={<ScenarioChip />}
+            status={
+              <>
+                <ScenarioChip />
+                <StudyBackedChip />
+              </>
+            }
             adjusted={<AdjustedNet />}
           />
           <GridCell span={7} stack>

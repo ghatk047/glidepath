@@ -11,6 +11,7 @@ import { ComputeFlow } from '@glidepath/ui/compute';
 import { fmt } from '@glidepath/ui/format';
 import { GlassPanel } from '@glidepath/ui/glass';
 import { Segmented } from '@glidepath/ui/inputs/controls';
+import { useAddToPlan } from '../../commit';
 import { dataKeys, useApiClient, useServerState } from '../../data';
 import { WhyNot } from '../whynot/WhyNot';
 import { COPY } from './copy';
@@ -63,6 +64,8 @@ export function BadYearPanel({ tenant, mode, onMode, worst, run, current, busy, 
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<{ runId: string; scenario: Scenario } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const plan = useAddToPlan(tenant);
+  const [added, setAdded] = useState<string | null>(null);
 
   const wc = mode === 'worst_case' ? (detail?.worstCase ?? null) : null;
   const defaultName = detail ? (mode === 'worst_case' ? COPY.worstPlanName : COPY.planName(fmt.money(detail.bar))) : '';
@@ -88,6 +91,14 @@ export function BadYearPanel({ tenant, mode, onMode, worst, run, current, busy, 
     } finally {
       setSaving(false);
     }
+  };
+
+  const addToPlan = async () => {
+    if (runId === null) return;
+    setError(null);
+    const out = await plan.add(runId);
+    if (out.ok) setAdded(runId);
+    else setError(out.conflict ? COPY.planMoved : out.detail);
   };
 
   const status = detail ? (
@@ -119,7 +130,7 @@ export function BadYearPanel({ tenant, mode, onMode, worst, run, current, busy, 
   );
 
   // WHY-01: "why not keep this lever off / at 80 %?" asks tier 2 to re-run the plan with that lever pinned.
-  const plan = run && run.result && run.spec.problem === 'robust_plan' ? { base: run.spec, original: run.result } : null;
+  const whyPlan = run && run.result && run.spec.problem === 'robust_plan' ? { base: run.spec, original: run.result } : null;
   const keys = detail ? Object.keys(detail.mix) : [];
   const rows = [
     ...levers.filter((l) => keys.includes(l.key)),
@@ -142,7 +153,7 @@ export function BadYearPanel({ tenant, mode, onMode, worst, run, current, busy, 
           <ul className="gp-qt-mix" aria-label={COPY.mix}>
             {rows.map((l) => (
               <li key={l.key} data-lever={l.key}>
-                {plan && <WhyNot plan={plan} target={{ kind: 'lever', lever: l.key, label: l.label }} />}
+                {whyPlan && <WhyNot plan={whyPlan} target={{ kind: 'lever', lever: l.key, label: l.label }} />}
                 <span className="gp-qt-mix-label" title={l.label}>
                   {l.label}
                 </span>
@@ -170,6 +181,17 @@ export function BadYearPanel({ tenant, mode, onMode, worst, run, current, busy, 
         >
           {saving ? COPY.saving : COPY.save}
         </button>
+        {mode === 'worst_case' && (
+          <button
+            type="button"
+            className="gp-qt-btn"
+            data-part="add-to-plan"
+            disabled={canWrite !== true || plan.busy || added === runId}
+            onClick={() => void addToPlan()}
+          >
+            {added === runId ? COPY.addedToPlan : COPY.addToPlan}
+          </button>
+        )}
         {canWrite === false && <p className="gp-qt-faint">{COPY.readOnly}</p>}
         {saved && saved.runId === runId && (
           <p className="gp-qt-faint" data-part="saved">

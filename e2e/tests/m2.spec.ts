@@ -42,6 +42,7 @@ const MODULES = [
   'plan',
   'market',
   'excel',
+  'studies',
 ] as const;
 
 interface RegistryVariable {
