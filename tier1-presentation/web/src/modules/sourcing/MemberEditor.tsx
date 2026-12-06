@@ -25,7 +25,7 @@ export interface MemberField {
  * The structural change that writes a member: its whole stored row (`{ label, attrs, sort, active }`,
  * as `GET /sourcing/members` returned it) with the edited attributes replaced by the typed values.
  */
-export function memberChange(dim: SourcingMemberDim, m: SourcingMember, edits: Readonly<Record<string, number>>): Change {
+export function memberChange(dim: SourcingMemberDim, m: SourcingMember, edits: Readonly<Record<string, number | string>>): Change {
   return {
     target: 'structural',
     key: dim as DimKey,
@@ -39,11 +39,22 @@ const lineOf = (e: unknown): string =>
 
 const numberOf = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+/** A non-numeric attribute of a member: a month (`YYYY-MM`, a month picker) or a 0/1 flag (a checkbox). */
+export interface MemberExtra {
+  attr: string;
+  label: string;
+  kind: 'month' | 'flag';
+}
+
+const MONTH_TEXT = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 export interface MemberEditorProps {
   dim: SourcingMemberDim;
   /** The stored row; `null` while `GET /sourcing/members` has not answered (or has no such member). */
   member: SourcingMember | null;
   fields: readonly MemberField[];
+  /** Month and flag attributes edited next to the steppers. */
+  extras?: readonly MemberExtra[];
   /** After tier 2 accepted an edit: read the views and the rows again. */
   onCommitted(): void;
 }
@@ -53,9 +64,9 @@ export interface MemberEditorProps {
  * member's whole row through the commit queue (edits of several fields of one member go together, the
  * queue keeping the latest row); the typed value stays until tier 2's next read of the rows.
  */
-export function MemberEditor({ dim, member, fields, onCommitted }: MemberEditorProps) {
+export function MemberEditor({ dim, member, fields, extras = [], onCommitted }: MemberEditorProps) {
   const ctx = useBindContext();
-  const [held, setHeld] = useState<Readonly<Record<string, number>>>({});
+  const [held, setHeld] = useState<Readonly<Record<string, number | string>>>({});
   const done = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(0);
@@ -68,7 +79,7 @@ export function MemberEditor({ dim, member, fields, onCommitted }: MemberEditorP
   }, [member]);
 
   const edit = useCallback(
-    (attr: string, value: number) => {
+    (attr: string, value: number | string) => {
       const commit = ctx.commit;
       if (!commit || !member) return;
       const edits = { ...held, [attr]: value };
@@ -97,7 +108,8 @@ export function MemberEditor({ dim, member, fields, onCommitted }: MemberEditorP
     <div data-member={member.key}>
       <ul className="gp-src-params" aria-label={`Edit ${member.label}`}>
         {fields.map((f) => {
-          const value = held[f.attr] ?? numberOf(member.attrs[f.attr]);
+          const typed = held[f.attr];
+          const value = typeof typed === 'number' ? typed : numberOf(member.attrs[f.attr]);
           if (value === null) return null;
           return (
             <li key={f.attr} className="gp-src-param" data-attr={f.attr} data-pending={held[f.attr] === undefined ? undefined : ''}>
@@ -114,6 +126,35 @@ export function MemberEditor({ dim, member, fields, onCommitted }: MemberEditorP
                 format={f.format}
                 parse={f.parse ?? parseNumber}
                 onChange={(v) => edit(f.attr, v)}
+              />
+            </li>
+          );
+        })}
+        {extras.map((x) => {
+          const typed = held[x.attr];
+          const stored = member.attrs[x.attr];
+          if (x.kind === 'flag') {
+            const on = typed === undefined ? stored === 1 || stored === true : typed === 1;
+            return (
+              <li key={x.attr} className="gp-src-param" data-attr={x.attr} data-pending={typed === undefined ? undefined : ''}>
+                <label className="gp-src-param-label">
+                  <input type="checkbox" checked={on} onChange={(e) => edit(x.attr, e.target.checked ? 1 : 0)} /> {x.label}
+                </label>
+              </li>
+            );
+          }
+          const text = typeof typed === 'string' ? typed : typeof stored === 'string' ? stored : '';
+          return (
+            <li key={x.attr} className="gp-src-param" data-attr={x.attr} data-pending={typed === undefined ? undefined : ''}>
+              <span className="gp-src-param-label" title={x.label}>
+                {x.label}
+              </span>
+              <input
+                className="gp-src-month-input"
+                type="month"
+                aria-label={x.label}
+                value={text}
+                onChange={(e) => MONTH_TEXT.test(e.target.value) && edit(x.attr, e.target.value)}
               />
             </li>
           );

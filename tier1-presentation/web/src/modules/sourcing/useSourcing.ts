@@ -4,6 +4,7 @@ import {
   type BenchmarkGap,
   type ConsolidationResult,
   type RenewalCalendar,
+  type RenewalPlan,
   type ScenarioId,
   type SourcingMembers,
   type SourcingParams,
@@ -24,6 +25,8 @@ export interface Read<T> {
 export interface SourcingData {
   vendors: Read<VendorSpend>;
   renewals: Read<RenewalCalendar>;
+  /** CRT-01: the renewal plan (notice-by dates, actions, locked spend, the bar month). */
+  plan: Read<RenewalPlan>;
   benchmarks: Read<BenchmarkGap>;
   params: Read<SourcingParams>;
   consolidation: Read<ConsolidationResult>;
@@ -49,6 +52,7 @@ export function useSourcing(tenant: TenantSlug, scenarioId: ScenarioId): Sourcin
   const [rev, setRev] = useState(0);
   const [vendors, setVendors] = useState<Read<VendorSpend>>(EMPTY);
   const [renewals, setRenewals] = useState<Read<RenewalCalendar>>(EMPTY);
+  const [plan, setPlan] = useState<Read<RenewalPlan>>(EMPTY);
   const [benchmarks, setBenchmarks] = useState<Read<BenchmarkGap>>(EMPTY);
   const [params, setParams] = useState<Read<SourcingParams>>(EMPTY);
   const [consolidation, setConsolidation] = useState<Read<ConsolidationResult>>(EMPTY);
@@ -67,6 +71,7 @@ export function useSourcing(tenant: TenantSlug, scenarioId: ScenarioId): Sourcin
     const query = { scenario: scenarioId };
     follow(setVendors, () => api.sourcingVendors({ params: { tenant }, query }));
     follow(setRenewals, () => api.sourcingRenewals({ params: { tenant }, query }));
+    follow(setPlan, () => api.sourcingRenewalPlan({ params: { tenant }, body: { scenarioId } }));
     follow(setBenchmarks, () => api.sourcingBenchmarks({ params: { tenant }, query }));
     follow(setParams, () => api.sourcingParams({ params: { tenant }, query }));
     follow(setContracts, () => api.sourcingMembers({ params: { tenant }, query: { dim: 'contract' } }));
@@ -80,5 +85,5 @@ export function useSourcing(tenant: TenantSlug, scenarioId: ScenarioId): Sourcin
   }, [api, tenant, scenarioId, rev]);
 
   const reload = useCallback(() => setRev((n) => n + 1), []);
-  return { vendors, renewals, benchmarks, params, consolidation, contracts, benchmarkRows, reload };
+  return { vendors, renewals, plan, benchmarks, params, consolidation, contracts, benchmarkRows, reload };
 }

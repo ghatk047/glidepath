@@ -20,12 +20,14 @@ import {
   ScenarioId,
   TenantSlug,
   BenchmarkGap,
+  RenewalPlan,
   SourcingMembers,
   SourcingParams,
   VendorSpend,
   apiRoutes,
   type ChangesetRequest,
   type ConsolidationRequest,
+  type RenewalPlanRequest,
 } from '@glidepath/api-contract';
 import {
   coreRouteFixtures,
@@ -75,6 +77,16 @@ const { params: PARAMS } = SourcingParams.parse({ params: [
   { key: 'max_moves', label: 'Maximum moves', group: 'consolidation', value: 10, unit: 'moves', min: 1, max: 20, step: 1, sort: 40 },
 ] });
 
+// The renewal plan: the fixture's two rows plus an early termination, with a bar the plan does not reach.
+const PLAN = RenewalPlan.parse({
+  ...sfx.sourcingRenewalPlan.response,
+  // in tier 2's order: by notice-by date, the hard-locked last
+  rows: [
+    { ...sfx.sourcingRenewalPlan.response.rows[0]!, contract: 'ct_early', label: 'Early exit', action: 'terminate_early', noticeBy: '2026-12-01', effective: '2027-02-01', fee: 0.4 },
+    ...sfx.sourcingRenewalPlan.response.rows,
+  ],
+});
+
 // Stored rows of the edited members: the contract fixture and a benchmark row for the first benchmarked line.
 const CONTRACTS = sfx.sourcingMembers.response;
 const BENCH_ROWS = SourcingMembers.parse({
@@ -104,12 +116,13 @@ afterAll(() => server.close());
 interface Served {
   posts: ChangesetRequest[];
   runs: ConsolidationRequest[];
+  plans: RenewalPlanRequest[];
   /** URLs of `GET /sourcing/params`. */
   paramReads: string[];
 }
 
-function serve(opts: { refuse?: string } = {}): Served {
-  const served: Served = { posts: [], runs: [], paramReads: [] };
+function serve(opts: { refuse?: string; plan?: RenewalPlan } = {}): Served {
+  const served: Served = { posts: [], runs: [], plans: [], paramReads: [] };
   // What tier 2 holds: an accepted structural change on sourcing_param replaces the member's value.
   let held = PARAMS;
   server.use(
@@ -163,6 +176,10 @@ function serve(opts: { refuse?: string } = {}): Served {
     http.get(`${BASE}${apiRoutes.sourcingMembers.path}`, ({ request }) =>
       HttpResponse.json(new URL(request.url).searchParams.get('dim') === 'benchmark' ? BENCH_ROWS : CONTRACTS),
     ),
+    http.post(`${BASE}${apiRoutes.sourcingRenewalPlan.path}`, async ({ request }) => {
+      served.plans.push((await request.json()) as RenewalPlanRequest);
+      return HttpResponse.json(opts.plan ?? PLAN);
+    }),
     http.post(`${BASE}${apiRoutes.sourcingConsolidation.path}`, async ({ request }) => {
       served.runs.push((await request.json()) as ConsolidationRequest);
       return HttpResponse.json(sfx.sourcingConsolidation.response);
@@ -180,7 +197,7 @@ function GrabQueue() {
   return null;
 }
 
-async function mount(opts: { refuse?: string } = {}) {
+async function mount(opts: { refuse?: string; plan?: RenewalPlan } = {}) {
   const served = serve(opts);
   const mock = createMockSession({ views: [] });
   const frames: (() => void)[] = [];
@@ -303,6 +320,56 @@ describe('F6 renewal calendar', () => {
     expect(kpi(p, 'capture')).toBe(fmt.money(r.totals.capture));
     const first = r.renewals.find((x) => x.status === 'act_now')!;
     expect(rows[0]!.textContent).toContain(fmt.money(first.capture));
+  });
+});
+
+describe('CRT-01 renewal timeline', () => {
+  it('a strip of locked spend, next notices and the bar month; one Gantt row per contract in tier 2 order, locked greyed with a lock', async () => {
+    const t = await mount();
+    await t.until(() => expect(document.querySelector('[data-testid="renewal-timeline"]')).toBeTruthy());
+    const tl = screen.getByTestId('renewal-timeline');
+    expect(t.plans).toEqual([{ scenarioId: PRESET_C }]);
+    expect(kpi(tl, 'locked')).toContain(fmt.money(PLAN.totals.lockedSpend));
+    expect(kpi(tl, 'bar')).toContain('Jul 27');
+    const rows = [...tl.querySelectorAll<HTMLElement>('li[data-tl-contract]')];
+    expect(rows.map((r) => r.dataset['tlContract'])).toEqual(PLAN.rows.map((r) => r.contract));
+    const locked = rows.find((r) => r.dataset['action'] === 'locked')!;
+    expect(locked.hasAttribute('data-locked')).toBe(true);
+    expect(within(locked).getByRole('img', { name: 'Locked for the plan year' })).toBeTruthy();
+    expect(locked.querySelector('.gp-tl-mark')).toBeNull();
+    const act = rows.find((r) => r.dataset['action'] === 'renegotiate')!;
+    expect(act.querySelector('.gp-tl-mark')).toBeTruthy();
+    expect(act.querySelector<HTMLElement>('.gp-tl-track')!.style.getPropertyValue('--e')).toBe(String(Date.parse(sfx.sourcingRenewalPlan.response.rows[0]!.termEnd)));
+    // the next notice deadlines: the ones on or after today, not the locked, three at most, in order
+    const next = [...tl.querySelectorAll('[data-next] b')].map((b) => b.textContent);
+    expect(next).toEqual(['1 Dec 26', '2 Apr 27']);
+  });
+
+  it('a gap is told as a gap when the plan never reaches the bar', async () => {
+    const t = await mount({ plan: RenewalPlan.parse({ ...PLAN, hitMonth: null, hitDate: null, gap: 6.5 }) });
+    await t.until(() => expect(kpi(screen.getByTestId('renewal-timeline'), 'bar')).toBe(`gap ${fmt.money(6.5)}`));
+  });
+
+  it("a row's dates, exit fee and lock commit the whole contract row; the plan is read again", async () => {
+    const t = await mount();
+    await t.until(() => expect(document.querySelector('[data-testid="renewal-timeline"]')).toBeTruthy());
+    const tl = screen.getByTestId('renewal-timeline');
+    const row = CONTRACTS.members[0]!;
+    fireEvent.click(within(tl).getByRole('button', { name: `Edit contract ${sfx.sourcingRenewalPlan.response.rows[0]!.label}` }));
+    await t.until(() => expect(tl.querySelector(`[data-member="${row.key}"]`)).toBeTruthy());
+    fireEvent.change(within(tl).getByLabelText('End'), { target: { value: '2028-01' } });
+    fireEvent.click(within(tl).getByLabelText('Locked'));
+    await t.flush();
+    await t.until(() => expect(t.posts).toHaveLength(1));
+    expect(t.posts[0]!.changes).toEqual([
+      {
+        target: 'structural',
+        key: 'contract',
+        member: row.key,
+        value: { label: row.label, attrs: { ...row.attrs, renewal_month: '2028-01', locked: 1 }, sort: row.sort, active: row.active },
+      },
+    ]);
+    await t.until(() => expect(t.plans.length).toBeGreaterThan(1));
   });
 });
 

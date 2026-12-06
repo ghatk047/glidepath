@@ -1,10 +1,11 @@
 import { Fragment, useState, type CSSProperties } from 'react';
-import type { RenewalCalendar, RenewalStatus, SourcingMember, SourcingParam } from '@glidepath/api-contract';
+import type { RenewalCalendar, RenewalPlan, RenewalStatus, SourcingMember, SourcingParam } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
 import { GlassPanel } from '@glidepath/ui/glass';
 import { parsePercent } from '@glidepath/ui/inputs/editable';
 import { MemberEditor, type MemberField } from './MemberEditor';
 import { ParamStrip } from './ParamStrip';
+import { RenewalTimeline } from './RenewalTimeline';
 import { Kpis, ReadError, Tag, monthLabel, type Tone } from './parts';
 import type { Read } from './useSourcing';
 
@@ -26,11 +27,13 @@ const TERMS: readonly MemberField[] = [
 /** F6 · Renewal calendar: status counts, a month timeline of the window and the renewals, act-now first. */
 export function RenewalsPanel({
   read,
+  plan,
   rows: stored,
   params,
   onCommitted,
 }: {
   read: Read<RenewalCalendar>;
+  plan: Read<RenewalPlan>;
   /** Stored `contract` rows (`GET /sourcing/members?dim=contract`); null until read. */
   rows: readonly SourcingMember[] | null;
   params: readonly SourcingParam[];
@@ -71,6 +74,7 @@ export function RenewalsPanel({
       <div className="gp-src-body">
         <ReadError error={read.error} />
         <ParamStrip params={params} group="renewals" onCommitted={onCommitted} />
+        <RenewalTimeline read={plan} rows={stored} onCommitted={onCommitted} />
         {d && (
           <>
             <Kpis

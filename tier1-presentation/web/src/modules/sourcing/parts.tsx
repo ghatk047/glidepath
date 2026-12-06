@@ -49,3 +49,7 @@ export const paybackText = (months: number | null): string =>
 
 /** $ per unit (benchmarks): whole dollars, cents under $10. */
 export const usd = (v: number): string => fmt.eps(v, { digits: v < 10 && v > -10 ? 2 : 0 });
+
+/** `2027-04-02` → `2 Apr 27` (display only; the date string is tier 2's). */
+export const dayLabel = (date: string): string =>
+  `${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1] ?? ''} ${date.slice(2, 4)}`;
