@@ -16,6 +16,7 @@ const LABELS: Readonly<Record<string, string>> = {
   min_risk_mix: 'Min-risk mix',
   vp_feasible: 'All-VP feasible plan',
   wave_plan: 'Wave plan',
+  why_not: 'Alternative plan',
 };
 
 /** The solver's cell `lev.start[L03]` as a draft change: variable id and member key (`''` for a scalar). */

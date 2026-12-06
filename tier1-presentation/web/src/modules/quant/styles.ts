@@ -101,7 +101,7 @@ export const quantCss = [
   `.gp-qt-kv dt { ${eyebrow} }`,
   `.gp-qt-kv dd { margin: 0; font-family: ${num}; font-variant-numeric: tabular-nums; color: var(--ink); font-size: var(--type-s-size); }`,
   `.gp-qt-mix { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: ${rem(2)}; }`,
-  `.gp-qt-mix > li { display: flex; justify-content: space-between; gap: ${rem(6)}; font-size: var(--type-xs-size); border-bottom: ${hair}; padding-bottom: ${rem(2)}; }`,
+  `.gp-qt-mix > li { position: relative; display: flex; justify-content: space-between; gap: ${rem(6)}; font-size: var(--type-xs-size); border-bottom: ${hair}; padding-bottom: ${rem(2)}; }`,
   `.gp-qt-mix-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }`,
   `.gp-qt-name { margin-top: ${rem(4)}; }`,
   // sobol

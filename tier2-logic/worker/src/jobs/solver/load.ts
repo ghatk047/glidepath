@@ -61,7 +61,16 @@ function whyNotParams(params: { readonly [key: string]: JsonValue }): { readonly
     const member = typeof c.member === 'string' ? c.member : '';
     return { target: 'variable', cell: member === '' ? c.key : `${c.key}[${member}]`, value: c.value ?? null };
   });
-  return { ...params, original: { ...(original as { readonly [key: string]: JsonValue }), changes: engine } };
+  const metrics = (original as { readonly metrics?: JsonValue }).metrics;
+  // metrics of a stored result are keyed by wire cell (`res.net[]`)
+  const keyed =
+    metrics !== null && typeof metrics === 'object' && !Array.isArray(metrics)
+      ? Object.fromEntries(Object.entries(metrics).map(([k, v]) => [engineCellKey(k), v]))
+      : metrics;
+  return {
+    ...params,
+    original: { ...(original as { readonly [key: string]: JsonValue }), changes: engine, ...(keyed === undefined ? {} : { metrics: keyed }) },
+  };
 }
 
 /**

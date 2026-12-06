@@ -23,6 +23,7 @@ import {
   RISK_EXPOSURE,
   STEPS,
 } from './copy';
+import { WhyNot } from '../whynot/WhyNot';
 import { CheckIcon } from './icons';
 import { useLanding } from './useLanding';
 import { terminal } from './useSolverRun';
@@ -90,6 +91,12 @@ function Moves({
   variables: readonly VariableDef[] | undefined;
 }) {
   const ranked = run.result?.ranked ?? [];
+  // WHY-01: a plan problem's moves each get a "Why not?" (the plan, as tier 2 answered it, is what is re-run).
+  const spec = run.spec;
+  const plan =
+    run.result && (spec.problem === 'min_risk_mix' || spec.problem === 'vp_feasible')
+      ? { base: spec, original: run.result }
+      : null;
   const shown = useLanding(run.id, ranked.length);
   if (ranked.length === 0) return null;
   return (
@@ -117,6 +124,9 @@ function Moves({
                 rank={i + 1}
                 fromLabel={from}
               />
+              {plan && def && (
+                <WhyNot plan={plan} target={{ kind: 'cell', cell: move.cell, label, def, now: move.to }} />
+              )}
             </li>
           );
         })}

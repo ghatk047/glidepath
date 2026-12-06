@@ -22,7 +22,7 @@ export const planCss = [
   `.gp-plan-be { grid-template-columns: minmax(0, 1fr) ${rem(52)} ${rem(72)} ${rem(80)} ${rem(112)}; }`,
   `.gp-plan-be > [data-needed] { overflow: hidden; text-overflow: ellipsis; }`,
   `.gp-plan-bc { grid-template-columns: minmax(0, 1fr) ${rem(62)} ${rem(62)} ${rem(58)} ${rem(58)} ${rem(46)} ${rem(46)}; }`,
-  `.gp-plan-wmove { grid-template-columns: minmax(0, 1fr) ${rem(80)} ${rem(28)}; }`,
+  `.gp-plan-wmove { position: relative; grid-template-columns: minmax(0, 1fr) ${rem(80)} ${rem(28)}; }`,
   // stress: shock chips and the diverging-bar table
   `.gp-plan-chips { display: flex; flex-wrap: wrap; gap: ${rem(4)}; margin: 0; padding: 0; list-style: none; }`,
   `.gp-plan-chip { height: ${rem(20)}; padding: 0 ${rem(8)}; border-radius: var(--radius-pill); border: ${line}; background: var(--glass-2); color: var(--ink-3); font: 500 var(--type-xs-size)/1 var(--font-ui), sans-serif; cursor: pointer; }`,

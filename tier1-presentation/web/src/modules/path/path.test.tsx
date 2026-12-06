@@ -918,6 +918,34 @@ describe('AC4: the result', () => {
   });
 });
 
+describe('WHY-01: Why not? on a move', () => {
+  it('asks tier 2 to re-run the plan with that move forced, shows its line and table, and Use this instead saves it', async () => {
+    const whyRun = { ...solverRunFixtures.why_not, id: 'job-why' };
+    const t = await mount(() => donePath, () => donePath, { analysis: { why_not: whyRun } });
+    fireEvent.click(find());
+    await t.until(() => expect(result()).toBeTruthy());
+    await t.landed();
+    const first = rows()[0]!;
+    fireEvent.click(within(first).getByRole('button', { name: /^Why not\?/ }));
+    const card = await screen.findByTestId('why-not-card');
+    fireEvent.click(within(card).getByRole('button', { name: 'Show cost' }));
+    await t.until(() => expect(t.starts.filter((b) => b.spec.problem === 'why_not')).toHaveLength(1));
+    const ask = t.starts.find((b) => b.spec.problem === 'why_not')!;
+    const params = ask.spec.params as { base: { problem: string }; forced: { kind: string; cell: string; value: number }[]; original: { changes: unknown[] } };
+    expect(params.base.problem).toBe('min_risk_mix');
+    expect(params.forced).toEqual([{ kind: 'cell', cell: ranked[0]!.cell, value: defOf(ranked[0]!.cell.replace(/\[\]$/, '')).min ?? 0 }]);
+    expect(params.original.changes.length).toBeGreaterThan(0);
+    expect(ask.save).toBeUndefined();
+    await t.until(() => expect(screen.getByTestId('why-not-sentence').textContent).toMatch(/^Keeping Cloud off costs \$4.2M/));
+    expect(within(card).getByRole('table').querySelector('[data-row="net"]')!.textContent).toContain('-$4.2M');
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Use this instead' }));
+    await t.until(() => expect(t.starts.filter((b) => b.save)).toHaveLength(1));
+    expect(t.starts.find((b) => b.save)!.spec.problem).toBe('why_not');
+    await t.until(() => expect(t.router.state.location.pathname).toBe(`/${tenant}/${SAVED}/path`));
+  });
+});
+
 describe('AC5: every value from the session or the API', () => {
   it('values equal the fixtures; the module computes nothing', async () => {
     const t = await mount();

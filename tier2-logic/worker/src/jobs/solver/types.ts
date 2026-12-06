@@ -22,11 +22,11 @@ export const QUEUE_CONFIDENCE = 'solver.confidence';
 /** WHY-01: "why not this instead?" for a solver's plan, a re-run of that solver with a decision pinned. */
 export const QUEUE_WHY_NOT = 'solver.why_not';
 
-/** Problems whose result is saved as a scenario (UX 02 section 3: "a solver run lands as a new scenario"). */
-export const SAVING_PROBLEMS: readonly string[] = ['min_risk_mix', 'vp_feasible', 'wave_plan'];
+/** Problems whose result is saved as a scenario (WHY-01: a why-not's alternative too, when it is possible) (UX 02 section 3: "a solver run lands as a new scenario"). */
+export const SAVING_PROBLEMS: readonly string[] = ['min_risk_mix', 'vp_feasible', 'wave_plan', 'why_not'];
 
 /** Problems whose `infeasible` plan is not saved (a wave plan that breaches a cap is no plan to open). */
-export const FEASIBLE_ONLY_PROBLEMS: readonly string[] = ['wave_plan'];
+export const FEASIBLE_ONLY_PROBLEMS: readonly string[] = ['wave_plan', 'why_not'];
 
 /** What the handlers use of the runtime's JobContext (tests pass a plain object). */
 export type SolverJobContext = Pick<

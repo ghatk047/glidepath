@@ -11,6 +11,7 @@ import { ComputeFlow } from '@glidepath/ui/compute';
 import { fmt } from '@glidepath/ui/format';
 import { GlassPanel } from '@glidepath/ui/glass';
 import { dataKeys, useApiClient, useServerState } from '../../data';
+import { WhyNot } from '../whynot/WhyNot';
 import { COPY } from './copy';
 import { count } from './format';
 import type { LeverName } from './FrontierPanel';
@@ -85,6 +86,8 @@ export function BadYearPanel({ tenant, run, current, busy, looked, levers, canWr
     </span>
   ) : undefined;
 
+  // WHY-01: "why not keep this lever off / at 80 %?" asks tier 2 to re-run the plan with that lever pinned.
+  const plan = run && run.result && run.spec.problem === 'robust_plan' ? { base: run.spec, original: run.result } : null;
   const keys = detail ? Object.keys(detail.mix) : [];
   const rows = [
     ...levers.filter((l) => keys.includes(l.key)),
@@ -151,6 +154,7 @@ export function BadYearPanel({ tenant, run, current, busy, looked, levers, canWr
               <ul className="gp-qt-mix" aria-label={COPY.mix}>
                 {rows.map((l) => (
                   <li key={l.key} data-lever={l.key}>
+                    {plan && <WhyNot plan={plan} target={{ kind: 'lever', lever: l.key, label: l.label }} />}
                     <span className="gp-qt-mix-label" title={l.label}>
                       {l.label}
                     </span>

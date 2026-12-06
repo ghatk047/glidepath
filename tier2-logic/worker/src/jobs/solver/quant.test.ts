@@ -45,12 +45,12 @@ describe('QNT-04 stored specs as the solvers take them', () => {
       toEngineParams('why_not', {
         base: { problem: 'min_risk_mix', params: {} },
         forced: [{ kind: 'cell', cell: 'lev.L03.pct[]', value: 0.5 }],
-        original: { status: 'feasible', metrics: {}, changes: [{ target: 'variable', key: 'lev.L03.pct', member: '', value: 0.4 }, { target: 'variable', key: 'lev.start', member: 'L03', value: 2 }] },
+        original: { status: 'feasible', metrics: { 'res.net[]': 1, 'risk_exposure': 2 }, changes: [{ target: 'variable', key: 'lev.L03.pct', member: '', value: 0.4 }, { target: 'variable', key: 'lev.start', member: 'L03', value: 2 }] },
       }),
     ).toEqual({
       base: { problem: 'min_risk_mix', params: {} },
       forced: [{ kind: 'cell', cell: 'lev.L03.pct[]', value: 0.5 }],
-      original: { status: 'feasible', metrics: {}, changes: [{ target: 'variable', cell: 'lev.L03.pct', value: 0.4 }, { target: 'variable', cell: 'lev.start[L03]', value: 2 }] },
+      original: { status: 'feasible', metrics: { 'res.net': 1, risk_exposure: 2 }, changes: [{ target: 'variable', cell: 'lev.L03.pct', value: 0.4 }, { target: 'variable', cell: 'lev.start[L03]', value: 2 }] },
     });
     expect(toEngineParams('confidence', { output: 'res.net[]', priors: { slippage: { max: 4 } } })).toEqual({ output: 'res.net', priors: { slippage: { max: 4 } } });
     expect(toEngineParams('monte_carlo', { outputs: ['res.net[]', 'val.px[fy27it]'] })).toEqual({ outputs: ['res.net', 'val.px[fy27it]'] });

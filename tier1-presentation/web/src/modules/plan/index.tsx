@@ -179,6 +179,7 @@ function Screen() {
         tile={wave}
         params={params}
         levers={levers}
+        variables={bundle.data?.variables}
         onCommitted={waveCommitted}
         onOpen={open}
         opening={saver.busy}
