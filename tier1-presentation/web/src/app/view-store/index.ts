@@ -1,6 +1,7 @@
 import { createStore, useStore } from 'zustand';
 import { initTheme, setTheme as applyThemeToDocument } from '@glidepath/ui/tokens';
 import { themeNames, type ThemeName } from '@glidepath/ui/tokens';
+import type { StrategyInput } from '@glidepath/api-contract';
 import { SEARCH_KEYS, type ViewSearch } from '../search';
 
 /**
@@ -33,6 +34,8 @@ export interface ViewState {
    * (the scenario chips) there as on the Cockpit. Every other screen leaves it false.
    */
   summary: boolean;
+  /** SSS-01: the strategies being built on Sourcing, by `tenant/scenario`: presentation state, never written. */
+  strategies: Readonly<Record<string, readonly StrategyInput[]>>;
 
   setSelection(patch: ViewSearch | Partial<Selection>): void;
   /** Replaces the whole selection from the URL's search params. */
@@ -50,6 +53,7 @@ export interface ViewState {
   /** Stores `editsCount` from a changeset result or a session message. Invalid counts are ignored. */
   reportEdits(count: number): void;
   setSummary(on: boolean): void;
+  setStrategies(key: string, list: readonly StrategyInput[]): void;
 }
 
 export interface ViewStoreOptions {
@@ -79,6 +83,7 @@ export function createViewStore(options: ViewStoreOptions = {}) {
     theme: initialTheme,
     editsCount: 0,
     summary: false,
+    strategies: {},
 
     setSelection: (patch) =>
       set((s) => {
@@ -123,6 +128,7 @@ export function createViewStore(options: ViewStoreOptions = {}) {
       if (Number.isInteger(count) && count >= 0) set({ editsCount: count });
     },
     setSummary: (on) => set((s) => (s.summary === on ? s : { summary: on })),
+    setStrategies: (key, list) => set((s) => ({ strategies: { ...s.strategies, [key]: list } })),
   }));
 }
 

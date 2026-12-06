@@ -184,6 +184,8 @@ export interface StrategyComparisonResult {
   readonly strategies: readonly StrategyResult[];
   /** The best strategy id of each row (absent when every strategy ties). */
   readonly best: Readonly<Partial<Record<StrategyRow, string>>>;
+  /** Drawing extents so the screen does no maths: the net whisker (lowest P10 to highest P90) and the cumulative lines (zero included). */
+  readonly extent: { readonly net: { readonly lo: number; readonly hi: number }; readonly cumulative: { readonly lo: number; readonly hi: number } };
 }
 
 // ---------------------------------------------------------------------------------------------- parameters
@@ -618,7 +620,17 @@ export function compareStrategies(input: StrategyInput): StrategyComparisonResul
     };
   });
 
-  return { horizonMonths: horizon, draws, strategies: results, best: bestOf(results) };
+  const cumulative = results.flatMap((r) => r.monthlyNetP50);
+  return {
+    horizonMonths: horizon,
+    draws,
+    strategies: results,
+    best: bestOf(results),
+    extent: {
+      net: { lo: Math.min(...results.map((r) => r.range.net.p10)), hi: Math.max(...results.map((r) => r.range.net.p90)) },
+      cumulative: { lo: Math.min(0, ...cumulative), hi: Math.max(0, ...cumulative) },
+    },
+  };
 }
 
 /** The value a row ranks on: P50 for the ranges, the point value of concentration and risk. */

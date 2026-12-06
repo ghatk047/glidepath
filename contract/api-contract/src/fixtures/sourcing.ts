@@ -377,6 +377,7 @@ export const sourcingRouteFixtures = {
         warnings: [],
       })),
       best: { net: 's2', hhi: 's2' },
+      extent: { net: { lo: 1.5, hi: 4.1 }, cumulative: { lo: -1.9, hi: 3 } },
     },
   },
   sourcingStrategyRecipe: {

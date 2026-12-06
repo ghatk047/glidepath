@@ -137,6 +137,9 @@ describe('compareStrategies toy', () => {
       }
       expect(s.monthlyNetP50).toHaveLength(36);
     }
+    expect(out.extent.net.lo).toBe(Math.min(...out.strategies.map((x) => x.range.net.p10)));
+    expect(out.extent.cumulative.lo).toBeLessThanOrEqual(0);
+    expect(out.extent.cumulative.hi).toBeGreaterThanOrEqual(0);
     expect(out.best['net']).toBe('b');
     expect(out.best['hhi']).toBe('b');
     expect(out.strategies[0]!.pOverrun).toBeGreaterThan(0);

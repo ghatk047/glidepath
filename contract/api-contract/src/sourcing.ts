@@ -611,6 +611,11 @@ export const StrategyComparison = z.object({
   strategies: z.array(StrategyResult).min(STRATEGY_MIN).max(STRATEGY_MAX),
   /** Best strategy id per row, in tier 2's ordering (a row where all tie has none). */
   best: z.partialRecord(StrategyRowId, z.string()),
+  /** Drawing extents (tier 1 does no maths): the net whisker's scale and the cumulative lines' value range, zero included. */
+  extent: z.object({
+    net: z.object({ lo: z.number(), hi: z.number() }),
+    cumulative: z.object({ lo: z.number(), hi: z.number() }),
+  }),
 });
 export type StrategyComparison = z.infer<typeof StrategyComparison>;
 
