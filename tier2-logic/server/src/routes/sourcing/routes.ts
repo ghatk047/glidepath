@@ -3,6 +3,8 @@ import {
   ConsolidationRequest,
   ConsolidationResult,
   RenewalCalendar,
+  RenewalPlan,
+  RenewalPlanRequest,
   SourcingMembers,
   SourcingMembersQuery,
   SourcingParams,
@@ -28,12 +30,13 @@ import {
   poolLeverSavings,
   readSourcingParams,
   renewalCalendar,
+  renewalPlanInputs,
   sourcingLines,
   sourcingYears,
   vendorSpend,
 } from '@glidepath/domain';
 import type { LineItemColumns, SourcingLine, ViewEvaluation } from '@glidepath/domain';
-import { ConsolidationParamError, consolidate, resolveConsolidationParams } from '@glidepath/solvers';
+import { ConsolidationParamError, RenewalPlanError, consolidate, renewalPlan, resolveConsolidationParams } from '@glidepath/solvers';
 import type { Context, Hono } from 'hono';
 import { ApiError } from '../../app/problem';
 import { consolidationScope, consolidationVendors } from './consolidation';
@@ -65,6 +68,9 @@ async function guarded<T>(fn: () => Promise<T>): Promise<T> {
   } catch (err) {
     if (err instanceof SourcingDataError) {
       throw new ApiError({ status: 422, title: 'Sourcing data incomplete', detail: `${err.message}.` });
+    }
+    if (err instanceof RenewalPlanError) {
+      throw new ApiError({ status: 422, title: 'Contract terms not usable', detail: `${err.message}.` });
     }
     if (err instanceof ConsolidationParamError) {
       throw new ApiError({ status: 422, title: 'Sourcing parameters not usable', detail: `${err.message}.` });
@@ -224,5 +230,35 @@ export function registerSourcingRoutes(app: Hono<AppEnv>, deps: SourcingRoutesDe
       });
     });
     return json(c, ConsolidationResult.parse({ scenarioId: req.scenarioId, ...result }));
+  });
+
+  /**
+   * CRT-01: sequences the scenario's contract renewals (domain `renewalPlanInputs` over the evaluation and the tenant's
+   * `contract` members, solver `renewalPlan`): notice-by and effective dates, the action per contract, the in-year saving
+   * captured, the spend locked for the plan year and the month the plan reaches the bar. Computes in well under a second
+   * (no progress or trace needed); writes nothing. The body is checked first (422), then the scenario (another tenant's or
+   * none: 404), then the contract terms (422 naming the contract).
+   */
+  app.post(r.sourcingRenewalPlan.path, async (c) => {
+    TenantParams.parse(c.req.param());
+    const req = RenewalPlanRequest.parse(await c.req.json());
+    const { tx } = c.get('tenant');
+    const s = await loadScenario(tx, req.scenarioId, deps, models);
+    const tenant = await getTenant(tx);
+    if (!tenant) throw new Error('the tenant row is not readable');
+    const plan = await guarded(async () =>
+      renewalPlan(
+        renewalPlanInputs({
+          ev: s.ev,
+          members: s.members.members,
+          contracts: s.sourcing.members['contract'] ?? [],
+          lines: s.lines,
+          params: readSourcingParams(s.sourcing.members['sourcing_param'] ?? []),
+          year: tenant.target_year,
+          ...(req.today === undefined ? {} : { today: req.today }),
+        }),
+      ),
+    );
+    return json(c, RenewalPlan.parse({ scenarioId: req.scenarioId, ...plan }));
   });
 }

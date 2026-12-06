@@ -148,3 +148,13 @@ export { whyNotProblem, pinModel } from './why-not/why-not';
 export { formatDelta, formatValue } from './why-not/format';
 export { WHY_NOT_PROBLEMS } from './types';
 export type { ForcedDecision, WhyNotBase, WhyNotOriginal, WhyNotParams, WhyNotProblemId, WhyNotRow, WhyNotShift } from './types';
+// CRT-01: contract renewal plan (notice windows, auto-renew rollover, early termination, spend locked for the plan year).
+export { HORIZON_MONTHS, RenewalPlanError, renewalPlan } from './sourcing/renewal-plan';
+export type {
+  RenewalAction,
+  RenewalLockReason,
+  RenewalPlanContract,
+  RenewalPlanInput,
+  RenewalPlanResult,
+  RenewalPlanRow,
+} from './sourcing/renewal-plan';

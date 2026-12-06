@@ -1,7 +1,7 @@
 {
   "format": "glidepath.sourcing/1",
   "tenant": "aa",
-  "note": "SRC-01: illustrative procurement estimates (source \"SRC estimate\", confidence L/M), not AA data. Loaded as the tenant dimensions contract, benchmark and sourcing_param through applyChangeset (origin seed); every number is editable in the app. Percent attributes and % parameters are fractions (0.09 = 9%), like the registry. A contract's annual value is the sum of line.amount over its lines. Benchmarks are US$ per line unit, on the same basis as line.unit_cost_usd.",
+  "note": "CRT-01 adds to every contract an illustrative early-termination fee `etf_pct` (share of the annual value per year of term saved by leaving early; no value = no early exit), and `locked` (1 = locked for the plan year; the Dec 2024 Sabre renewal). Optional `levers`, `exit_levers` and `renewal_term_months` are read when present. SRC-01: illustrative procurement estimates (source \"SRC estimate\", confidence L/M), not AA data. Loaded as the tenant dimensions contract, benchmark and sourcing_param through applyChangeset (origin seed); every number is editable in the app. Percent attributes and % parameters are fractions (0.09 = 9%), like the registry. A contract's annual value is the sum of line.amount over its lines. Benchmarks are US$ per line unit, on the same basis as line.unit_cost_usd.",
   "coverage": {
     "min_vendor_spend_musd": 3.0,
     "aggregate_vendor_names": ["Various", "Various firms", "Long-tail SI"],
@@ -22,6 +22,8 @@
         "notice_days": 365,
         "escalator_pct": 0.03,
         "auto_renew": 0,
+        "locked": 1,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.06,
         "source": "SRC estimate",
         "confidence": "M"
@@ -39,6 +41,7 @@
         "notice_days": 90,
         "escalator_pct": 0.0,
         "auto_renew": 0,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.08,
         "source": "SRC estimate",
         "confidence": "M"
@@ -56,6 +59,7 @@
         "notice_days": 90,
         "escalator_pct": 0.03,
         "auto_renew": 0,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.12,
         "source": "SRC estimate",
         "confidence": "M"
@@ -73,6 +77,7 @@
         "notice_days": 180,
         "escalator_pct": 0.035,
         "auto_renew": 0,
+        "etf_pct": 0.25,
         "target_cut_pct": 0.12,
         "source": "SRC estimate",
         "confidence": "M"
@@ -90,6 +95,7 @@
         "notice_days": 180,
         "escalator_pct": 0.035,
         "auto_renew": 0,
+        "etf_pct": 0.25,
         "target_cut_pct": 0.1,
         "source": "SRC estimate",
         "confidence": "M"
@@ -107,6 +113,7 @@
         "notice_days": 180,
         "escalator_pct": 0.035,
         "auto_renew": 0,
+        "etf_pct": 0.25,
         "target_cut_pct": 0.1,
         "source": "SRC estimate",
         "confidence": "M"
@@ -124,6 +131,7 @@
         "notice_days": 90,
         "escalator_pct": 0.05,
         "auto_renew": 1,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.12,
         "source": "SRC estimate",
         "confidence": "M"
@@ -141,6 +149,7 @@
         "notice_days": 90,
         "escalator_pct": 0.04,
         "auto_renew": 1,
+        "etf_pct": 0.25,
         "target_cut_pct": 0.08,
         "source": "SRC estimate",
         "confidence": "M"
@@ -158,6 +167,7 @@
         "notice_days": 180,
         "escalator_pct": 0.035,
         "auto_renew": 0,
+        "etf_pct": 0.25,
         "target_cut_pct": 0.1,
         "source": "SRC estimate",
         "confidence": "L"
@@ -175,6 +185,7 @@
         "notice_days": 90,
         "escalator_pct": 0.0,
         "auto_renew": 0,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.07,
         "source": "SRC estimate",
         "confidence": "L"
@@ -192,6 +203,7 @@
         "notice_days": 180,
         "escalator_pct": 0.03,
         "auto_renew": 1,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.08,
         "source": "SRC estimate",
         "confidence": "L"
@@ -209,6 +221,7 @@
         "notice_days": 180,
         "escalator_pct": 0.04,
         "auto_renew": 1,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.12,
         "source": "SRC estimate",
         "confidence": "M"
@@ -226,6 +239,7 @@
         "notice_days": 90,
         "escalator_pct": 0.07,
         "auto_renew": 1,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.15,
         "source": "SRC estimate",
         "confidence": "M"
@@ -243,6 +257,7 @@
         "notice_days": 90,
         "escalator_pct": 0.0,
         "auto_renew": 0,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.06,
         "source": "SRC estimate",
         "confidence": "L"
@@ -260,6 +275,7 @@
         "notice_days": 180,
         "escalator_pct": 0.035,
         "auto_renew": 0,
+        "etf_pct": 0.25,
         "target_cut_pct": 0.08,
         "source": "SRC estimate",
         "confidence": "M"
@@ -277,6 +293,7 @@
         "notice_days": 90,
         "escalator_pct": 0.02,
         "auto_renew": 1,
+        "etf_pct": 0.4,
         "target_cut_pct": 0.12,
         "source": "SRC estimate",
         "confidence": "L"
@@ -294,6 +311,7 @@
         "notice_days": 90,
         "escalator_pct": 0.06,
         "auto_renew": 1,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.12,
         "source": "SRC estimate",
         "confidence": "M"
@@ -311,6 +329,7 @@
         "notice_days": 90,
         "escalator_pct": 0.08,
         "auto_renew": 1,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.15,
         "source": "SRC estimate",
         "confidence": "M"
@@ -328,6 +347,7 @@
         "notice_days": 60,
         "escalator_pct": 0.0,
         "auto_renew": 1,
+        "etf_pct": 0.4,
         "target_cut_pct": 0.15,
         "source": "SRC estimate",
         "confidence": "L"
@@ -345,6 +365,7 @@
         "notice_days": 90,
         "escalator_pct": 0.0,
         "auto_renew": 0,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.08,
         "source": "SRC estimate",
         "confidence": "M"
@@ -362,6 +383,7 @@
         "notice_days": 120,
         "escalator_pct": 0.02,
         "auto_renew": 1,
+        "etf_pct": 0.4,
         "target_cut_pct": 0.12,
         "source": "SRC estimate",
         "confidence": "L"
@@ -379,6 +401,7 @@
         "notice_days": 180,
         "escalator_pct": 0.035,
         "auto_renew": 0,
+        "etf_pct": 0.25,
         "target_cut_pct": 0.08,
         "source": "SRC estimate",
         "confidence": "M"
@@ -396,6 +419,7 @@
         "notice_days": 180,
         "escalator_pct": 0.03,
         "auto_renew": 1,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.06,
         "source": "SRC estimate",
         "confidence": "L"
@@ -413,6 +437,7 @@
         "notice_days": 60,
         "escalator_pct": 0.03,
         "auto_renew": 1,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.2,
         "source": "SRC estimate",
         "confidence": "L"
@@ -430,6 +455,7 @@
         "notice_days": 180,
         "escalator_pct": 0.03,
         "auto_renew": 1,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.05,
         "source": "SRC estimate",
         "confidence": "L"
@@ -447,6 +473,7 @@
         "notice_days": 60,
         "escalator_pct": 0.04,
         "auto_renew": 1,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.1,
         "source": "SRC estimate",
         "confidence": "L"
@@ -464,6 +491,7 @@
         "notice_days": 90,
         "escalator_pct": 0.03,
         "auto_renew": 1,
+        "etf_pct": 0.4,
         "target_cut_pct": 0.12,
         "source": "SRC estimate",
         "confidence": "L"
@@ -481,6 +509,7 @@
         "notice_days": 180,
         "escalator_pct": 0.03,
         "auto_renew": 1,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.06,
         "source": "SRC estimate",
         "confidence": "L"
@@ -498,6 +527,7 @@
         "notice_days": 180,
         "escalator_pct": 0.03,
         "auto_renew": 1,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.07,
         "source": "SRC estimate",
         "confidence": "L"
@@ -515,6 +545,7 @@
         "notice_days": 90,
         "escalator_pct": 0.0,
         "auto_renew": 0,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.1,
         "source": "SRC estimate",
         "confidence": "L"
@@ -532,6 +563,7 @@
         "notice_days": 180,
         "escalator_pct": 0.03,
         "auto_renew": 1,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.08,
         "source": "SRC estimate",
         "confidence": "L"
@@ -549,6 +581,7 @@
         "notice_days": 180,
         "escalator_pct": 0.04,
         "auto_renew": 1,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.08,
         "source": "SRC estimate",
         "confidence": "L"
@@ -566,6 +599,7 @@
         "notice_days": 180,
         "escalator_pct": 0.03,
         "auto_renew": 1,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.05,
         "source": "SRC estimate",
         "confidence": "L"
@@ -583,6 +617,7 @@
         "notice_days": 90,
         "escalator_pct": 0.05,
         "auto_renew": 1,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.12,
         "source": "SRC estimate",
         "confidence": "L"
@@ -600,6 +635,7 @@
         "notice_days": 90,
         "escalator_pct": 0.0,
         "auto_renew": 0,
+        "etf_pct": 0.5,
         "target_cut_pct": 0.1,
         "source": "SRC estimate",
         "confidence": "L"
@@ -617,6 +653,7 @@
         "notice_days": 180,
         "escalator_pct": 0.03,
         "auto_renew": 1,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.06,
         "source": "SRC estimate",
         "confidence": "M"
@@ -634,6 +671,7 @@
         "notice_days": 365,
         "escalator_pct": 0.035,
         "auto_renew": 0,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.15,
         "source": "SRC estimate",
         "confidence": "L"
@@ -651,6 +689,7 @@
         "notice_days": 180,
         "escalator_pct": 0.03,
         "auto_renew": 1,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.05,
         "source": "SRC estimate",
         "confidence": "L"
@@ -668,6 +707,7 @@
         "notice_days": 90,
         "escalator_pct": 0.04,
         "auto_renew": 1,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.06,
         "source": "SRC estimate",
         "confidence": "L"
@@ -685,6 +725,7 @@
         "notice_days": 90,
         "escalator_pct": 0.03,
         "auto_renew": 1,
+        "etf_pct": 0.75,
         "target_cut_pct": 0.08,
         "source": "SRC estimate",
         "confidence": "L"

@@ -67,6 +67,8 @@ import {
   ConsolidationRequest,
   ConsolidationResult,
   RenewalCalendar,
+  RenewalPlan,
+  RenewalPlanRequest,
   SourcingMembers,
   SourcingMembersQuery,
   SourcingParams,
@@ -446,6 +448,14 @@ export const sourcingRoutes = {
     params: TenantParams,
     body: ConsolidationRequest,
     response: ConsolidationResult,
+  },
+  sourcingRenewalPlan: {
+    method: 'POST',
+    path: '/api/t/:tenant/sourcing/renewal-plan',
+    status: 200,
+    params: TenantParams,
+    body: RenewalPlanRequest,
+    response: RenewalPlan,
   },
 } as const satisfies Record<string, RouteDef>;
 

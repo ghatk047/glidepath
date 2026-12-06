@@ -603,6 +603,15 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     }
     await p.foreign('consolidation', 'POST', (s) => at(s, '/sourcing/consolidation'), json({ scenarioId: A.fork }));
   },
+  'POST /api/t/:tenant/sourcing/renewal-plan': async (p) => {
+    // CRT-01: the renewal plan over the scenario's evaluation and the tenant's own contracts; other tenants' scenarios are refused.
+    await p.own('renewal plan', 'ana', 'POST', own('/sourcing/renewal-plan'), json({ scenarioId: A.fork }));
+    await p.own('renewal plan by a member of the copy too, on another day', 'max', 'POST', own('/sourcing/renewal-plan'), json({ scenarioId: A.presetC, today: '2027-03-01' }));
+    for (const t of OTHERS) {
+      for (const id of [other[t].fork, other[t].presetC]) await p.aimed('renewal plan', 'POST', (s) => at(s, '/sourcing/renewal-plan'), json({ scenarioId: id }), t, [id]);
+    }
+    await p.foreign('renewal plan', 'POST', (s) => at(s, '/sourcing/renewal-plan'), json({ scenarioId: A.fork }));
+  },
   'GET /api/t/:tenant/plan/business-case': async (p) => {
     // SRC-17: the lever business case of a scenario; other tenants' scenarios are refused like the sourcing views.
     await p.own('business case', 'ana', 'GET', own(`/plan/business-case?scenario=${A.fork}`));

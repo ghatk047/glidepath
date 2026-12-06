@@ -204,6 +204,35 @@ interface Candidate {
   readonly base: number;
 }
 
+/**
+ * s_X(p): the in-year saving of each lever on each pool (positive parts only), `pools` order. Shared by the overlap view
+ * and the renewal plan (CRT-01).
+ */
+function leverSavingsByPool(
+  ev: ViewEvaluation,
+  levers: readonly Member[],
+  pools: readonly string[],
+  iyOf: ReadonlyMap<string, number>,
+): Map<string, number[]> {
+  const saving = new Map<string, number[]>();
+  for (const l of levers) {
+    const rr = valueOf(ev, INTERACTION_CELLS.runRate, l.id);
+    const scale = Math.abs(rr) > EPS ? iyOf.get(l.id)! / rr : 0;
+    saving.set(l.id, pools.map((p) => Math.max(0, valueOf(ev, INTERACTION_CELLS.byPool, `${l.id},${p}`)) * scale));
+  }
+  return saving;
+}
+
+/** The in-year saving of every lever that saves something, by pool: `lever id -> pool id -> $M` (CY27 in-year, as LIX-01). */
+export function leverPoolSavings(ev: ViewEvaluation, members: TenantMembers): Map<string, Map<string, number>> {
+  const pools = inDisplayOrder(membersOf(members, POOL_DIM)).map((p) => p.id);
+  const all = inDisplayOrder(membersOf(members, LEVER_DIM));
+  const iyOf = new Map(all.map((l) => [l.id, valueOf(ev, INTERACTION_CELLS.inYear, l.id)]));
+  const levers = all.filter((l) => Math.abs(iyOf.get(l.id)!) > EPS);
+  const saving = leverSavingsByPool(ev, levers, pools, iyOf);
+  return new Map([...saving].map(([id, byPool]) => [id, new Map(pools.map((p, k) => [p, byPool[k]!]))]));
+}
+
 /** The overlap view of a scenario: the pairs, the adjustment per pair, the adjusted net and the top five overlaps. */
 export function leverInteractions(args: LeverInteractionsArgs): LeverInteractionsView {
   const { ev, members, overrides } = args;
@@ -213,13 +242,7 @@ export function leverInteractions(args: LeverInteractionsArgs): LeverInteraction
   const levers = all.filter((l) => Math.abs(iyOf.get(l.id)!) > EPS);
   const net = valueOf(ev, INTERACTION_CELLS.net);
 
-  // s_X(p): in-year saving of a lever on each pool (positive parts only)
-  const saving = new Map<string, number[]>();
-  for (const l of levers) {
-    const rr = valueOf(ev, INTERACTION_CELLS.runRate, l.id);
-    const scale = Math.abs(rr) > EPS ? iyOf.get(l.id)! / rr : 0;
-    saving.set(l.id, pools.map((p) => Math.max(0, valueOf(ev, INTERACTION_CELLS.byPool, `${l.id},${p}`)) * scale));
-  }
+  const saving = leverSavingsByPool(ev, levers, pools, iyOf);
 
   const dials = new Map<string, number>();
   for (const m of overrides) {

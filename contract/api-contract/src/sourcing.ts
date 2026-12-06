@@ -11,6 +11,7 @@ import { IsoDate, MemberKey, OneLine, ScenarioId } from './ids';
  * - `GET  /api/t/:tenant/sourcing/params[?scenario=]`    `SourcingParams`    (editable parameters)
  * - `GET  /api/t/:tenant/sourcing/members?dim=`          `SourcingMembers`   (contract / benchmark rows to edit)
  * - `POST /api/t/:tenant/sourcing/consolidation`         `ConsolidationResult` (F8 optimizer)
+ * - `POST /api/t/:tenant/sourcing/renewal-plan`          `RenewalPlan`         (CRT-01 renewal timeline + optimizer)
  *
  * Units: money is `$M` (millions of US dollars, the model's unit); a `share`, `cut` or `rate` is a
  * fraction (0.08 = 8%); HHI is on the 0..10 000 scale (sum of squared percentage shares). Every number
@@ -345,3 +346,83 @@ export const ConsolidationResult = z.object({
   exact: z.boolean(),
 });
 export type ConsolidationResult = z.infer<typeof ConsolidationResult>;
+
+// ---------------------------------------------------------------------------
+// CRT-01 · Renewal plan (timeline + optimizer)
+// ---------------------------------------------------------------------------
+
+/**
+ * `POST /api/t/:tenant/sourcing/renewal-plan`: sequence the renewals of the scenario's contracts. `today` (a date) is the
+ * day notice periods are counted from; absent = the first day of the as-of month of the `sourcing_param` members, like the
+ * renewal calendar. Computes; writes nothing (contract terms are edited as structural changes on `contract` members).
+ */
+export const RenewalPlanRequest = z.object({ scenarioId: ScenarioId, today: IsoDate.optional() });
+export type RenewalPlanRequest = z.infer<typeof RenewalPlanRequest>;
+
+export const RenewalAction = z.enum(['renegotiate', 'exit', 'terminate_early', 'locked', 'none']);
+export type RenewalAction = z.infer<typeof RenewalAction>;
+
+/** One contract of the plan. Money in $M, dates `YYYY-MM-DD`. */
+export const RenewalPlanRow = z.object({
+  /** `contract` member key. */
+  contract: MemberKey,
+  label: OneLine,
+  action: RenewalAction,
+  /** For `locked`: a data flag (`flag`) or its term running past the plan year (`timing`). */
+  lockReason: z.enum(['flag', 'timing']).nullable(),
+  annualValue: Money,
+  /** Plan-year saving the levers earn on its pools if it were free from January. */
+  saving: Money,
+  /** When to serve notice or open the renegotiation; null for a hard-locked contract. */
+  noticeBy: IsoDate.nullable(),
+  /** The term end the notice refers to (rolled forward for an auto-renewal that missed notice). */
+  termEnd: IsoDate,
+  /** The first day the saving can start; null for a hard-locked contract. */
+  effective: IsoDate.nullable(),
+  /** Terms an auto-renewing contract rolled into because its notice date had passed. */
+  rolledTerms: z.number().int().nonnegative(),
+  /** In-year saving captured in the plan year, before the fee. */
+  captured: Money,
+  /** Early-termination fee (0 unless `terminate_early`). */
+  fee: Money,
+  net: Money,
+  /** Saving the timing pushes out of the plan year. */
+  deferred: Money,
+});
+export type RenewalPlanRow = z.infer<typeof RenewalPlanRow>;
+
+export const RenewalPlanTotals = z.object({
+  /** Annual value of the contracts locked for the plan year. */
+  lockedSpend: Money,
+  /** Their keys, sorted. */
+  lockedContracts: z.array(MemberKey),
+  /** What the levers would earn with no contract timing. */
+  unconstrained: Money,
+  /** In-year saving captured, before fees. */
+  captured: Money,
+  fees: Money,
+  net: Money,
+  deferred: Money,
+});
+export type RenewalPlanTotals = z.infer<typeof RenewalPlanTotals>;
+
+/** The plan. `rows` in notice-by order, hard-locked contracts last. */
+export const RenewalPlan = z.object({
+  scenarioId: ScenarioId,
+  today: IsoDate,
+  /** The plan's calendar year (the tenant's target year). */
+  year: z.number().int(),
+  rows: z.array(RenewalPlanRow),
+  totals: RenewalPlanTotals,
+  /** The scenario's gross bar (`res.bar`); null when the model has none. */
+  bar: Money.nullable(),
+  /** First month the run-rate reaches the bar: 1 = January of `year`, above 12 = after it; null = not within the horizon. */
+  hitMonth: z.number().int().positive().nullable(),
+  /** `YYYY-MM` of `hitMonth`. */
+  hitDate: IsoMonth.nullable(),
+  /** The bar less the run-rate at the end of the plan year (0 once reached). */
+  gap: Money.nonnegative(),
+  /** Run-rate by month from January of `year`, annualised, gross of fees. */
+  runRate: z.array(Money),
+});
+export type RenewalPlan = z.infer<typeof RenewalPlan>;

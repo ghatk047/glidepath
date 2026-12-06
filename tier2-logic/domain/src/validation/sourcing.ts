@@ -42,6 +42,7 @@ const finite = (v: JsonValue | undefined): v is number =>
  * `step > 0` and `value` in `[min, max]`.
  */
 export function sourcingRowEntries(dim: string, memberKey: string, row: JsonObject): ValidationEntry[] {
+  if (dim === 'contract') return contractRowEntries(memberKey, row);
   if (dim !== SOURCING_PARAM_DIM) return [];
   const cell = toCellKey(dim, memberKey);
   const error = (message: string): ValidationEntry => ({
@@ -61,4 +62,27 @@ export function sourcingRowEntries(dim: string, memberKey: string, row: JsonObje
     out.push(error(`value ${value} is outside [${min}, ${max}]`));
   }
   return out;
+}
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * CRT-01: a `contract` row's dates and terms, when it carries them: `start_month` and `renewal_month` must be `YYYY-MM`,
+ * `notice_days`, `term_months`, `renewal_term_months` and `etf_pct` finite numbers >= 0. A row without them is left
+ * to the views, which name what is missing. (Edits from the Renewals view write the whole row, so a typo cannot be stored.)
+ */
+function contractRowEntries(memberKey: string, row: JsonObject): ValidationEntry[] {
+  const attrs = isObject(row.attrs) ? row.attrs : {};
+  const problems: string[] = [];
+  for (const k of ['start_month', 'renewal_month']) {
+    const v = attrs[k];
+    if (v !== undefined && !(typeof v === 'string' && MONTH.test(v))) problems.push(`${k} must be YYYY-MM`);
+  }
+  for (const k of ['notice_days', 'term_months', 'renewal_term_months', 'etf_pct']) {
+    const v = attrs[k];
+    if (v !== undefined && !(finite(v) && v >= 0)) problems.push(`${k} must be a number of 0 or more`);
+  }
+  if (problems.length === 0) return [];
+  const cell = toCellKey('contract', memberKey);
+  return [{ rule: 'VR04', severity: 'error', cells: [cell], message: `${cell}: ${problems.join('; ')}` }];
 }
