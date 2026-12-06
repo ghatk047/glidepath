@@ -38,16 +38,16 @@ export class InvalidCursorError extends Error {
 }
 
 /** Keyset position: created_at in UTC with microseconds (exact, unlike a JS Date), and id. */
-interface Position {
+export interface Position {
   readonly at: string;
   readonly id: string;
 }
 
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 
-const encodeCursor = (p: Position): string => Buffer.from(JSON.stringify([p.at, p.id]), 'utf8').toString('base64url');
+export const encodeCursor = (p: Position): string => Buffer.from(JSON.stringify([p.at, p.id]), 'utf8').toString('base64url');
 
-function decodeCursor(cursor: string): Position {
+export function decodeCursor(cursor: string): Position {
   let parsed: unknown;
   try {
     parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));

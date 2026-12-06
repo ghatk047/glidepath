@@ -42,6 +42,31 @@ export type {
   VariableDefRow,
 } from './repos/model';
 export type { ScenarioRecord } from './repos/scenarios';
+// MUS-03: the decision journal (scenario_run, manual migration 0016); inside withTenant.
+export {
+  DEFAULT_JOURNAL_LIMIT,
+  JOURNAL_KIND_VALUES,
+  MAX_JOURNAL_LIMIT,
+  getScenarioRuns,
+  insertScenarioRun,
+  lastEditAt,
+  latestScenarioRun,
+  listRunsForDrift,
+  listScenarioRuns,
+  loadCellAuthors,
+  loadVariableChanges,
+  updateScenarioRun,
+} from './repos/journal';
+export type {
+  CellAuthor,
+  JournalFilter,
+  JournalKindValue,
+  JournalPage,
+  LatestRunFilter,
+  NewScenarioRun,
+  ScenarioRunRecord,
+  VariableChangeRow,
+} from './repos/journal';
 // TEN-02: tenant creation and lifecycle, invites (manual migration 0008); inside withUser / withTenant.
 export {
   TenancyError,

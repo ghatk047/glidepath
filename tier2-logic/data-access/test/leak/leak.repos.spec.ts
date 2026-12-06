@@ -200,6 +200,12 @@ const importOwnBundle = async (tx: TenantTx): Promise<unknown> => {
   });
 };
 
+const newRun = (scenario_id: string) => ({
+  scenario_id, scenario_version: 1, input_hash: 'h-run', kind: 'save', created_by: ANA, note: 'leak run', headline: {},
+  changed_summary: {}, inputs: {},
+});
+const runPatch = { scenario_version: 2, input_hash: 'h-run-2', headline: {}, changed_summary: {}, inputs: {} };
+
 // ---------------------------------------------------------------------------------- the exports
 
 /** Every repository data-access exports, with its leak case. */
@@ -224,6 +230,16 @@ const CASES: Record<string, Entry> = {
     ),
   ),
   getLatestCalcRun: tenant(read([GC_A], [[GC_B]])),
+  // MUS-03: the decision journal
+  insertScenarioRun: tenant(write([newRun(GC_A)], [[newRun(GC_B)]])),
+  updateScenarioRun: tenant(write([IDS.A.scenarioRun, runPatch], [[IDS.B.scenarioRun, { ...runPatch, headline: { 'res.net[]': 999 } }]])),
+  getScenarioRuns: tenant(read([[IDS.A.scenarioRun]], [[[IDS.B.scenarioRun]]])),
+  latestScenarioRun: tenant(read([GC_A], [[GC_B]])),
+  listScenarioRuns: tenant(read([{}], [[{ scenarioId: GC_B }], [{ q: 'tenant-b' }]])),
+  listRunsForDrift: tenant(read([])),
+  lastEditAt: tenant(read([GC_A, ANA], [[GC_B, BOB]], { ownMayBeEmpty: true })),
+  loadCellAuthors: tenant(read([GC_A, null], [[GC_B, null]], { ownMayBeEmpty: true })),
+  loadVariableChanges: tenant(read([], [], { ownMayBeEmpty: true })),
   getTenant: tenant(read([])),
   listTenantMembers: tenant(read([])),
   getCurrentUser: { via: 'either', case: read([]) },
@@ -423,7 +439,7 @@ function nothingFound(v: unknown): boolean {
   return false;
 }
 
-/** How a call was refused, or null: nothing found, RLS, an id that is taken, or a data-access not-found error. */
+/** How a call was refused, or null: nothing found, RLS, an id that is taken, a same-tenant foreign key (DATA-12), or a data-access not-found error. */
 function refusal(o: Outcome): string | null {
   if (o.ok) return nothingFound(o.value) ? 'nothing found' : null;
   const e = o.error as { code?: string; cause?: { code?: string } };
@@ -431,6 +447,7 @@ function refusal(o: Outcome): string | null {
   const text = errorText(o.error);
   if (code === '42501' && /row-level security/.test(text)) return 'row-level security';
   if (code === '23505') return 'id already taken';
+  if (code === '23503') return 'same-tenant foreign key';
   if (o.error instanceof ScenarioVersionError) return 'not found (version)';
   if (/data-access: no (scenario|changeset) |resolveScenarioChain: unknown scenario/.test(text)) return 'not found';
   return null;
