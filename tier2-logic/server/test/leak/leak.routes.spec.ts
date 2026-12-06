@@ -75,6 +75,8 @@ interface OtherIds {
   queuedRun: string;
   exportId: string;
   importId: string;
+  /** INV-01: the tenant's own queued inventory import (the leak stack records the job, it never runs it). */
+  invImportId: string;
   aiJob: string;
   /** ASK-01: the tenant's own finished ask, by its own user. */
   askId: string;
@@ -101,6 +103,7 @@ const A = {
   queuedRun: '',
   exportId: '',
   importId: '',
+  invImportId: '',
   aiJob: '',
   askId: '',
   askReadyId: '',
@@ -227,6 +230,10 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
     await req('POST', `/imports?filename=${encodeURIComponent(`${slug}-only edits.xlsx`)}`, { bytes: await bytesOf(book), contentType: 'application/octet-stream' }),
     201,
   );
+  const invImport = okJson<{ id: string }>(
+    await req('POST', '/inventory/imports', json({ name: `${slug}-only sites.csv`, contentBase64: Buffer.from(`site,name\nS1,${slug}-only site\n`).toString('base64') })),
+    202,
+  );
   await stack.settled();
   const preview = okJson<{ status: string }>(await req('GET', `/imports/${upload.id}`), 200);
   if (preview.status !== 'awaiting_review') throw new Error(`setup: the ${slug} import preview ended ${JSON.stringify(preview)}`);
@@ -281,6 +288,7 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
     queuedRun: queued.id,
     exportId: exported.id,
     importId: upload.id,
+    invImportId: invImport.id,
     aiJob,
     askId,
     quantRuns,
@@ -942,6 +950,55 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     await p.own('cancel', 'ana', 'DELETE', own(`/solver-runs/${A.queuedRun}`));
     for (const t of OTHERS) {
       for (const id of [other[t].queuedRun, other[t].quickRun, ...other[t].quantRuns]) await p.aimed('cancel of their run', 'DELETE', (s) => at(s, `/solver-runs/${id}`), undefined, t, [id]);
+    }
+  },
+
+  // ----- shared data upload (INV-01): an import is the tenant's own; the checked rows are never read across tenants
+  'GET /api/t/:tenant/inventory': async (p) => {
+    await p.own('inventory counts', 'ana', 'GET', own('/inventory'));
+    await p.own('inventory counts by a member of the copy too', 'max', 'GET', own('/inventory'));
+    await p.foreign('inventory counts', 'GET', (s) => at(s, '/inventory'));
+  },
+  'GET /api/t/:tenant/inventory/:kind/template': async (p) => {
+    await p.own('inventory template', 'ana', 'GET', own('/inventory/site/template'));
+    await p.foreign('inventory template', 'GET', (s) => at(s, '/inventory/site/template'));
+  },
+  'POST /api/t/:tenant/inventory/imports': async (p) => {
+    const body = json({ name: 'tenant-a-only sites.csv', contentBase64: Buffer.from('site,name\nS1,tenant A only\n').toString('base64') });
+    const r = await p.own('inventory upload', 'ana', 'POST', own('/inventory/imports'), body, [202]);
+    A.invImportId = (r.json as { id: string }).id;
+    await p.foreign('inventory upload', 'POST', (s) => at(s, '/inventory/imports'), body);
+  },
+  'GET /api/t/:tenant/inventory/imports/:id': async (p) => {
+    await p.own('inventory import', 'ana', 'GET', own(`/inventory/imports/${A.invImportId}`));
+    for (const t of OTHERS) await p.aimed('their inventory import', 'GET', (s) => at(s, `/inventory/imports/${other[t].invImportId}`), undefined, t, [other[t].invImportId]);
+  },
+  'POST /api/t/:tenant/inventory/imports/:id/mapping': async (p) => {
+    // still queued (the leak stack never runs the job): 422 from its own tenant proves the row was read
+    await p.own('inventory mapping', 'ana', 'POST', own(`/inventory/imports/${A.invImportId}/mapping`), json({ kind: 'site', mapping: {} }), [422]);
+    for (const t of OTHERS) await p.aimed('mapping of their import', 'POST', (s) => at(s, `/inventory/imports/${other[t].invImportId}/mapping`), json({ kind: 'site', mapping: {} }), t, [other[t].invImportId]);
+  },
+  'POST /api/t/:tenant/inventory/imports/:id/apply': async (p) => {
+    await p.own('inventory apply', 'ana', 'POST', own(`/inventory/imports/${A.invImportId}/apply`), json({ clientRequestId: 'rq-leak-inv-apply' }), [422]);
+    for (const t of OTHERS) await p.aimed('apply of their import', 'POST', (s) => at(s, `/inventory/imports/${other[t].invImportId}/apply`), json({ clientRequestId: 'rq-leak-inv-apply' }), t, [other[t].invImportId]);
+  },
+  'POST /api/t/:tenant/inventory/imports/:id/discard': async (p) => {
+    for (const t of OTHERS) await p.aimed('discard of their import', 'POST', (s) => at(s, `/inventory/imports/${other[t].invImportId}/discard`), json({}), t, [other[t].invImportId]);
+    await p.own('inventory discard', 'ana', 'POST', own(`/inventory/imports/${A.invImportId}/discard`), json({}));
+  },
+
+  // ----- studies (STU-01): the tiles of the caller's own scenario, and the generic apply of a run into its own draft
+  'GET /api/t/:tenant/studies': async (p) => {
+    await p.own('studies', 'ana', 'GET', own(`/studies?scenarioId=${A.fork}`));
+    await p.own('studies by a member of the copy too', 'max', 'GET', own(`/studies?scenarioId=${A.presetC}`));
+    for (const t of OTHERS) for (const id of [other[t].fork, other[t].presetC]) await p.aimed('studies', 'GET', (s) => at(s, `/studies?scenarioId=${id}`), undefined, t, [id]);
+    await p.foreign('studies', 'GET', (s) => at(s, `/studies?scenarioId=${A.fork}`));
+  },
+  'POST /api/t/:tenant/solver-runs/:id/apply': async (p) => {
+    // a quick sensitivity run has no move to add: 422 from its own tenant proves the run was read
+    await p.own('apply of its own run', 'ana', 'POST', own(`/solver-runs/${A.run}/apply`), json({ clientRequestId: 'rq-leak-run-apply' }), [422]);
+    for (const t of OTHERS) {
+      for (const id of [other[t].quickRun, other[t].saveRun]) await p.aimed('apply of their run', 'POST', (s) => at(s, `/solver-runs/${id}/apply`), json({ clientRequestId: 'rq-leak-run-apply' }), t, [id]);
     }
   },
 
