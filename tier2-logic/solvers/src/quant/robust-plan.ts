@@ -74,12 +74,21 @@ function figures(f: Frontier, ev: PointEval, bar: number, alpha: number): PlanFi
 
 const money = (x: number): string => `$${Math.round(x).toLocaleString('en-US')}M`;
 
-/** The one-line verdict of a plan. */
-export function sentenceOf(clears: boolean, bar: number, worstAvg: number, alpha: number): string {
+const money1 = (x: number): string => `$${x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}M`;
+
+/**
+ * The verdict of a plan, in words. A plan that cannot clear the bar says what the best one still does: it lifts the
+ * bad-year average from the start's (`currentWorstAvg`, when given) to its own.
+ */
+export function sentenceOf(clears: boolean, bar: number, worstAvg: number, alpha: number, currentWorstAvg?: number): string {
   const tail = `worst ${Math.round((1 - alpha) * PERCENT)}% average`;
-  return clears
-    ? `This plan clears ${money(bar)} in a bad year (${tail}).`
-    : `No plan clears ${money(bar)} in a bad year; the best ${tail} is ${money(worstAvg)}.`;
+  if (clears) return `This plan clears ${money(bar)} in a bad year (${tail}).`;
+  if (currentWorstAvg === undefined) return `No plan clears ${money(bar)} in a bad year; the best ${tail} is ${money(worstAvg)}.`;
+  const lift =
+    worstAvg > currentWorstAvg + budgetTol(bar)
+      ? `Best plan lifts the bad-year average from ${money1(currentWorstAvg)} to ${money1(worstAvg)}.`
+      : `No plan lifts the bad-year average above ${money1(currentWorstAvg)}.`;
+  return `No plan clears ${money(bar)} in a bad year. ${lift}`;
 }
 
 /** The `robust_plan` problem (registered in `PROBLEMS`). */
@@ -161,7 +170,7 @@ export const robustPlanProblem: ProblemSolver<'robust_plan'> = async (run, param
       plan,
       current: cur,
       mix: Object.fromEntries(f.levers.map((l, j) => [l.lever, chosen.k[j]!])),
-      sentence: sentenceOf(met, s.bar, plan.worstAvg, s.alpha),
+      sentence: sentenceOf(met, s.bar, plan.worstAvg, s.alpha, cur.worstAvg),
     },
   } satisfies SolverOutcome<'robust_plan'>;
 };
