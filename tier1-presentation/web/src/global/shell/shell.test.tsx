@@ -34,7 +34,7 @@ import { formatByUnit } from '@glidepath/ui/inputs/slider';
 import { MODULE_IDS, isModuleId, type ModuleId } from '../../app/modules';
 import { viewStore } from '../../app/view-store';
 import { Value } from '../../bind';
-import { useCommit, type CommitQueue } from '../../commit';
+import { ConflictPendingError, useCommit, type CommitQueue } from '../../commit';
 import { DataProvider, createDataClient, createServerState } from '../../data';
 import { createSessionClient } from '../../session';
 import { resolveStep, tourStore } from '../tour';
@@ -739,11 +739,16 @@ describe('MUS-01: others on the company: names, presence, baseline notice', () =
       },
     });
     await t.until(() => expect(queueRef).not.toBeNull());
+    let flushed: unknown;
     await act(async () => {
       void queueRef!.commit(variable(overlap.key, 130)).catch(() => undefined);
-      void queueRef!.flush();
-      await new Promise((r) => setTimeout(r, 50));
+      flushed = await queueRef!.flush().then(
+        () => null,
+        (e: unknown) => e,
+      );
     });
+    // a flush while the card waits rejects with the conflict (nothing saved, nothing lost); the card stays
+    expect(flushed).toBeInstanceOf(ConflictPendingError);
     const card = await screen.findByRole('alertdialog');
     expect(card.textContent).toContain('Joe changed the same numbers');
     expect(card.textContent).toMatch(/Joe set .* to .* at .*\. Yours: .*\./);
