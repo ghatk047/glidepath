@@ -29,6 +29,8 @@ export const QUEUE_LICENCE_MIX = 'solver.licence_mix';
 export const QUEUE_NETWORK_DESIGN = 'solver.network_design';
 /** SLB-15: the asset leaseback study (a quick run in the session; the same problem as a job when it overruns). */
 export const QUEUE_LEASEBACK = 'solver.leaseback';
+/** LOC-24: the delivery footprint study (an LP of a few hundred columns: a quick run when it finishes inside the limit, the worker job with progress when it overruns). */
+export const QUEUE_LOCATION_PLAN = 'solver.location_plan';
 
 /** Problems whose result is saved as a scenario (WHY-01: a why-not's alternative too, when it is possible) (UX 02 section 3: "a solver run lands as a new scenario"). */
 export const SAVING_PROBLEMS: readonly string[] = ['min_risk_mix', 'vp_feasible', 'wave_plan', 'why_not'];

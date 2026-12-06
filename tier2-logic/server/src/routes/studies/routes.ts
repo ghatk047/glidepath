@@ -1,4 +1,4 @@
-import { ProblemId, StudiesQuery, StudiesParams, StudiesView } from '@glidepath/api-contract';
+import { FootprintToday, FootprintTodayRequest, ProblemId, StudiesQuery, StudiesParams, StudiesView } from '@glidepath/api-contract';
 import {
   getScenario,
   latestRunsByProblem,
@@ -10,6 +10,7 @@ import {
   loadResolvedInputs,
 } from '@glidepath/data-access';
 import type { SolverRunRecord, TenantTx } from '@glidepath/data-access';
+import { todayHeads } from '@glidepath/solvers';
 import { STUDY_KINDS, buildStudiesView, engineCell, parseStudyNote } from '@glidepath/domain';
 import type { InventoryKind, RunFact, StudyWrite } from '@glidepath/domain';
 import type { Hono } from 'hono';
@@ -21,6 +22,7 @@ import { BundleError } from '../read/bundle';
 import { checked } from '../read/mappers';
 import type { SpecBundleSource } from '../read/spec-source';
 import { metaOf } from '../solver/run';
+import { footprintCatalog } from '../solver/wave-plan';
 
 export interface StudiesRoutesDeps {
   /** The spec bundle of the pinned model version: the engine reads `lev.rr` and `res.tot_rr` of the scenario. */
@@ -97,5 +99,22 @@ export function registerStudiesRoutes(app: Hono<AppEnv>, deps: StudiesRoutesDeps
       totalRunRate: ev.has(engineCell('res.tot_rr')) ? ev.get(engineCell('res.tot_rr')) : 0,
     });
     return c.json(checked('studies', StudiesView, view), 200, { 'cache-control': 'private, no-cache', vary: 'Cookie' });
+  });
+
+  /**
+   * `POST /api/t/:tenant/studies/footprint` (LOC-24): today's heads by role family and location, read from the scenario's own
+   * cells (the study's data map) with the tenant's benchmark values in the location figures, and the run's family split
+   * normalised. A read; POST only to carry the split. Reads only, every member.
+   */
+  app.post('/api/t/:tenant/studies/footprint', async (c) => {
+    StudiesParams.parse(c.req.param());
+    const body = FootprintTodayRequest.parse(await c.req.json());
+    const { tx } = c.get('tenant');
+    const scenario = await getScenario(tx, body.scenarioId);
+    const resolved = scenario === null ? null : await loadResolvedInputs(tx, body.scenarioId);
+    if (scenario === null || resolved === null) throw ApiError.notFound('No such scenario in this tenant. Check the scenario id.');
+    const { ev } = await engine(tx, body.scenarioId, resolved);
+    const today = todayHeads(await footprintCatalog(tx), (id) => (ev.has(id as never) ? ev.get(id as never) : null), body.split === undefined ? {} : { split: body.split });
+    return c.json(checked('footprint', FootprintToday, today), 200, { 'cache-control': 'private, no-cache', vary: 'Cookie' });
   });
 }

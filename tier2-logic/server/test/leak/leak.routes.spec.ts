@@ -877,6 +877,10 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     const leaseback = (source: 'sample' | 'tenant') => json({ scenarioId: A.fork, spec: { problem: 'leaseback', params: { data: { source } } } });
     await p.own('quick leaseback study on the sample', 'ana', 'POST', own('/solver-runs/quick'), leaseback('sample'));
     await p.own('quick leaseback study without a register of its own', 'ana', 'POST', own('/solver-runs/quick'), leaseback('tenant'), [422]);
+    // LOC-24: the footprint study reads the caller's own scenario cells and benchmarks
+    const footprint = (scenarioId: string) => json({ scenarioId, spec: { problem: 'location_plan', params: { horizon: 3 } } });
+    await p.own('quick footprint study', 'ana', 'POST', own('/solver-runs/quick'), footprint(A.fork));
+    for (const t of OTHERS) await p.aimed('quick footprint study on their scenario', 'POST', (s) => at(s, '/solver-runs/quick'), footprint(other[t].fork), t, [other[t].fork]);
     // TEL-16: the network study likewise
     const network = (source: 'sample' | 'tenant') => json({ scenarioId: A.fork, spec: { problem: 'network_design', params: { data: { source } } } });
     await p.own('quick network study on the sample', 'ana', 'POST', own('/solver-runs/quick'), network('sample'));
@@ -1013,6 +1017,13 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     await p.own('studies by a member of the copy too', 'max', 'GET', own(`/studies?scenarioId=${A.presetC}`));
     for (const t of OTHERS) for (const id of [other[t].fork, other[t].presetC]) await p.aimed('studies', 'GET', (s) => at(s, `/studies?scenarioId=${id}`), undefined, t, [id]);
     await p.foreign('studies', 'GET', (s) => at(s, `/studies?scenarioId=${A.fork}`));
+  },
+  'POST /api/t/:tenant/studies/footprint': async (p) => {
+    // LOC-24: today's heads from the caller's own scenario; the figures carry the caller's benchmark values only
+    await p.own('footprint today', 'ana', 'POST', own('/studies/footprint'), json({ scenarioId: A.fork }));
+    await p.own('footprint today by a member of the copy too', 'max', 'POST', own('/studies/footprint'), json({ scenarioId: A.presetC }));
+    for (const t of OTHERS) for (const id of [other[t].fork, other[t].presetC]) await p.aimed('footprint today on their scenario', 'POST', (s) => at(s, '/studies/footprint'), json({ scenarioId: id }), t, [id]);
+    await p.foreign('footprint today', 'POST', (s) => at(s, '/studies/footprint'), json({ scenarioId: A.fork }));
   },
   'POST /api/t/:tenant/solver-runs/:id/apply': async (p) => {
     // a quick sensitivity run has no move to add: 422 from its own tenant proves the run was read

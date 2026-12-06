@@ -80,5 +80,8 @@ export function toEngineSpec(spec: QuickSolverSpec): EngineSolverSpec {
     // SLB-15: likewise.
     case 'leaseback':
       return { problem: 'leaseback', params: spec.params as never };
+    // LOC-24: likewise.
+    case 'location_plan':
+      return { problem: 'location_plan', params: spec.params as never };
   }
 }

@@ -33,6 +33,8 @@ export const KIND_OF_PROBLEM: Readonly<Record<ProblemId, SolverRunKind>> = {
   network_design: 'optimize',
   // SLB-15
   leaseback: 'optimize',
+  // LOC-24
+  location_plan: 'optimize',
 };
 
 export const solverKind = (problem: ProblemId): SolverRunKind => KIND_OF_PROBLEM[problem];
