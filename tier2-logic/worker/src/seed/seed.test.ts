@@ -54,6 +54,12 @@ describe('command line', () => {
     expect(
       optionsFromEnv(['--seed', 'aa'], { DATABASE_URL_MIGRATE: 'postgres://x/y', DEMO_USER_EMAIL: ' ', DEMO_USER_NAME: 'N' }),
     ).toEqual({ databaseUrl: 'postgres://x/y', seed: 'aa', demoUserName: 'N' });
+    expect(optionsFromEnv(['--seed', 'aa'], { DATABASE_URL_MIGRATE: 'postgres://x/y', UPGRADE_TENANTS: '1' })).toEqual({
+      databaseUrl: 'postgres://x/y',
+      seed: 'aa',
+      upgradeTenants: true,
+    });
+    expect(optionsFromEnv(['--seed', 'aa'], { DATABASE_URL_MIGRATE: 'postgres://x/y', UPGRADE_TENANTS: '0' })).not.toHaveProperty('upgradeTenants');
   });
 
   it('DEMO_USER_EMAIL is normalised, optional, and must be an address', () => {

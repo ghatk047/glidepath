@@ -16,7 +16,8 @@ import { SeedSectionDraft, TENANT_TARGET, TenantSeedDraft } from '../schemas/see
 import type { Source } from '../sources';
 import { loadExchanges } from '../testing/fake-transport';
 import { forbidNetwork, harness } from '../testing/harness';
-import { checkFactSources, research } from './research';
+import { GENERATE_CONFIG } from '../generate/catalog';
+import { checkFactSources, checkFilingResearch, looksLikeFiling, research } from './research';
 import { reviewPlan, scope } from './scope';
 import { type DraftSeedPresets, draftSeed, PRESET_SOURCE, presetsFromSeed, seedSectionPlans } from './seed-draft';
 
@@ -273,6 +274,46 @@ describe('AC2 facts without a source get confidence low and a review flag', () =
     );
     expect(facts.facts.map((f) => [f.id, f.confidence, f.sourceTitle])).toEqual([['a', 'L', null], ['b', 'L', null], ['c', 'H', 'Annual report']]);
     expect(review.map((f) => `${f.kind}:${f.target}`)).toEqual(['unsourced:a', 'unsourced:b']);
+  });
+
+  it('UAT-03 checkFilingResearch(): facts read from an opened annual report, 10-K, 20-F or investor deck count; none raises one no_filing flag', () => {
+    const markers = GENERATE_CONFIG.research.filingMarkers;
+    const fact = (id: string, sourceUrl: string | null, sourceTitle: string | null = null) => ({
+      id, step: 'tenant_record' as const, label: id, value: 1, unit: 'USD m', period: 'FY2025', sourceUrl, sourceTitle, date: '2026-01-01', confidence: 'H' as const, note: null,
+    });
+    const page = (url: string, title: string | null): Source => ({ url, title, via: ['fetch'], pageAge: null, retrievedAt: null, citedText: [] });
+    const tenK = 'https://www.sec.gov/Archives/edgar/data/100517/000010051726000012/ual-20251231.htm';
+    const deck = 'https://ir.example.com/static-files/q4-2025';
+    const press = 'https://news.example.org/airline-results';
+    const seen = [page(tenK, 'ual-20251231'), page(deck, 'Investor Presentation Q4 2025'), page(press, 'Results story')];
+    // by URL (sec.gov archives), by the title of the page seen (the deck), never by a page the research did not open
+    const ok = checkFilingResearch(
+      { facts: [fact('rev', tenK), fact('seg', deck), fact('press', press), fact('ghost', 'https://example.com/annual-report-2025.pdf'), fact('est', null)], gaps: [] },
+      seen,
+      markers,
+    );
+    expect(ok).toEqual({ filingFactIds: ['rev', 'seg'], review: [] });
+    // the fact's own source title names the filing
+    expect(checkFilingResearch({ facts: [fact('t', press, 'Form 10-K FY2025')], gaps: [] }, seen, markers).filingFactIds).toEqual(['t']);
+    const none = checkFilingResearch({ facts: [fact('press', press), fact('est', null)], gaps: [] }, seen, markers);
+    expect(none.filingFactIds).toEqual([]);
+    expect(none.review).toHaveLength(1);
+    expect(none.review[0]).toMatchObject({ kind: 'no_filing', step: null, target: 'research' });
+    expect(looksLikeFiling('https://x.com/Annual-Report-2025.pdf', markers)).toBe(true);
+    expect(looksLikeFiling('Universal Registration Document 2025', markers)).toBe(true);
+    expect(looksLikeFiling('https://x.com/blog/costs', markers)).toBe(false);
+    expect(looksLikeFiling(null, markers)).toBe(false);
+  });
+
+  it('UAT-03 research(): with filing markers, a fact base without a filing gets the no_filing flag; the research prompt asks for filings first', async () => {
+    const h = harness(loadExchanges('steps/research-sourced'));
+    const result = await research(h.client, { promptBar: PROMPT_BAR, plan: plan() }, { filingMarkers: ['no-such-marker'] });
+    expect(result.review.map((f) => f.kind)).toEqual(['unsourced', 'source_not_seen', 'no_filing']);
+    const h2 = harness(loadExchanges('steps/research-sourced'));
+    const withFiling = await research(h2.client, { promptBar: PROMPT_BAR, plan: plan() }, { filingMarkers: GENERATE_CONFIG.research.filingMarkers });
+    expect(withFiling.review.map((f) => f.kind)).toEqual(['unsourced', 'source_not_seen']);
+    const sys = systemBlocks('research').join('\n');
+    for (const term of ['annual report', '10-K', '20-F', 'investor presentation', 'sourceTitle']) expect(sys).toContain(term);
   });
 
   it('draftSeed(): seeded values without a source get confidence L and a review flag; unknown fact ids are dropped and flagged', async () => {

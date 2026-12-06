@@ -12,22 +12,28 @@ import { ApiError } from '@glidepath/api-contract';
 import { GlassPanel } from '@glidepath/ui/glass';
 import { dataKeys, useApiClient, useServerState } from '../data';
 import { isSignedOut, signedIn, type SignInService } from './auth';
-import { COPY, STEP_HINT, STEP_IDS, STEP_LABEL, STEP_QUESTION, type StepId } from './copy';
+import { COPY, FILES, STEP_HINT, STEP_LABEL, STEP_QUESTION, type StepId } from './copy';
+import { uploadsOf } from './files';
 import { ReviewEstimate } from './Estimate';
 import { PublicFrame } from './Frame';
 import { SignIn } from './SignIn';
 import {
+  StepBusiness,
   StepClient,
   StepCompany,
+  StepDepth,
+  StepFiles,
+  StepGoals,
   StepIndustry,
   StepReview,
   StepSize,
   StepTeam,
+  StepTech,
   answerLines,
   reachable,
   stepComplete,
 } from './Steps';
-import { clearDraft, createWizardStore, useWizardState, type WizardStore } from './store';
+import { clearDraft, createWizardStore, useWizardState, visibleSteps, type WizardStore } from './store';
 import { splitEmails } from './EmailChips';
 import { isEmail } from './SignIn';
 
@@ -141,18 +147,24 @@ export default function Wizard({
     el?.focus();
   }, [step]);
 
-  const index = STEP_IDS.indexOf(step);
-  const sizeOk = !Object.values(invalidFields).some(Boolean);
+  // UAT-03: the deeper steps join the rail only on the longer path
+  const steps = visibleSteps(state.depth);
+  const index = Math.max(0, steps.indexOf(step));
+  const fieldsOk = !Object.values(invalidFields).some(Boolean);
   const canNext =
     (step === 'review' ? reachable(state, 'review') : stepComplete(state, step)) &&
-    (step !== 'size' || sizeOk);
+    fieldsOk &&
+    (step !== 'depth' || state.depth !== null);
 
   const create = () => {
     if (busy) return;
     setBusy(true);
     setError(null);
-    client
-      .onboardingCreate({ body: store.getState().request() })
+    // UAT-03: the picked files go with the request (base64); tier 2 checks size and type
+    uploadsOf(store.getState().files)
+      .then((uploads) =>
+        client.onboardingCreate({ body: { ...store.getState().request(), ...(uploads.length ? { uploads } : {}) } }),
+      )
       .then(async (result) => {
         clearDraft();
         await Promise.all([
@@ -179,6 +191,7 @@ export default function Wizard({
     }
     if (!canNext) return;
     if (step === 'review') create();
+    else if (step === 'depth' && state.depth) store.getState().chooseDepth(state.depth);
     else store.getState().next();
   };
 
@@ -200,7 +213,10 @@ export default function Wizard({
           .join(' · ') || null
       );
     if (s === 'team') return state.invites.length ? COPY.inviteCount(state.invites.length) : null;
-    return lines.find((l) => l.step === s)?.value ?? null;
+    if (s === 'files') return state.files.length ? FILES.files(state.files.length) : null;
+    if (s === 'depth') return state.depth === 'more' ? COPY.depthMore : state.depth === 'now' ? COPY.depthNow : null;
+    const own = lines.filter((l) => l.step === s && l.value !== null);
+    return s === 'business' || s === 'tech' || s === 'goals' ? (own.length ? COPY.answered(own.length) : null) : (own[0]?.value ?? null);
   };
 
   return (
@@ -208,9 +224,10 @@ export default function Wizard({
       <ol
         className="gp-onb-rail"
         aria-label={COPY.railLabel}
-        style={{ '--at': index / (STEP_IDS.length - 1) } as CSSProperties}
+        style={{ '--at': index / (steps.length - 1) } as CSSProperties}
+        data-steps={steps.length}
       >
-        {STEP_IDS.map((s, i) => {
+        {steps.map((s, i) => {
           const can = reachable(state, s);
           const value = preview(s);
           return (
@@ -247,7 +264,7 @@ export default function Wizard({
         >
           <form key={step} ref={formRef} className="gp-onb-form" onSubmit={onSubmit} noValidate>
             <div className="gp-onb-head">
-              <p className="gp-eyebrow-x">{`${index + 1} / ${STEP_IDS.length} · ${STEP_LABEL[step]}`}</p>
+              <p className="gp-eyebrow-x">{`${index + 1} / ${steps.length} · ${STEP_LABEL[step]}`}</p>
               <h1 id={qid} className="gp-onb-q">
                 {STEP_QUESTION[step]}
               </h1>
@@ -264,6 +281,11 @@ export default function Wizard({
               {step === 'company' ? <StepCompany store={store} detecting={detecting} /> : null}
               {step === 'industry' ? <StepIndustry store={store} detecting={detecting} /> : null}
               {step === 'size' ? <StepSize store={store} onValidity={onValidity} /> : null}
+              {step === 'depth' ? <StepDepth store={store} labelledBy={qid} /> : null}
+              {step === 'business' ? <StepBusiness store={store} onValidity={onValidity} /> : null}
+              {step === 'tech' ? <StepTech store={store} onValidity={onValidity} /> : null}
+              {step === 'goals' ? <StepGoals store={store} onValidity={onValidity} /> : null}
+              {step === 'files' ? <StepFiles store={store} /> : null}
               {step === 'team' ? (
                 <StepTeam
                   store={store}
@@ -307,7 +329,7 @@ export default function Wizard({
                       {busy ? COPY.creating : COPY.create}
                     </button>
                   )
-                ) : (
+                ) : step === 'depth' && state.depth === null ? null : (
                   <button
                     type="submit"
                     className="gp-btn"

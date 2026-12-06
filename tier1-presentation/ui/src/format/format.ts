@@ -91,9 +91,18 @@ const eps = (v: Maybe, o: DigitsOpt = {}): string => render(v, o.digits ?? 3, o.
 const cents = (v: Maybe, o: CentsOpt = {}): string =>
   render(v, o.digits ?? 1, o.signed, '', o.perGallon && isNum(v) ? `${CENT}/gal` : CENT);
 
+const KIB = 1024;
+/** A file size: bytes under 1 KB, else KB or MB with one decimal (binary units, as file pickers show them). */
+const bytes = (v: Maybe): string => {
+  if (!isNum(v)) return EM_DASH;
+  if (Math.abs(v) < KIB) return render(v, 0, false, '', ' B');
+  if (Math.abs(v) < KIB * KIB) return render(v / KIB, 1, false, '', ' KB');
+  return render(v / (KIB * KIB), 1, false, '', ' MB');
+};
+
 const byKind = { money, pct, fte, mult, eps, cents } as const;
 
 /** Explicit sign on positives (+$43.0M); negatives use the minus sign (−$23.7M). Defaults to money. */
 const signed = (v: Maybe, kind: SignedKind = 'money'): string => byKind[kind](v, { signed: true });
 
-export const fmt = { money, pct, fte, mult, eps, cents, signed } as const;
+export const fmt = { money, pct, fte, mult, eps, cents, signed, bytes } as const;

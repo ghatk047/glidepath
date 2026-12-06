@@ -173,6 +173,8 @@ describe('ONB-02 recorded generate drafts', () => {
     for (const k of ['unknown_fact', 'missing_value', 'dropped', 'forced']) expect(kinds(k), k).toEqual([]);
     // Facts from opened pages keep their confidence (the replay reports those pages); the others drop to L with a flag.
     expect(kinds('source_not_seen').sort()).toEqual([...NOT_OPENED[name]!].sort());
+    // UAT-03: both samples rest on the company's own annual report / 10-K
+    expect(kinds('no_filing')).toEqual([]);
     expect(kinds('unsourced').filter((t) => out.facts.facts.some((x) => x.id === t))).toEqual([]);
     expect(out.facts.facts.filter((x) => NOT_OPENED[name]!.includes(x.id)).every((x) => x.confidence === 'L')).toBe(true);
     expect(out.facts.facts.some((x) => x.confidence === 'H')).toBe(true);

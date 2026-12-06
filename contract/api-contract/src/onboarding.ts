@@ -33,6 +33,13 @@ import {
  * Prefilled sizing and footprint questions (from detect, editable). All optional: tier 2 drafts what is missing.
  * Money in `$M` of the tenant currency; `cloudShare` is a fraction (0.4 = 40%).
  */
+/** A list of short labels (chips), as typed. */
+const AnswerChips = z.array(OneLine.max(120)).max(30);
+/** Free text of a few sentences. */
+const AnswerText = z.string().trim().min(1).max(2000);
+/** Longest savings horizon the wizard accepts, years (a form limit, not a business value). */
+export const HORIZON_YEARS_MAX = 10;
+
 export const OnboardingAnswers = z.object({
   /** Size band label as the wizard offers it, e.g. `large`, `10k-50k employees`. */
   sizeBand: OneLine.optional(),
@@ -45,8 +52,68 @@ export const OnboardingAnswers = z.object({
   cloudShare: z.number().min(0).max(1).optional(),
   /** Sourcing model label, e.g. `mostly outsourced`, `hybrid`, `in-house`. */
   sourcingModel: OneLine.optional(),
+
+  // UAT-03: the optional deeper questions ("Answer a few more questions"). All optional; each improves the draft.
+  /** Revenue band label as the wizard offers it, e.g. `$10B–$50B`. */
+  revenueBand: OneLine.optional(),
+  /** Headquarters country, as typed. */
+  hqCountry: OneLine.optional(),
+  /** Countries the company operates in. */
+  countries: z.number().int().positive().optional(),
+  /** Sites: offices, plants, stores, data centres. */
+  sites: z.number().int().positive().optional(),
+  /** Business units or verticals, e.g. `Upstream`, `Downstream`, `Trading` for an energy company. */
+  businessUnits: AnswerChips.optional(),
+  /** Key ERP and core platforms, e.g. `SAP S/4HANA`, a core banking system. */
+  platforms: AnswerChips.optional(),
+  /** Cloud providers in use. */
+  cloudProviders: AnswerChips.optional(),
+  /** IT outsourcing and managed-service partners. */
+  outsourcingPartners: AnswerChips.optional(),
+  /** IT headcount: employees. */
+  itEmployees: z.number().int().nonnegative().optional(),
+  /** IT headcount: contractors. */
+  itContractors: z.number().int().nonnegative().optional(),
+  /** Recent IT initiatives and cost pressures, free text. */
+  initiatives: AnswerText.optional(),
+  /** Target savings ambition as a fraction of IT spend (0.1 = 10%). */
+  savingsAmbition: z.number().min(0).max(1).optional(),
+  /** Time horizon of the savings programme, years. */
+  horizonYears: z.number().int().min(1).max(HORIZON_YEARS_MAX).optional(),
 });
 export type OnboardingAnswers = z.infer<typeof OnboardingAnswers>;
+
+// ---------------------------------------------------------------------------
+// The wizard's file uploads (UAT-03)
+// ---------------------------------------------------------------------------
+
+/** What an uploaded file holds, as the user labels it in the wizard. */
+export const ONBOARDING_UPLOAD_KINDS = ['application_inventory', 'end_user_computing', 'hardware', 'data_centre', 'other'] as const;
+export const OnboardingUploadKind = z.enum(ONBOARDING_UPLOAD_KINDS);
+export type OnboardingUploadKind = z.infer<typeof OnboardingUploadKind>;
+
+export const ONBOARDING_UPLOAD_KIND_LABEL: Readonly<Record<OnboardingUploadKind, string>> = {
+  application_inventory: 'Application inventory',
+  end_user_computing: 'End-user computing',
+  hardware: 'Hardware',
+  data_centre: 'Data centre',
+  other: 'Other cost items',
+};
+
+/** At most this many files per brew; tier 2 checks each file's size (IMPORT_MAX_BYTES) and type (.xlsx or .csv). */
+export const ONBOARDING_UPLOAD_MAX_FILES = 5;
+
+/**
+ * One spreadsheet sent with `POST /api/onboarding`: the file name, its kind and its bytes in base64. Tier 2 validates
+ * size and type, keeps the file with the new tenant and passes a summary of it (sheets, headers, row counts, a sample)
+ * to the brew. The asset importer (TCO-04) will read the same files into the model.
+ */
+export const OnboardingUpload = z.object({
+  name: OneLine.max(200),
+  kind: OnboardingUploadKind,
+  contentBase64: z.string().min(1).regex(/^[A-Za-z0-9+/]+={0,2}$/, 'must be base64'),
+});
+export type OnboardingUpload = z.infer<typeof OnboardingUpload>;
 
 /** `POST /api/onboarding`: create a tenant, start brewing, send the invites (any number, possibly none). */
 export const OnboardingRequest = z.object({
@@ -57,6 +124,8 @@ export const OnboardingRequest = z.object({
   invites: z.array(z.email()),
   /** Wanted path slug; absent = tier 2 derives a monogram from the company name. */
   slug: TenantSlug.optional(),
+  /** UAT-03: spreadsheets that help the draft (application inventory, end-user computing, hardware, data centre, other). */
+  uploads: z.array(OnboardingUpload).max(ONBOARDING_UPLOAD_MAX_FILES).optional(),
 });
 export type OnboardingRequest = z.infer<typeof OnboardingRequest>;
 

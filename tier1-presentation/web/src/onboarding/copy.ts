@@ -25,14 +25,29 @@ export const REGION_OPTIONS = [
 /** Sourcing model labels (contract: free one-line label). */
 export const SOURCING_OPTIONS = ['in-house', 'hybrid', 'mostly outsourced'] as const;
 
-export const STEP_IDS = ['client', 'company', 'industry', 'size', 'team', 'review'] as const;
+/** Revenue band labels (contract: free one-line label, sent as typed). */
+export const REVENUE_BAND_OPTIONS = ['Under $1B', '$1B–$10B', '$10B–$50B', 'Over $50B'] as const;
+
+/**
+ * Every step in order (UAT-03). After the footprint, `depth` asks "Answer a few more questions" or "Start building
+ * now"; the deeper steps (`business`, `tech`, `goals`, `files`) are shown only on the longer path (`visibleSteps`).
+ */
+export const STEP_IDS = ['client', 'company', 'industry', 'size', 'depth', 'business', 'tech', 'goals', 'files', 'team', 'review'] as const;
 export type StepId = (typeof STEP_IDS)[number];
+
+/** The steps of the longer path only. */
+export const DEEP_STEPS: readonly StepId[] = ['business', 'tech', 'goals', 'files'];
 
 export const STEP_LABEL: Readonly<Record<StepId, string>> = {
   client: 'Client',
   company: 'Company',
   industry: 'Industry',
   size: 'Footprint',
+  depth: 'Depth',
+  business: 'Business',
+  tech: 'Technology',
+  goals: 'Goals',
+  files: 'Files',
   team: 'Team',
   review: 'Review',
 };
@@ -42,6 +57,11 @@ export const STEP_QUESTION: Readonly<Record<StepId, string>> = {
   company: 'What is the company called?',
   industry: 'Which industry is it in?',
   size: 'How big is its IT footprint?',
+  depth: 'Answer a few more, or start building?',
+  business: 'How is the business shaped?',
+  tech: 'What runs its IT?',
+  goals: 'What are you aiming for?',
+  files: 'Have files that help?',
   team: 'Who should join you?',
   review: 'Ready to brew',
 };
@@ -51,9 +71,40 @@ export const STEP_HINT: Readonly<Record<StepId, string>> = {
   company: 'We look it up to prefill the rest.',
   industry: 'Edit it if the guess is off.',
   size: 'All optional. Blanks get drafted for you.',
+  depth: 'More answers make a closer first draft. Everything stays editable later.',
+  business: 'All optional. Business units become IT domains where they drive cost.',
+  tech: 'All optional. Type a name and press Enter to add it.',
+  goals: 'All optional. Sets the target and the lever mix of the draft.',
+  files: 'Optional. Application inventory, end-user computing, hardware, data centre or other cost items, as .xlsx or .csv.',
   team: 'Paste a list or add one at a time. Optional.',
   review: 'Click any answer to change it.',
 };
+
+/** The two choices of the depth step. */
+export const DEPTH = {
+  more: 'Answer a few more questions',
+  moreLine: 'Revenue, sites, business units, platforms, partners, goals and files.',
+  now: 'Start building now',
+  nowLine: 'Go to the review with what you have. Blanks get drafted for you.',
+} as const;
+
+/** The files step. Kinds and the file cap are the contract's. */
+export const FILES = {
+  choose: 'Choose files',
+  drop: '.xlsx or .csv, up to',
+  files: (n: number) => (n === 1 ? '1 file' : `${n} files`),
+  kind: 'Holds',
+  remove: (name: string) => `Remove ${name}`,
+  none: 'No files yet.',
+  wrongType: (name: string) => `${name} is not an .xlsx or .csv file`,
+  full: (max: number) => `At most ${max} files`,
+  reattach: 'Files are not kept if you leave this page or sign in midway: attach them again then.',
+  reading: 'Reading the files…',
+  /** On the review, after a sign-in round trip dropped the picked files. */
+  missing: (names: readonly string[]) =>
+    `${names.length === 1 ? '1 file needs' : `${names.length} files need`} attaching again: ${names.join(', ')}. Without them the build drafts from public sources and your answers only.`,
+  attach: 'Attach files',
+} as const;
 
 export const COPY = {
   wizardLabel: 'Set up a company',
@@ -90,6 +141,29 @@ export const COPY = {
   noInvites: 'Just me',
   edit: (what: string) => `Change ${what}`,
   required: 'Needed to continue',
+  revenueBand: 'Revenue',
+  hqCountry: 'Headquarters country',
+  countries: 'Countries of operation',
+  sites: 'Sites (offices, plants, stores, data centres)',
+  sitesShort: 'Sites',
+  businessUnits: 'Business units or verticals',
+  businessUnitsHint: 'e.g. Upstream, Downstream, Trading',
+  platforms: 'Key ERP and core platforms',
+  cloudProviders: 'Cloud providers',
+  outsourcingPartners: 'Outsourcing and managed-service partners',
+  itEmployees: 'IT employees',
+  itContractors: 'IT contractors',
+  initiatives: 'Recent IT initiatives and cost pressures',
+  savingsAmbition: 'Target savings (% of IT spend)',
+  savingsShort: 'Target savings',
+  horizonYears: 'Time horizon (years)',
+  horizonShort: 'Horizon',
+  years: (n: number) => (n === 1 ? '1 year' : `${n} years`),
+  chipPlaceholder: 'Type and press Enter',
+  depthMore: 'More questions',
+  depthNow: 'Build now',
+  answered: (n: number) => (n === 1 ? '1 answer' : `${n} answers`),
+  removeChip: (v: string) => `Remove ${v}`,
   home: 'Glidepath home',
 } as const;
 

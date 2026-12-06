@@ -8,12 +8,22 @@ export const LANDING = {
   pitch: 'Find the path to your IT cost target, for any enterprise.',
   start: 'Click here to create your own company',
   signIn: 'Sign in',
-  open: 'Open Glidepath',
   /** Signed in with exactly one ready company: the hero's primary button. */
   openOne: (name: string) => `Open ${name}`,
   close: 'Close',
-  /** Signed in: the viewer's companies under the hero (the company switcher). */
-  companies: 'Your companies',
+  /** Signed in (UAT-03): the viewer's companies as a vertical list (the company switcher). */
+  companies: 'Pick an existing company',
+  companiesCount: (n: number) => (n === 1 ? '1 company' : `${n} companies`),
+  noCompanies: 'No companies yet. Build your own to start.',
+  open: 'Open',
+  stopped: 'Setup stopped',
+  /** The separate, prominent way to start the wizard (UAT-03). */
+  buildOwn: 'Build your own',
+  buildOwnLine: 'Answer a few questions and Glidepath drafts the IT cost model of any company.',
+  /** The hands-on tutorial PDF the web tier serves (UAT-03); opens in a new tab. */
+  tutorial: 'How Glidepath works',
+  tutorialHref: '/docs/glidepath-tutorial.pdf',
+  tutorialNote: 'Hands-on tutorial (PDF, opens in a new tab)',
   brewing: 'Brewing',
   /** A brewing company's card (UAT-5): what is happening and the live timer, from tier 2's status. */
   beingBuilt: 'Being built',

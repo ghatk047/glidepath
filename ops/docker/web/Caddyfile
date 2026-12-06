@@ -49,6 +49,13 @@
 		file_server
 	}
 
+	# Documents shipped with the SPA (UAT-03: the hands-on tutorial PDF): a missing file is a real 404.
+	handle /docs/* {
+		root * /srv
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
+
 	# SPA with history fallback: any other path that is not a file serves index.html.
 	handle {
 		root * /srv

@@ -18,6 +18,8 @@ import { DETECT_SIGNED_OUT_MAX, DETECT_SIGNED_OUT_WINDOW_MS, clientAddress, crea
 import { SLUG_MAX, slugBase, slugCandidates } from './slug';
 import { brewEtaMinutes } from './estimate';
 import { statusOf } from './status';
+import { checkUploads, maxRequestBytes } from './uploads';
+import { DEFAULT_IMPORT_MAX_BYTES } from '../excel/limits';
 
 /** Attempts at a free slug for a derived one before giving up (the numbered ones, then random suffixes). */
 const MAX_SLUG_ATTEMPTS = 40;
@@ -72,7 +74,19 @@ export function registerCreateRoutes(app: Hono<AppEnv>, deps: OnboardingRoutesDe
 
   app.post('/api/onboarding', async (c) => {
     const userId = await requireUser(deps, c);
+    // UAT-03: a body larger than the largest allowed upload set is refused before it is read
+    const uploadCap = deps.uploads ?? { maxBytes: DEFAULT_IMPORT_MAX_BYTES };
+    const declared = Number(c.req.header('content-length') ?? '');
+    if (Number.isFinite(declared) && declared > maxRequestBytes(uploadCap.maxBytes)) {
+      throw new ApiError({
+        status: 413,
+        title: 'Payload too large',
+        detail: `The files are larger than the ${uploadCap.maxBytes} byte limit per file. Upload smaller files or fewer of them.`,
+      });
+    }
     const body = OnboardingRequest.parse(await c.req.json());
+    // every uploaded file is checked before anything is created or counted (a refusal names the file)
+    const uploads = checkUploads(body.uploads, uploadCap);
     const wait = creates.take(userId);
     if (wait > 0) {
       return problemResponse(
@@ -120,10 +134,20 @@ export function registerCreateRoutes(app: Hono<AppEnv>, deps: OnboardingRoutesDe
     });
 
     // 3. The request the brew drafts for, kept where the worker re-reads it (a retry needs no payload), then the job.
-    const request = { companyName: body.companyName, clientType: body.clientType, industry: body.industry, answers: body.answers };
+    //    The uploaded files are kept with the tenant (`imports/onboarding/…`); the request names them for the brew,
+    //    which reads and summarises them (no workbook is parsed on the request path).
+    const request = {
+      companyName: body.companyName,
+      clientType: body.clientType,
+      industry: body.industry,
+      answers: body.answers,
+      uploads: uploads.map((u) => u.ref),
+    };
     let brewError: string | null = null;
     try {
-      await new PostgresObjectStore(deps.db, tenantId, userId).put('ai', GENERATE_REQUEST_KEY, new TextEncoder().encode(JSON.stringify(request, null, 2)), {
+      const store = new PostgresObjectStore(deps.db, tenantId, userId);
+      for (const u of uploads) await store.put('imports', u.ref.key, u.bytes, { contentType: u.contentType });
+      await store.put('ai', GENERATE_REQUEST_KEY, new TextEncoder().encode(JSON.stringify(request, null, 2)), {
         contentType: 'application/json',
       });
       const queued = await deps.jobs.startGenerate({ tenantId, userId }, { jobId, request });

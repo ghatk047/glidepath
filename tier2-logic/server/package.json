@@ -20,6 +20,7 @@
     "@glidepath/data-access": "workspace:*",
     "@glidepath/domain": "workspace:*",
     "@glidepath/engine": "workspace:*",
+    "@glidepath/excel": "workspace:*",
     "@glidepath/solvers": "workspace:*",
     "@glidepath/spec": "workspace:*",
     "@hono/node-server": "^2.1.11",

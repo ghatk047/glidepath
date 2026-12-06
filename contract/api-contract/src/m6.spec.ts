@@ -8,6 +8,10 @@ import {
   Job,
   MarketBenchmark,
   OnboardingRequest,
+  HORIZON_YEARS_MAX,
+  ONBOARDING_UPLOAD_KIND_LABEL,
+  ONBOARDING_UPLOAD_MAX_FILES,
+  OnboardingUploadKind,
   ProblemId,
   SolverResult,
   SolverSpec,
@@ -137,6 +141,35 @@ describe('m6.spec: tenant summary and onboarding', () => {
     expect(ok(OnboardingRequest, { ...body, invites: ['not-an-email'] })).toBe(false);
     expect(ok(OnboardingRequest, { ...body, clientType: 'airline_group' })).toBe(false);
     expect(ok(OnboardingRequest, { ...body, answers: { cloudShare: 1.4 } })).toBe(false);
+  });
+
+  it('UAT-03: the deeper answers are optional and bounded; up to ONBOARDING_UPLOAD_MAX_FILES base64 spreadsheets of a known kind', () => {
+    const body = onboardingRouteFixtures.onboardingCreate.body;
+    const deep = {
+      revenueBand: '$1B–$10B',
+      hqCountry: 'Norway',
+      countries: 12,
+      sites: 40,
+      businessUnits: ['Upstream', 'Downstream'],
+      platforms: ['SAP S/4HANA'],
+      cloudProviders: ['Azure'],
+      outsourcingPartners: ['Partner A'],
+      itEmployees: 800,
+      itContractors: 300,
+      initiatives: 'ERP upgrade.\nData centre exit.',
+      savingsAmbition: 0.1,
+      horizonYears: 3,
+    };
+    expect(ok(OnboardingRequest, { ...body, answers: deep })).toBe(true);
+    for (const bad of [{ countries: 0 }, { savingsAmbition: 1.5 }, { horizonYears: HORIZON_YEARS_MAX + 1 }, { itEmployees: -1 }, { businessUnits: ['two\nlines'] }])
+      expect(ok(OnboardingRequest, { ...body, answers: bad }), JSON.stringify(bad)).toBe(false);
+    const file = { name: 'apps.xlsx', kind: 'application_inventory', contentBase64: 'UEsDBA==' };
+    expect(ok(OnboardingRequest, { ...body, uploads: [file] })).toBe(true);
+    expect(ok(OnboardingRequest, { ...body, uploads: Array.from({ length: ONBOARDING_UPLOAD_MAX_FILES }, () => file) })).toBe(true);
+    expect(ok(OnboardingRequest, { ...body, uploads: Array.from({ length: ONBOARDING_UPLOAD_MAX_FILES + 1 }, () => file) })).toBe(false);
+    expect(ok(OnboardingRequest, { ...body, uploads: [{ ...file, kind: 'laptops' }] })).toBe(false);
+    expect(ok(OnboardingRequest, { ...body, uploads: [{ ...file, contentBase64: 'not base64!' }] })).toBe(false);
+    expect(Object.keys(ONBOARDING_UPLOAD_KIND_LABEL).sort()).toEqual([...OnboardingUploadKind.options].sort());
   });
 
   it('a brewing tenant answers 409 with its own problem type', () => {

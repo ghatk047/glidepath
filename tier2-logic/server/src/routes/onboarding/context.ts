@@ -6,6 +6,7 @@ import { ApiError } from '../../app/problem';
 import type { Authenticator, WithTenant } from '../../app/tenant';
 import type { IndustryDetector } from './detect';
 import type { BrewEstimator } from './estimate';
+import type { OnboardingUploadDeps } from './uploads';
 
 /** What the onboarding routes (ONB-03) need besides the app's own database, sign-in and tenant transaction. */
 export interface OnboardingDeps {
@@ -37,6 +38,8 @@ export interface OnboardingDeps {
    * Retry-After. Default ONBOARDING_CREATE_MAX per ONBOARDING_CREATE_WINDOW_MIN's defaults (20 a day).
    */
   createLimit?: { max: number; windowMs: number };
+  /** UAT-03: the wizard's spreadsheet uploads (size cap IMPORT_MAX_BYTES, summarizer). Default: the Excel cap's default, `summarizeTabular`. */
+  uploads?: OnboardingUploadDeps;
   /** The clock (tests). */
   now?: () => Date;
   /** Suffix of a derived slug after the numbered attempts are used up (tests). */

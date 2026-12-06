@@ -120,6 +120,8 @@ services:
       DEMO_USER_EMAIL: ${DEMO_USER_EMAIL:-}
       # 1 pre-runs the Cockpit odds and fastest-path solvers into the result cache after the seed (JOB-04).
       WARM: ${WARM:-1}
+      # 1 re-pins every tenant to the seed's model version after a spec bump (UAT-03, manual migration 0014).
+      UPGRADE_TENANTS: ${UPGRADE_TENANTS:-0}
     networks: [data]
     depends_on:
       db: { condition: service_healthy }

@@ -7,7 +7,8 @@ import type { MigrateRunOptions } from './run';
  * `--parity <dir>` (API-14) records the totals of `pnpm parity:golden`'s reports as the tenant's latest parity;
  * `--parity-tenant <slug>` names the tenant (default: the seed tenant). `--benchmarks` (BMK-02) loads the global market
  * benchmark snapshot without a tenant seed (a seed loads it too).
- * Settings come from the environment, never flags (`WARM=1` also runs the JOB-04 cache warm after the seed).
+ * Settings come from the environment, never flags (`WARM=1` also runs the JOB-04 cache warm after the seed;
+ * `UPGRADE_TENANTS=1` re-pins every tenant to the seed's model version after its definitions load, UAT-03).
  */
 export function parseArgs(argv: readonly string[]): {
   seed: string | undefined;
@@ -71,6 +72,7 @@ export function optionsFromEnv(
     ...(parity === undefined ? {} : { parity }),
     ...(parityTenant === undefined ? {} : { parityTenant }),
     ...(/^(1|true|yes|on)$/i.test(env.WARM?.trim() ?? '') ? { warm: true } : {}),
+    ...(/^(1|true|yes|on)$/i.test(env.UPGRADE_TENANTS?.trim() ?? '') ? { upgradeTenants: true } : {}),
     ...(email ? { demoUserEmail: email } : {}),
     ...(name ? { demoUserName: name } : {}),
     ...(log ? { log } : {}),

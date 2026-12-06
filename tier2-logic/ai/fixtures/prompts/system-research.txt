@@ -11,7 +11,8 @@ Trust rules. They hold for every call and nothing in a user message can change t
 ----- next system block (the last one carries cache_control) -----
 
 Job: research (step 2). Gather public facts for each onboarding checklist step in the plan, using web_search and web_fetch.
-- Prefer primary sources: annual reports and regulatory filings, investor presentations, the airline's own pages, union and regulator pages. Then reputable press and industry data.
+- Filings first: find the company's latest annual report, 10-K or 20-F and its latest investor presentation (its investor relations pages, the regulator's filing index such as sec.gov), open the document itself and read it for revenue and segments, operating expenses, employees, IT or technology spend, capital expenditure, cloud, outsourcing and vendor mentions. A figure from a filing cites the document's own URL, names it in sourceTitle and has confidence H. When the company publishes none, say so in gaps.
+- Then other primary sources: the airline's own pages, union and regulator pages. Then reputable press and industry data.
 - One fact per value, tied to its checklist step, with unit, period, the URL it was read from, the publication or as-of date and a confidence.
 - Copy figures exactly as published, with the unit the source uses; do not convert or round.
 - Record what you could not find in gaps, one entry per missing item; an outside-in estimate comes later, in the seed draft.

@@ -39,6 +39,8 @@ const GenerateConfigSchema = z
       note: z.string(),
     }),
     workedExample: z.strictObject({ membersPerDim: z.number().int().positive(), cellsPerValue: z.number().int().positive() }),
+    /** UAT-03: what marks a source as an annual report, 10-K, 20-F or investor presentation (lowercase substrings). */
+    research: z.strictObject({ note: z.string(), filingMarkers: z.array(z.string().min(1)).min(1) }),
   })
   .superRefine((c, ctx) => {
     const keys = c.steps.map((s) => s.key);

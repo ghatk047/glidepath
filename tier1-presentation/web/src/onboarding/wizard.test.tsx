@@ -91,6 +91,7 @@ describe('ONB-05 landing (/ and /welcome)', () => {
       const start = screen.getByRole('link', { name: 'Click here to create your own company' });
       expect(start.getAttribute('href')).toBe('/start');
       expect(screen.getAllByRole('button', { name: 'Sign in' }).length).toBeGreaterThan(0);
+      expect(screen.getByRole('link', { name: 'How Glidepath works' }).getAttribute('href')).toBe('/docs/glidepath-tutorial.pdf');
       const tiles = screen.getByRole('list', { name: 'Features' });
       expect(within(tiles).getAllByRole('article')).toHaveLength(3);
       expect(screen.getByRole('img', { name: /gliding down to its target/i })).toBeTruthy();
@@ -122,21 +123,27 @@ describe('ONB-05 landing (/ and /welcome)', () => {
     expect(router.state.location.pathname).toBe('/welcome');
   });
 
-  it('a signed-in viewer with no company stays on /: Start, and only the Create your own card', async () => {
+  it('a signed-in viewer with no company stays on /: an empty company list and the Build your own option', async () => {
     server.use(...signedInNoTenant());
     const router = mount('/');
-    const companies = await screen.findByRole('region', { name: 'Your companies' });
-    const cards = within(companies).getAllByRole('link');
-    expect(cards.map((a) => a.getAttribute('href'))).toEqual(['/start']);
-    expect(cards[0]!.textContent).toMatch(/Create your own/);
-    expect(screen.getByRole('link', { name: /^Click here to create your own company/ }).getAttribute('href')).toBe('/start');
+    const companies = await screen.findByRole('region', { name: 'Pick an existing company' });
+    expect(within(companies).queryAllByRole('link')).toEqual([]);
+    expect(companies.textContent).toMatch(/No companies yet/);
+    const own = screen.getByRole('link', { name: /^Build your own/ });
+    expect(own.getAttribute('href')).toBe('/start');
+    expect(own.hasAttribute('data-create')).toBe(true);
+    // UAT-03: the tutorial PDF the web tier serves, in a new tab
+    const tutorial = screen.getByRole('link', { name: 'How Glidepath works' });
+    expect(tutorial.getAttribute('href')).toBe('/docs/glidepath-tutorial.pdf');
+    expect(tutorial.getAttribute('target')).toBe('_blank');
+    expect(tutorial.getAttribute('rel')).toMatch(/noopener/);
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'Features' })).toBeNull();
     expect(router.state.location.pathname).toBe('/');
   });
 
   it(
-    'a signed-in viewer sees their companies (monogram, name, industry, Brewing chip) linking to /:tenant, then Create; axe clean',
+    'a signed-in viewer picks from a vertical list of companies (monogram, name, industry, Brewing chip, open arrow) linking to /:tenant, beside Build your own; axe clean',
     async () => {
       const zz = fx.tenants.response.tenants[0]!;
       const nb = { ...ofx.onboardingCreate.response.tenant };
@@ -151,10 +158,12 @@ describe('ONB-05 landing (/ and /welcome)', () => {
         ),
       );
       const router = mount('/');
-      const companies = await screen.findByRole('region', { name: 'Your companies' });
-      await waitFor(() => expect(within(companies).getAllByRole('link')).toHaveLength(4));
+      const companies = await screen.findByRole('region', { name: 'Pick an existing company' });
+      await waitFor(() => expect(within(companies).getAllByRole('link')).toHaveLength(3));
       const cards = within(companies).getAllByRole('link');
-      expect(cards.map((a) => a.getAttribute('href'))).toEqual(['/zz', '/nb', '/united-airlines', '/start']);
+      expect(cards.map((a) => a.getAttribute('href'))).toEqual(['/zz', '/nb', '/united-airlines']);
+      expect(within(companies).getByText('3 companies')).toBeTruthy();
+      expect(cards.every((a) => a.querySelector('.gp-land-co-go'))).toBe(true);
       expect(cards[0]!.querySelector('[data-monogram]')!.textContent).toBe('ZZ');
       expect(cards[0]!.textContent).toMatch(/Fixture Air.*Passenger transport/);
       expect(cards[1]!.querySelector('[data-brewing]')!.textContent).toBe('Brewing');
@@ -171,8 +180,11 @@ describe('ONB-05 landing (/ and /welcome)', () => {
       expect(cards[1]!.textContent).toMatch(/Being built/);
       expect(cards[0]!.querySelector('[data-brewing]')).toBeNull();
       expect(cards[2]!.querySelector('[data-monogram]')!.textContent).toBe('UE');
-      // two ready companies: the primary button still starts the wizard
-      expect(screen.getByRole('link', { name: /^Click here to create your own company/ }).getAttribute('href')).toBe('/start');
+      // two ready companies: no "Open" button; Build your own is a separate option outside the list
+      expect(screen.queryByRole('link', { name: /^Open / })).toBeNull();
+      const own = screen.getByRole('link', { name: /^Build your own/ });
+      expect(own.getAttribute('href')).toBe('/start');
+      expect(companies.contains(own)).toBe(false);
       // not an administrator: no access link
       expect(screen.queryByRole('link', { name: 'Access' })).toBeNull();
       expect(router.state.location.pathname).toBe('/');
@@ -305,7 +317,15 @@ describe('ONB-06 wizard (/start)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'North America' }));
       fireEvent.click(screen.getByRole('button', { name: 'hybrid' }));
 
+      // UAT-03: a choice after the footprint: a few more questions, or straight to the review
       next();
+      await waitFor(() => expect(question()).toBe('Answer a few more, or start building?'));
+      expect(screen.queryByRole('button', { name: /^Next/ })).toBeNull();
+      expect(document.querySelector('.gp-onb-rail')?.getAttribute('data-steps')).toBe('7');
+      fireEvent.click(screen.getByRole('button', { name: /Start building now/ }));
+      await waitFor(() => expect(question()).toBe('Ready to brew'));
+      // the team step stays on the rail
+      fireEvent.click(document.querySelector('.gp-onb-rail [data-step="team"]')!);
       await waitFor(() => expect(question()).toBe('Who should join you?'));
       const field = screen.getByLabelText('Invite by e-mail');
       fireEvent.paste(field, {
@@ -371,6 +391,120 @@ describe('ONB-06 wizard (/start)', () => {
     AXE_TIMEOUT_MS,
   );
 
+  it(
+    'UAT-03 the longer path: business, technology, goals and files; every answer and each file reaches Create',
+    async () => {
+      const created = wizardHandlers();
+      const router = mount('/start');
+      await throughCompany();
+      enter();
+      await waitFor(() => expect(question()).toBe('Which industry is it in?'));
+      next();
+      await waitFor(() => expect(question()).toBe('How big is its IT footprint?'));
+      next();
+      await waitFor(() => expect(question()).toBe('Answer a few more, or start building?'));
+      expect(await axeSerious(document.body)).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: /Answer a few more questions/ }));
+
+      // business: revenue band, HQ, counts, business units as chips (Enter adds a chip, not the next step)
+      await waitFor(() => expect(question()).toBe('How is the business shaped?'));
+      expect(document.querySelector('.gp-onb-rail')?.getAttribute('data-steps')).toBe('11');
+      fireEvent.click(screen.getByRole('button', { name: '$10B–$50B' }));
+      fireEvent.change(screen.getByLabelText('Headquarters country'), { target: { value: 'Norway' } });
+      fireEvent.change(screen.getByLabelText(/^Countries of operation/), { target: { value: '0' } });
+      expect((screen.getByRole('button', { name: /^Next/ }) as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.change(screen.getByLabelText(/^Countries of operation/), { target: { value: '30' } });
+      fireEvent.change(screen.getByLabelText(/^Sites/), { target: { value: '85' } });
+      const units = screen.getByLabelText('Business units or verticals');
+      fireEvent.change(units, { target: { value: 'Upstream, Downstream' } });
+      fireEvent.keyDown(units, { key: 'Enter' });
+      fireEvent.change(units, { target: { value: 'Trading' } });
+      fireEvent.keyDown(units, { key: 'Enter' });
+      expect(question()).toBe('How is the business shaped?');
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Downstream' }));
+
+      next();
+      await waitFor(() => expect(question()).toBe('What runs its IT?'));
+      const platforms = screen.getByLabelText('Key ERP and core platforms');
+      fireEvent.change(platforms, { target: { value: 'Core ERP' } });
+      fireEvent.keyDown(platforms, { key: 'Enter' });
+      fireEvent.change(screen.getByLabelText('IT employees'), { target: { value: '1200' } });
+      fireEvent.change(screen.getByLabelText('IT contractors'), { target: { value: '900' } });
+
+      next();
+      await waitFor(() => expect(question()).toBe('What are you aiming for?'));
+      fireEvent.change(screen.getByLabelText('Recent IT initiatives and cost pressures'), { target: { value: 'ERP upgrade' } });
+      fireEvent.change(screen.getByLabelText(/^Target savings/), { target: { value: '12' } });
+      fireEvent.change(screen.getByLabelText(/^Time horizon/), { target: { value: '30' } });
+      expect((screen.getByRole('button', { name: /^Next/ }) as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.change(screen.getByLabelText(/^Time horizon/), { target: { value: '3' } });
+
+      next();
+      await waitFor(() => expect(question()).toBe('Have files that help?'));
+      const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+      expect(input.getAttribute('accept')).toBe('.xlsx,.csv');
+      const csv = new File(['App,Cost\nCRM,340\n'], 'apps.csv', { type: 'text/csv' });
+      const pdf = new File(['%PDF'], 'notes.pdf', { type: 'application/pdf' });
+      fireEvent.change(input, { target: { files: [csv, pdf] } });
+      expect(screen.getByRole('alert').textContent).toMatch(/notes.pdf is not an .xlsx or .csv file/);
+      const row = document.querySelector('[data-file="apps.csv"]') as HTMLElement;
+      fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'application_inventory' } });
+      expect(screen.getByText(/attach them again/)).toBeTruthy();
+
+      next();
+      await waitFor(() => expect(question()).toBe('Who should join you?'));
+      next();
+      await waitFor(() => expect(question()).toBe('Ready to brew'));
+      const review = document.querySelector('[data-review]') as HTMLElement;
+      expect(within(review).getByRole('button', { name: /Change Business units or verticals: Upstream, Trading/ })).toBeTruthy();
+      expect(within(review).getByRole('button', { name: /Change Files: apps.csv/ })).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/nb/brewing'));
+      expect(created).toHaveLength(1);
+      expect(created[0]!.answers).toMatchObject({
+        revenueBand: '$10B–$50B',
+        hqCountry: 'Norway',
+        countries: 30,
+        sites: 85,
+        businessUnits: ['Upstream', 'Trading'],
+        platforms: ['Core ERP'],
+        itEmployees: 1200,
+        itContractors: 900,
+        initiatives: 'ERP upgrade',
+        savingsAmbition: 0.12,
+        horizonYears: 3,
+      });
+      expect(created[0]!.uploads).toEqual([
+        { name: 'apps.csv', kind: 'application_inventory', contentBase64: btoa('App,Cost\nCRM,340\n') },
+      ]);
+    },
+    AXE_TIMEOUT_MS,
+  );
+
+  it('UAT-03 files picked before a sign-in round trip: the review says which need attaching again', async () => {
+    wizardHandlers();
+    sessionStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        step: 'review',
+        clientType: 'bank',
+        companyName: 'Northbank',
+        industry: 'Retail banking',
+        depth: 'more',
+        fileNames: ['apps.xlsx', 'devices.csv'],
+      }),
+    );
+    mount('/start');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/2 files need attaching again: apps.xlsx, devices.csv/);
+    fireEvent.click(within(alert).getByRole('button', { name: 'Attach files' }));
+    await waitFor(() => expect(question()).toBe('Have files that help?'));
+    expect(await axeSerious(document.body)).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(question()).toBe('What are you aiming for?'));
+  }, AXE_TIMEOUT_MS);
+
   it('Back and Next keep every answer; the next step needs the required answer', async () => {
     wizardHandlers();
     mount('/start');
@@ -427,8 +561,8 @@ describe('ONB-06 wizard (/start)', () => {
     next();
     await waitFor(() => expect(question()).toBe('How big is its IT footprint?'));
     next();
-    await waitFor(() => expect(question()).toBe('Who should join you?'));
-    enter(); // empty field: Enter advances
+    await waitFor(() => expect(question()).toBe('Answer a few more, or start building?'));
+    fireEvent.click(screen.getByRole('button', { name: /Start building now/ }));
     await waitFor(() => expect(question()).toBe('Ready to brew'));
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     const field = await screen.findByLabelText('Work e-mail');
