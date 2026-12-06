@@ -48,6 +48,7 @@ import { scenarioBarModel } from './scenarios';
 import { StateChips, type ShellState } from './StateChips';
 import { BoundFlightStrip, HUD_NODES } from './BoundFlightStrip';
 import { layoutCss } from './styles';
+import { SaveRun } from './SaveRun';
 import { ToastProvider, useToast } from './toast';
 
 /** The session parts the global layer uses (`createSessionClient()` satisfies it). */
@@ -415,6 +416,7 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
                 onDiscard={discard}
                 title={current ? `Changeset · ${current.label}` : 'Changeset'}
               />
+              <SaveRun tenant={tenant} scenarioId={scenarioId} />
               <TourButton />
               <button
                 type="button"

@@ -54,3 +54,4 @@ export {
   type OnboardingRouteFixtures,
   type TenancyRouteFixtures,
 } from '../fixtures/m6';
+export { journalRouteFixtures, type JournalRouteFixtures } from '../fixtures/journal';
