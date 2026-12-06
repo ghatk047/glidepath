@@ -31,6 +31,9 @@ const scenarioC = {
   archived: false,
   createdBy: null,
   createdAt: at,
+  ownerId: null,
+  ownerName: null,
+  visibility: 'shared',
 } as const;
 
 const customC = {
@@ -44,6 +47,9 @@ const customC = {
   version: 0,
   locked: false,
   createdBy: 'u-1',
+  ownerId: 'u-1',
+  ownerName: 'Pat Owner',
+  visibility: 'draft',
 } as const;
 
 const changesetResult = {
@@ -171,6 +177,15 @@ export const coreRouteFixtures = {
     params: { tenant, id: 'sc-custom-c' },
     body: { label: 'Board case', locked: true },
     response: { ...customC, label: 'Board case', locked: true },
+  },
+  scenarioPublish: {
+    params: { tenant, id: 'sc-custom-c' },
+    body: { label: 'Board case' },
+    response: { ...customC, label: 'Board case', visibility: 'shared' },
+  },
+  scenarioDraft: {
+    params: { tenant, id: 'sc-preset-c' },
+    response: { scenario: customC, created: true },
   },
   scenarioInputs: {
     params: { tenant, id: 'sc-custom-c' },

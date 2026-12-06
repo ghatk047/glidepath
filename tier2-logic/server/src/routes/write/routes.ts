@@ -4,6 +4,7 @@ import {
   ChangesetRequest,
   CreateScenarioRequest,
   PatchScenarioRequest,
+  PublishScenarioRequest,
   RevertRequest,
   RevertResult,
   ScenarioParams,
@@ -16,7 +17,9 @@ import {
   ChangesetConflictError,
   applyChangeset,
   createScenario,
+  makeDraft,
   patchScenario,
+  publishDraft,
   revert,
 } from '@glidepath/domain';
 import { CHANGE_ROW_TARGET_KIND } from '@glidepath/domain';
@@ -129,6 +132,7 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
       const req = ChangesetRequest.parse(await bodyOf(c));
       const t = c.get('tenant');
       const ctx = await ctxOf(c);
+      const author = await authorOf(t.tx, t.userId);
       const draft: ChangesetDraft = {
         origin: 'ui',
         scenario_id: req.scenarioId,
@@ -139,6 +143,7 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
       try {
         applied = await applyChangeset(ctx.store, draft, {
           actor: t.userId,
+          ...(author === null ? {} : { actorName: author.name }),
           bundle: ctx.bundle,
           recompute: ctx.recompute,
           ...(req.clientRequestId === undefined ? {} : { clientRequestId: req.clientRequestId }),
@@ -150,7 +155,6 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
       }
       const result = await toChangesetResult(t.tx, applied);
       if (!applied.replayed) {
-        const author = await authorOf(t.tx, t.userId);
         afterCommit(c, () => hub.changeApplied({ tenantId: t.tenantId, kind: 'apply', result, origin: applied.changeset.origin, author, ...changeFacts(applied.changeset) }));
       }
       return c.json(result, 200);
@@ -210,6 +214,37 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
       const scenario = await loadScenario(t.tx, created.scenario.id);
       afterCommit(c, () => hub.scenarioChanged({ tenantId: t.tenantId, change: 'created', scenario }));
       return c.json(scenario, 201);
+    }),
+  );
+
+  // MUS-02: my own draft from any scenario (a fork with no changes); the one I already have when there is one.
+  app.post('/api/t/:tenant/scenarios/:id/draft', (c) =>
+    guarded(c, async () => {
+      const { id } = ScenarioParams.parse(c.req.param());
+      const t = c.get('tenant');
+      const ctx = await ctxOf(c);
+      const author = await authorOf(t.tx, t.userId);
+      const made = await makeDraft(scenarioStore(t.tx), id, { actor: t.userId, ...(author === null ? {} : { actorName: author.name }), role: t.role });
+      const scenario = await loadScenario(t.tx, made.scenario.id);
+      if (made.created) afterCommit(c, () => hub.scenarioChanged({ tenantId: t.tenantId, change: 'created', scenario }));
+      return c.json({ scenario, created: made.created }, 200);
+    }),
+  );
+
+  // MUS-02: publish a draft (its owner or a tenant owner): it becomes shared, optionally under a new label.
+  app.post('/api/t/:tenant/scenarios/:id/publish', (c) =>
+    guarded(c, async () => {
+      const { id } = ScenarioParams.parse(c.req.param());
+      const req = PublishScenarioRequest.parse(await bodyOf(c));
+      const t = c.get('tenant');
+      await publishDraft(scenarioStore(t.tx), id, {
+        actor: t.userId,
+        role: t.role,
+        ...(req.label === undefined ? {} : { label: req.label }),
+      });
+      const scenario = await loadScenario(t.tx, id);
+      afterCommit(c, () => hub.scenarioChanged({ tenantId: t.tenantId, change: 'updated', scenario }));
+      return c.json(scenario, 200);
     }),
   );
 

@@ -1,4 +1,4 @@
-import { changesetTx, createChangesetStore, getImportJob, updateImportJob } from '@glidepath/data-access';
+import { changesetTx, createChangesetStore, getCurrentUser, getImportJob, getScenario, updateImportJob } from '@glidepath/data-access';
 import type { TenantTx } from '@glidepath/data-access';
 import { applyChangeset, recomputeHook, revert } from '@glidepath/domain';
 import type { ApplyOptions, JsonObject, JsonValue, RecomputeResult } from '@glidepath/domain';
@@ -137,11 +137,14 @@ export async function runApply(
       bundle: state.bundle,
       cache: deps.cache,
     });
+    // MUS-02: a write to anything but the importer's own draft forks into their draft; the domain names it from this.
+    const actorName = (await getCurrentUser(tx))?.name;
     const results = [];
     for (const [i, draft] of plan.drafts.entries()) {
       ctx.progress(0.3 + (0.6 * i) / plan.drafts.length, 'applying');
       const options: ApplyOptions<RecomputeResult> = {
         actor: ctx.userId,
+        ...(actorName === undefined ? {} : { actorName }),
         bundle: state.bundle,
         recompute,
         ...(payload.clientRequestId === undefined ? {} : { clientRequestId: `${payload.clientRequestId}:${i}` }),
@@ -149,14 +152,16 @@ export async function runApply(
       results.push(await applyChangeset(store, draft, options));
     }
 
+    const landed = await Promise.all(results.map((r) => (r.scenarioId === null ? null : getScenario(tx, r.scenarioId))));
     const applied: AppliedImport = {
       changesetIds: results.map((r) => r.changesetId),
-      scenarios: results.map((r) => ({
+      scenarios: results.map((r, i) => ({
         scenarioId: r.scenarioId,
         changesetId: r.changesetId,
         version: r.version,
         editsCount: r.editsCount,
         ...(r.forkedFrom === undefined ? {} : { forkedFrom: r.forkedFrom }),
+        ...(landed[i] == null ? {} : { label: landed[i]!.label, draft: landed[i]!.visibility === 'draft' }),
       })),
       editsCount: results.reduce((n, r) => n + r.changeset.changes.length, 0),
       warnings: json(results.flatMap((r) => r.warnings)) as JsonValue[],

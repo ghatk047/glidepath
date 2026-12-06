@@ -56,6 +56,8 @@ describe('schemas.spec: core REST routes (04 §3)', () => {
         'GET /api/t/:tenant/scenarios',
         'POST /api/t/:tenant/scenarios',
         'PATCH /api/t/:tenant/scenarios/:id',
+        'POST /api/t/:tenant/scenarios/:id/draft',
+        'POST /api/t/:tenant/scenarios/:id/publish',
         'GET /api/t/:tenant/scenarios/:id/inputs',
         'POST /api/t/:tenant/changesets',
         'POST /api/t/:tenant/changesets/:id/revert',

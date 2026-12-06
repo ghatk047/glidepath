@@ -249,6 +249,8 @@ export const scenario = pgTable(
     archived: boolean('archived').notNull().default(false), // manual/0001_solver_run_progress_scenario_archived.sql
     sort_order: integer('sort_order'), // manual/0005_scenario_sort_order.sql
     is_default: boolean('is_default').notNull().default(false), // manual/0007_scenario_is_default.sql
+    owner_id: uuid('owner_id'), // manual/0015_scenario_owner_visibility.sql
+    visibility: text('visibility').notNull().default('shared'), // manual/0015_scenario_owner_visibility.sql ('draft' | 'shared')
   },
   (t) => [
     primaryKey({ name: 'scenario_pkey', columns: [t.id] }),

@@ -144,7 +144,24 @@ export interface UnmatchedDiff {
 /** The current database (D) in the snapshot's form: `buildWorkbook(defs, currentValues, meta).snapshot`. */
 export type CurrentSnapshot = Pick<ExportSnapshot, 'scenarioIds' | 'cells' | 'rowHashes'>;
 
+/** Who last changed a stored cell other than the importer, and when (ISO 8601). */
+export interface ChangedByOther {
+  readonly by: string;
+  readonly at: string;
+}
+
+/** The key of a cell in {@link DiffOptions.changedByOthers}: scenario column id (`''` for the Default column), key, member. */
+export const changedByKey = (scenario: string | null, key: string, member: string): string =>
+  `${scenario ?? ''}\u0000${key}\u0000${member}`;
+
 export interface DiffOptions {
+  /**
+   * MUS-02, foreign workbooks only (no export snapshot to say what the file started from): cells whose current app
+   * value someone other than the importer changed since the importer's draft was created (or within the history
+   * window when there is none), by {@link changedByKey}. A cell the file changes against such a value is a
+   * `conflict` ("changed by <name> at <time>"), never pre-accepted. Facts come from the caller: this module is pure.
+   */
+  readonly changedByOthers?: ReadonlyMap<string, ChangedByOther>;
   /** Skip rows whose parsed hash equals the snapshot's (and the app's) row hash. Default true. */
   readonly fastPath?: boolean;
 }
@@ -472,6 +489,7 @@ interface Sources {
   readonly e: ExportSnapshot | null;
   readonly d: CurrentSnapshot;
   readonly fastPath: boolean;
+  readonly changedByOthers: ReadonlyMap<string, ChangedByOther> | undefined;
 }
 
 /** Compare the editable cells of one keyed row. */
@@ -524,10 +542,16 @@ function diffRowCells(
     // Three-way: a row or cell the export did not have counts as blank there, so a blank workbook cell keeps the
     // app's value and a typed one that differs from the app is a conflict, never a silent overwrite.
     const exported = e === null ? null : toDiffValue(e.cells[k]);
-    const status =
-      e === null ? twoWayStatus(workbook, current) : cellStatus(exported, workbook, current);
-    const messages =
+    let status = e === null ? twoWayStatus(workbook, current) : cellStatus(exported, workbook, current);
+    let messages =
       e !== null && inE && !has(e.cells, k) ? [...rowMessages, MSG.cellNotInExport] : rowMessages;
+    if (e === null && status === 'changed_in_excel') {
+      const other = src.changedByOthers?.get(changedByKey(scenario, placed.key, placed.member));
+      if (other !== undefined) {
+        status = 'conflict';
+        messages = [...messages, `changed by ${other.by} at ${other.at}`];
+      }
+    }
     out.cell({
       sheet: ctx.def.name,
       key: placed.key,
@@ -705,6 +729,7 @@ export function diff(
     e: E,
     d: D,
     fastPath: options.fastPath ?? true,
+    changedByOthers: options.changedByOthers,
   };
   const out = new Collector();
   const byName = new Map(defs.map((d) => [d.name, d]));

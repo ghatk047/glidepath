@@ -320,7 +320,15 @@ export function registerExcelRoutes(app: Hono<AppEnv>, deps: ExcelRoutesDeps): v
         scenarios: out.applied.scenarios.flatMap((s) =>
           s.scenarioId === null
             ? []
-            : [{ scenarioId: s.scenarioId, version: s.version, editsCount: s.editsCount, ...(s.forkedFrom === undefined ? {} : { forkedFrom: s.forkedFrom }) }],
+            : [
+                {
+                  scenarioId: s.scenarioId,
+                  version: s.version,
+                  editsCount: s.editsCount,
+                  ...(s.forkedFrom === undefined ? {} : { forkedFrom: s.forkedFrom }),
+                  ...(s.label === undefined ? {} : { scenarioLabel: s.label, draft: s.draft === true }),
+                },
+              ],
         ),
         warnings: violationsOf(out.applied.warnings),
       });

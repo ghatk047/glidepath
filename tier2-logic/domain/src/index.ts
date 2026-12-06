@@ -118,12 +118,16 @@ export { engineOverrides, engineValues, headlineOutputs, recomputeHook } from '.
 export type { CompileModel, Outputs, RecomputeOptions, RecomputeResult } from './recompute';
 export {
   BOUNDS_POLICY,
+  DRAFT_FORK_ORIGINS,
   FORK_KIND,
   LOCKED_WRITE_ORIGINS,
   UNCOUNTED_ORIGINS,
   UNDO_BOUNDS_POLICY,
   applyChangeset,
+  draftName,
+  firstName,
   forkName,
+  forksOnWrite,
   messagesOf,
   noRecompute,
   summaryOf,
@@ -149,7 +153,7 @@ export {
 } from './apply-errors';
 export type { StaleChange } from './apply-errors';
 export { LINE_ITEM_ATTRIBUTES, LINE_ITEM_JOINED_ATTRIBUTES, memberOfRow } from './member-rows';
-export { SCENARIO_KINDS, membersHashOf, modelCacheKey } from './ports';
+export { SCENARIO_KINDS, SCENARIO_VISIBILITIES, membersHashOf, modelCacheKey } from './ports';
 export type {
   AuditEntry,
   CalcRunRow,
@@ -164,6 +168,7 @@ export type {
   ScenarioRow,
   ScenarioStore,
   ScenarioTx,
+  ScenarioVisibility,
   ValueWrite,
 } from './ports';
 export {
@@ -176,7 +181,9 @@ export {
   TENANT_ROLES,
   blendFrom,
   createScenario,
+  makeDraft,
   patchScenario,
+  publishDraft,
   scenarioName,
 } from './scenario';
 export type {
@@ -185,6 +192,7 @@ export type {
   CreateScenarioOptions,
   CreateScenarioResult,
   CreateScenarioSpec,
+  DraftOptions,
   PatchScenarioOptions,
   TenantRole,
 } from './scenario';

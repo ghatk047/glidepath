@@ -92,6 +92,9 @@ export function toScenario(s: ScenarioRecord, editsCount: number): object {
     archived: s.archived,
     createdBy: s.created_by,
     createdAt: s.created_at,
+    ownerId: s.owner_id ?? null,
+    ownerName: s.owner_name ?? null,
+    visibility: s.visibility ?? 'shared',
   };
 }
 

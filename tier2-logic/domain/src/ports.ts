@@ -30,6 +30,10 @@ import type { InputValueRow, NodeOverrideRow, ScenarioLevel } from './resolve';
 export const SCENARIO_KINDS = ['preset', 'user', 'solver', 'blend'] as const;
 export type ScenarioKind = (typeof SCENARIO_KINDS)[number];
 
+/** scenario.visibility (manual migration 0015, MUS-02): a personal draft or one shared with the tenant. */
+export const SCENARIO_VISIBILITIES = ['draft', 'shared'] as const;
+export type ScenarioVisibility = (typeof SCENARIO_VISIBILITIES)[number];
+
 /** One scenario row (schema.json tables.scenario, without tenant_id). */
 export interface ScenarioRow {
   readonly id: ScenarioId;
@@ -51,6 +55,17 @@ export interface ScenarioRow {
    * (ADR-023), not of schema.json. Absent means false.
    */
   readonly archived?: boolean;
+  /**
+   * The user whose draft this is (manual migration 0015); null for presets and system scenarios. Absent (a row
+   * from before the migration, or a test fixture) reads as no owner.
+   */
+  readonly owner_id?: UserId | null;
+  /**
+   * `draft`: only `owner_id` writes it in place; anyone else's write forks it into their own draft. `shared`: the
+   * whole tenant sees it, and a write forks it into the writer's draft. Absent reads as the legacy behaviour of an
+   * unlocked scenario (written in place by any editor).
+   */
+  readonly visibility?: ScenarioVisibility;
 }
 
 /** The scenario columns a PATCH changes (rename, lock, archive): metadata, not inputs, so no changeset. */
@@ -58,6 +73,7 @@ export interface ScenarioPatch {
   readonly label?: string;
   readonly locked?: boolean;
   readonly archived?: boolean;
+  readonly visibility?: ScenarioVisibility;
 }
 
 /** Everything `resolveInputs` needs for one scenario, as stored. */

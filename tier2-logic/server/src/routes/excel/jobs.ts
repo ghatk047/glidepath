@@ -40,6 +40,8 @@ export interface ApplyJobOutcome {
       readonly version: number;
       readonly editsCount: number;
       readonly forkedFrom?: string;
+      readonly label?: string;
+      readonly draft?: boolean;
     }[];
     readonly editsCount: number;
     readonly warnings: readonly unknown[];

@@ -165,3 +165,48 @@ export async function getChangeset(tx: TenantTx, changesetId: string): Promise<C
   const [record] = await withChanges(tx, tenantId, res.rows);
   return record ?? null;
 }
+
+/** A cell last changed by someone other than the asking user: where, who (app_user.name) and when. */
+export interface CellChangedByOther {
+  /** The changeset's scenario; null = tenant defaults. */
+  readonly scenario_id: string | null;
+  readonly key: string;
+  readonly member_key: string;
+  readonly by: string;
+  /** ISO 8601 (UTC). */
+  readonly at: string;
+}
+
+/**
+ * MUS-02: the newest applied change of every cell on each given level (a scenario uuid, or null for the tenant
+ * defaults) made by a user other than `exceptUser` at or after that level's `since`. One row per
+ * (level, key, member_key); an undone changeset does not count. `by` is the author's name, `'someone'` when unknown.
+ */
+export async function loadCellChangesByOthers(
+  tx: TenantTx,
+  exceptUser: string,
+  levels: readonly { readonly scenarioId: string | null; readonly since: string }[],
+): Promise<CellChangedByOther[]> {
+  const { tenantId } = tenantScope(tx, 'loadCellChangesByOthers');
+  const valid = levels.filter((l) => (l.scenarioId === null || isUuid(l.scenarioId)) && isUuid(exceptUser));
+  if (valid.length === 0) return [];
+  const rows = sql.join(
+    valid.map((l) => sql`(${l.scenarioId}::uuid, ${l.since}::timestamptz)`),
+    sql`, `,
+  );
+  const res = await tx.execute<{ scenario_id: string | null; key: string; member_key: string; by: string; at: string }>(sql`
+    select distinct on (c.scenario_id, ch.key, ch.member_key)
+      c.scenario_id::text as scenario_id, ch.key, ch.member_key,
+      coalesce(u.name, 'someone') as by,
+      to_char(c.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
+    from changeset c
+    join change ch on ch.tenant_id = c.tenant_id and ch.changeset_id = c.id
+    join (values ${rows}) as lv(scenario_id, since) on c.scenario_id is not distinct from lv.scenario_id
+    left join app_user u on u.id = c.created_by
+    where c.tenant_id = ${tenantId}::uuid
+      and c.status = 'applied'
+      and c.created_by <> ${exceptUser}::uuid
+      and c.created_at >= lv.since
+    order by c.scenario_id, ch.key, ch.member_key, c.created_at desc, c.id desc`);
+  return res.rows.map((r) => ({ scenario_id: r.scenario_id, key: r.key, member_key: r.member_key, by: r.by, at: r.at }));
+}

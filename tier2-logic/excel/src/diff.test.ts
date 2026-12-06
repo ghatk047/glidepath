@@ -19,6 +19,7 @@ import {
   buildTemplate,
   buildWorkbook,
   cellStatus,
+  changedByKey,
   columnHeader,
   diff,
   parseWorkbook,
@@ -629,6 +630,37 @@ describe('diff: foreign mode', () => {
     expect(r.unmatched).toEqual([]);
     // Rows equal to the app are settled by their hash.
     expect(r.stats.rowsSkipped).toBeGreaterThan(r.stats.rows / 2);
+  });
+
+  it('foreign mode: a cell someone else changed in the app is a conflict that names them (MUS-02)', async () => {
+    const cut = e('Levers', 'lev.L01.cut', '', 'scenario@C');
+    const hc = e('Workforce', 'hc.us', '', 'default');
+    // The app moved on in two cells; the file still has the old values.
+    const D = current(
+      appValues({
+        defaults: [['hc.us', '', bump(hc, 100)]],
+        scenarios: [['C', 'lev.L01.cut', '', bump(cut, 0.02)]],
+      }),
+    );
+    const book = await freshBook();
+    book.removeWorksheet('_meta');
+    const W = await reread(book);
+    const others = new Map([
+      [changedByKey('C', 'lev.L01.cut', ''), { by: 'Ben', at: '2026-12-01T09:30:00Z' }],
+    ]);
+    const r = diff(null, W, D, defs, { changedByOthers: others });
+    expect(cellsOf(r)).toEqual(
+      [
+        'Levers|scenario@C|lev.L01.cut||C|conflict',
+        'Workforce|default|hc.us||-|changed_in_excel',
+      ].sort(),
+    );
+    expect(r.cells.find((c) => c.key === 'lev.L01.cut')?.messages).toContain(
+      'changed by Ben at 2026-12-01T09:30:00Z',
+    );
+    expect(r.counts).toMatchObject({ conflict: 1, changed_in_excel: 1 });
+    // Without the facts it stays a plain two-way change.
+    expect(diff(null, W, D, defs).counts).toMatchObject({ conflict: 0, changed_in_excel: 2 });
   });
 
   it('foreign mode: rows missing from the sheet are warnings, scenario columns of unknown scenarios are not placed', async () => {

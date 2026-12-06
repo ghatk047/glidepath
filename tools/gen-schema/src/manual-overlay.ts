@@ -43,6 +43,7 @@ export type OverlayDefault =
   | 'now()'
   | 'gen_random_uuid()'
   | "'ready'::text"
+  | "'shared'::text"
   | "'{}'::jsonb"
   | "'editor'::tenant_membership_role";
 
@@ -120,6 +121,7 @@ const M9 = 'manual/0009_market_benchmark.sql';
 const M10 = 'manual/0010_access_domain_rule.sql';
 const M11 = 'manual/0011_user_registration.sql';
 const M12 = 'manual/0012_generate_run_actuals.sql';
+const M15 = 'manual/0015_scenario_owner_visibility.sql';
 
 /** Composite (tenant_id, column) -> target (tenant_id, id): a tenant row can only reference its own tenant's rows. */
 const sameTenant = (table: string, column: string, refTable: string): OverlayFk => ({
@@ -155,6 +157,14 @@ export const MANUAL_OVERLAY: ManualOverlay = {
       table: 'scenario',
       source: M7,
       columns: [{ name: 'is_default', type: 'boolean', notNull: true, default: 'false' }],
+    },
+    {
+      table: 'scenario',
+      source: M15,
+      columns: [
+        { name: 'owner_id', type: 'uuid', notNull: false },
+        { name: 'visibility', type: 'text', notNull: true, default: "'shared'::text" },
+      ],
     },
     {
       table: 'tenant',
@@ -386,6 +396,7 @@ const OVERLAY_DEFAULTS: readonly string[] = [
   'now()',
   'gen_random_uuid()',
   "'ready'::text",
+  "'shared'::text",
   "'{}'::jsonb",
   "'editor'::tenant_membership_role",
 ];
