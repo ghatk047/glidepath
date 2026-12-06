@@ -6,6 +6,8 @@ export const COPY = {
   backed: 'Backed by studies',
   backedOf: (amount: string, of: string) => `${amount} of ${of}`,
   addData: 'Add data',
+  useSample: 'Use sample',
+  net: (v: string) => `Net ${v}`,
   open: 'Open',
   back: 'Back',
   next: 'Next',

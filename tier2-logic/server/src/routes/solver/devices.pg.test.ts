@@ -59,7 +59,7 @@ const asset = (cls: string, year: number, count: number, unit_cost: number, owne
   attrs: { class: cls, year, count, unit_cost, ownership },
 });
 
-describe('device_lifecycle on the AA seed', () => {
+describe('device_lifecycle on the seed tenant', () => {
   it('has no register: a tenant run is a 422 that says so, a sample run answers', async () => {
     const none = await run({ data: { source: 'tenant' } });
     expect(none.status).toBe(422);
@@ -69,7 +69,7 @@ describe('device_lifecycle on the AA seed', () => {
     const r = SolverRun.parse(await res.json());
     expect(r.status).toBe('done');
     expect(r.spec).toMatchObject({ problem: 'device_lifecycle', params: { data: { source: 'sample' }, basis: { node: 'lv.euc' } } });
-    const d = r.result!.detail as { sample: boolean; headline: { value: number }; basis: { covered: number }; classes: unknown[] };
+    const d = r.result!.detail as unknown as { sample: boolean; headline: { value: number }; basis: { covered: number }; classes: unknown[] };
     expect(d.sample).toBe(true);
     expect(d.headline.value).toBeGreaterThan(0);
     expect(d.basis.covered).toBeCloseTo(1, 6);
@@ -83,6 +83,7 @@ describe('device_lifecycle on the AA seed', () => {
     const out = SolverApplyResponse.parse(await res.json());
     expect(out.scenarioId).not.toBe(C);
     expect(out.forkedFrom).toBe(C);
+    console.info('DEV-17 seed apply', JSON.stringify({ net: out.net, headline: (r.result!.detail as unknown as { headline: { value: number } }).headline.value }));
     const note = (await inAa((tx) => tx.execute<{ note: string | null }>(sql`select (select ch.messages->>'note' from change ch where ch.changeset_id = ${out.changesetId}::uuid and ch.seq = 0) as note`))).rows[0]!.note;
     expect(note).toBe(`study:dev:${r.id}`);
     // the lever's run-rate now equals the study's end-user saving (the hand-off matched it on the engine)
@@ -104,9 +105,9 @@ describe('device_lifecycle on the AA seed', () => {
     const res = await run({ data: { source: 'tenant' }, options: ['buy'], cycles: { laptop: 6 } });
     expect(res.status, await res.clone().text()).toBe(200);
     const r = SolverRun.parse(await res.json());
-    const spec = r.spec as { params: { data: { source: string; hashes: { inv_asset: string } } } };
+    const spec = r.spec as unknown as { params: { data: { source: string; hashes: { inv_asset: string } } } };
     expect(spec.params.data.hashes.inv_asset).toMatch(/^sha256:/);
-    const d = r.result!.detail as { sample: boolean; classes: { class: string; count: number; best: { option: string } }[] };
+    const d = r.result!.detail as unknown as { sample: boolean; classes: { class: string; count: number; best: { option: string } }[] };
     expect(d.sample).toBe(false);
     expect(d.classes.map((c) => c.class).sort()).toEqual(['laptop', 'server_x86']);
     expect(d.classes.find((c) => c.class === 'laptop')!.count).toBe(7000);

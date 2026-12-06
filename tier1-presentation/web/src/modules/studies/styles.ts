@@ -1,4 +1,5 @@
 import { rem } from '@glidepath/ui/shell';
+import { devicesCss } from './devices/styles';
 
 /**
  * Studies module CSS, token CSS vars only; metrics with no token are rem. The tile grid and each step fit the desktop
@@ -31,7 +32,7 @@ export const studiesCss = [
   `.gp-st-step { min-height: ${rem(200)}; display: flex; flex-direction: column; gap: ${rem(12)}; padding: ${rem(8)} 0; }`,
   `.gp-st-data { list-style: none; margin: 0; padding: 0; display: grid; gap: ${rem(8)}; max-width: ${rem(420)}; }`,
   `.gp-st-data li { display: flex; justify-content: space-between; gap: ${rem(12)}; padding: ${rem(10)} ${rem(12)}; border: ${line}; border-radius: var(--radius-control); background: var(--glass); font-size: var(--type-s-size); }`,
-  `.gp-st-data li[data-empty] strong { color: var(--ink-3); font-weight: 400; } .gp-st-data li.gp-st-data-add { border: 0; background: none; padding: 0; justify-content: flex-start; }`,
+  `.gp-st-data li[data-empty] strong { color: var(--ink-3); font-weight: 400; } .gp-st-data li.gp-st-data-add { border: 0; background: none; padding: 0; justify-content: flex-start; gap: ${rem(8)}; }`,
   `.gp-st-hero { margin: 0; display: flex; flex-direction: column; gap: ${rem(4)}; } .gp-st-hero strong { font-family: ${num}; font-size: var(--type-xl-size); font-variant-numeric: tabular-nums; } .gp-st-hero span { color: var(--ink-3); font-size: var(--type-s-size); }`,
   `.gp-st-empty, .gp-st-soon { margin: 0; color: var(--ink-3); font-size: var(--type-s-size); display: flex; align-items: center; gap: ${rem(8)}; } .gp-st-soon svg { width: ${rem(18)}; height: ${rem(18)}; }`,
   `.gp-st-problem { margin: 0; color: var(--neg); font-size: var(--type-s-size); }`,
@@ -51,4 +52,5 @@ export const studiesCss = [
   `.gp-st-map { display: grid; gap: ${rem(10)}; } .gp-st-field { display: grid; gap: ${rem(4)}; font-size: var(--type-s-size); color: var(--ink-2); }`,
   `.gp-st-field select { height: ${rem(30)}; border-radius: var(--radius-control); border: ${line}; background: var(--glass); color: var(--ink); font: inherit; padding: 0 ${rem(8)}; }`,
   `.gp-st-reading { margin: 0; color: var(--ink-3); }`,
+  devicesCss,
 ].join('\n');

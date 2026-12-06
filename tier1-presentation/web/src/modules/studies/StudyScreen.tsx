@@ -3,6 +3,7 @@ import type { StudyTile, TenantSlug } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
 import { StepFlow, type FlowStep } from '@glidepath/ui/flow';
 import { useAddToPlan } from '../../commit';
+import { setDeviceSource } from './devices/params';
 import { Icon } from '../../global/shell/modules';
 import { COPY, KIND_LABEL, STATE_LABEL } from './copy';
 import { studyKind } from './registry';
@@ -28,9 +29,9 @@ export interface StudyScreenProps {
  */
 export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddData }: StudyScreenProps) {
   const kind = studyKind(tile.study);
-  const [step, setStep] = useState<StepId>('data');
+  const [step, setStep] = useState<StepId>(tile.available && tile.run?.status === 'done' ? 'result' : 'data');
   const plan = useAddToPlan(tenant);
-  const [added, setAdded] = useState(false);
+  const [added, setAdded] = useState<{ net: number | null } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const run = tile.run;
   const hasResult = tile.available && run?.status === 'done';
@@ -44,11 +45,18 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
     if (!run) return;
     setProblem(null);
     const out = await plan.add(run.runId);
-    if (out.ok) setAdded(true);
+    if (out.ok) setAdded({ net: out.response.net.from !== null && out.response.net.to !== null ? out.response.net.to - out.response.net.from : null });
     else setProblem(out.conflict ? COPY.moved : out.detail);
   };
 
   const Body = step === 'settings' ? kind.Settings : step === 'result' ? kind.Result : undefined;
+  const Plan = step === 'plan' ? kind.Plan : undefined;
+  const stepProps = { tile, scenarioId, go: setStep, canWrite };
+  const sampleOnly = !tile.ready && tile.available && kind.Settings !== undefined;
+  const useSample = () => {
+    if (tile.study === 'dev') setDeviceSource('sample');
+    setStep('settings');
+  };
 
   return (
     <div className="gp-st-screen" data-study={tile.study} data-step={step}>
@@ -75,8 +83,8 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
               {COPY.back}
             </button>
             {step === 'plan' ? (
-              <button type="button" className="gp-st-btn" data-primary disabled={!canWrite || !hasResult || plan.busy || added || run?.stale === true} onClick={() => void add()}>
-                {added ? COPY.added : COPY.addToPlan}
+              <button type="button" className="gp-st-btn" data-primary disabled={!canWrite || !hasResult || plan.busy || added !== null || run?.stale === true} onClick={() => void add()}>
+                {added !== null ? COPY.added : COPY.addToPlan}
               </button>
             ) : (
               <button type="button" className="gp-st-btn" data-primary disabled={next === undefined} onClick={() => next && setStep(next)}>
@@ -99,10 +107,15 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
                 <button type="button" className="gp-st-btn" disabled={!canWrite} onClick={onAddData}>
                   <Icon paths='<path d="M12 5v14M5 12h14"/>' /> {COPY.addData}
                 </button>
+                {sampleOnly && (
+                  <button type="button" className="gp-st-btn" data-part="use-sample" onClick={useSample}>
+                    <Icon paths='<path d="M5 12l4 4 10-10"/>' /> {COPY.useSample}
+                  </button>
+                )}
               </li>
             </ul>
           )}
-          {Body !== undefined && <Body tile={tile} scenarioId={scenarioId} />}
+          {Body !== undefined && <Body {...stepProps} />}
           {step === 'settings' && Body === undefined && <p className="gp-st-empty">{COPY.settingsEmpty}</p>}
           {step === 'result' && Body === undefined && run?.headline && (
             <p className="gp-st-hero" data-part="hero">
@@ -114,6 +127,12 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
             <p className="gp-st-hero" data-part="hero">
               <strong>{fmt.money(run.headline.value)}</strong>
               <span>{run.headline.label}</span>
+            </p>
+          )}
+          {Plan !== undefined && <Plan {...stepProps} />}
+          {added?.net != null && (
+            <p className="gp-st-note" data-part="net" role="status">
+              {COPY.net(fmt.signed(added.net))}
             </p>
           )}
           {!tile.available && step === 'data' && (

@@ -12,6 +12,7 @@ import {
   inventoryReady,
   inventoryRouteFixtures,
   presetSnapshot,
+  solverRunFixtures,
   specFixtures,
   studiesRouteFixtures,
 } from '@glidepath/api-contract/testing';
@@ -42,13 +43,14 @@ afterEach(() => {
 afterAll(() => server.close());
 
 interface Served {
+  quick: unknown[];
   applies: { id: string; body: unknown }[];
   uploads: { name: string; kind?: string }[];
   saves: number;
 }
 
 function serve(role: MembershipRole = 'owner', applyStatus = 200): Served {
-  const served: Served = { applies: [], uploads: [], saves: 0 };
+  const served: Served = { quick: [], applies: [], uploads: [], saves: 0 };
   server.use(
     http.get(`${BASE}${apiRoutes.me.path}`, () => HttpResponse.json(fx.me.response)),
     http.get(`${BASE}${apiRoutes.tenants.path}`, () => HttpResponse.json({ tenants: [{ ...ROW, slug: tenant, role }] })),
@@ -59,6 +61,11 @@ function serve(role: MembershipRole = 'owner', applyStatus = 200): Served {
     http.get(`${BASE}${apiRoutes.scenarioCalc.path}`, ({ params }) => HttpResponse.json({ ...fx.scenarioCalc.response, scenarioId: String(params['id']) })),
     http.get(`${BASE}${apiRoutes.changesetHistory.path}`, ({ params }) => HttpResponse.json({ scenarioId: String(params['id']), changesets: [], nextCursor: null })),
     http.get(`${BASE}/api/t/:tenant/studies`, () => HttpResponse.json(VIEW)),
+    http.get(`${BASE}/api/t/:tenant/solver-runs/:id`, ({ params }) => HttpResponse.json({ ...solverRunFixtures.device_lifecycle, id: String(params['id']) })),
+    http.post(`${BASE}/api/t/:tenant/solver-runs/quick`, async ({ request }) => {
+      served.quick.push(await request.json());
+      return HttpResponse.json(solverRunFixtures.device_lifecycle);
+    }),
     http.get(`${BASE}/api/t/:tenant/inventory`, () => HttpResponse.json(inventoryRouteFixtures.inventoryView.response)),
     http.post(`${BASE}/api/t/:tenant/solver-runs/:id/apply`, async ({ params, request }) => {
       served.applies.push({ id: String(params['id']), body: await request.json() });
@@ -220,5 +227,86 @@ describe('INV-01: the data sheet', () => {
     await screen.findByRole('dialog', { name: 'Add data' });
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add data' })).toBeNull());
+  });
+});
+
+describe('DEV-17: the device study', () => {
+  const openDev = async (t: Mounted) => {
+    await tiles(t);
+    fireEvent.click(within(tile(t, 'dev')).getByRole('button', { name: /^Open/ }));
+    return within(t.main()).findByRole('list', { name: 'Study steps' });
+  };
+  const stepBtn = (steps: HTMLElement, name: string) => within(steps).getByRole('button', { name });
+
+  it('opens at the result: one hero number, the sample mark, what it covers, a dumbbell row per class and three tiles', async () => {
+    const t = await mount();
+    await openDev(t);
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+    expect(t.main().querySelector('[data-part="hero"]')!.textContent).toBe('Save $4.9M/yr');
+    expect(t.main().querySelector('[data-part="sample"]')!.textContent).toBe('Sample');
+    expect(t.main().querySelector('[data-part="basis"]')!.textContent).toBe('Covers 100% of End-user spend');
+    const row = t.main().querySelector('[data-class="mobile"]')!;
+    expect(row.textContent).toContain('4y');
+    expect(row.textContent).toContain('3y');
+    expect(row.querySelector('[data-part="option"]')!.textContent).toBe('DaaS');
+    expect(row.textContent).toContain('$1.5M');
+    expect([...t.main().querySelectorAll('[data-kpi]')].map((k) => k.getAttribute('data-kpi'))).toEqual(['capex_y1', 'spares', 'tickets']);
+    expect(t.main().querySelector('[data-kpi="tickets"]')!.textContent).toContain('−12%');
+    expect(t.main().querySelector('[data-part="range"]')).toBeTruthy();
+  });
+
+  it('has no serious or critical accessibility violation on the result and the settings', async () => {
+    const t = await mount();
+    const steps = await openDev(t);
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+    const bad = async () => (await axe.run(t.main(), { rules: { 'color-contrast': { enabled: false } } })).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.help}`);
+    expect(await bad()).toEqual([]);
+    fireEvent.click(stepBtn(steps, 'Settings'));
+    await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
+    expect(await bad()).toEqual([]);
+  });
+
+  it('settings: option chips toggle but never to none, and Run sends only what was changed, then shows the result', async () => {
+    const t = await mount();
+    const steps = await openDev(t);
+    fireEvent.click(stepBtn(steps, 'Settings'));
+    const set = await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy()).then(() => t.main().querySelector<HTMLElement>('[data-part="settings"]')!);
+    const chip = (name: string) => within(set).getByRole('button', { name }) as HTMLButtonElement;
+    fireEvent.click(chip('Lease'));
+    fireEvent.click(chip('DaaS'));
+    expect(chip('Lease').getAttribute('aria-pressed')).toBe('false');
+    expect(chip('DaaS').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(chip('Buy'));
+    expect(chip('Buy').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(set).getByRole('button', { name: '3y' }));
+    expect(within(set).getByRole('button', { name: '3y' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(set).getByRole('button', { name: 'Max refresh/yr up' }));
+    fireEvent.click(set.querySelector<HTMLButtonElement>('[data-part="run"]')!);
+    await waitFor(() => expect(t.served.quick).toHaveLength(1));
+    const body = t.served.quick[0] as { scenarioId: string; spec: { problem: string; params: Record<string, unknown> } };
+    expect(body.spec.problem).toBe('device_lifecycle');
+    expect(body.spec.params).toEqual({ data: { source: 'sample' }, horizon: 3, options: ['buy'], maxRefreshShare: 0.5 });
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+  });
+
+  it('a study with no data offers Use sample, which opens the settings', async () => {
+    const t = await mount();
+    const steps = await openDev(t);
+    fireEvent.click(stepBtn(steps, 'Data'));
+    const use = await t.until(() => expect(t.main().querySelector('[data-part="use-sample"]')).toBeTruthy()).then(() => t.main().querySelector<HTMLButtonElement>('[data-part="use-sample"]')!);
+    fireEvent.click(use);
+    await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
+  });
+
+  it('Add to plan shows the lever inputs the study sets, from and to, and the net it moved', async () => {
+    const t = await mount();
+    const steps = await openDev(t);
+    fireEvent.click(stepBtn(steps, 'Add to plan'));
+    await t.until(() => expect(t.main().querySelector('[data-part="handoff"]')).toBeTruthy());
+    const row = t.main().querySelector('[data-lever="L14"]')!;
+    expect(row.textContent).toContain('15.0%');
+    expect(row.textContent).toContain('17.0%');
+    fireEvent.click(footerAction(t));
+    await t.until(() => expect(t.main().querySelector('[data-part="net"]')!.textContent).toBe('Net +$3.1M'));
   });
 });

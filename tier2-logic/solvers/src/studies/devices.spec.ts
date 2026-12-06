@@ -147,7 +147,7 @@ describe('DEV-17 simulation, draws and determinism', () => {
   });
 });
 
-describe('DEV-17 seed smoke on the sample (AA)', () => {
+describe('DEV-17 seed smoke on the sample (seed tenant)', () => {
   let model: SolverModel;
   beforeAll(async () => {
     model = await seedModel('C');
@@ -181,6 +181,6 @@ describe('DEV-17 seed smoke on the sample (AA)', () => {
     const eu = d.classes.filter((c) => c.family === 'end_user').reduce((s, c) => s + c.saving, 0);
     if (pct!.value < def.max!) expect(after.get('lev.rr[L14]')).toBeCloseTo(eu, 4);
     expect(d.kpis).toHaveLength(3);
-    console.info('DEV-17 AA sample', JSON.stringify({ headline: d.headline.value, best: d.classes.slice(0, 3).map((c) => `${c.class}:${c.best.option}${c.best.cycle}`), rows: d.handoff.rows.map((x) => `${x.var} ${x.from}->${x.to}`), warnings: d.handoff.warnings }));
+    console.info('DEV-17 seed sample', JSON.stringify({ headline: d.headline.value, best: d.classes.slice(0, 3).map((c) => `${c.class}:${c.best.option}${c.best.cycle}`), rows: d.handoff.rows.map((x) => `${x.var} ${x.from}->${x.to}`), warnings: d.handoff.warnings }));
   });
 });
