@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readRepoJson, seedModel } from '../../test/helpers';
 import type { SolverModel } from '../model';
 import { runSolver } from '../run';
-import { bandOf, carveOutOf, cohortsFrom, irr, leasebackProblem, optionFlows, residualAt, solveChoice } from './leaseback';
+import { bandOf, carveOutOf, cohortsFrom, headSlackOf, irr, leasebackProblem, leverageOf, optionFlows, residualAt, solveChoice } from './leaseback';
 import type { Cohort, Item, LeasebackCatalog, LeasebackClass, Rates } from './leaseback';
 
 const lease = { lrf: { '24': 0.035, '36': 0.03, '48': 0.026 }, return_cost: 0 };
@@ -88,10 +88,26 @@ describe('SLB-15 cash-flow map of one option relative to Hold', () => {
 
 describe('SLB-15 choice under a cash target and the covenant', () => {
   const items = [[item(C1)], [item(C2)]];
-  // EBITDA 4,000,000, net debt 10,000,000, cap 3: headroom 2,000,000 before
-  const lim = { headSlack: 2_000_000, maxBookLoss: null };
-  it('headroom: 2,000,000 before; cohort 1 only gives 1,999,164.96', () => {
+  // EBITDAR 4,000,000, net debt 10,000,000, cap 3: headroom 2,000,000 before, leverage 2.5x
+  const fin = { ebitdar: 4_000_000, netDebt: 10_000_000, cap: 3, leaseIsDebt: true };
+  const lim = { headSlack: headSlackOf(fin), maxBookLoss: null };
+  it('leverage 2.5x before; cohort 1 only gives (10,000,000 - 456,250 + 457,085.04) / 4,000,000 = 2.50020876x', () => {
+    const o = optionFlows(C1, 36, 'buyback', RATES);
+    const l = leverageOf(fin, o.cash, o.liability);
+    expect(l.before).toBe(2.5);
+    expect(l.after).toBeCloseTo(2.50020876, 8);
+    expect(leverageOf({ ...fin, leaseIsDebt: false }, o.cash, o.liability).after).toBeCloseTo((10_000_000 - 456_250) / 4_000_000, 12);
+    expect(lim.headSlack).toBe(2_000_000);
     expect(2_000_000 + items[0]![0]!.head).toBeCloseTo(1_999_164.96, 1);
+  });
+  it('a cap below today\'s leverage (cap 2.0 against 2.5x) is still feasible: the plan may not make it worse, and no cap is no constraint', () => {
+    expect(headSlackOf({ ...fin, cap: 2 })).toBe(0);
+    expect(headSlackOf({ ...fin, cap: null })).toBeNull();
+    const c = solveChoice(items, 'max', { headSlack: headSlackOf({ ...fin, cap: 2 }), maxBookLoss: null });
+    expect(c.status).toBe('optimal');
+    const t = c.pick.reduce((a, o, i) => (o < 0 ? a : a + items[i]![o]!.head), 0);
+    expect(t).toBeGreaterThanOrEqual(-1e-6);
+    expect(leverageOf(fin, c.cash, c.cash - t).after).toBeLessThanOrEqual(2.5 + 1e-12);
   });
   it('a target of 400,000 leases back cohort 1 only (NPV -70,121.35)', () => {
     const c = solveChoice(items, 400_000, lim);
@@ -196,13 +212,13 @@ describe('SLB-15 seed smoke on the sample (seed tenant)', () => {
     sample: readRepoJson<object>(`${dir}/leaseback/sample.json`),
     deviceSample: readRepoJson<object>(`${dir}/devices/sample.json`),
   });
-  it('runs on the sample in well under a second, reads EBITDA and net debt from the model and adds cash to corp.slb inside its range', async () => {
+  it('runs on the sample in well under a second, reads EBITDAR and net debt from the model and adds cash to corp.slb inside its range', async () => {
     const t0 = performance.now();
     const r = await runSolver(model, { problem: 'leaseback', params: { data: { source: 'sample' }, catalog: catalog(), carveOut: { enabled: true } } }, { yield: noYield });
     expect(performance.now() - t0).toBeLessThan(1000);
     const d = r.detail!;
     expect(d.sample).toBe(true);
-    expect(d.finance.ebitda.source).toBe('model');
+    expect(d.finance.ebitdar.source).toBe('model');
     expect(d.finance.netDebt.source).toBe('model');
     expect(d.finance.taxRate.source).toBe('model');
     expect(d.headline.value).toBeGreaterThan(0);
@@ -212,11 +228,21 @@ describe('SLB-15 seed smoke on the sample (seed tenant)', () => {
     expect(slb!.value).toBeGreaterThan(300);
     expect(slb!.value).toBeLessThanOrEqual(1500);
     expect(slb!.value as number).toBeCloseTo(300 + d.headline.value, 6);
-    expect(d.handoff.unmapped).toContain('IT run-cost change is shown, not written');
-    expect(d.kpis).toHaveLength(3);
+    // leverage is the model's own (net debt over EBITDAR); no headroom, no invented covenant
+    expect(d.leverage!.before).toBeCloseTo(model.base.get('pl.lev[fy27it]' as never), 6);
+    expect(d.leverage!.cap).toBeNull();
+    expect(d.leverage!.after).toBeLessThanOrEqual(d.leverage!.before);
+    expect(JSON.stringify(d)).not.toContain('headroom');
+    expect(d.kpis.map((k) => k.id)).toEqual(['pnl', 'lease', 'leverage']);
+    expect(d.kpis[2]!.tone).toBeUndefined();
+    expect(d.headline).toMatchObject({ unit: '$M', label: 'Cash' });
+    expect(d.handoff.net).toBeNull();
+    expect(d.handoff.assumed).toBeNull();
+    expect(d.debtRate).toBeCloseTo(0.052, 9);
+    expect(d.cohorts.every((c) => ['server_x86', 'server_hci', 'storage_array', 'backup_appliance', 'mainframe', 'switch_router', 'wan_appliance', 'wifi_ap', 'ups_power', 'cooling'].includes(c.class))).toBe(true);
     // cash never counts as a saving: no lever input is written
     expect(r.changes.every((c) => String(c.cell).startsWith('corp.slb'))).toBe(true);
-    console.info('SLB-15 seed sample', JSON.stringify({ cash: d.plans.leaseback.cashNow, pnl: d.plans.leaseback.pnlY1, run: d.plans.leaseback.itRunDelta, npv: d.plans.leaseback.npv, rate: d.plans.leaseback.implicitRate, cov: d.covenant, carve: d.plans.carveOut, sold: d.soldShare, gap: d.gap }));
+    console.info('SLB-15 seed sample', JSON.stringify({ cash: d.plans.leaseback.cashNow, pnl: d.plans.leaseback.pnlY1, run: d.plans.leaseback.itRunDelta, npv: d.plans.leaseback.npv, rate: d.plans.leaseback.implicitRate, lev: d.leverage, carve: d.plans.carveOut, sold: d.soldShare, gap: d.gap }));
   });
   it('a cash target the sample cannot meet is infeasible and writes nothing', async () => {
     const r = await runSolver(model, { problem: 'leaseback', params: { data: { source: 'sample' }, catalog: catalog(), cashTarget: 100000 } }, { yield: noYield });

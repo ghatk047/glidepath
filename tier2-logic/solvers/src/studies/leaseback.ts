@@ -61,7 +61,10 @@ export interface LeasebackDefaults {
   readonly haircut: number;
   readonly discountRate: number;
   readonly taxRate: number;
-  readonly covenant: { readonly cap: number; readonly leaseIsDebt: boolean; readonly leaseInEbitda: boolean };
+  /** No default leverage cap (`cap: null`): a covenant is a term of the tenant's own agreements. */
+  readonly covenant: { readonly cap: number | null; readonly leaseIsDebt: boolean };
+  /** The asset families offered by default; end-user kit is opt-in. */
+  readonly families: readonly string[];
   readonly cashTarget: 'max' | number;
   readonly maxBookLoss: number | null;
   readonly carveOut: { readonly families: readonly string[]; readonly haircut: number; readonly servicePremium: number };
@@ -72,7 +75,7 @@ export interface LeasebackDefaults {
 export interface LeasebackCatalog {
   readonly classes: readonly LeasebackClass[];
   readonly defaults: LeasebackDefaults;
-  readonly finance: { readonly ebitda: string; readonly netDebt: string; readonly taxRate: string };
+  readonly finance: { readonly ebitdar: string; readonly netDebt: string; readonly taxRate: string; readonly debtRate: string };
   readonly service: Readonly<Record<string, { readonly unit: string; readonly unitsPerAsset: number; readonly price: number }>>;
   readonly handoff: { readonly cash: readonly { readonly var: string; readonly member: string }[] };
   readonly sample: {
@@ -130,12 +133,28 @@ export interface Rates {
   readonly horizon: number;
 }
 
+/** The model's own leverage basis: net debt over EBITDAR (rent is added back, so a lease adds debt, not cost). Dollars. */
 export interface Finance {
-  readonly ebitda: number;
+  readonly ebitdar: number;
   readonly netDebt: number;
-  readonly cap: number;
+  /** Net debt over EBITDAR the person holds the plan to; null: none. */
+  readonly cap: number | null;
   readonly leaseIsDebt: boolean;
-  readonly leaseInEbitda: boolean;
+}
+
+/**
+ * How far a plan may lower the headroom under the cap (`cap x EBITDAR - net debt`): by all of it, but a tenant already
+ * above its cap may not get worse, so the run is never infeasible because of where it starts. Null: no cap, no constraint.
+ */
+export function headSlackOf(f: Pick<Finance, 'ebitdar' | 'netDebt' | 'cap'>): number | null {
+  if (f.cap === null) return null;
+  const before = f.cap * f.ebitdar - f.netDebt;
+  return before - Math.min(0, before);
+}
+
+/** Net debt over EBITDAR before and after raising `cash` and leasing back for a liability (the lease counts as debt or not). */
+export function leverageOf(f: Pick<Finance, 'ebitdar' | 'netDebt' | 'leaseIsDebt'>, cash: number, liability: number): { before: number; after: number } {
+  return { before: f.netDebt / f.ebitdar, after: (f.netDebt - cash + (f.leaseIsDebt ? liability : 0)) / f.ebitdar };
 }
 
 // ------------------------------------------------------------------------------------------------ closed forms
@@ -547,8 +566,9 @@ export async function leasebackProblem(run: SolverRun<'leaseback'>, params: Leas
     if (reg === undefined || reg.length === 0) throw bad('no asset register. Upload one, or use the sample');
     rows = reg;
   }
-  const cohorts = cohortsFrom(rows, classes);
-  if (cohorts.length === 0) throw bad('the register holds no owned asset of a known class to sell');
+  const offered = new Set(params.families ?? d.families);
+  const cohorts = cohortsFrom(rows, classes).filter((c) => offered.has(c.cls.family));
+  if (cohorts.length === 0) throw bad('the register holds no owned asset of the chosen kinds to sell');
 
   // Finance facts: set by the person, else read from the model, else missing (the screen asks for them).
   const cellOf = (key: string): number | null => (run.model.base.has(key as CellKey) ? run.model.base.get(key as CellKey) : null);
@@ -557,23 +577,25 @@ export async function leasebackProblem(run: SolverRun<'leaseback'>, params: Leas
     const v = cellOf(key);
     return v === null ? { value: null, source: 'missing' } : { value: v * scale, source: 'model' };
   };
-  const ebitda = fact(params.covenant?.ebitda, cat.finance.ebitda);
+  const ebitdar = fact(params.covenant?.ebitdar, cat.finance.ebitdar);
   const netDebt = fact(params.covenant?.netDebt, cat.finance.netDebt);
   const taxFact = params.taxRate !== undefined ? { value: params.taxRate, source: 'set' as const } : (() => { const v = cellOf(cat.finance.taxRate); return v === null ? { value: d.taxRate, source: 'default' as const } : { value: v / PERCENT, source: 'model' as const }; })();
+  const debtFact = ((): { value: number | null; source: 'model' | 'missing' } => {
+    const v = cellOf(cat.finance.debtRate);
+    return v === null ? { value: null, source: 'missing' } : { value: v / PERCENT, source: 'model' };
+  })();
   const rates: Rates = { r: params.discountRate ?? d.discountRate, t: taxFact.value, haircut: params.haircut ?? d.haircut, horizon: Math.ceil(terms[terms.length - 1]! / MONTHS_PER_YEAR) };
-  const cov = { cap: params.covenant?.cap ?? d.covenant.cap, leaseIsDebt: params.covenant?.leaseIsDebt ?? d.covenant.leaseIsDebt, leaseInEbitda: params.covenant?.leaseInEbitda ?? d.covenant.leaseInEbitda };
-  const finance: Finance | null = ebitda.value === null || netDebt.value === null ? null : { ebitda: ebitda.value * USD_PER_M, netDebt: netDebt.value * USD_PER_M, ...cov };
-  const headBefore = finance === null ? null : finance.cap * finance.ebitda - finance.netDebt;
-  const floor = headBefore === null ? null : Math.min(0, headBefore);
+  const cov = { cap: params.covenant?.cap === undefined ? d.covenant.cap : params.covenant.cap, leaseIsDebt: params.covenant?.leaseIsDebt ?? d.covenant.leaseIsDebt };
+  const finance: Finance | null = ebitdar.value === null || netDebt.value === null || !(ebitdar.value > 0) ? null : { ebitdar: ebitdar.value * USD_PER_M, netDebt: netDebt.value * USD_PER_M, ...cov };
 
   // Options per cohort.
   const optionsOf = cohorts.map((c) => terms.flatMap((term) => ends.map((end) => optionFlows(c, term, end, rates))));
-  const headOf = (o: Flows): number => (finance === null ? 0 : o.cash - (finance.leaseIsDebt ? o.liability : 0) - (finance.leaseInEbitda ? finance.cap * o.lease : 0));
+  const headOf = (o: Flows): number => (finance === null ? 0 : o.cash - (finance.leaseIsDebt ? o.liability : 0));
   const items: Item[][] = optionsOf.map((opts) => opts.map((o) => ({ cash: o.cash, npv: o.npv, head: headOf(o), loss: Math.max(0, -o.book) })));
   const goalRaw = params.cashTarget ?? d.cashTarget;
   const goal: 'max' | number = goalRaw === 'max' ? 'max' : goalRaw * USD_PER_M;
   const maxBookLoss = params.maxBookLoss !== undefined ? params.maxBookLoss : d.maxBookLoss;
-  const choice = solveChoice(items, goal, { headSlack: headBefore === null || floor === null ? null : headBefore - floor, maxBookLoss: maxBookLoss === null ? null : maxBookLoss * USD_PER_M });
+  const choice = solveChoice(items, goal, { headSlack: finance === null ? null : headSlackOf(finance), maxBookLoss: maxBookLoss === null ? null : maxBookLoss * USD_PER_M });
   await run.batch();
 
   // The leaseback plan: sums of the chosen options.
@@ -583,20 +605,20 @@ export async function leasebackProblem(run: SolverRun<'leaseback'>, params: Leas
   let npv = 0;
   let pnl1 = 0;
   let run1 = 0;
-  let headDelta = 0;
+  let liability = 0;
   for (const o of chosen) {
     if (o === null) continue;
     cashNow += o.cash;
     npv += o.npv;
     pnl1 += o.pnl1;
     run1 += o.run1;
-    headDelta += headOf(o);
+    liability += o.liability;
     o.flows.forEach((x, y) => (lbFlows[y]! += x));
   }
   const perM = (x: number): number => x / USD_PER_M;
-  const headAfter = (delta: number): number | null => (headBefore === null ? null : perM(headBefore + delta));
-  const hold: PlanFigures = { cashNow: 0, npv: 0, pnlY1: 0, headroom: headAfter(0), itRunDelta: 0, implicitRate: null };
-  const leaseback: PlanFigures = { cashNow: perM(cashNow), npv: perM(npv), pnlY1: perM(pnl1), headroom: headAfter(headDelta), itRunDelta: perM(run1), implicitRate: irr(lbFlows) };
+  const leverageAfter = (cash: number, debt: number): number | null => (finance === null ? null : leverageOf(finance, cash, debt).after);
+  const hold: PlanFigures = { cashNow: 0, npv: 0, pnlY1: 0, leverage: leverageAfter(0, 0), itRunDelta: 0, implicitRate: null };
+  const leaseback: PlanFigures = { cashNow: perM(cashNow), npv: perM(npv), pnlY1: perM(pnl1), leverage: leverageAfter(cashNow, liability), itRunDelta: perM(run1), implicitRate: irr(lbFlows) };
 
   // The carve-out column: priced apart, never mixed into the cohort choice.
   let carve: PlanFigures | undefined;
@@ -608,8 +630,7 @@ export async function leasebackProblem(run: SolverRun<'leaseback'>, params: Leas
     const co = carveOutOf(cohorts, cat, rates, econ, { families, haircut: carveOpts.haircut ?? d.carveOut.haircut, premium: carveOpts.servicePremium ?? d.carveOut.servicePremium });
     if (co !== null) {
       carveFamilies = [...co.families];
-      const delta = co.cash + (finance === null ? 0 : finance.cap * co.ebitda1);
-      carve = { cashNow: perM(co.cash), npv: perM(co.npv), pnlY1: perM(co.pnl1), headroom: headAfter(delta), itRunDelta: perM(co.run1), implicitRate: irr(co.flows) };
+      carve = { cashNow: perM(co.cash), npv: perM(co.npv), pnlY1: perM(co.pnl1), leverage: leverageAfter(co.cash, 0), itRunDelta: perM(co.run1), implicitRate: irr(co.flows) };
     }
   }
 
@@ -638,34 +659,25 @@ export async function leasebackProblem(run: SolverRun<'leaseback'>, params: Leas
     return run.model.base.has(cell) ? run.model.base.get(cell) : undefined;
   });
   const changes: Change[] = handoff.changes.map((c) => ({ ...c, cell: c.cell.replace(/\[\]$/, '') as CellKey }));
-  if (cashNow > 0) unmapped.push('IT run-cost change is shown, not written');
 
   const totalFmv = sum(cohorts.map((c) => fmvOf(c, c.age)));
   const soldFmv = sum(cohorts.map((c, i) => (choice.pick[i]! < 0 ? 0 : fmvOf(c, c.age))));
-  const covenant: Detail['covenant'] =
-    finance === null || headBefore === null
-      ? null
-      : {
-          cap: finance.cap,
-          ebitda: perM(finance.ebitda),
-          netDebt: perM(finance.netDebt),
-          netDebtAfter: perM(finance.netDebt - cashNow + (finance.leaseIsDebt ? sum(chosen.map((o) => o?.liability ?? 0)) : 0)),
-          before: perM(headBefore),
-          after: perM(headBefore + headDelta),
-        };
-  const headroomKpi = leaseback.headroom;
+  const leverage: Detail['leverage'] = finance === null ? null : { ...leverageOf(finance, cashNow, liability), cap: finance.cap };
+  const leverageKpi: Detail['kpis'][number] | null =
+    leverage === null ? null : { id: 'leverage', label: 'Leverage', value: leverage.after, unit: 'x', ...(leverage.cap !== null && leverage.after > leverage.cap ? { tone: 'warn' as const } : {}) };
   const detail: Detail = {
     sample,
-    headline: { value: leaseback.cashNow, unit: '$M', label: 'Cash now' },
+    headline: { value: leaseback.cashNow, unit: '$M', label: 'Cash' },
     kpis: [
       { id: 'pnl', label: 'P&L year 1', value: leaseback.pnlY1, unit: '$M', ...(leaseback.pnlY1 < 0 ? { tone: 'warn' as const } : {}) },
-      { id: 'run', label: 'IT run-cost', value: leaseback.itRunDelta, unit: '$M/yr', ...(leaseback.itRunDelta > 0 ? { tone: 'warn' as const } : {}) },
-      headroomKpi === null
-        ? { id: 'sold', label: 'Sold', value: totalFmv > 0 ? soldFmv / totalFmv : 0, unit: 'pct' }
-        : { id: 'headroom', label: 'Headroom', value: headroomKpi, unit: '$M', ...(headroomKpi < 0 ? { tone: 'warn' as const } : {}) },
+      { id: 'lease', label: 'Lease payments', value: leaseback.itRunDelta, unit: '$M/yr' },
+      leverageKpi ?? { id: 'sold', label: 'Sold', value: totalFmv > 0 ? soldFmv / totalFmv : 0, unit: 'pct' },
     ],
     handoff: {
-      rows: handoff.rows.map((r) => ({ lever: r.lever, var: r.var, ...labelOf(run, r.var), from: r.from, to: r.to })),
+      // Cash is not a saving: no lever run-rate and no plan net to price.
+      rows: handoff.rows.map((r) => ({ lever: r.lever, var: r.var, ...labelOf(run, r.var), from: r.from, to: r.to, rate: false, rr: null, capped: r.capped, kept: r.kept })),
+      net: null,
+      assumed: null,
       unmapped: [...unmapped, ...handoff.unmapped.filter((u) => !unmapped.includes(u))],
       warnings: [...warnings, ...handoff.warnings],
     },
@@ -688,8 +700,9 @@ export async function leasebackProblem(run: SolverRun<'leaseback'>, params: Leas
         };
       })
       .sort((a, b) => b.fmv - a.fmv),
-    covenant,
-    finance: { ebitda: { value: ebitda.value, source: ebitda.source }, netDebt: { value: netDebt.value, source: netDebt.source }, taxRate: taxFact },
+    leverage,
+    debtRate: debtFact.value,
+    finance: { ebitdar: { value: ebitdar.value, source: ebitdar.source }, netDebt: { value: netDebt.value, source: netDebt.source }, taxRate: taxFact },
     soldShare: totalFmv > 0 ? soldFmv / totalFmv : 0,
     gap: perM(choice.gap),
     maxCash: perM(choice.maxCash),
@@ -699,7 +712,7 @@ export async function leasebackProblem(run: SolverRun<'leaseback'>, params: Leas
   return {
     status: choice.status === 'infeasible' ? 'infeasible' : changes.length > 0 ? 'optimal' : 'feasible',
     changes: choice.status === 'infeasible' ? [] : changes,
-    metrics: { cash_now: leaseback.cashNow, npv: leaseback.npv, pnl_y1: leaseback.pnlY1, ...(headroomKpi === null ? {} : { headroom_after: headroomKpi }) },
+    metrics: { cash_now: leaseback.cashNow, npv: leaseback.npv, pnl_y1: leaseback.pnlY1, ...(leverage === null ? {} : { leverage_after: leverage.after }) },
     seed: 0,
     detail,
   };
