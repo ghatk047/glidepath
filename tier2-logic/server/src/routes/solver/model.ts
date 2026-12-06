@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { QuickSolverSpec } from '@glidepath/api-contract';
 import { listScenarios, loadInventoryMembers, loadResolvedInputs } from '@glidepath/data-access';
 import type { TenantTx } from '@glidepath/data-access';
-import { assetRowsOf, isStale } from '@glidepath/domain';
+import { assetRowsOf, isStale, licenceRowsOf, usageRowsOf } from '@glidepath/domain';
 import { SolverError, withDecisionBounds } from '@glidepath/solvers';
 import type { SolverModel } from '@glidepath/solvers';
 import { decisionBoundsFor } from '@glidepath/spec';
@@ -121,6 +121,16 @@ export async function solverModelFor(
       const members = await loadInventoryMembers(tx, 'asset');
       if (isStale(spec.params.data.hashes?.inv_asset, members)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
       return { ...base, studyData: { assets: assetRowsOf(members) } };
+    }
+    // LIC-20: the licences (and the usage, unless a sample picture is asked for) it pinned; a changed upload is a stale run.
+    case 'licence_mix': {
+      if (spec.params.data.source !== 'tenant') return base;
+      const licences = await loadInventoryMembers(tx, 'licence');
+      if (isStale(spec.params.data.hashes?.inv_licence, licences)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      if (spec.params.sampleUsage === true) return { ...base, studyData: { licences: licenceRowsOf(licences) } };
+      const usage = await loadInventoryMembers(tx, 'usage');
+      if (isStale(spec.params.data.hashes?.inv_usage, usage)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      return { ...base, studyData: { licences: licenceRowsOf(licences), usage: usageRowsOf(usage) } };
     }
     default:
       return base;

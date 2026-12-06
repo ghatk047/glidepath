@@ -12,7 +12,7 @@ import {
 } from '@glidepath/data-access';
 import type { ScenarioRecord, SolverRunRecord, TenantRow, TenantTx } from '@glidepath/data-access';
 import type { JsonValue } from '@glidepath/domain';
-import { assetRowsOf, engineOverrides, engineValues, isStale, modelCacheKey } from '@glidepath/domain';
+import { assetRowsOf, engineOverrides, engineValues, isStale, licenceRowsOf, modelCacheKey, usageRowsOf } from '@glidepath/domain';
 import { compile } from '@glidepath/engine';
 import type { CellKey } from '@glidepath/engine';
 import { SolverError, withDecisionBounds } from '@glidepath/solvers';
@@ -196,6 +196,18 @@ export async function loadSolverInput(tx: TenantTx, runId: string, deps: SolverJ
     const assets = await loadInventoryMembers(tx, 'asset');
     if (isStale(dataParams.hashes?.inv_asset, assets)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
     studyData = { assets: assetRowsOf(assets) };
+  }
+  // LIC-20: a tenant licence run reads the licences (and usage) it pinned; a changed upload is a stale run.
+  const licParams = spec.problem === 'licence_mix' ? (spec.params as { data?: { source?: string; hashes?: { inv_licence?: string; inv_usage?: string } }; sampleUsage?: boolean }) : undefined;
+  if (licParams?.data?.source === 'tenant') {
+    const licences = await loadInventoryMembers(tx, 'licence');
+    if (isStale(licParams.data.hashes?.inv_licence, licences)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+    if (licParams.sampleUsage === true) studyData = { licences: licenceRowsOf(licences) };
+    else {
+      const usage = await loadInventoryMembers(tx, 'usage');
+      if (isStale(licParams.data.hashes?.inv_usage, usage)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      studyData = { licences: licenceRowsOf(licences), usage: usageRowsOf(usage) };
+    }
   }
 
   const model: SolverModel = withDecisionBounds(

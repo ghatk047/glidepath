@@ -18,6 +18,7 @@ import {
   QUEUE_WAVE_PLAN,
   QUEUE_WHY_NOT,
   QUEUE_DEVICE_LIFECYCLE,
+  QUEUE_LICENCE_MIX,
   solverFlagsFromEnv,
 } from './types';
 import type { SolverFlags, SolverJobDeps, SolverJobPayload } from './types';
@@ -62,6 +63,8 @@ export const QUANT_QUEUES: readonly QueueDef[] = [
   { queue: QUEUE_WHY_NOT, handler: { problem: 'why_not' } },
   // DEV-17
   { queue: QUEUE_DEVICE_LIFECYCLE, handler: { problem: 'device_lifecycle' } },
+  // LIC-20
+  { queue: QUEUE_LICENCE_MIX, handler: { problem: 'licence_mix' } },
 ];
 
 /** Queue names `registerQuantHandlers` registers. */

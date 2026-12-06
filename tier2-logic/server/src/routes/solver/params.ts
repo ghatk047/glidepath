@@ -71,5 +71,8 @@ export function toEngineSpec(spec: QuickSolverSpec): EngineSolverSpec {
     // DEV-17: nothing is cell-valued; the study's params go to the solver as sent.
     case 'device_lifecycle':
       return { problem: 'device_lifecycle', params: spec.params as never };
+    // LIC-20: likewise.
+    case 'licence_mix':
+      return { problem: 'licence_mix', params: spec.params as never };
   }
 }

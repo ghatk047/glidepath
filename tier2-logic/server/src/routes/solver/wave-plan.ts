@@ -1,7 +1,7 @@
 import { CapacityInput, SolverSpec as SolverSpecSchema } from '@glidepath/api-contract';
 import type { SolverSpec } from '@glidepath/api-contract';
 import { loadCapacityRoles, loadInventoryMembers, loadLeverDemand, loadMembers, loadSourcingMembers } from '@glidepath/data-access';
-import { capacityInputOf, deviceCatalog, inventoryHash, resolveCapacity, studyOfProblem } from '@glidepath/domain';
+import { capacityInputOf, deviceCatalog, inventoryHash, licenceCatalog, resolveCapacity, studyOfProblem } from '@glidepath/domain';
 import type { TenantTx } from '@glidepath/data-access';
 
 /**
@@ -70,6 +70,7 @@ export async function withCapacity(tx: TenantTx, params: WavePlanParams): Promis
  */
 export async function withTenantDefaults(tx: TenantTx, spec: SolverSpec): Promise<SolverSpec> {
   if (spec.problem === 'device_lifecycle') return withDeviceDefaults(tx, spec);
+  if (spec.problem === 'licence_mix') return withLicenceDefaults(tx, spec);
   if (spec.problem !== 'wave_plan') return spec;
   const { members } = await loadSourcingMembers(tx);
   const values = sourcingParamValues(members['sourcing_param'] ?? []);
@@ -95,6 +96,30 @@ async function withDeviceDefaults(tx: TenantTx, spec: Extract<SolverSpec, { prob
       ...spec.params,
       data,
       catalog: spec.params.catalog ?? deviceCatalog(),
+      ...(spec.params.basis === undefined && study.basis !== null ? { basis: study.basis } : {}),
+    },
+  });
+}
+
+/**
+ * LIC-20: a `licence_mix` spec with the study's data pinned, as `withDeviceDefaults` does for devices. A tenant run carries
+ * the hash of the licence upload and, unless the run reads a sample usage picture, of the usage upload (recomputed here,
+ * never taken from the request). The sample carries no hash: it reads nothing of the tenant's.
+ */
+async function withLicenceDefaults(tx: TenantTx, spec: Extract<SolverSpec, { problem: 'licence_mix' }>): Promise<SolverSpec> {
+  const study = studyOfProblem('licence_mix')!;
+  const sample = spec.params.data.source === 'sample';
+  const hashes: Record<string, string> = {};
+  if (!sample) {
+    hashes['inv_licence'] = inventoryHash(await loadInventoryMembers(tx, 'licence'));
+    if (spec.params.sampleUsage !== true) hashes['inv_usage'] = inventoryHash(await loadInventoryMembers(tx, 'usage'));
+  }
+  return SolverSpecSchema.parse({
+    ...spec,
+    params: {
+      ...spec.params,
+      data: sample ? { source: 'sample' as const } : { source: 'tenant' as const, hashes },
+      catalog: spec.params.catalog ?? licenceCatalog(),
       ...(spec.params.basis === undefined && study.basis !== null ? { basis: study.basis } : {}),
     },
   });

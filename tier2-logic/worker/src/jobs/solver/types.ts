@@ -23,6 +23,8 @@ export const QUEUE_CONFIDENCE = 'solver.confidence';
 export const QUEUE_WHY_NOT = 'solver.why_not';
 /** DEV-17: the device lifecycle study (a quick run in the session; the same problem as a job when it overruns). */
 export const QUEUE_DEVICE_LIFECYCLE = 'solver.device_lifecycle';
+/** LIC-20: the licence entitlement study (a quick run in the session; the same problem as a job when it overruns). */
+export const QUEUE_LICENCE_MIX = 'solver.licence_mix';
 
 /** Problems whose result is saved as a scenario (WHY-01: a why-not's alternative too, when it is possible) (UX 02 section 3: "a solver run lands as a new scenario"). */
 export const SAVING_PROBLEMS: readonly string[] = ['min_risk_mix', 'vp_feasible', 'wave_plan', 'why_not'];

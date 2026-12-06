@@ -119,12 +119,12 @@ describe('POST solver-runs/:id/apply', () => {
 });
 
 describe('GET studies', () => {
-  it('lists the five studies in order; only devices (DEV-17) is available, none has data or a run, and nothing is study-backed', async () => {
+  it('lists the five studies in order; devices (DEV-17) and licences (LIC-20) are available, none has data or a run, and nothing is study-backed', async () => {
     const res = await get(`/api/t/aa/studies?scenarioId=${C}`);
     expect(res.status, await res.clone().text()).toBe(200);
     const v = StudiesView.parse(await res.json());
     expect(v.tiles.map((t) => t.study)).toEqual(['tel', 'dev', 'lic', 'slb', 'loc']);
-    expect(v.tiles.map((t) => t.available)).toEqual([false, true, false, false, false]);
+    expect(v.tiles.map((t) => t.available)).toEqual([false, true, true, false, false]);
     expect(v.tiles.every((t) => t.run === null && !t.inPlan)).toBe(true);
     expect(v.tiles[0]!.data.map((d) => d.kind)).toEqual(['site', 'offer']);
     expect(v.backed.amount).toBe(0);

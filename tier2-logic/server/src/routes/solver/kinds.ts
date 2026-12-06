@@ -27,6 +27,8 @@ export const KIND_OF_PROBLEM: Readonly<Record<ProblemId, SolverRunKind>> = {
   why_not: 'optimize',
   // DEV-17: the studies are optimisers of a lever input (kind `optimize`, STU-01).
   device_lifecycle: 'optimize',
+  // LIC-20
+  licence_mix: 'optimize',
 };
 
 export const solverKind = (problem: ProblemId): SolverRunKind => KIND_OF_PROBLEM[problem];

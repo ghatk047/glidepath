@@ -869,9 +869,14 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     const device = (source: 'sample' | 'tenant') => json({ scenarioId: A.fork, spec: { problem: 'device_lifecycle', params: { data: { source } } } });
     await p.own('quick device study on the sample', 'ana', 'POST', own('/solver-runs/quick'), device('sample'));
     await p.own('quick device study without a register of its own', 'ana', 'POST', own('/solver-runs/quick'), device('tenant'), [422]);
+    // LIC-20: the licence study likewise
+    const licence = (source: 'sample' | 'tenant') => json({ scenarioId: A.fork, spec: { problem: 'licence_mix', params: { data: { source } } } });
+    await p.own('quick licence study on the sample', 'ana', 'POST', own('/solver-runs/quick'), licence('sample'));
+    await p.own('quick licence study without licences of its own', 'ana', 'POST', own('/solver-runs/quick'), licence('tenant'), [422]);
     for (const t of OTHERS) {
       const o = other[t];
       await p.aimed('quick device study on their scenario', 'POST', (s) => at(s, '/solver-runs/quick'), json({ scenarioId: o.fork, spec: { problem: 'device_lifecycle', params: { data: { source: 'sample' } } } }), t, [o.fork]);
+      await p.aimed('quick licence study on their scenario', 'POST', (s) => at(s, '/solver-runs/quick'), json({ scenarioId: o.fork, spec: { problem: 'licence_mix', params: { data: { source: 'sample' } } } }), t, [o.fork]);
       await p.aimed('quick run on their scenario', 'POST', (s) => at(s, '/solver-runs/quick'), json({ scenarioId: o.fork, spec: { problem: 'sensitivity', params: { method: 'tornado', outputs: ['res.net[]'] } } }), t, [o.fork]);
       await p.aimed('quick blend towards their scenario', 'POST', (s) => at(s, '/solver-runs/quick'), json({ scenarioId: A.presetC, spec: { problem: 'scenario_blend', params: { from: A.presetC, to: o.fork } } }), t, [o.fork]);
     }

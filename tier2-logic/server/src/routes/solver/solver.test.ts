@@ -57,7 +57,7 @@ describe('toEngineSpec: wire cells to engine cells, nothing else changes', () =>
   });
 
   it('the quick list of the contract is the problems the route runs (the five of the spec, then the device study of DEV-17)', () => {
-    expect([...quickProblems]).toEqual(['goal_seek', 'breakeven', 'scenario_blend', 'sensitivity', 'stress_presets', 'device_lifecycle']);
+    expect([...quickProblems]).toEqual(['goal_seek', 'breakeven', 'scenario_blend', 'sensitivity', 'stress_presets', 'device_lifecycle', 'licence_mix']);
   });
 });
 
