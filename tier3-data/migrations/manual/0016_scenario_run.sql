@@ -13,6 +13,8 @@
 --   inputs            jsonb object: the scenario's resolved input cells as { "<var>|<member>": n } at that version
 --                     (inputs are also reconstructable from changesets; the snapshot keeps compare and restore cheap
 --                     and independent of later reverts).
+--   node_overrides    jsonb object: the scenario's own node pins at that version as { "<node>|<member>": { value, reason } }
+--                     (node_override rows are not inputs, so a restore needs them kept apart from `inputs`).
 --
 -- A tenant table: tenant_id, ENABLE + FORCE RLS, the tenant_isolation policy of 0002_rls.sql, the grants of the other
 -- tenant tables (the code only inserts and reads: a journal is not edited). Same-tenant scenario guard as 0004's
@@ -31,6 +33,7 @@ CREATE TABLE scenario_run (
   headline jsonb NOT NULL DEFAULT '{}'::jsonb,
   changed_summary jsonb NOT NULL DEFAULT '{}'::jsonb,
   inputs jsonb NOT NULL DEFAULT '{}'::jsonb,
+  node_overrides jsonb NOT NULL DEFAULT '{}'::jsonb,
   CONSTRAINT scenario_run_pkey PRIMARY KEY (id),
   CONSTRAINT scenario_run_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenant (id),
   CONSTRAINT scenario_run_scenario_id_fkey FOREIGN KEY (tenant_id, scenario_id) REFERENCES scenario (tenant_id, id),
@@ -39,7 +42,8 @@ CREATE TABLE scenario_run (
   CONSTRAINT scenario_run_note_check CHECK (note IS NULL OR length(note) <= 500),
   CONSTRAINT scenario_run_headline_check CHECK (jsonb_typeof(headline) = 'object'),
   CONSTRAINT scenario_run_changed_summary_check CHECK (jsonb_typeof(changed_summary) = 'object'),
-  CONSTRAINT scenario_run_inputs_check CHECK (jsonb_typeof(inputs) = 'object')
+  CONSTRAINT scenario_run_inputs_check CHECK (jsonb_typeof(inputs) = 'object'),
+  CONSTRAINT scenario_run_node_overrides_check CHECK (jsonb_typeof(node_overrides) = 'object')
 );
 CREATE INDEX scenario_run_tenant_id_created_at_idx ON scenario_run (tenant_id, created_at);
 CREATE INDEX scenario_run_tenant_id_scenario_id_created_at_idx ON scenario_run (tenant_id, scenario_id, created_at);

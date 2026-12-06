@@ -289,6 +289,42 @@ describe('restore as my draft', () => {
     expect(history.changesets.length).toBeGreaterThanOrEqual(1);
   });
 
+  it("restores the node pins as they were at the run, not the source scenario's current ones", async () => {
+    const s = await freshCopy('Pinned plan');
+    const pin = (key: string, value: number | null, note?: string) => ({
+      target: 'override',
+      key,
+      member: '',
+      value,
+      ...(note === undefined ? {} : { note }),
+    });
+    const r1 = await apply(s, s.version, [pin('res.target', 123, 'finance says so')]);
+    const checkpoint = await assertContract(
+      'runSave',
+      await post(`/api/t/aa/scenarios/${s.id}/runs`, { note: 'pinned' }),
+    );
+    // Afterwards the source moves its pin and adds another one.
+    const r2 = await apply(s, r1.version, [pin('res.target', 130, 'moved')]);
+    await apply(s, r2.version, [pin('res.bar', 99, 'new')]);
+    const res = await post(`/api/t/aa/journal/${checkpoint.id}/restore`, {}, carol);
+    expect(res.status).toBe(201);
+    const body = await assertContract('journalRestore', res);
+    const pins = (id: string) =>
+      asTenant(
+        async (c) =>
+          (
+            await c.query(
+              `select node_key, value::float8 as value, reason from node_override where scenario_id = $1 order by node_key`,
+              [id],
+            )
+          ).rows as { node_key: string; value: number; reason: string }[],
+      );
+    expect(await pins(body.scenario.id)).toEqual([
+      { node_key: 'res.target', value: 123, reason: 'finance says so' },
+    ]);
+    expect((await pins(s.id)).map((p) => p.node_key)).toEqual(['res.bar', 'res.target']); // the original is untouched
+  });
+
   it('a viewer cannot restore and an unknown run is a 404', async () => {
     const [any] = await runsOf('limit=1');
     expect((await post(`/api/t/aa/journal/${any!.id}/restore`, {}, bob)).status).toBe(403);

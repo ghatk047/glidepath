@@ -1,4 +1,4 @@
-import { inputKey, inputsSnapshot } from '@glidepath/domain';
+import { inputKey, inputsSnapshot, overridesSnapshot } from '@glidepath/domain';
 import type { JournalPort, Outputs } from '@glidepath/domain';
 import { getLatestCalcRun } from './repos/calc';
 import { loadResolvedInputs } from './repos/inputs';
@@ -20,6 +20,7 @@ export function createJournalPort(tx: TenantTx): JournalPort {
   return {
     scenarioVersion: async (id) => (await getScenario(tx, id))?.version ?? null,
     resolvedInputs: async (id) => inputsSnapshot((await loadResolvedInputs(tx, id))?.values ?? []),
+    resolvedOverrides: async (id) => overridesSnapshot((await loadResolvedInputs(tx, id))?.overrides ?? []),
     latestCalc: async (id) => {
       const run = await getLatestCalcRun(tx, id);
       return run === null ? null : { inputHash: run.input_hash, outputs: run.outputs as Outputs };
@@ -50,6 +51,7 @@ export function createJournalPort(tx: TenantTx): JournalPort {
         changed_summary: { ...run.changed_summary },
         headline: { ...run.headline },
         inputs: { ...run.inputs },
+        node_overrides: { ...run.node_overrides },
       }),
     update: async (id, run) => {
       await updateScenarioRun(tx, id, {
@@ -58,6 +60,7 @@ export function createJournalPort(tx: TenantTx): JournalPort {
         headline: { ...run.headline },
         changed_summary: { ...run.changed_summary },
         inputs: { ...run.inputs },
+        node_overrides: { ...run.node_overrides },
       });
     },
   };

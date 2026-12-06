@@ -711,6 +711,7 @@ export const scenario_run = pgTable(
     headline: jsonb('headline').notNull().default({}),
     changed_summary: jsonb('changed_summary').notNull().default({}),
     inputs: jsonb('inputs').notNull().default({}),
+    node_overrides: jsonb('node_overrides').notNull().default({}),
   },
   (t) => [
     primaryKey({ name: 'scenario_run_pkey', columns: [t.id] }),

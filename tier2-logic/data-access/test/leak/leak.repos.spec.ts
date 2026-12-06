@@ -202,9 +202,9 @@ const importOwnBundle = async (tx: TenantTx): Promise<unknown> => {
 
 const newRun = (scenario_id: string) => ({
   scenario_id, scenario_version: 1, input_hash: 'h-run', kind: 'save', created_by: ANA, note: 'leak run', headline: {},
-  changed_summary: {}, inputs: {},
+  changed_summary: {}, inputs: {}, node_overrides: {},
 });
-const runPatch = { scenario_version: 2, input_hash: 'h-run-2', headline: {}, changed_summary: {}, inputs: {} };
+const runPatch = { scenario_version: 2, input_hash: 'h-run-2', headline: {}, changed_summary: {}, inputs: {}, node_overrides: {} };
 
 // ---------------------------------------------------------------------------------- the exports
 

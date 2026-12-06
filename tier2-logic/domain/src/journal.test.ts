@@ -13,6 +13,8 @@ import {
   planDrift,
   recordRun,
   restoreChanges,
+  restoreOverrideChanges,
+  overridesSnapshot,
   restoredLabel,
   summarizeRun,
   unusedLevers,
@@ -145,6 +147,22 @@ describe('restore', () => {
       { target: 'variable', key: 'd', member_key: 'm', op: 'set', new_value: 4 },
     ]);
   });
+  it('restores node pins as they were at the run: set what differs or is gone, unset what is new', () => {
+    const at = overridesSnapshot([
+      { node_key: 'n.a', member_key: '', value: 1, reason: 'first' },
+      { node_key: 'n.b', member_key: 'm', value: 2, reason: 'same' },
+    ]);
+    const now = overridesSnapshot([
+      { node_key: 'n.b', member_key: 'm', value: 2, reason: 'same' },
+      { node_key: 'n.c', member_key: '', value: 7, reason: 'later' },
+    ]);
+    expect(at).toEqual({ 'n.a|': { value: 1, reason: 'first' }, 'n.b|m': { value: 2, reason: 'same' } });
+    expect(restoreOverrideChanges(now, at)).toEqual([
+      { target: 'override', key: 'n.a', member_key: '', op: 'set', new_value: 1, note: 'first' },
+      { target: 'override', key: 'n.c', member_key: '', op: 'unset', new_value: null },
+    ]);
+    expect(restoreOverrideChanges(at, at)).toEqual([]);
+  });
   it('labels the draft with the run date', () => {
     expect(restoredLabel('Plan C', '2026-12-04T10:00:00.000Z')).toBe(
       'Plan C · restored 2026-12-04',
@@ -218,6 +236,7 @@ describe('insights', () => {
 function memoryPort(state: {
   version: number;
   inputs: Record<string, number>;
+  overrides?: Record<string, { value: number; reason: string }>;
   outputs: Record<string, number>;
   lastEdit: string | null;
 }) {
@@ -226,6 +245,7 @@ function memoryPort(state: {
   const port: JournalPort = {
     scenarioVersion: (id) => Promise.resolve(id === 's1' ? state.version : null),
     resolvedInputs: () => Promise.resolve(state.inputs),
+    resolvedOverrides: () => Promise.resolve(state.overrides ?? {}),
     latestCalc: () => Promise.resolve({ inputHash: `h${state.version}`, outputs: state.outputs }),
     latestRun: (_id, f) =>
       Promise.resolve(
@@ -258,6 +278,7 @@ describe('recordRun', () => {
   const state = () => ({
     version: 1,
     inputs: { 'a.y|': 1 },
+    overrides: { 'n.a|': { value: 4, reason: 'pin' } },
     outputs: { 'res.net[]': 10, 'x.other[]': 1 },
     lastEdit: null as string | null,
   });
@@ -277,6 +298,7 @@ describe('recordRun', () => {
       input_hash: 'h1',
       headline: { 'res.net[]': 10 },
       inputs: { 'a.y|': 1 },
+      node_overrides: { 'n.a|': { value: 4, reason: 'pin' } },
     });
     expect(m.runs[0]!.changed_summary).toEqual({ count: 0, people: 0, top: [], delta: null });
   });

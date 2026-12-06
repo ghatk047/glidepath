@@ -30,6 +30,8 @@ export interface ScenarioRunRecord {
   readonly changed_summary: Record<string, unknown>;
   /** The scenario's resolved inputs (`<var>|<member>` -> value); null in list pages (not selected). */
   readonly inputs: Record<string, number> | null;
+  /** The scenario's own node pins as `<node>|<member>` -> { value, reason }; null in list pages (not selected). */
+  readonly node_overrides: Record<string, { value: number; reason: string }> | null;
 }
 
 export interface NewScenarioRun {
@@ -42,6 +44,7 @@ export interface NewScenarioRun {
   readonly headline: Record<string, number>;
   readonly changed_summary: Record<string, unknown>;
   readonly inputs: Record<string, number>;
+  readonly node_overrides: Record<string, { value: number; reason: string }>;
 }
 
 interface Raw extends Record<string, unknown> {
@@ -59,6 +62,7 @@ interface Raw extends Record<string, unknown> {
   headline: Record<string, number>;
   changed_summary: Record<string, unknown>;
   inputs: Record<string, number> | null;
+  node_overrides: Record<string, { value: number; reason: string }> | null;
 }
 
 const toRecord = (r: Raw): ScenarioRunRecord => ({
@@ -75,6 +79,7 @@ const toRecord = (r: Raw): ScenarioRunRecord => ({
   headline: r.headline,
   changed_summary: r.changed_summary,
   inputs: r.inputs,
+  node_overrides: r.node_overrides,
 });
 
 const json = (v: unknown) => sql`${JSON.stringify(v)}::jsonb`;
@@ -83,7 +88,8 @@ const columns = (withInputs: boolean) => sql`
   r.id::text as id, r.scenario_id::text as scenario_id, s.label as scenario_label, r.scenario_version, r.input_hash,
   r.kind, r.created_by::text as created_by, u.name as created_by_name, r.created_at,
   to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at,
-  r.note, r.headline, r.changed_summary, ${withInputs ? sql`r.inputs` : sql`null::jsonb`} as inputs`;
+  r.note, r.headline, r.changed_summary, ${withInputs ? sql`r.inputs` : sql`null::jsonb`} as inputs,
+  ${withInputs ? sql`r.node_overrides` : sql`null::jsonb`} as node_overrides`;
 
 const FROM = sql`
   from scenario_run r
@@ -94,9 +100,9 @@ const FROM = sql`
 export async function insertScenarioRun(tx: TenantTx, run: NewScenarioRun): Promise<string> {
   const { tenantId } = tenantScope(tx, 'insertScenarioRun');
   const res = await tx.execute<{ id: string }>(sql`
-    insert into scenario_run (tenant_id, scenario_id, scenario_version, input_hash, kind, created_by, note, headline, changed_summary, inputs)
+    insert into scenario_run (tenant_id, scenario_id, scenario_version, input_hash, kind, created_by, note, headline, changed_summary, inputs, node_overrides)
     values (${tenantId}::uuid, ${run.scenario_id}::uuid, ${run.scenario_version}, ${run.input_hash}, ${run.kind},
-            ${run.created_by}::uuid, ${run.note}, ${json(run.headline)}, ${json(run.changed_summary)}, ${json(run.inputs)})
+            ${run.created_by}::uuid, ${run.note}, ${json(run.headline)}, ${json(run.changed_summary)}, ${json(run.inputs)}, ${json(run.node_overrides)})
     returning id::text as id`);
   return res.rows[0]!.id;
 }
@@ -105,13 +111,14 @@ export async function insertScenarioRun(tx: TenantTx, run: NewScenarioRun): Prom
 export async function updateScenarioRun(
   tx: TenantTx,
   id: string,
-  next: Pick<NewScenarioRun, 'scenario_version' | 'input_hash' | 'headline' | 'changed_summary' | 'inputs'>,
+  next: Pick<NewScenarioRun, 'scenario_version' | 'input_hash' | 'headline' | 'changed_summary' | 'inputs' | 'node_overrides'>,
 ): Promise<boolean> {
   const { tenantId } = tenantScope(tx, 'updateScenarioRun');
   if (!isUuid(id)) return false;
   const res = await tx.execute(sql`
     update scenario_run set scenario_version = ${next.scenario_version}, input_hash = ${next.input_hash},
-      headline = ${json(next.headline)}, changed_summary = ${json(next.changed_summary)}, inputs = ${json(next.inputs)}
+      headline = ${json(next.headline)}, changed_summary = ${json(next.changed_summary)}, inputs = ${json(next.inputs)},
+      node_overrides = ${json(next.node_overrides)}
     where tenant_id = ${tenantId}::uuid and id = ${id}::uuid`);
   return (res.rowCount ?? 0) > 0;
 }

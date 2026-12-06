@@ -52,6 +52,7 @@ const run = (over: Partial<NewScenarioRun> = {}): NewScenarioRun => ({
   headline: { 'res.net[]': 10 },
   changed_summary: { count: 1, people: 1, top: [{ var: 'g.target_net', label: 'Net target', by: 'Ana' }], delta: null },
   inputs: { 'g.target_net|': 100 },
+  node_overrides: { 'res.target|': { value: 120, reason: 'pinned' } },
   ...over,
 });
 
@@ -60,7 +61,7 @@ describe('scenario_run repositories', () => {
     const kept = await asA(async (tx) => tx); // the transaction outlives its withTenant
     const calls: ((tx: never) => Promise<unknown>)[] = [
       (tx) => insertScenarioRun(tx, run()),
-      (tx) => updateScenarioRun(tx, GC, { scenario_version: 1, input_hash: 'x', headline: {}, changed_summary: {}, inputs: {} }),
+      (tx) => updateScenarioRun(tx, GC, { scenario_version: 1, input_hash: 'x', headline: {}, changed_summary: {}, inputs: {}, node_overrides: {} }),
       (tx) => getScenarioRuns(tx, [GC]),
       (tx) => latestScenarioRun(tx, GC),
       (tx) => listScenarioRuns(tx, {}),
@@ -128,17 +129,17 @@ describe('scenario_run repositories', () => {
     expect((await asA((tx) => latestScenarioRun(tx, GC, { before: latest!.created_at })))!.id).toBe(ids[1]);
     expect(await asA((tx) => latestScenarioRun(tx, 'nope'))).toBeNull();
     const moved = await asA((tx) =>
-      updateScenarioRun(tx, ids[1]!, { scenario_version: 9, input_hash: 'h9', headline: { 'res.net[]': 99 }, changed_summary: {}, inputs: { a: 1 } }),
+      updateScenarioRun(tx, ids[1]!, { scenario_version: 9, input_hash: 'h9', headline: { 'res.net[]': 99 }, changed_summary: {}, inputs: { a: 1 }, node_overrides: { 'n|': { value: 2, reason: 'moved' } } }),
     );
     expect(moved).toBe(true);
     const [r] = await asA((tx) => getScenarioRuns(tx, [ids[1]!]));
-    expect(r).toMatchObject({ scenario_version: 9, input_hash: 'h9', headline: { 'res.net[]': 99 }, inputs: { a: 1 } });
+    expect(r).toMatchObject({ scenario_version: 9, input_hash: 'h9', headline: { 'res.net[]': 99 }, inputs: { a: 1 }, node_overrides: { 'n|': { value: 2, reason: 'moved' } } });
   });
 
   it('keeps tenants apart: B sees none of A, cannot read or move A runs, and cannot point a run at A scenario', async () => {
     expect((await asB((tx) => listScenarioRuns(tx, {}))).runs).toEqual([]);
     expect(await asB((tx) => getScenarioRuns(tx, ids))).toEqual([]);
-    expect(await asB((tx) => updateScenarioRun(tx, ids[0]!, { scenario_version: 1, input_hash: 'x', headline: {}, changed_summary: {}, inputs: {} }))).toBe(false);
+    expect(await asB((tx) => updateScenarioRun(tx, ids[0]!, { scenario_version: 1, input_hash: 'x', headline: {}, changed_summary: {}, inputs: {}, node_overrides: {} }))).toBe(false);
     await expect(asB((tx) => insertScenarioRun(tx, run({ scenario_id: GC, created_by: BOB })))).rejects.toThrow();
     const own = await asB((tx) => insertScenarioRun(tx, run({ scenario_id: twinB(GC), created_by: BOB })));
     expect((await asB((tx) => listScenarioRuns(tx, {}))).runs.map((r) => r.id)).toEqual([own]);

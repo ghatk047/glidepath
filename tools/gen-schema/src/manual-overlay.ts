@@ -351,6 +351,7 @@ export const MANUAL_OVERLAY: ManualOverlay = {
         { name: 'headline', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
         { name: 'changed_summary', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
         { name: 'inputs', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
+        { name: 'node_overrides', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
       ],
       primaryKey: ['id'],
       fks: [

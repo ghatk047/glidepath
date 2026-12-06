@@ -33,9 +33,11 @@ import {
   inputsSnapshot,
   leverGroups,
   orderHeadline,
+  overridesSnapshot,
   planDrift,
   recordRun,
   restoreChanges,
+  restoreOverrideChanges,
   restoredLabel,
   unusedLevers,
 } from '@glidepath/domain';
@@ -307,10 +309,13 @@ export function registerJournalRoutes(
         },
         { actor: t.userId, bundle: ctx.bundle, recompute: ctx.recompute },
       );
-      const current = inputsSnapshot(
-        (await loadResolvedInputs(t.tx, created.scenario.id))?.values ?? [],
-      );
-      const changes = restoreChanges(current, source.inputs ?? {});
+      const copied = await loadResolvedInputs(t.tx, created.scenario.id);
+      const current = inputsSnapshot(copied?.values ?? []);
+      // A copy brings the source scenario's pins as they are now; the run's are what to restore (and the same for inputs).
+      const changes = [
+        ...restoreChanges(current, source.inputs ?? {}),
+        ...restoreOverrideChanges(overridesSnapshot(copied?.overrides ?? []), source.node_overrides ?? {}),
+      ];
       let result: { outputs: Outputs; inputHash: string; changesetId: string } | null = null;
       if (changes.length > 0) {
         const applied = await applyChangeset(

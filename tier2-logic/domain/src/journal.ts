@@ -61,6 +61,25 @@ export function inputsSnapshot(
   return out;
 }
 
+/** A run's node pins: the scenario's own node overrides as `<node>|<member>` -> value and reason. */
+export type RunOverrides = Readonly<
+  Record<string, { readonly value: number; readonly reason: string }>
+>;
+
+/** The snapshot a run keeps from a scenario's own node override rows. */
+export function overridesSnapshot(
+  rows: readonly {
+    readonly node_key: string;
+    readonly member_key: string;
+    readonly value: number;
+    readonly reason: string;
+  }[],
+): RunOverrides {
+  const out: Record<string, { value: number; reason: string }> = {};
+  for (const r of rows) out[inputKey(r.node_key, r.member_key)] = { value: r.value, reason: r.reason };
+  return out;
+}
+
 /** The headline cells of `outputs`: those of the nodes in `nodeIds` (cell keys `id[member]`), in node order. */
 export function headlineOf(
   outputs: Outputs,
@@ -232,6 +251,26 @@ export function restoreChanges(current: RunInputs, target: RunInputs): Change[] 
   );
 }
 
+/**
+ * The override changes that turn a scenario with node pins `current` into one with pins `target`: a `set` per pin that
+ * differs or is missing (with its reason), an `unset` per pin only the scenario has. Sorted by node then member.
+ */
+export function restoreOverrideChanges(current: RunOverrides, target: RunOverrides): Change[] {
+  const changes: Change[] = [];
+  for (const k of [...new Set([...Object.keys(current), ...Object.keys(target)])].sort(byCode)) {
+    const have = current[k];
+    const want = target[k];
+    if (have?.value === want?.value && have?.reason === want?.reason) continue;
+    const { var: key, member } = splitInputKey(k);
+    changes.push(
+      want === undefined
+        ? { target: 'override', key, member_key: member, op: 'unset', new_value: null }
+        : { target: 'override', key, member_key: member, op: 'set', new_value: want.value, note: want.reason },
+    );
+  }
+  return changes;
+}
+
 /** '<scenario> · restored <date>' (UTC calendar date), the label of the draft a restore makes. */
 export const restoredLabel = (scenarioLabel: string, at: string): string =>
   `${scenarioLabel} · restored ${at.slice(0, 10)}`;
@@ -379,6 +418,7 @@ export interface NewRunData {
   readonly headline: Headline;
   readonly changed_summary: ChangedSummaryData;
   readonly inputs: RunInputs;
+  readonly node_overrides: RunOverrides;
 }
 
 /** What `recordRun` reads and writes; data-access implements it inside the caller's tenant transaction. */
@@ -387,6 +427,8 @@ export interface JournalPort {
   scenarioVersion(scenarioId: string): Promise<number | null>;
   /** The scenario's resolved input cells now. */
   resolvedInputs(scenarioId: string): Promise<RunInputs>;
+  /** The scenario's own node pins now. */
+  resolvedOverrides(scenarioId: string): Promise<RunOverrides>;
   /** The scenario's newest calc_run (cache key and output cells), or null. */
   latestCalc(
     scenarioId: string,
@@ -452,6 +494,7 @@ export async function recordRun(port: JournalPort, o: RecordRunOptions): Promise
   const inputHash = o.inputHash ?? calc?.inputHash ?? '';
   const headline = headlineOf(outputs, o.headlineNodes ?? DEFAULT_HEADLINE_NODES);
   const inputs = await port.resolvedInputs(o.scenarioId);
+  const node_overrides = await port.resolvedOverrides(o.scenarioId);
 
   let move: AutoRunAction = { action: 'insert' };
   if (o.kind === 'auto') {
@@ -472,6 +515,7 @@ export async function recordRun(port: JournalPort, o: RecordRunOptions): Promise
         headline,
         changed_summary: changed,
         inputs,
+        node_overrides,
       });
       return { id: move.id, action: 'update', scenarioVersion: version };
     }
@@ -488,6 +532,7 @@ export async function recordRun(port: JournalPort, o: RecordRunOptions): Promise
     headline,
     changed_summary: changed,
     inputs,
+    node_overrides,
   });
   return { id, action: 'insert', scenarioVersion: version };
 }
