@@ -317,7 +317,38 @@ describe('migrate entry on pg-local', () => {
       runMigrate({ databaseUrl: ownerUrl, seed: 'aa', tier3Data: changedSeedDir() }),
     ).rejects.toThrow(/frozen/);
   });
+
+  // Last: it moves the shared database to another model version.
+  it('UAT-03 UPGRADE_TENANTS: a new spec version is loaded beside the old one and every tenant and scenario is re-pinned to it; a rerun moves nothing', async () => {
+    const bumped = bumpedSeedDir('1.0.1-uat3');
+    const pinned = async (): Promise<string[]> =>
+      inTenant(async (tx) => {
+        const r = await tx.execute<{ semver: string }>(sql`
+          select mv.semver from tenant t join model_version mv on mv.id = t.model_version_id
+          union all select mv.semver from scenario s join model_version mv on mv.id = s.model_version_id`);
+        return [...new Set(r.rows.map((x) => x.semver))];
+      });
+    expect(await pinned()).toEqual(['1.0.0']);
+    const r = await runMigrate({ databaseUrl: ownerUrl, seed: 'aa', tier3Data: bumped, upgradeTenants: true });
+    expect(r.upgrade).toMatchObject({ semver: '1.0.1-uat3', tenants: [{ slug: 'aa', fromSemver: '1.0.0', scenarios: 5 }] });
+    expect(await pinned()).toEqual(['1.0.1-uat3']);
+    const again = await runMigrate({ databaseUrl: ownerUrl, seed: 'aa', tier3Data: bumped, upgradeTenants: true });
+    expect(again.upgrade!.tenants).toEqual([]);
+    expect(again.changes).toBe(0);
+  });
 });
+
+/** A copy of tier3-data whose spec files declare another spec_version (a new model version, same content otherwise). */
+function bumpedSeedDir(semver: string): string {
+  const dir = mkdtempSync(join(tmpdir(), 'gp-seed-bumped-'));
+  cpSync(join(tier3Data, 'seed'), join(dir, 'seed'), { recursive: true });
+  cpSync(join(tier3Data, 'migrations'), join(dir, 'migrations'), { recursive: true });
+  for (const f of ['variables.json', 'formula_graph.json']) {
+    const p = join(dir, 'seed', f);
+    writeFileSync(p, readFileSync(p, 'utf8').replace('"spec_version": "1.0.0"', `"spec_version": "${semver}"`));
+  }
+  return dir;
+}
 
 /** A copy of tier3-data whose variables.json differs (one trailing space: the content hash changes). */
 function changedSeedDir(): string {

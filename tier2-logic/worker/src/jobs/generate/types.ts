@@ -17,6 +17,8 @@ export interface GenerateRequestPayload {
   readonly clientType?: string;
   readonly industry?: string;
   readonly answers?: Readonly<Record<string, unknown>>;
+  /** UAT-03: summaries of the wizard's uploaded spreadsheets (ai `UploadSummary`); the files stay in the `imports` bucket. */
+  readonly uploads?: readonly unknown[];
 }
 
 export interface GeneratePayload extends JobPayload {

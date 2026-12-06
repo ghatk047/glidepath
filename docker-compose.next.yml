@@ -117,6 +117,8 @@ services:
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env.next}
       DEMO_USER_EMAIL: ${DEMO_USER_EMAIL:-}
       WARM: ${WARM:-1}
+      # 1 re-pins every tenant to the seed's model version after a spec bump (UAT-03, manual migration 0014).
+      UPGRADE_TENANTS: ${UPGRADE_TENANTS:-0}
     networks: [data]
     depends_on:
       db: { condition: service_healthy }

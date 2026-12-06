@@ -33,14 +33,14 @@ function png(width: number, height: number): Buffer {
 }
 
 describe('the screenshot matrix (G11)', () => {
-  it('is 11 modules x 2 themes x the 2 presenter screens with unique keys', () => {
+  it('is 10 modules (UAT-08 dropped Airlines) x 2 themes x the 2 presenter screens with unique keys', () => {
     const shots = allShots();
-    expect(MODULES).toHaveLength(11);
+    expect(MODULES).toHaveLength(10);
     expect(THEMES).toHaveLength(2);
     expect(WIDTHS).toEqual([1280, 1920]);
     expect(VIEWPORT_HEIGHT).toEqual({ 1280: 720, 1920: 1080 });
-    expect(shots).toHaveLength(44);
-    expect(new Set(shots.map((s) => s.key)).size).toBe(44);
+    expect(shots).toHaveLength(40);
+    expect(new Set(shots.map((s) => s.key)).size).toBe(40);
     expect(shots[0]!.key).toBe('cockpit-cruise-1280');
   });
 
@@ -56,11 +56,11 @@ describe('the screenshot matrix (G11)', () => {
     expect(uxRenderName(at(1280))).toBe(uxRenderName(at(1920)));
   });
 
-  it('finds a render in docs/ux/screens/ for 22 of the 44 screens (11 desktop renders x 2 sizes)', () => {
+  it('finds a render in docs/ux/screens/ for 20 of the 40 screens (10 desktop renders x 2 sizes)', () => {
     const files = new Set(readdirSync(uxScreensDir));
     const have = allShots().filter((s) => files.has(uxRenderName(s)));
-    // the pack also holds four design pages (comps, ia, mood, story) and two phone renders
-    expect(have).toHaveLength(22);
+    // the pack also holds four design pages (comps, ia, mood, story), two phone renders and the Airlines render
+    expect(have).toHaveLength(20);
     for (const s of have) expect(files.has(uxRenderName(s))).toBe(true);
   });
 });
@@ -145,11 +145,11 @@ describe('writing the report from files (report generated)', () => {
     );
     expect(file).toBe(join(dir, 'report', 'index.html'));
     expect(readFileSync(file, 'utf8')).toBe(html);
-    expect(entries).toHaveLength(44);
-    expect(html.match(/<section class="shot"/g)).toHaveLength(44);
+    expect(entries).toHaveLength(40);
+    expect(html.match(/<section class="shot"/g)).toHaveLength(40);
     // every screen the pack has a render of shows that render beside the baseline, and the file is there
     const withRender = entries.filter((e) => e.render);
-    expect(withRender).toHaveLength(22);
+    expect(withRender).toHaveLength(20);
     for (const e of withRender) {
       expect(readdirSync(join(dir, 'report', 'ux-screens'))).toContain(e.render!.href.split('/')[1]);
       expect(readdirSync(join(dir, 'report', 'baselines'))).toContain(`${e.key}.png`);

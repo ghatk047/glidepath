@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import axe from 'axe-core';
 import { http, HttpResponse } from 'msw';
@@ -26,10 +26,9 @@ import {
 import { motionMs } from '@glidepath/ui/motion';
 import { createAppRouter } from '../../app/router';
 import { loadModule } from '../../app/modules';
-import { COMMIT_DEBOUNCE_MS } from '../../commit';
 import { createDataClient, createServerState } from '../../data';
 import { createSessionClient } from '../../session';
-import { oddsSpec, pathSpec } from '../path/params';
+import { oddsSpec } from '../path/params';
 import { wizardStore, type WizardStep } from './store';
 
 // The WIZ-05 screen is not under test here: the router loads a test screen that mounts the
@@ -39,7 +38,6 @@ vi.mock('./index', async () => {
   const { useBindContext } = await import('../../bind');
   const { useApiClient } = await import('../../data');
   const { JobsProvider, solverRunCanceller } = await import('../../jobs');
-  const { OptimizerProvider } = await import('./optimizer');
   const { StepPolicy } = await import('./StepPolicy');
   const { StepResult } = await import('./StepResult');
   const { useWizard } = await import('./store');
@@ -51,11 +49,9 @@ vi.mock('./index', async () => {
       const step = useWizard((s) => s.step);
       return (
         <JobsProvider session={session} cancel={cancel}>
-          <OptimizerProvider>
-            <main className="gp-module gp-wizard" data-module="wizard" aria-label="Build a plan">
-              {step === 3 ? <StepPolicy /> : <StepResult />}
-            </main>
-          </OptimizerProvider>
+          <main className="gp-module gp-wizard" data-module="wizard" aria-label="Build a plan">
+            {step === 3 ? <StepPolicy /> : <StepResult />}
+          </main>
         </JobsProvider>
       );
     },
@@ -71,7 +67,6 @@ const SCENARIO = C.scenarioId;
 const bundle = specFixtures.bundle;
 const tenantRow = { ...fx.tenants.response.tenants[0]!, slug: tenant };
 const defOf = (id: string) => bundle.variables.find((v) => v.id === id)!;
-const cell = (id: string, member = '') => C.cells[toCellKey(id, member)] as number;
 const NET = toCellKey('res.net', '');
 const BAR = toCellKey('res.bar', '');
 
@@ -117,12 +112,6 @@ const queued = {
   result: null,
 };
 const done = { ...queued, status: 'done' as const, progress: 1, result: pathResult };
-const failed = {
-  ...queued,
-  status: 'failed' as const,
-  result: null,
-  error: { type: 'about:blank', title: 'Failed', status: 422, detail: 'No mix clears the bar.' },
-};
 const SAVED = 'sc-wiz-saved';
 const mcRun = {
   ...solverRunFixtures.monte_carlo,
@@ -300,7 +289,7 @@ async function mount(step: WizardStep, options: Options = {}) {
 const q = (sel: string) => document.querySelector<HTMLElement>(sel);
 
 describe('step 3 · Policy', () => {
-  it('binds target, growth, funding, timing and ownership to their ids, with the read-outs', async () => {
+  it('binds funding, head start and ownership to their ids, with the read-outs (UAT-07: no target, no per-lever timing)', async () => {
     const t = await mount(3);
     const labelled = (id: string) =>
       [...document.querySelectorAll('label')].some((l) =>
@@ -308,52 +297,19 @@ describe('step 3 · Policy', () => {
       );
     await t.until(() => {
       // sliders are found by their registry label; toggles and segments carry the id
-      for (const id of ['g.target_net', 'g.ot_out_share', 'g.head_start'])
-        expect(labelled(id), id).toBe(true);
-      for (const id of [
-        'g.absorb_growth',
-        'lev.start',
-        'g.vp_target_method',
-        'g.chargeback_on',
-      ])
+      for (const id of ['g.ot_out_share', 'g.head_start']) expect(labelled(id), id).toBe(true);
+      for (const id of ['g.vp_target_method', 'g.chargeback_on'])
         expect(q(`[data-variable-id="${id}"]`), id).toBeTruthy();
       // org.dom_share: one ownership bar per domain
       expect(q('[data-domain]'), 'org.dom_share').toBeTruthy();
     });
-    for (const node of [
-      'res.target',
-      'base.headwinds',
-      'res.bar',
-      'res.tot_ot_it',
-      'res.tot_ot_out',
-      'vp.outlay',
-    ])
+    for (const node of ['res.tot_ot_it', 'res.tot_ot_out', 'vp.outlay'])
       expect(q(`[data-node="${node}"]`), node).toBeTruthy();
-    // a chosen lever has a start month in tier 2's value
-    const start = q('select[data-variable-id="lev.start"]') as HTMLSelectElement;
-    expect(start).toBeTruthy();
-    const lever = start.closest('li')!.dataset['lever']!;
-    await t.until(() => expect(start.value).toBe(String(cell('lev.start', lever))));
-  });
-
-  it('shows g.target_pct instead of g.target_net when the target is a percentage', async () => {
-    const t = await mount(3);
-    const has = (id: string) =>
-      [...document.querySelectorAll('label')].some((l) => l.textContent?.startsWith(defOf(id).label));
-    await t.until(() => expect(has('g.target_net')).toBe(true));
-    // C seeds the target as an amount: the percentage slider is not shown
-    expect(has('g.target_pct')).toBe(false);
-  });
-
-  it('the growth toggle commits g.absorb_growth through the commit queue', async () => {
-    const t = await mount(3);
-    await t.until(() => expect(q('[data-variable-id="g.absorb_growth"]')).toBeTruthy());
-    fireEvent.click(within(q('[data-variable-id="g.absorb_growth"]')!).getByRole('switch'));
-    await act(() => new Promise((r) => setTimeout(r, COMMIT_DEBOUNCE_MS + 50)));
-    await t.until(() => expect(t.posts.length).toBeGreaterThan(0), 80);
-    expect(
-      t.posts[0]!.changes.some((c) => 'key' in c && c.key === 'g.absorb_growth'),
-    ).toBe(true);
+    // the target moved to Path, each lever's start and ramp to the Lever studio: one home each
+    for (const id of ['g.target_net', 'g.target_pct']) expect(labelled(id), id).toBe(false);
+    for (const id of ['g.absorb_growth', 'lev.start', 'lev.ramp']) expect(q(`[data-variable-id="${id}"]`), id).toBeNull();
+    expect(screen.queryByTestId('wizard-target')).toBeNull();
+    expect(screen.getByTestId('wizard-timing').textContent).toContain('Lever studio');
   });
 });
 
@@ -396,62 +352,13 @@ describe('step 4 · Result', () => {
   });
 });
 
-describe('optimizer', () => {
-  const find = () => q('[data-wizard-find]') as HTMLButtonElement;
-
-  it('find() posts min_risk_mix with pathSpec on the current scenario, shows the flow, lands the moves in tier 2 order', async () => {
-    const t = await mount(4, { start: () => queued, get: () => done });
-    // the objective and "every VP" choices travel in the spec
-    fireEvent.click(screen.getByRole('switch', { name: 'Every VP clears' }));
-    fireEvent.click(find());
-    await t.until(() => expect(t.starts).toHaveLength(1));
-    expect(t.starts[0]).toEqual({
-      scenarioId: SCENARIO,
-      spec: pathSpec({ objective: 'min_risk_exposure', perVp: true, usFloor: null, oneTimeCap: null, gccHiring: null }),
-    });
-    expect(wizardStore.getState().step).toBe(4);
-    // the run is queued and never ends here: the field flow shows meanwhile
-    await t.until(() => expect(screen.getByTestId('wizard-flow')).toBeTruthy());
-    expect(screen.queryByTestId('wizard-found')).toBeNull();
-  });
-
-  it('after the run ends the moves land one by one, in the order tier 2 sent', async () => {
+describe('no solver in Build (UAT-07: Path is its own section)', () => {
+  it('the Result step has no Find a path and no optimizer panel', async () => {
     const t = await mount(4);
-    fireEvent.click(find());
-    await t.until(() => expect(screen.getByTestId('wizard-found')).toBeTruthy());
-    await t.landed();
-    t.rows().forEach((row, i) => expect(row.dataset['impact']).toBe(String(ranked[i]!.impact)));
-    expect(screen.getByTestId('wizard-found').dataset['status']).toBe('feasible');
-    expect(screen.getByText('Bar cleared')).toBeTruthy();
-  });
-
-  it('Use this path asks again with save true and switches to the saved scenario; the moves stay', async () => {
-    const t = await mount(4);
-    fireEvent.click(find());
-    await t.until(() => expect(screen.getByTestId('wizard-found')).toBeTruthy());
-    await t.landed();
-    fireEvent.click(screen.getByRole('button', { name: 'Use this path' }));
-    await t.until(() => expect(t.starts).toHaveLength(2));
-    expect(t.starts[1]).toEqual({ ...t.starts[0], save: true });
-    await t.until(() =>
-      expect(t.router.state.location.pathname).toBe(`/${tenant}/${SAVED}/wizard`),
-    );
-    expect(t.rows()).toHaveLength(ranked.length);
-    expect(wizardStore.getState().step).toBe(4);
-  });
-
-  it('Discard clears the result', async () => {
-    const t = await mount(4);
-    fireEvent.click(find());
-    await t.until(() => expect(screen.getByTestId('wizard-found')).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    await t.until(() => expect(screen.queryByTestId('wizard-found')).toBeNull());
-  });
-
-  it('a failed run shows tier 2 detail', async () => {
-    const t = await mount(4, { start: () => failed, get: () => failed });
-    fireEvent.click(find());
-    await t.until(() => expect(screen.getByRole('alert').textContent).toBe('No mix clears the bar.'));
+    await t.until(() => expect(q('[data-wizard-step="4"] [data-node="res.net"]')).toBeTruthy());
+    expect(q('[data-wizard-find]')).toBeNull();
+    expect(screen.queryByTestId('wizard-optimizer')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Find a path' })).toBeNull();
   });
 });
 
@@ -468,14 +375,12 @@ describe('no business logic, axe', () => {
     expect(await check(t3.view.container)).toEqual([]);
     cleanup();
     const t4 = await mount(4);
-    fireEvent.click(q('[data-wizard-find]')!);
-    await t4.until(() => expect(screen.getByTestId('wizard-found')).toBeTruthy());
-    await t4.landed();
+    await t4.until(() => expect(document.querySelectorAll('.gp-wzr-vp').length).toBeGreaterThan(0));
     expect(await check(t4.view.container)).toEqual([]);
   });
 
   it('the sources do arithmetic on no received value', () => {
-    for (const f of ['Moves.tsx', 'Odds.tsx', 'StepPolicy.tsx', 'StepResult.tsx', 'optimizer.tsx']) {
+    for (const f of ['Odds.tsx', 'StepPolicy.tsx', 'StepResult.tsx', 'StepTune.tsx']) {
       const src = readFileSync(join(HERE, f), 'utf8');
       expect(src, f).not.toMatch(/Math\.(round|floor|ceil|max|min)\(/);
     }

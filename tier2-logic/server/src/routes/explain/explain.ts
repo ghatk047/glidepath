@@ -1,12 +1,20 @@
 import { ExplainResponse } from '@glidepath/api-contract';
 import type { ResolvedInputsRecord } from '@glidepath/data-access';
+import { cellLabelOf } from '@glidepath/engine';
 import type { CompiledModel, Evaluation, ModelBundle } from '@glidepath/engine';
 import { memberOfKey, symbolOfKey, toContractKey } from './keys';
 
 /** Drivers shown in the trace drawer ("top drivers"). */
 export const TOP_DRIVERS = 5;
-/** Upstream cells listed, nearest first; a total over 400 lines would drown the drawer. */
-export const UPSTREAM_LIMIT = 40;
+/** Upstream cells listed (the drawer groups and scrolls them); every one still counts in its group's total. */
+export const UPSTREAM_LIMIT = 150;
+/** Upstream cells read for the groups' counts and totals: a guard on a pathological graph, far above any real chain. */
+export const UPSTREAM_SCAN = 5000;
+/**
+ * Units whose values add up across cells, so a group of them has a total (money, heads, counts). Shares, rates,
+ * multipliers and flags do not. Spec unit strings, verbatim (formula_graph.json / variables.json `unit`).
+ */
+export const ADDITIVE_UNITS: ReadonlySet<string> = new Set(['$M', '$', '$k', '$k/mo', '$k/month', 'FTE', '#', 'k', 'm', 'm gal']);
 
 /** Engine inputs of a scenario: resolved variable values and the scenario's node pins, as engine cell keys. */
 export function engineInputs(resolved: ResolvedInputsRecord): {
@@ -38,20 +46,19 @@ function labelsOf(bundle: ModelBundle): Map<string, Labels> {
 }
 
 /**
- * Upstream chain of `cell` with its distance (1 = read directly), nearest first, at most
- * {@link UPSTREAM_LIMIT} cells. The engine answers "everything within `depth` levels", so a cell's
- * depth is the first level at which it shows up.
+ * Upstream chain of `cell` with its distance (1 = read directly), nearest first, at most `limit` cells. The engine
+ * answers "everything within `depth` levels", so a cell's depth is the first level at which it shows up.
  */
-function upstreamChain(model: CompiledModel, cell: string): { key: string; depth: number }[] {
+function upstreamChain(model: CompiledModel, cell: string, limit: number): { key: string; depth: number }[] {
   const out: { key: string; depth: number }[] = [];
   const seen = new Set<string>();
-  for (let depth = 1; out.length < UPSTREAM_LIMIT; depth++) {
+  for (let depth = 1; out.length < limit; depth++) {
     let grew = false;
     for (const key of model.upstream(cell, depth)) {
       if (seen.has(key)) continue;
       seen.add(key);
       grew = true;
-      if (out.length < UPSTREAM_LIMIT) out.push({ key, depth });
+      if (out.length < limit) out.push({ key, depth });
     }
     if (!grew) break;
   }
@@ -80,17 +87,48 @@ export function buildExplain(args: {
   const pin = resolved.overrides.find((o) => o.node_key === nodeId && o.member_key === member);
   const override = ex.pinned && pin ? { value: pin.value, reason: pin.reason } : null;
 
-  const upstream = upstreamChain(model, engineKey).map(({ key, depth }) => {
-    const l = labels.get(symbolOfKey(key)) ?? { label: symbolOfKey(key), unit: '', kind: 'node' as const };
+  // Every upstream cell counts in its group (one group per node or variable); the nearest UPSTREAM_LIMIT are listed.
+  const chain = upstreamChain(model, engineKey, UPSTREAM_SCAN);
+  const value = (key: string) => (at.has(key) ? finite(at.get(key)) : null);
+  const groups = new Map<string, { id: string; label: string; unit: string; count: number; listed: number; sum: number | null; depth: number }>();
+  for (const [i, { key, depth }] of chain.entries()) {
+    const id = symbolOfKey(key);
+    const l = labels.get(id) ?? { label: id, unit: '', kind: 'node' as const };
+    const g = groups.get(id) ?? { id, label: l.label, unit: l.unit, count: 0, listed: 0, sum: ADDITIVE_UNITS.has(l.unit) ? 0 : null, depth };
+    g.count++;
+    if (i < UPSTREAM_LIMIT) g.listed++;
+    const v = value(key);
+    if (g.sum !== null) g.sum = v === null ? null : g.sum + v;
+    g.depth = Math.min(g.depth, depth);
+    groups.set(id, g);
+  }
+  const upstream = chain.slice(0, UPSTREAM_LIMIT).map(({ key, depth }) => {
+    const id = symbolOfKey(key);
+    const l = labels.get(id) ?? { label: id, unit: '', kind: 'node' as const };
+    const member = memberOfKey(key);
+    const full = cellLabelOf(model, key);
+    const sep = full.lastIndexOf(' · ');
     return {
       cell: toContractKey(key),
       kind: l.kind,
-      label: l.label,
+      label: member === '' || full === key ? l.label : full,
       unit: l.unit,
-      value: at.has(key) ? finite(at.get(key)) : null,
+      value: value(key),
       depth,
+      id,
+      member,
+      ...(member !== '' && sep > 0 ? { memberLabel: full.slice(0, sep) } : {}),
+      group: id,
     };
   });
+  const upstreamGroups = [...groups.values()]
+    .map((g, order) => ({ g, order }))
+    .sort((a, b) => b.g.depth - a.g.depth || a.order - b.order)
+    .map(({ g }) => ({ key: g.id, id: g.id, label: g.label, unit: g.unit, count: g.count, listed: g.listed, total: g.sum }));
+
+  const calc = override === null && ex.calc
+    ? ex.calc.map((p) => (p.kind === 'value' ? { ...p, cell: p.cell === null ? null : toContractKey(p.cell) } : p))
+    : undefined;
 
   const drivers = ex.drivers.slice(0, TOP_DRIVERS).map((d) => ({
     cell: toContractKey(d.cell),
@@ -112,5 +150,7 @@ export function buildExplain(args: {
     override,
     upstream,
     drivers,
+    ...(calc ? { calc } : {}),
+    upstreamGroups,
   });
 }

@@ -94,14 +94,58 @@ export function checkFactSources(
   return { facts: { facts: checked, gaps: facts.gaps.map((g) => ({ ...g })) }, review };
 }
 
+/** True when `text` (a URL or a title) names an annual report, 10-K, 20-F or investor presentation per `markers`. */
+export function looksLikeFiling(text: string | null | undefined, markers: readonly string[]): boolean {
+  if (!text) return false;
+  const t = text.toLowerCase();
+  return markers.some((m) => t.includes(m.toLowerCase()));
+}
+
+/**
+ * UAT-03 (pure): did the research read the company's own filings? A fact counts when its source was opened in this
+ * job (it passed `checkFactSources` with its confidence kept) and its URL or source title, or the title of the page
+ * seen, carries one of the filing `markers` (`generate.json` → `research.filingMarkers`). Returns the ids of those
+ * facts and, when there are none, one `no_filing` flag. Never fails the step: a private company has no filing.
+ */
+export function checkFilingResearch(
+  facts: FactBase,
+  sources: readonly Source[],
+  markers: readonly string[],
+): { filingFactIds: string[]; review: ReviewFlag[] } {
+  const seen = new Map(sources.map((s) => [urlKey(s.url), s]));
+  const filingFactIds = facts.facts
+    .filter((f) => {
+      if (f.sourceUrl === null) return false;
+      const source = seen.get(urlKey(f.sourceUrl));
+      if (!source) return false;
+      return looksLikeFiling(f.sourceUrl, markers) || looksLikeFiling(f.sourceTitle, markers) || looksLikeFiling(source.title, markers);
+    })
+    .map((f) => f.id);
+  const review: ReviewFlag[] =
+    filingFactIds.length > 0
+      ? []
+      : [
+          {
+            kind: 'no_filing',
+            step: null,
+            target: 'research',
+            message:
+              'No fact was read from the company\'s annual report, 10-K, 20-F or investor presentation. Check the revenue, cost and headcount figures against a filing, or confirm the company publishes none.',
+          },
+        ];
+  return { filingFactIds, review };
+}
+
 /** Step 2: research the plan's checklist steps on the web. The ModelClient is the only dependency. */
 export async function research(
   client: ModelClient,
   input: ResearchPromptInput,
-  opts: ResearchToolOptions = {},
+  opts: ResearchToolOptions & { filingMarkers?: readonly string[] } = {},
 ): Promise<StepResult<FactBase>> {
-  const step = researchStep(opts);
+  const { filingMarkers, ...tools } = opts;
+  const step = researchStep(tools);
   const run = await client.run(step, input);
   const { facts, review } = checkFactSources(run.output, run.sources);
-  return { output: facts, review, calls: [stepCall(step.id, run)] };
+  const filings = filingMarkers === undefined ? [] : checkFilingResearch(facts, run.sources, filingMarkers).review;
+  return { output: facts, review: [...review, ...filings], calls: [stepCall(step.id, run)] };
 }

@@ -10,6 +10,7 @@ import { importAiCache, type ImportAiCacheReport } from '../jobs/ai/cache';
 import { defaultSolverDeps } from '../jobs/solver/deps';
 import type { SolverJobDeps } from '../jobs/solver/types';
 import { warmTenant, type WarmReport } from '../warm';
+import { upgradeTenantsToModelVersion, type UpgradeReport } from './upgrade';
 
 export interface MigrateRunOptions {
   /** DATABASE_URL_MIGRATE: the owner role. */
@@ -30,6 +31,11 @@ export interface MigrateRunOptions {
   readonly warm?: boolean;
   /** Solver dependencies of the warm step (tests pass their own); default: the spec bundle from SPEC_DIR. */
   readonly warmDeps?: SolverJobDeps;
+  /**
+   * UPGRADE_TENANTS=1 (UAT-03): after the model definitions of the seed's spec version are loaded, re-pin every tenant
+   * and its scenarios to that version (manual migration 0014), so a spec bump reaches tenants created before it.
+   */
+  readonly upgradeTenants?: boolean;
   /** DEMO_USER_EMAIL */
   readonly demoUserEmail?: string;
   /** DEMO_USER_NAME */
@@ -51,6 +57,8 @@ export interface MigrateRunReport {
   readonly parity?: ParityRecord;
   /** The cache warm, when `warm` was set (and a tenant seeded). */
   readonly warm?: WarmReport;
+  /** The tenants re-pinned to the seed's model version, when `upgradeTenants` was set (and a tenant seeded). */
+  readonly upgrade?: UpgradeReport;
   /** Everything this run wrote: migration files, definition rows, tenant rows and changesets. 0 on a rerun. */
   readonly changes: number;
 }
@@ -102,6 +110,14 @@ export async function runMigrate(o: MigrateRunOptions): Promise<MigrateRunReport
   try {
     const modelDefs = await loadModelDefs(handle.db, inputs.global, inputs.tenant);
     log(`migrate: model definitions: ${modelDefs.total} rows inserted`);
+    let upgrade: UpgradeReport | undefined;
+    if (o.upgradeTenants) {
+      upgrade = await upgradeTenantsToModelVersion(handle.db, inputs.global.bundle.specVersion);
+      log(
+        `migrate: upgrade: ${upgrade.tenants.length} tenant(s) moved to model ${upgrade.semver}` +
+          (upgrade.tenants.length ? ` (${upgrade.tenants.map((t) => `${t.slug} from ${t.fromSemver}`).join(', ')})` : ''),
+      );
+    }
     const tenant = await seedTenant(handle.db, {
       slug: inputs.slug,
       seed: inputs.tenant,
@@ -137,7 +153,8 @@ export async function runMigrate(o: MigrateRunOptions): Promise<MigrateRunReport
       aiCache,
       ...(parity === undefined ? {} : { parity }),
       ...(warm === undefined ? {} : { warm }),
-      changes: base + modelDefs.total + tenant.total + (aiCache?.created ? 1 : 0),
+      ...(upgrade === undefined ? {} : { upgrade }),
+      changes: base + modelDefs.total + (upgrade?.tenants.length ?? 0) + tenant.total + (aiCache?.created ? 1 : 0),
     };
   } finally {
     await handle.close();

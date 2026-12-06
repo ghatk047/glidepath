@@ -97,3 +97,22 @@ export function baselineSummary(members: TenantMembers): BaselineSummaryView {
   };
   return { lines: lines.length, linesInScope: lines.filter(inScope).length };
 }
+
+/**
+ * UAT-02: the vendor a baseline line names, for display (Baseline line table and treemap tiles): the `vendor`
+ * member's label when the line carries a vendor key that names one, else the line's own vendor text
+ * (line_item.vendor_text, e.g. `Various`), trimmed; `null` when neither says anything. Nothing is
+ * invented: an unknown vendor stays unknown.
+ */
+export function lineVendorName(
+  vendorKey: unknown,
+  vendorText: unknown,
+  vendorLabels: ReadonlyMap<string, string>,
+): string | null {
+  if (typeof vendorKey === 'string' && vendorKey !== '') {
+    const label = vendorLabels.get(vendorKey);
+    if (label !== undefined && label.trim() !== '') return label.trim();
+  }
+  if (typeof vendorText === 'string' && vendorText.trim() !== '') return vendorText.trim();
+  return null;
+}

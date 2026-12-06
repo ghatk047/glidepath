@@ -7,8 +7,8 @@
 /** The eleven modules of the rail (contract ids), in site-map order. */
 export const MODULES = [
   'cockpit',
-  'wizard',
   'baseline',
+  'wizard',
   'levers',
   'vps',
   'path',
@@ -16,7 +16,6 @@ export const MODULES = [
   'plan',
   'market',
   'excel',
-  'airlines',
 ] as const;
 export type VisualModule = (typeof MODULES)[number];
 
@@ -83,7 +82,6 @@ const UX_NAME: Readonly<Record<VisualModule, string>> = {
   plan: 'plan', // SRC: the pack has no render of it
   market: 'market',
   excel: 'data', // the pack's "data" render is the Excel module
-  airlines: 'airlines',
 };
 
 export interface Shot {

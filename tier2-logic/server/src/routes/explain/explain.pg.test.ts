@@ -68,8 +68,14 @@ describe('GET nodes/:cell/explain', () => {
     expect(body.upstream.map((u) => u.depth)).toEqual([...body.upstream.map((u) => u.depth)].sort((a, b) => a - b));
     for (const u of body.upstream) {
       const s = spec.nodes.find((n) => n.id === u.cell.split('[')[0]) ?? spec.variables.find((v) => v.id === u.cell.split('[')[0]);
-      expect(u.label).toBe(s!.label);
       expect(u.unit).toBe(s!.unit);
+      // UAT-7: a dimensioned cell names its member: "<member> · <label>"; a scalar its label
+      // (a spec symbol with an empty label reads as its id)
+      const label = s!.label || s!.id;
+      if (u.member === '') expect(u.label).toBe(label);
+      else expect(u.label).toBe(`${u.memberLabel} · ${label}`);
+      expect(u.id).toBe(s!.id);
+      expect(u.group).toBe(s!.id);
     }
     // Top drivers: at most TOP_DRIVERS, by |impact| descending, labelled.
     expect(body.drivers.length).toBeGreaterThan(0);
@@ -79,6 +85,44 @@ describe('GET nodes/:cell/explain', () => {
     expect(body.drivers.every((d) => d.label.length > 0)).toBe(true);
     // Pinned flag: preset C pins nothing.
     expect(body.override).toBeNull();
+  });
+
+  it('UAT-7: a lever saving explains itself in words and numbers; upstream rows are named and grouped with totals', async () => {
+    const body = await assertContract('nodeExplain', await get(explainPath('aa', 'lev.iy[L01]', presetId('C'))));
+    const seed = await aaSeed();
+    // the formula with its numbers: run-rate × ramp factor × realisation, each operand with its cell and value
+    const values = (body.calc ?? []).filter((p) => p.kind === 'value');
+    expect(values.map((p) => p.cell)).toEqual(['lev.rr[L01]', 'lev.ramp_factor[L01]', 'lev.realize[L01]']);
+    expect((body.calc ?? []).filter((p) => p.kind === 'text').map((p) => p.text.trim())).toEqual(['×', '×']);
+    const product = values.reduce((a, p) => a * p.value!, 1);
+    expect(Math.abs(product - body.value!)).toBeLessThanOrEqual(1e-9 * Math.max(1, Math.abs(body.value!)));
+    // groups: one per node or variable; each row names its group; line rows name their line
+    const groups = body.upstreamGroups!;
+    expect(new Set(groups.map((g) => g.key)).size).toBe(groups.length);
+    for (const u of body.upstream) expect(groups.some((g) => g.key === u.group)).toBe(true);
+    for (const g of groups) expect(g.listed).toBe(body.upstream.filter((u) => u.group === g.key).length);
+    const lines = groups.find((g) => g.id === 'base.line_outlay');
+    if (lines) {
+      expect(lines.unit).toBe('$M');
+      expect(lines.total).not.toBeNull();
+      const row = body.upstream.find((u) => u.group === 'base.line_outlay')!;
+      const member = seed.dimensionMembers.line!.find((l) => l.id === row.member)!;
+      expect(row.memberLabel).toBe(String(member.label ?? member['name']));
+      if (lines.listed === lines.count) {
+        const sum = body.upstream.filter((u) => u.group === 'base.line_outlay').reduce((a, u) => a + u.value!, 0);
+        expect(Math.abs(sum - lines.total!)).toBeLessThan(1e-9);
+      }
+    }
+    // shares and multipliers have no total
+    const ramp = groups.find((g) => g.id === 'lev.ramp_factor');
+    expect(ramp?.total ?? null).toBeNull();
+  });
+
+  it('UAT-7: a pinned cell has no calc (its formula was not evaluated)', async () => {
+    const spec = await specBundle();
+    const pinned = spec.nodes.find((n) => n.dims.length === 0 && n.output)!;
+    const body = await assertContract('nodeExplain', await get(explainPath('aa', `${pinned.id}[]`, MINE)));
+    expect(body.calc).toBeUndefined();
   });
 
   it('flags a pinned cell with its value and reason, and a pinned cell has no drivers', async () => {
@@ -125,7 +169,7 @@ describe('GET nodes/:cell/explain', () => {
 });
 
 describe('GET search?q=', () => {
-  it('indexes 194 inputs, 17 levers, 98 output nodes, tenant lines and 11 screens', async () => {
+  it('indexes 194 inputs, 17 levers, 98 output nodes, tenant lines and 10 screens (UAT-02 drops Airlines)', async () => {
     const spec = await specBundle();
     const seed = await aaSeed();
     const lines = (seed.dimensionMembers.line ?? []).length;
@@ -142,13 +186,13 @@ describe('GET search?q=', () => {
     for (const v of spec.variables) expect(await probe(v.id, 'input'), v.id).toBeDefined();
     for (const n of spec.nodes.filter((x) => x.output)) expect(await probe(n.id, 'node'), n.id).toBeDefined();
     for (const l of seed.dimensionMembers.lever ?? []) expect(await probe(l.id, 'lever'), l.id).toBeDefined();
-    for (const s of ['cockpit', 'wizard', 'baseline', 'levers', 'vps', 'path', 'sourcing', 'plan', 'market', 'excel', 'airlines']) {
+    for (const s of ['cockpit', 'baseline', 'wizard', 'levers', 'vps', 'path', 'sourcing', 'plan', 'market', 'excel']) {
       expect(await probe(s, 'screen'), s).toBeDefined();
     }
     expect(kinds.get('input')).toBe(194);
     expect(kinds.get('node')).toBe(98);
     expect(kinds.get('lever')).toBe(17);
-    expect(kinds.get('screen')).toBe(11);
+    expect(kinds.get('screen')).toBe(10);
     // A non-output node is not offered.
     const inner = spec.nodes.find((n) => !n.output)!;
     expect((await searchOf(inner.id)).results.find((r) => r.id === inner.id)).toBeUndefined();

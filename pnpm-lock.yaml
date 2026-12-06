@@ -301,6 +301,9 @@ importers:
       '@glidepath/engine':
         specifier: workspace:*
         version: link:../engine
+      '@glidepath/excel':
+        specifier: workspace:*
+        version: link:../excel
       '@glidepath/solvers':
         specifier: workspace:*
         version: link:../solvers

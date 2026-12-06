@@ -60,7 +60,7 @@ const anchorEl = (selector: string) => {
 };
 
 describe('steps table', () => {
-  it('matches plan 4.2 and SRC-20: 24 steps, ids, modules, placements', () => {
+  it('matches plan 4.2 and SRC-20, less Airlines and Optimize (UAT-07/08): 22 steps, ids, modules, placements', () => {
     expect(TOUR_STEPS.map((s) => [s.id, s.module, s.placement])).toEqual([
       ['bar', 'cockpit', 'right'],
       ['baseline', 'baseline', 'right'],
@@ -80,11 +80,9 @@ describe('steps table', () => {
       ['waves', 'plan', 'left'],
       ['market', 'market', 'right'],
       ['handover', 'cockpit', 'left'],
-      ['solve', 'cockpit', 'bottom'],
+      ['solve', 'path', 'right'],
       ['excel', 'excel', 'bottom'],
-      ['airlines', 'airlines', 'top'],
       ['wizard', 'wizard', 'bottom'],
-      ['optimize', 'wizard', 'bottom'],
       ['restart', null, 'bottom'],
     ]);
     expect(TOUR_STEPS.map((s) => s.anchor)).toEqual([
@@ -106,14 +104,12 @@ describe('steps table', () => {
       '[data-tour="plan-wave"]',
       '[data-testid="market-trace"]',
       '[data-testid="cockpit-inputs"]',
-      '.gp-cockpit-bar',
+      '.gp-path-goal-value',
       '[data-module="excel"] .gp-xl-chips',
-      '[data-testid="airlines-grid"]',
       '[data-wizard-stepper]',
-      '[data-wizard-optimize]',
       '[data-tour-button]',
     ]);
-    expect(TOUR_VERSION).toBe('4');
+    expect(TOUR_VERSION).toBe('5');
     for (const s of TOUR_STEPS) if (s.module) expect(MODULE_IDS).toContain(s.module);
   });
 
@@ -183,7 +179,7 @@ describe('Start here (quick track, UIX-04)', () => {
       'q-yours',
     ]);
     expect(QUICK_STEPS.slice(0, -1).every((s) => s.module === 'cockpit')).toBe(true);
-    expect(QUICK_STEPS.at(-1)).toMatchObject({ module: 'wizard', anchor: '[data-wizard-tape]', offersFullTour: true });
+    expect(QUICK_STEPS.at(-1)).toMatchObject({ module: 'wizard', anchor: '[data-wizard-stepper]', offersFullTour: true });
     expect(QUICK_STEPS[0]).toMatchObject({ anchor: null, offersFullTour: true });
     const full = new Set(TOUR_STEPS.map((s) => s.id));
     for (const s of QUICK_STEPS) expect(full.has(s.id), s.id).toBe(false);
@@ -375,7 +371,7 @@ describe('TourHost', () => {
 
   it('a step with module null stays on the current screen', () => {
     anchorEl('[data-tour-button]');
-    render(<TourHost module="airlines" />);
+    render(<TourHost module="data" />);
     act(() => tourStore.getState().startAt('restart'));
     expect(toModule).not.toHaveBeenCalled();
     expect(document.querySelector('[data-tour-step]')!.getAttribute('data-tour-step')).toBe('restart');

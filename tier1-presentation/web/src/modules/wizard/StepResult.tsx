@@ -2,20 +2,13 @@ import type { DimKey } from '@glidepath/api-contract';
 import type { CSSProperties } from 'react';
 import { Gauge, RingTile, vpColour } from '@glidepath/ui/charts/gauge';
 import { fmt } from '@glidepath/ui/format';
-import { ComputeFlow } from '@glidepath/ui/compute';
 import { GlassPanel, Grid } from '@glidepath/ui/glass';
 import { StatusChip } from '@glidepath/ui/hud';
-import { RadioCard, Toggle } from '@glidepath/ui/inputs/controls';
 import { Value, useBindContext, useNode, useVariable } from '../../bind';
-import { useBundle, useMembers, useScenarios } from '../../data';
-import { presetLetter } from '../../global/shell';
-import { RunIndicator } from '../../jobs';
+import { useMembers } from '../../data';
 import { gaugeMax } from '../cockpit/scale';
-import { METRIC, OBJECTIVES, RISK_EXPOSURE } from '../path/copy';
 import { COPY, NODES, POLICY, VP } from './copyResult';
-import { Moves } from './Moves';
 import { Odds } from './Odds';
-import { useWizardOptimizer } from './optimizer';
 import { ResultStyles } from './resultStyles';
 
 const heroFormat = (v: number) => fmt.money(v).replace(/M$/, '');
@@ -134,116 +127,10 @@ function Risk() {
   );
 }
 
-const cleared = (status: string) => status === 'optimal' || status === 'feasible';
-
-function Optimizer() {
-  const { tenant, scenarioId } = useBindContext();
-  const opt = useWizardOptimizer();
-  const bundle = useBundle(tenant);
-  const scenarios = useScenarios(tenant);
-  const current = scenarios.data?.scenarios.find((s) => s.id === scenarioId);
-  const from = current ? (current.kind === 'preset' ? presetLetter(current.key) : current.label) : '';
-  const m = opt.result?.metrics;
-
-  return (
-    <GlassPanel
-      span={4}
-      data-wizard-optimizer=""
-      data-testid="wizard-optimizer"
-      header={{
-        label: opt.result ? COPY.foundPath : COPY.optimizer,
-        status: <RunIndicator busy={opt.busy} jobId={opt.jobId} />,
-      }}
-    >
-      <div className="gp-wzr-stack" data-found={opt.result ? '' : undefined}>
-        {!opt.result && (
-          <>
-        <RadioCard
-          label={COPY.objective}
-          options={OBJECTIVES.map((o) => ({ id: o.id, label: o.label }))}
-          value={opt.objective}
-          onChange={opt.setObjective}
-        />
-        <div className="gp-wzr-row">
-          <span>{COPY.everyVp}</span>
-          <Toggle label={COPY.everyVp} value={opt.perVp} onChange={opt.setPerVp} />
-        </div>
-        <button
-          type="button"
-          className="gp-wzr-btn"
-          data-primary=""
-          data-wizard-find=""
-          disabled={opt.busy}
-          onClick={opt.find}
-        >
-          {COPY.findPath}
-        </button>
-          </>
-        )}
-        {opt.busy && (
-          <div className="gp-wzr-flow" data-testid="wizard-flow">
-            <ComputeFlow active variant="field" />
-          </div>
-        )}
-        {opt.error && (
-          <p className="gp-wzr-problem" role="alert">
-            {opt.error}
-          </p>
-        )}
-        {opt.result && m && (
-          <div className="gp-wzr-found" data-testid="wizard-found" data-status={opt.result.status}>
-            {cleared(opt.result.status) ? (
-              <StatusChip status="clear" label={COPY.barCleared} />
-            ) : (
-              <StatusChip status="short" label={COPY.barShort} />
-            )}
-            <dl className="gp-wzr-stats">
-              <div className="gp-wzr-stat" data-metric={COPY.net}>
-                <dt>{COPY.net}</dt>
-                <dd data-value={m[METRIC.net]}>{fmt.money(m[METRIC.net])}</dd>
-              </div>
-              <div className="gp-wzr-stat" data-metric={COPY.oneTime}>
-                <dt>{COPY.oneTime}</dt>
-                <dd data-value={m[METRIC.oneTime]}>{fmt.money(m[METRIC.oneTime])}</dd>
-              </div>
-              {m[RISK_EXPOSURE] !== undefined && (
-                <div className="gp-wzr-stat" data-metric={COPY.riskExposure}>
-                  <dt>{COPY.riskExposure}</dt>
-                  <dd data-value={m[RISK_EXPOSURE]}>{fmt.money(m[RISK_EXPOSURE])}</dd>
-                </div>
-              )}
-            </dl>
-            <Moves
-              moves={opt.moves}
-              runId={opt.run?.id ?? null}
-              variables={bundle.data?.variables}
-              from={from}
-            />
-            <div className="gp-wzr-actions">
-              <button
-                type="button"
-                className="gp-wzr-btn"
-                data-primary=""
-                data-wizard-use=""
-                disabled={opt.applying}
-                onClick={opt.apply}
-              >
-                {opt.applying ? COPY.applying : COPY.usePath}
-              </button>
-              <button type="button" className="gp-wzr-btn" onClick={opt.discard}>
-                {COPY.discard}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-    </GlassPanel>
-  );
-}
-
 /**
- * Step 4 · Result (WIZ-06): net against the bar (target + growth), the VP split, risk, Monte Carlo
- * odds and the optimizer with its moves. Every number is a tier 2 node or solver metric.
+ * Step 4 · Result (WIZ-06): net against the bar (target + growth), the VP split, risk and Monte Carlo
+ * odds: the plan's summary, under the running-total tape (UAT-03). The solver lives on Path (UAT-07).
+ * Every number is a tier 2 node or solver metric.
  */
 export function StepResult() {
   return (
@@ -254,7 +141,6 @@ export function StepResult() {
         <VpSplit />
         <Risk />
         <Odds />
-        <Optimizer />
       </Grid>
     </section>
   );

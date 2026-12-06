@@ -235,6 +235,9 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
   const theme = useViewStore((s) => s.theme);
   const toggleTheme = useViewStore((s) => s.toggleTheme);
   const openPanel = useViewStore((s) => s.openPanel);
+  // UAT-03: the money headline (scenario chips) only on the Cockpit and on a module's final summary (Build > Result).
+  const summary = useViewStore((s) => s.summary);
+  const headline = module === 'cockpit' || (module === 'wizard' && summary);
   const nextTheme = themeNames[(themeNames.indexOf(theme) + 1) % themeNames.length]!;
 
   // ---- screen states (IA §6)
@@ -286,7 +289,7 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
           tenantStatus={tenantStatus}
           tenantBadge={tenantBadge}
           tenantBadgeLabel={tenantBadgeLabel}
-          onTenant={() => nav.toModule('airlines')}
+          onTenant={() => nav.toLanding()}
           onSelect={onRail}
         />
         <div className="gp-main">
@@ -303,7 +306,7 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
             </div>
             <div className="gp-tools">
               <StateChips states={states} />
-              {scenarios.data ? (
+              {!headline ? null : scenarios.data ? (
                 <ScenarioBar
                   scenarios={bar.scenarios}
                   customs={bar.customs}

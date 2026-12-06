@@ -86,7 +86,7 @@ describe('/register (NXT-05)', () => {
     fireEvent.change(name, { target: { value: '  Ada Lovelace ' } });
     expect(go.disabled).toBe(false);
     fireEvent.click(go);
-    await screen.findByRole('region', { name: 'Your companies' });
+    await screen.findByRole('region', { name: 'Pick an existing company' });
     expect(router.state.location.pathname).toBe('/');
     expect(puts).toEqual([{ name: 'Ada Lovelace' }]);
   });
@@ -110,7 +110,7 @@ describe('/register (NXT-05)', () => {
       http.get(url(apiRoutes.tenants.path), () => HttpResponse.json(fx.tenants.response)),
     );
     const router = mount('/');
-    await screen.findByRole('region', { name: 'Your companies' });
+    await screen.findByRole('region', { name: 'Pick an existing company' });
     expect(router.state.location.pathname).toBe('/');
     cleanup();
 
@@ -150,7 +150,7 @@ describe('Feedback on the landing (NXT-05)', () => {
       http.get(url(apiRoutes.tenants.path), () => HttpResponse.json(fx.tenants.response)),
     );
     mount('/');
-    await screen.findByRole('region', { name: 'Your companies' });
+    await screen.findByRole('region', { name: 'Pick an existing company' });
     expect(screen.queryByRole('link', { name: /feedback/i })).toBeNull();
     cleanup();
 

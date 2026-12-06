@@ -15,8 +15,6 @@ export const COPY = {
     minus: '−',
     equals: '=',
     vs: 'vs',
-    find: 'Find a path',
-    starting: 'Starting…',
   },
   levers: 'Levers',
   families: 'Families',
@@ -31,8 +29,16 @@ export const COPY = {
   runRate: 'Run-rate',
   oneTime: 'One-time',
   confidence: 'Confidence',
-  moved: 'Moved by the optimizer',
   none: 'No levers on',
+  // UAT-07: a lever is tuned in one place, the Lever studio; Build's Tune step shows the settings and links there.
+  settings: 'Settings',
+  start: 'Start',
+  ramp: 'Ramp',
+  months: (n: number) => `${String(n)} months`,
+  tuneIn: 'Tune in Lever studio',
+  tuneHint: 'Each lever is tuned in one place, the Lever studio. Its settings show here.',
+  monthly: '2027 by month',
+  perMonth: '$M / mo',
 } as const;
 
 /** Variable id prefix of a lever's controls (`lev.L10.`), spec ids verbatim. */

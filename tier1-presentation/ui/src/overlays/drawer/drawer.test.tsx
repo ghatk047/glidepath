@@ -323,3 +323,45 @@ describe('Tooltip', () => {
     expect(screen.getByRole('tooltip').textContent).toBe('');
   });
 });
+
+describe('UAT-7 trace drawer: the formula with its numbers and the upstream groups', () => {
+  const grouped: TraceContent = {
+    ...content,
+    calc: (
+      <>
+        <b>$119.3M</b> = Gross <b>$138.8M</b> − One-time <b>$19.6M</b>
+      </>
+    ),
+    upstreamGroups: [
+      {
+        id: 'base.line_outlay',
+        label: 'CY26 outlay of the line',
+        count: '12 of 38',
+        total: '$101.9M',
+        items: Array.from({ length: 12 }, (_, i) => ({ id: `base.line_outlay[l${i}]`, label: `Line ${i}`, value: `${i}.0` })),
+      },
+      { id: 'lev.ramp_factor', label: 'Ramp factor', count: '2', items: [{ id: 'lev.ramp_factor[L05]', label: 'SI release', value: '0.8' }, { id: 'lev.ramp_factor[L06]', label: 'Rates', value: '0.9' }] },
+      { id: 'g.target_net', label: 'Target', count: '1', single: true, items: [{ id: 'g.target_net[]', label: 'Target', value: '$143.0M' }] },
+    ],
+  };
+
+  it('shows the calc line, one group per node with its id, count and total, the cell last; long groups start collapsed', () => {
+    render(wrap(<TraceDrawer content={grouped} onClose={() => undefined} />));
+    const drawer = screen.getByRole('dialog');
+    expect(drawer.parentElement).toBe(document.body);
+    expect(drawer.querySelector('[data-slot="calc"]')!.textContent).toBe('$119.3M = Gross $138.8M − One-time $19.6M');
+    const groups = [...drawer.querySelectorAll<HTMLDetailsElement>('details[data-group]')];
+    expect(groups.map((g) => g.dataset['group'])).toEqual(['base.line_outlay', 'lev.ramp_factor']);
+    // a one-cell group is one row, its id under the label, not a header repeating the number
+    const single = drawer.querySelector('ol[data-group="g.target_net"]')!;
+    expect(single.querySelectorAll('li')).toHaveLength(1);
+    expect(single.textContent).toBe('Targetg.target_net$143.0M');
+    expect(groups[0]!.querySelector('summary')!.textContent).toBe('CY26 outlay of the linebase.line_outlay · 12 of 38$101.9M');
+    expect(groups[0]!.open).toBe(false);
+    expect(groups[1]!.open).toBe(true);
+    expect(groups[0]!.querySelectorAll('li')).toHaveLength(12);
+    expect(groups[1]!.querySelectorAll('li')).toHaveLength(2);
+    const current = drawer.querySelector('[aria-current="step"]')!;
+    expect(current.getAttribute('data-node-id')).toBe('res.net');
+  });
+});

@@ -35,6 +35,10 @@ export const pathCss = [
   `.gp-path-goal-value:focus-visible { ${focus} }`,
   `.gp-path-goal-value:disabled { cursor: default; }`,
   `.gp-path-goal-note { font-size: var(--type-s-size); color: var(--ink-3); padding-bottom: ${rem(4)}; }`,
+  // UAT-07: the bar's parts and the absorb-growth switch, under the goal
+  `.gp-path-target { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: ${rem(6)} ${rem(12)}; margin-top: ${rem(6)}; font-size: var(--type-s-size); color: var(--ink-2); }`,
+  `.gp-path-target-parts [data-dim] { color: var(--ink-3); text-decoration: line-through; }`,
+  `.gp-path-target-absorb { display: inline-flex; align-items: center; gap: ${rem(8)}; }`,
   `.gp-path-goal [role="radiogroup"] { display: flex; flex-direction: column; gap: ${rem(2)}; }`,
   `.gp-path-hold { list-style: none; margin: 0; padding: 0; }`,
   `.gp-path-hold-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: ${rem(12)}; padding: ${rem(11)} ${rem(12)}; border-bottom: ${hair}; font-size: var(--type-s-size); color: var(--ink); }`,

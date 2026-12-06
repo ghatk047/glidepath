@@ -424,7 +424,7 @@ describe('SCN-03: violations point at the control', () => {
 });
 
 describe('SCN-03: save, saved list and the scenario bar', () => {
-  it('Save names the scenario; it is toasted and appears in the scenario bar Custom group', async () => {
+  it('Save names the scenario; it is toasted, the scenario list is read again and the saved list shows it', async () => {
     const t = await mount();
     await ready(t);
     const save = within(t.panel('Saved scenarios')).getByRole('button', { name: 'Save scenario' }) as HTMLButtonElement;
@@ -443,14 +443,11 @@ describe('SCN-03: save, saved list and the scenario bar', () => {
       expect(screen.getAllByRole('status').map((el) => el.textContent).join(' ')).toContain(`Saved ${NEW_NAME}`);
       expect(t.served.scenarioReads).toBeGreaterThan(reads);
     });
-    // the saved list and the scenario bar's Custom group both list it
+    // the saved list lists it (UAT-03: the scenario chips show only on the Cockpit and Build's Result, not here)
     await t.until(() =>
       expect(within(t.panel('Saved scenarios')).getByRole('list', { name: 'Saved scenarios' }).textContent).toContain(NEW_NAME),
     );
-    const bar = screen.getByRole('button', { name: /More scenarios/ });
-    fireEvent.click(bar);
-    const menu = screen.getByRole('menu', { name: 'More scenarios' });
-    expect(within(menu).getByRole('group', { name: 'Custom' }).textContent).toContain(NEW_NAME);
+    expect(screen.queryByRole('button', { name: /More scenarios/ })).toBeNull();
   });
 
   it('a refused save shows tier 2 line and maps its violations to the controls', async () => {

@@ -3,7 +3,6 @@ import type { BaselineGroupBy } from '@glidepath/api-contract';
 import { Treemap } from '@glidepath/ui/charts/treemap';
 import { GlassPanel } from '@glidepath/ui/glass';
 import { useBindContext, useView } from '../../bind';
-import { GroupDetail } from './GroupDetail';
 import { BaselineHeader } from './Header';
 import { LineTable } from './LineTable';
 import {
@@ -15,7 +14,9 @@ import {
 import { baselineCss } from './styles';
 
 /**
- * Baseline, "Where the money is" (screens.md): header strip, treemap, group detail, line table.
+ * Baseline, "Where the money is" (screens.md): header strip, treemap, line table. UAT-04: the group detail card is
+ * gone (its lines repeated the table's); UAT-02: each line shows its category and vendor, and its addressability,
+ * confidence and capex share are edited in place.
  * Every number is a tier 2 value (`useNode` / `useVariable` / `useView`); selection is the URL's
  * `?group=<grouping>&key=<member>`. Renders inside GlobalLayout (BindProvider, CommitProvider).
  */
@@ -40,7 +41,7 @@ export default function Baseline() {
   const lineLabels = useMemo(
     () =>
       Object.fromEntries(
-        [...members.lines.values()].map((l) => [l.key, { label: l.name, detail: l.vendor }]),
+        [...members.lines.values()].map((l) => [l.key, { label: l.name, detail: l.vendor || l.category }]),
       ),
     [members.lines],
   );
@@ -85,7 +86,6 @@ export default function Baseline() {
             />
           )}
         </GlassPanel>
-        <GroupDetail by={by} group={selected} members={members} />
       </div>
       <LineTable by={by} group={selected} members={members} onExcel={nav.toExcel} />
     </main>

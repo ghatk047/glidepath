@@ -124,3 +124,4 @@ export {
   isDataDimension,
   isIsoTimestamp,
 } from './data-dimensions';
+export { LINE_CONFIDENCE_GRADES, lineRowEntries } from './line-rows';

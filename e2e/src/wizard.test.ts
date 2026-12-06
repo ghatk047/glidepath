@@ -80,18 +80,15 @@ describe('the tour table follows the app source (plan §4.2)', () => {
 
 describe('the wizard hooks exist in the app source (plan §3.9)', () => {
   it('has the data attributes the specs select', () => {
-    const all = ['Stepper', 'StepNav', 'Tape', 'optimizer', 'StepResult', 'StepLevers', 'StepTune']
+    const all = ['Stepper', 'StepNav', 'Tape', 'StepResult', 'StepLevers', 'StepTune']
       .map((f) => webSrc('modules', 'wizard', `${f}.tsx`))
       .join('\n');
     for (const hook of [
       'data-wizard-stepper',
       'data-wizard-tape',
-      'data-wizard-optimize',
       'data-wizard-next',
       'data-wizard-back',
-      'data-wizard-optimizer',
-      'data-wizard-find',
-      'data-wizard-use',
+      'data-wizard-studio',
       'data-wizard-step="1"',
       'data-wizard-step="2"',
       'data-lever-detail',

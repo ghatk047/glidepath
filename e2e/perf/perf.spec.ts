@@ -341,8 +341,9 @@ test.describe('QA-08 performance monitors', () => {
     const p = await browser.newPage();
     try {
       await stack.signInPage(p);
-      await p.goto(`/${config.tenant}/${copy.id}/wizard`);
-      await expect(p.locator('main[data-module="wizard"]')).toBeVisible();
+      // UAT-07: the solver runs from Path (Build no longer has Find a path)
+      await p.goto(`/${config.tenant}/${copy.id}/path`);
+      await expect(p.locator('main[data-module="path"]')).toBeVisible();
       await p.waitForTimeout(1000);
       await p.evaluate(() => {
         const w = window as unknown as { __perf: { stamps: number[]; on: boolean } };
@@ -354,11 +355,11 @@ test.describe('QA-08 performance monitors', () => {
         };
         requestAnimationFrame(tick);
       });
-      await p.locator('[data-wizard-optimize]').click();
+      await p.locator('.gp-path-actions').getByRole('button', { name: /Find a path/ }).click();
       const compute = p.locator('[data-compute]').first();
       await expect(compute).toBeAttached({ timeout: 15_000 });
       // sample while the indicator is mounted (the run ends when the moves land)
-      await expect(p.locator('[data-testid="wizard-found"]')).toBeVisible({ timeout: 90_000 });
+      await expect(p.locator('[data-testid="path-result"][data-status]')).toBeVisible({ timeout: 90_000 });
       const stamps = await p.evaluate(() => {
         const w = window as unknown as { __perf: { stamps: number[]; on: boolean } };
         w.__perf.on = false;

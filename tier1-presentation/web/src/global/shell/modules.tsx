@@ -65,11 +65,6 @@ export const MODULE_COPY: Readonly<Record<ModuleId, ModuleCopy>> = {
     title: 'Excel round trip',
     icon: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/>',
   },
-  airlines: {
-    label: 'Airlines',
-    title: 'Airlines',
-    icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/>',
-  },
   // NXT-02: the M6 modules (stub screens until SCN-03, QNT-05, BMK-04 and TEN-05 build them).
   builder: {
     label: 'Builder',

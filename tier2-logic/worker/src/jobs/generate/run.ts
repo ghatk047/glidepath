@@ -12,12 +12,14 @@ import {
   GenerateRequest,
   generateWorkedExample,
   type GenerateStepKey,
+  type UploadSummary,
   validateDraft,
 } from '@glidepath/ai';
 import { getTenantLifecycle, schema, setTenantLifecycle, sql, type GenerateRunRecord, type TenantTx } from '@glidepath/data-access';
 import { redact, secretsOf } from '../ai/redact';
 import { applyGenerated } from './apply';
 import { type GenerateDeps, stepDelayMs } from './deps';
+import { summarizeUploads } from './uploads';
 import { type GenerateJobContext, GenerateJobError, type GenerateJobResult, type GeneratePayload, type GenerateRequestPayload } from './types';
 
 /** Object keys in the tenant's `ai` bucket: the request a retry re-reads, and each job's review (flags, facts, validation). */
@@ -90,13 +92,19 @@ interface TenantRow {
 }
 
 /** The request the brew drafts for: the tenant row (slug, name, client type, industry) with the onboarding answers. */
-function requestOf(row: TenantRow, kept: GenerateRequestPayload | null, payload: GenerateRequestPayload | undefined): GenerateRequest {
+function requestOf(
+  row: TenantRow,
+  kept: GenerateRequestPayload | null,
+  payload: GenerateRequestPayload | undefined,
+  uploads: readonly UploadSummary[],
+): GenerateRequest {
   const given = payload ?? kept ?? {};
   const parsed = GenerateRequest.safeParse({
     tenant: { slug: row.slug, name: row.name },
     clientType: row.clientType ?? given.clientType ?? 'other',
     industry: row.industry ?? given.industry ?? given.clientType ?? row.clientType ?? 'Unspecified',
     answers: given.answers ?? {},
+    uploads,
   });
   if (!parsed.success)
     throw new GenerateJobError('bad_payload', 'profile', `The onboarding request is not valid: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}.`);
@@ -180,7 +188,13 @@ export async function runGenerate(ctx: GenerateJobContext, payload: GeneratePayl
     // The request: kept on the first run so a retry (tenantId + userId only) drafts for the same answers.
     const keptObject = await objects.get('ai', REQUEST_KEY);
     const kept = keptObject === null ? null : (JSON.parse(decoder.decode(keptObject.bytes)) as GenerateRequestPayload);
-    const request = requestOf(row, kept, payload.request);
+    // UAT-03: the wizard's uploads are read from the tenant's `imports` bucket and summarised here, off the request path
+    const uploads = await summarizeUploads(
+      (payload.request ?? kept ?? {}).uploads,
+      async (key) => (await objects.get('imports', key))?.bytes ?? null,
+      deps.summarizeUpload,
+    );
+    const request = requestOf(row, kept, payload.request, uploads);
     if (payload.request !== undefined || kept === null)
       await objects.put('ai', REQUEST_KEY, encoder.encode(JSON.stringify({ ...payload.request, answers: request.answers }, null, 2)), { contentType: 'application/json' });
 

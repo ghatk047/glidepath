@@ -1,13 +1,10 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import type { ReactNode } from 'react';
 import { Gauge } from '@glidepath/ui/charts/gauge';
 import { fmt } from '@glidepath/ui/format';
 import { GlassPanel, Skeleton } from '@glidepath/ui/glass';
 import { StatusChip } from '@glidepath/ui/hud';
-import { EditPopover, parseNumber } from '@glidepath/ui/inputs/editable';
-import { Value, useBindContext, useNode, useVariable } from '../../bind';
-import { SolveForThis, solvable } from '../../global/overlays/SolveForThis';
-import { COPY, NET_NODES, TARGET_VARIABLE } from './copy';
+import { Value, useNode } from '../../bind';
+import { COPY, NET_NODES } from './copy';
 import { gaugeMax } from './scale';
 
 export interface NetSavingsPanelProps {
@@ -23,86 +20,20 @@ export interface NetSavingsPanelProps {
 const heroFormat = (v: number) => fmt.money(v).replace(/M$/, '');
 
 /**
- * "of $143.0M bar": the bar is `res.bar`; pressing it edits the net target (`g.target_net`, shown
- * as `res.target`), as in the prototype (`data-ed="target" data-bind="bar"`). The popover is fed
- * by the registry definition; changes preview and commit through the bind layer.
+ * "of $143.0M bar": the bar is `res.bar`, read only (UAT-07: the target is set on Path, the solver's screen; the
+ * Cockpit shows where it stands). Its value opens the trace like any output.
  */
 function BarTarget() {
   const bar = useNode(NET_NODES.bar);
-  const target = useNode(NET_NODES.target);
-  const ctx = useBindContext();
-  const v = useVariable(TARGET_VARIABLE);
-  const d = v.definition;
-  const ref = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const text = fmt.money(bar.value);
-  const value = target.value ?? v.value;
-  const canEdit =
-    d !== undefined &&
-    d.min !== null &&
-    d.max !== null &&
-    d.step !== null &&
-    typeof value === 'number';
-  const fail = () => undefined; // the commit queue (WEB-05) surfaces errors in the shell
-  const commitTarget = (next: number) => {
-    v.preview(next);
-    void v.commit(next).catch(fail);
-  };
-
   return (
-    <>
-      <button
-        ref={ref}
-        type="button"
-        className="gp-cockpit-bar"
-        data-node={NET_NODES.bar}
-        data-variable-id={TARGET_VARIABLE}
-        data-value={typeof bar.value === 'number' ? bar.value : undefined}
-        data-changed={v.from === 'scenario' || undefined}
-        data-stale={bar.stale || undefined}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={`${COPY.bar} ${text}. ${COPY.editTarget}`}
-        disabled={!canEdit}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {text}
-      </button>
-      {open &&
-        canEdit &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <>
-            <EditPopover
-              label={d.label}
-              unit={d.unit}
-              min={d.min!}
-              max={d.max!}
-              step={d.step!}
-              source={d.source}
-              confidence={d.confidence}
-              defaultValue={d.default ?? Number.NaN}
-              value={value}
-              format={(n) => fmt.money(n)}
-              parse={parseNumber}
-              anchor={ref.current}
-              onChange={commitTarget}
-              onReset={() => void v.commit(null).catch(fail)}
-              onClose={() => setOpen(false)}
-            />
-            {v.def && solvable(v.def) && (
-              <SolveForThis
-                tenant={ctx.tenant}
-                scenarioId={ctx.scenarioId}
-                cell={v.cell}
-                format={(n) => fmt.money(n)}
-                onApply={commitTarget}
-              />
-            )}
-          </>,
-          document.body,
-        )}
-    </>
+    <span
+      className="gp-cockpit-bar"
+      data-node={NET_NODES.bar}
+      data-value={typeof bar.value === 'number' ? bar.value : undefined}
+      data-stale={bar.stale || undefined}
+    >
+      <Value node={NET_NODES.bar} format="money" />
+    </span>
   );
 }
 

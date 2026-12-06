@@ -115,6 +115,8 @@ export async function startServer(
     inviteTtlDays: config.INVITE_TTL_DAYS,
     openSignup: config.AUTH_OPEN_SIGNUP,
     generateStaleMin: config.GENERATE_STALE_MIN,
+    // UAT-03: the wizard's spreadsheet uploads share the Excel upload cap (IMPORT_MAX_BYTES).
+    uploads: { maxBytes: importMaxBytes(env) },
     // GENERATE_ETA_MIN only when it is set; otherwise the brewing ETA is the brew estimate's midpoint (NXT-06).
     ...((env.GENERATE_ETA_MIN ?? '').trim() === '' ? {} : { generateEtaMin: config.GENERATE_ETA_MIN }),
     estimator: createBrewEstimator({

@@ -7,13 +7,14 @@ import { leversFamilies, leversMonthly, leversScale } from './levers';
 import type { ViewEvaluation, ViewName, ViewParamsOf, ViewPayloads } from './types';
 import { vpsDomainOutlay } from './vps';
 
-export { BASELINE_CELLS, baselineGroups, baselineSummary, domShareKey } from './baseline';
+export { BASELINE_CELLS, baselineGroups, baselineSummary, domShareKey, lineVendorName } from './baseline';
 export { BRIDGE_NODES, bridge } from './bridge';
 export {
   LEVER_CELLS,
   LEVER_DIM,
   LEVER_FAMILY_ATTRIBUTE,
   MONTHS_IN_YEAR,
+  leverGroupOf,
   leversFamilies,
   leversMonthly,
   leversScale,

@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ApiError, type ExplainResponse, type PercentScale } from '@glidepath/api-contract';
+import { ApiError, type CalcPart, type ExplainResponse, type PercentScale } from '@glidepath/api-contract';
 import { EM_DASH } from '@glidepath/ui/format';
 import { Skeleton } from '@glidepath/ui/glass';
-import { TraceDrawer, type TraceContent, type TraceItem } from '@glidepath/ui/overlays/drawer';
+import {
+  TraceDrawer,
+  type TraceContent,
+  type TraceGroupItem,
+  type TraceItem,
+} from '@glidepath/ui/overlays/drawer';
 import { formatFor, useBindContext, useTrace } from '../../bind';
 import { useBundle } from '../../data';
 
@@ -18,33 +23,82 @@ const idOf = (cell: string) => cell.slice(0, cell.indexOf('[') < 0 ? undefined :
 const show = (value: number | null, unit: string, scale?: PercentScale | null) =>
   value === null ? EM_DASH : formatFor(undefined, unit, undefined, scale)(value);
 
+/** Rows of a group, as tier 2 counts them: "38" when all are listed, "12 of 38" otherwise. */
+const countText = (listed: number, count: number) => (listed === count ? `${count}` : `${listed} of ${count}`);
+
 /**
- * The drawer content for tier 2's explain answer, as sent: value, node id, formula in words, the
- * upstream chain from the farthest input to the cell itself (tier 2's `depth`, deepest first; the
- * cell last, highlighted) and the top drivers in tier 2's order.
+ * The formula with its numbers as tier 2 sent it (UAT-7): `value = label value × label value …`. Only the values are
+ * formatted here, each in its own unit and percent scale; the words, order and operators are tier 2's.
+ */
+function calcLine(
+  x: ExplainResponse,
+  parts: readonly CalcPart[],
+  showCell: (value: number | null, unit: string, cell: string) => string,
+) {
+  return (
+    <>
+      <b>{showCell(x.value, x.unit, x.node)}</b>
+      {' = '}
+      {parts.map((p, i) =>
+        p.kind === 'text' ? (
+          <span key={i}>{p.text}</span>
+        ) : (
+          <span key={i} data-calc-cell={p.cell ?? undefined}>
+            {p.label ? `${p.label} ` : ''}
+            <b>{p.cell === null && p.unit === '' ? show(p.value, '') : showCell(p.value, p.unit, p.cell ?? '')}</b>
+          </span>
+        ),
+      )}
+    </>
+  );
+}
+
+/**
+ * The drawer content for tier 2's explain answer, as sent: value, node id, formula in words and with its numbers,
+ * the upstream chain from the farthest input to the cell itself (tier 2's `depth`, deepest first; the cell last,
+ * highlighted), grouped by node or variable with tier 2's totals when it sends groups, and the top drivers in tier 2's
+ * order.
  */
 export function traceContent(x: ExplainResponse, scaleOf: ScaleOf = NO_SCALE): TraceContent {
   const showCell = (value: number | null, unit: string, cell: string) =>
     show(value, unit, scaleOf(cell));
-  const chain = x.upstream
+  const ordered = x.upstream
     .map((u, i) => ({ u, i }))
     .sort((a, b) => b.u.depth - a.u.depth || a.i - b.i)
-    .map(({ u }): TraceItem => ({
-      id: u.cell,
-      label: u.label,
-      value: showCell(u.value, u.unit, u.cell),
-    }));
+    .map(({ u }) => u);
+  const chain = ordered.map((u): TraceItem => ({
+    id: u.cell,
+    label: u.label,
+    value: showCell(u.value, u.unit, u.cell),
+  }));
+  const self: TraceItem = { id: x.node, label: x.label, value: showCell(x.value, x.unit, x.node) };
+  const groups: TraceGroupItem[] | undefined = x.upstreamGroups?.map((g) => ({
+    id: g.id,
+    label: g.label,
+    count: countText(g.listed, g.count),
+    ...(g.total === null ? {} : { total: showCell(g.total, g.unit, g.id) }),
+    single: g.count === 1,
+    items: x.upstream
+      .filter((u) => u.group === g.key)
+      .map((u) => ({
+        id: u.cell,
+        label: g.count === 1 ? u.label : (u.memberLabel ?? u.label),
+        value: showCell(u.value, u.unit, u.cell),
+      })),
+  }));
   return {
     title: x.label,
     value: showCell(x.value, x.unit, x.node),
     nodeId: x.node,
     formula: x.words,
-    upstream: [...chain, { id: x.node, label: x.label, value: showCell(x.value, x.unit, x.node) }],
+    upstream: [...chain, self],
     drivers: x.drivers.map((d) => ({
       id: d.cell,
       label: d.label,
       value: showCell(d.value, d.unit, d.cell),
     })),
+    ...(x.calc && x.calc.length > 0 ? { calc: calcLine(x, x.calc, showCell) } : {}),
+    ...(groups && groups.length > 0 ? { upstreamGroups: groups } : {}),
   };
 }
 

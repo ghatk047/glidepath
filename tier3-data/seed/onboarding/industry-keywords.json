@@ -1,6 +1,10 @@
 {
   "$comment": "ONB-03: the keyword table POST /api/onboarding/detect falls back to when no LLM is configured. A company name matches an entry when it contains one of its keywords as a whole word or phrase (case-insensitive); the entry with the most matches wins, ties go to the higher confidence, then to the entry listed first. `confidence` is tier 2's confidence in the industry when the name matches. `default` answers when nothing matches. `companies` names well-known companies a keyword cannot catch (`BP`, `Delta`): the whole company name equal to one of `names`, case and punctuation aside, optionally followed by words of `suffixes` (`BP plc`); it wins over the keywords. Every `clientType` is a contract ClientType.",
-  "default": {"clientType": "other", "industry": "Other", "confidence": 0},
+  "default": {
+    "clientType": "other",
+    "industry": "Other",
+    "confidence": 0
+  },
   "industries": [
     {
       "clientType": "airline",
@@ -24,31 +28,295 @@
       "clientType": "retail",
       "industry": "Retail",
       "confidence": 0.8,
-      "keywords": ["retail", "stores", "store", "supermarket", "supermarkets", "mart", "outlet", "outlets", "shop", "shops", "grocery", "fashion"]
+      "keywords": ["retail", "stores", "store", "supermarket", "supermarkets", "mart", "outlet", "outlets", "shop", "shops", "grocery", "fashion", "department store"]
     },
     {
       "clientType": "manufacturing",
       "industry": "Manufacturing",
       "confidence": 0.75,
-      "keywords": ["manufacturing", "industries", "industrial", "motors", "steel", "chemicals", "machinery", "automotive", "foods", "materials"]
+      "keywords": ["manufacturing", "industries", "industrial", "machinery", "materials", "engineering works", "equipment"]
     },
     {
       "clientType": "healthcare",
       "industry": "Healthcare",
-      "confidence": 0.85,
-      "keywords": ["health", "healthcare", "hospital", "hospitals", "pharma", "pharmaceutical", "pharmaceuticals", "medical", "clinic", "clinics", "biotech", "therapeutics"]
+      "confidence": 0.8,
+      "keywords": ["health", "healthcare", "medical", "clinic", "clinics", "care"]
     },
     {
       "clientType": "telecom",
       "industry": "Telecommunications",
       "confidence": 0.85,
-      "keywords": ["telecom", "telecommunications", "wireless", "broadband", "cable", "communications", "telekom", "telefonica"]
+      "keywords": ["telecom", "telecommunications", "wireless", "broadband", "cable", "communications", "telekom", "telefonica", "mobile"]
     },
     {
       "clientType": "public_sector",
       "industry": "Public sector",
       "confidence": 0.8,
-      "keywords": ["ministry", "department of", "city of", "county", "state of", "government", "municipal", "council", "university", "federal"]
+      "keywords": ["ministry", "department of", "city of", "county", "state of", "municipal", "council", "federal", "agency"]
+    },
+    {
+      "clientType": "information_services",
+      "industry": "Information services",
+      "confidence": 0.8,
+      "keywords": ["information services", "data services", "analytics", "credit bureau", "information", "research"]
+    },
+    {
+      "clientType": "real_estate",
+      "industry": "Real estate",
+      "confidence": 0.85,
+      "keywords": ["real estate", "realty", "properties", "property", "reit", "land", "estates", "homes"]
+    },
+    {
+      "clientType": "engineering_construction",
+      "industry": "Engineering & construction (EPC)",
+      "confidence": 0.85,
+      "keywords": ["engineering", "construction", "epc", "contractors", "builders", "infrastructure", "projects"]
+    },
+    {
+      "clientType": "utilities",
+      "industry": "Utilities",
+      "confidence": 0.85,
+      "keywords": ["utility", "utilities", "electric", "electricity", "power", "gas and electric", "grid", "energy services"]
+    },
+    {
+      "clientType": "oil_gas",
+      "industry": "Oil and gas",
+      "confidence": 0.85,
+      "keywords": ["oil", "gas", "petroleum", "petro", "energy", "exploration", "refining", "lng", "drilling", "offshore"]
+    },
+    {
+      "clientType": "hotels",
+      "industry": "Hotels and hospitality",
+      "confidence": 0.85,
+      "keywords": ["hotel", "hotels", "resorts", "resort", "hospitality", "inns", "lodging"]
+    },
+    {
+      "clientType": "cruise_lines",
+      "industry": "Cruise lines",
+      "confidence": 0.9,
+      "keywords": ["cruise", "cruises", "cruise line", "cruise lines"]
+    },
+    {
+      "clientType": "car_rental",
+      "industry": "Car rental",
+      "confidence": 0.9,
+      "keywords": ["car rental", "rent a car", "rental car", "car hire", "rent-a-car", "truck rental"]
+    },
+    {
+      "clientType": "casinos_gaming",
+      "industry": "Casinos and gaming",
+      "confidence": 0.9,
+      "keywords": ["casino", "casinos", "gaming", "resorts world", "betting", "lottery", "entertainment resorts"]
+    },
+    {
+      "clientType": "mining",
+      "industry": "Mining",
+      "confidence": 0.9,
+      "keywords": ["mining", "mines", "minerals", "metals and mining", "resources", "coal", "gold", "copper"]
+    },
+    {
+      "clientType": "pharma",
+      "industry": "Pharmaceuticals",
+      "confidence": 0.9,
+      "keywords": ["pharma", "pharmaceutical", "pharmaceuticals", "drugs", "laboratories", "generics"]
+    },
+    {
+      "clientType": "life_sciences",
+      "industry": "Life sciences",
+      "confidence": 0.85,
+      "keywords": ["life sciences", "biotech", "biotechnology", "therapeutics", "biosciences", "bio", "genomics", "diagnostics"]
+    },
+    {
+      "clientType": "automotive",
+      "industry": "Automotive",
+      "confidence": 0.85,
+      "keywords": ["automotive", "motors", "motor", "auto", "autos", "cars", "vehicles", "automobile"]
+    },
+    {
+      "clientType": "aerospace_defence",
+      "industry": "Aerospace and defence",
+      "confidence": 0.85,
+      "keywords": ["aerospace", "defence", "defense", "space", "dynamics", "missiles", "avionics"]
+    },
+    {
+      "clientType": "chemicals",
+      "industry": "Chemicals",
+      "confidence": 0.9,
+      "keywords": ["chemical", "chemicals", "chemie", "polymers", "plastics", "coatings", "specialty chemicals"]
+    },
+    {
+      "clientType": "consumer_goods",
+      "industry": "Consumer goods",
+      "confidence": 0.8,
+      "keywords": ["consumer", "consumer goods", "consumer products", "brands", "household", "cosmetics", "personal care"]
+    },
+    {
+      "clientType": "food_beverage",
+      "industry": "Food and beverage",
+      "confidence": 0.85,
+      "keywords": ["food", "foods", "beverage", "beverages", "brewing", "brewery", "dairy", "drinks", "bottling", "snacks"]
+    },
+    {
+      "clientType": "logistics",
+      "industry": "Logistics",
+      "confidence": 0.85,
+      "keywords": ["logistics", "freight", "courier", "parcel", "delivery", "supply chain", "trucking", "3pl"]
+    },
+    {
+      "clientType": "shipping",
+      "industry": "Shipping",
+      "confidence": 0.85,
+      "keywords": ["shipping", "maritime", "container line", "tankers", "marine", "ports", "shipholding"]
+    },
+    {
+      "clientType": "rail",
+      "industry": "Rail",
+      "confidence": 0.9,
+      "keywords": ["rail", "railway", "railways", "railroad", "railroads", "trains", "metro", "transit"]
+    },
+    {
+      "clientType": "media",
+      "industry": "Media",
+      "confidence": 0.85,
+      "keywords": ["media", "publishing", "newspapers", "news", "broadcasting", "television", "tv", "radio", "press"]
+    },
+    {
+      "clientType": "entertainment",
+      "industry": "Entertainment",
+      "confidence": 0.8,
+      "keywords": ["entertainment", "studios", "pictures", "music", "films", "theme parks", "streaming", "games"]
+    },
+    {
+      "clientType": "education",
+      "industry": "Education",
+      "confidence": 0.85,
+      "keywords": ["university", "college", "school", "schools", "academy", "education", "institute of technology", "learning"]
+    },
+    {
+      "clientType": "hospitals",
+      "industry": "Hospitals and health systems",
+      "confidence": 0.85,
+      "keywords": ["hospital", "hospitals", "health system", "medical center", "infirmary"]
+    },
+    {
+      "clientType": "payers",
+      "industry": "Health insurance (payers)",
+      "confidence": 0.85,
+      "keywords": ["health plan", "health plans", "healthcare insurance", "health insurance", "medicaid", "medicare", "blue cross", "blue shield"]
+    },
+    {
+      "clientType": "asset_management",
+      "industry": "Asset management",
+      "confidence": 0.85,
+      "keywords": ["asset management", "investments", "investment management", "capital management", "funds", "wealth", "advisors"]
+    },
+    {
+      "clientType": "capital_markets",
+      "industry": "Capital markets",
+      "confidence": 0.85,
+      "keywords": ["securities", "exchange", "stock exchange", "brokerage", "markets", "trading", "clearing", "investment bank"]
+    },
+    {
+      "clientType": "fintech",
+      "industry": "Fintech",
+      "confidence": 0.8,
+      "keywords": ["fintech", "payments", "pay", "wallet", "lending", "neobank", "crypto"]
+    },
+    {
+      "clientType": "software",
+      "industry": "Software",
+      "confidence": 0.85,
+      "keywords": ["software", "saas", "cloud", "systems", "technologies", "apps", "platform", "labs"]
+    },
+    {
+      "clientType": "semiconductors",
+      "industry": "Semiconductors",
+      "confidence": 0.9,
+      "keywords": ["semiconductor", "semiconductors", "chips", "microelectronics", "micro devices", "foundry", "silicon"]
+    },
+    {
+      "clientType": "electronics",
+      "industry": "Electronics",
+      "confidence": 0.85,
+      "keywords": ["electronics", "electronic", "electric industries", "devices", "appliances", "instruments"]
+    },
+    {
+      "clientType": "agriculture",
+      "industry": "Agriculture",
+      "confidence": 0.85,
+      "keywords": ["agriculture", "agri", "agro", "farms", "farming", "seeds", "crop", "fertilizer", "fertilizers", "agribusiness"]
+    },
+    {
+      "clientType": "construction_materials",
+      "industry": "Construction materials",
+      "confidence": 0.9,
+      "keywords": ["cement", "concrete", "aggregates", "building materials", "construction materials", "bricks", "glass"]
+    },
+    {
+      "clientType": "steel_metals",
+      "industry": "Steel and metals",
+      "confidence": 0.9,
+      "keywords": ["steel", "metals", "aluminium", "aluminum", "iron", "alloys", "stahl"]
+    },
+    {
+      "clientType": "pulp_paper",
+      "industry": "Pulp and paper",
+      "confidence": 0.9,
+      "keywords": ["paper", "pulp", "packaging", "paperboard", "forest products", "tissue"]
+    },
+    {
+      "clientType": "water",
+      "industry": "Water utility",
+      "confidence": 0.9,
+      "keywords": ["water", "water works", "waterworks", "wastewater"]
+    },
+    {
+      "clientType": "waste",
+      "industry": "Waste management",
+      "confidence": 0.9,
+      "keywords": ["waste", "recycling", "environmental services", "sanitation", "disposal"]
+    },
+    {
+      "clientType": "renewables",
+      "industry": "Renewable energy",
+      "confidence": 0.9,
+      "keywords": ["renewable", "renewables", "solar", "wind", "green energy", "clean energy", "hydro"]
+    },
+    {
+      "clientType": "airports",
+      "industry": "Airports",
+      "confidence": 0.9,
+      "keywords": ["airport", "airports", "aeropuerto", "flughafen", "aeroport"]
+    },
+    {
+      "clientType": "travel",
+      "industry": "Travel",
+      "confidence": 0.85,
+      "keywords": ["travel", "tours", "tourism", "holidays", "vacations", "booking", "trips", "expedia"]
+    },
+    {
+      "clientType": "restaurants",
+      "industry": "Restaurants",
+      "confidence": 0.85,
+      "keywords": ["restaurant", "restaurants", "dining", "grill", "pizza", "burger", "cafe", "coffee", "kitchen"]
+    },
+    {
+      "clientType": "professional_services",
+      "industry": "Professional services",
+      "confidence": 0.8,
+      "keywords": ["consulting", "consultants", "advisory", "accounting", "law", "legal", "partners", "llp", "associates", "services group"]
+    },
+    {
+      "clientType": "government",
+      "industry": "Government",
+      "confidence": 0.85,
+      "keywords": ["government", "govt", "office of", "bureau", "administration", "commonwealth"]
+    },
+    {
+      "clientType": "non_profit",
+      "industry": "Non-profit",
+      "confidence": 0.85,
+      "keywords": ["foundation", "charity", "charitable", "non-profit", "nonprofit", "society", "red cross", "ngo"]
     },
     {
       "clientType": "other",
@@ -59,7 +327,7 @@
   ],
   "companies": [
     {
-      "clientType": "other",
+      "clientType": "oil_gas",
       "industry": "Integrated energy (oil, gas and low carbon)",
       "confidence": 0.95,
       "names": ["BP", "British Petroleum", "Shell", "ExxonMobil", "Exxon Mobil", "Chevron", "TotalEnergies", "Equinor", "Eni", "ConocoPhillips"]

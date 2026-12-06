@@ -270,7 +270,19 @@ describe('ONB-02 tenant.generate on pg-local', { timeout: 180_000 }, () => {
 
   it('no sign-in token and no fixture: fails fast with ai_not_configured on the first step, naming `claude setup-token`; a retry with the fixture re-runs it from the kept request (test)', async () => {
     const id = await newTenant('ex', 'Example Retry Co');
-    const err = await runGenerate(ctxFor(id), { tenantId: id, userId: actor, request: request() }, deps({})).catch((e: unknown) => e);
+    // UAT-03: the summaries of the wizard's uploads are kept with the request, so the retry drafts with them too
+    //    The request names the stored files; the brew reads and summarises them (a missing one is listed with an error).
+    const csv = 'Application,Cost\nCRM,340\n';
+    await new PostgresObjectStore(app.db, id, actor).put('imports', 'onboarding/1-apps.csv', new TextEncoder().encode(csv), { contentType: 'text/csv' });
+    const refs = [
+      { name: 'apps.csv', kind: 'application_inventory', format: 'csv', bytes: csv.length, key: 'onboarding/1-apps.csv' },
+      { name: 'gone.xlsx', kind: 'hardware', format: 'xlsx', bytes: 10, key: 'onboarding/2-gone.xlsx' },
+    ];
+    const uploads = [
+      { name: 'apps.csv', kind: 'application_inventory', format: 'csv', bytes: csv.length, truncated: false, sheets: [{ name: 'apps', rows: 1, columns: 2, headers: ['Application', 'Cost'], sample: [['CRM', '340']] }] },
+      { name: 'gone.xlsx', kind: 'hardware', format: 'xlsx', bytes: 10, truncated: false, sheets: [], error: 'The uploaded file is no longer stored.' },
+    ];
+    const err = await runGenerate(ctxFor(id), { tenantId: id, userId: actor, request: { ...request(), uploads: refs } }, deps({})).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(GenerateJobError);
     expect((err as GenerateJobError).code).toBe('ai_not_configured');
     const failed = await lifecycleOf(id);
@@ -283,6 +295,8 @@ describe('ONB-02 tenant.generate on pg-local', { timeout: 180_000 }, () => {
     // The retry route enqueues tenantId + userId only: the job reads the kept request.
     const retried = await runGenerate(ctxFor(id), { tenantId: id, userId: actor }, deps({ GENERATE_FIXTURE: '1' }));
     expect(retried.status).toBe('ready');
+    const retriedReview = JSON.parse(new TextDecoder().decode((await new PostgresObjectStore(app.db, id, actor).get('ai', generateReviewKey(retried.jobId)))!.bytes));
+    expect(retriedReview.request.uploads).toEqual(uploads);
     const ok = await lifecycleOf(id);
     expect(ok.status).toBe('ready');
     expect(ok.error).toBeNull();

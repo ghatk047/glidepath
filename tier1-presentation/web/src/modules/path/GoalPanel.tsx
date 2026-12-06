@@ -5,7 +5,8 @@ import { fmt } from '@glidepath/ui/format';
 import { GlassPanel } from '@glidepath/ui/glass';
 import { RadioCard, Toggle } from '@glidepath/ui/inputs/controls';
 import { EditPopover, parseNumber } from '@glidepath/ui/inputs/editable';
-import { useBindContext, useNode, useVariable } from '../../bind';
+import { Value, formatFor, useBindContext, useNode, useVariable } from '../../bind';
+import { SolveForThis, solvable } from '../../global/overlays/SolveForThis';
 import { useBundle } from '../../data';
 import {
   CAP_NODE,
@@ -14,6 +15,12 @@ import {
   FLOOR_NODE,
   GOAL_NODE,
   OBJECTIVES,
+  ABSORB_VARIABLE,
+  GROWTH_NODE,
+  TARGET_MODE_PCT,
+  TARGET_MODE_VARIABLE,
+  TARGET_NODE,
+  TARGET_PCT_VARIABLE,
   TARGET_VARIABLE,
 } from './copy';
 import { SparkIcon, LockIcon } from './icons';
@@ -25,8 +32,10 @@ import type { PathChoice } from './params';
  * changes preview and commit through the bind layer, so the bar the solver must clear moves.
  */
 function GoalValue() {
+  const ctx = useBindContext();
   const bar = useNode(GOAL_NODE);
-  const v = useVariable(TARGET_VARIABLE);
+  const mode = useVariable(TARGET_MODE_VARIABLE);
+  const v = useVariable(mode.value === TARGET_MODE_PCT ? TARGET_PCT_VARIABLE : TARGET_VARIABLE);
   const d = v.definition;
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -39,6 +48,11 @@ function GoalValue() {
     d.step !== null &&
     typeof value === 'number';
   const fail = () => undefined; // the commit queue (WEB-05) surfaces errors in the shell
+  const show = formatFor(undefined, d?.unit, d?.step ?? undefined, d?.percentScale);
+  const commitTarget = (next: number) => {
+    v.preview(next);
+    void v.commit(next).catch(fail);
+  };
 
   return (
     <>
@@ -47,7 +61,7 @@ function GoalValue() {
         type="button"
         className="gp-path-goal-value"
         data-node={GOAL_NODE}
-        data-variable-id={TARGET_VARIABLE}
+        data-variable-id={v.id}
         data-value={typeof bar.value === 'number' ? bar.value : undefined}
         data-changed={v.from === 'scenario' || undefined}
         data-stale={bar.stale || undefined}
@@ -63,29 +77,67 @@ function GoalValue() {
         canEdit &&
         typeof document !== 'undefined' &&
         createPortal(
-          <EditPopover
-            label={d.label}
-            unit={d.unit}
-            min={d.min!}
-            max={d.max!}
-            step={d.step!}
-            source={d.source}
-            confidence={d.confidence}
-            defaultValue={d.default ?? Number.NaN}
-            value={value}
-            format={(n) => fmt.money(n)}
-            parse={parseNumber}
-            anchor={ref.current}
-            onChange={(next) => {
-              v.preview(next);
-              void v.commit(next).catch(fail);
-            }}
-            onReset={() => void v.commit(null).catch(fail)}
-            onClose={() => setOpen(false)}
-          />,
+          <>
+            <EditPopover
+              label={d.label}
+              unit={d.unit}
+              min={d.min!}
+              max={d.max!}
+              step={d.step!}
+              source={d.source}
+              confidence={d.confidence}
+              defaultValue={d.default ?? Number.NaN}
+              value={value}
+              format={show}
+              parse={parseNumber}
+              anchor={ref.current}
+              onChange={commitTarget}
+              onReset={() => void v.commit(null).catch(fail)}
+              onClose={() => setOpen(false)}
+            />
+            {/* UAT-07: "Solve for this" moved here with the target (the Cockpit shows the bar read only) */}
+            {v.def && solvable(v.def) && (
+              <SolveForThis
+                tenant={ctx.tenant}
+                scenarioId={ctx.scenarioId}
+                cell={v.cell}
+                format={show}
+                onApply={commitTarget}
+              />
+            )}
+          </>,
           document.body,
         )}
     </>
+  );
+}
+
+/** The bar's parts: target + cost growth, and whether savings must absorb that growth (`g.absorb_growth`). */
+function TargetParts() {
+  const absorb = useVariable(ABSORB_VARIABLE);
+  return (
+    <div className="gp-path-target" data-testid="path-target">
+      <span className="gp-path-target-parts">
+        {COPY.target}{' '}
+        <span data-node={TARGET_NODE}>
+          <Value node={TARGET_NODE} format="money" />
+        </span>
+        {' + '}
+        <span data-node={GROWTH_NODE} data-dim={absorb.value === 0 || undefined}>
+          <Value node={GROWTH_NODE} format="money" /> {COPY.growth}
+        </span>
+      </span>
+      <span className="gp-path-target-absorb">
+        <span>{COPY.absorbGrowth}</span>
+        <Toggle
+          variableId={ABSORB_VARIABLE}
+          label={COPY.absorbGrowth}
+          value={absorb.value === 1}
+          disabled={absorb.value === undefined}
+          onChange={(on) => void absorb.commit(on ? 1 : 0).catch(() => undefined)}
+        />
+      </span>
+    </div>
   );
 }
 
@@ -212,7 +264,8 @@ export interface GoalPanelProps {
 }
 
 /**
- * Goal (4 cols): goal `res.bar` (edits `g.target_net`), objective radio cards
+ * Goal (4 cols): goal `res.bar` (edits the target: UAT-07 moved it here from Build), the bar's parts with the
+ * absorb-growth switch, objective radio cards
  * (`min_risk_mix.objective_options`), "Hold to" constraint toggles and the two actions.
  * The panel only collects choices; `pathSpec` turns them into the contract's solver params.
  */
@@ -252,6 +305,7 @@ export function GoalPanel({
         <GoalValue />
         <span className="gp-path-goal-note">{COPY.goalNote(year)}</span>
       </div>
+      <TargetParts />
 
       <h3 className="gp-path-eyebrow">{COPY.optimiseFor}</h3>
       <RadioCard<SolverObjective>

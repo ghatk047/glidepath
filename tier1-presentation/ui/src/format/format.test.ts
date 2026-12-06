@@ -59,8 +59,14 @@ describe('fmt acceptance: values (test table)', () => {
     expect(run()).toBe(expected);
   });
 
+  it('bytes: B under 1 KB, then KB and MB with one decimal (UAT-03 file sizes)', () => {
+    expect(fmt.bytes(512)).toBe('512 B');
+    expect(fmt.bytes(1536)).toBe('1.5 KB');
+    expect(fmt.bytes(10 * 1024 * 1024)).toBe('10.0 MB');
+  });
+
   it('null, undefined and non-finite values render as an em dash', () => {
-    const kinds = ['money', 'pct', 'fte', 'mult', 'eps', 'cents', 'signed'] as const;
+    const kinds = ['money', 'pct', 'fte', 'mult', 'eps', 'cents', 'signed', 'bytes'] as const;
     for (const k of kinds) {
       expect(fmt[k](null)).toBe(DASH);
       expect(fmt[k](undefined)).toBe(DASH);

@@ -171,8 +171,33 @@ export const LeversFamiliesView = z.object({
       value: z.number(),
       /** Lever member keys in display order. */
       levers: z.array(MemberKey),
+      /** UAT-9: the family's broad category (`groups[].key`); absent from servers that predate it. */
+      group: z.string().min(1).optional(),
+      /** UAT-9: the family's short tag shown on each of its levers (`SI`, `avoidance`); none for a whole group. */
+      tag: z.string().min(1).optional(),
     }),
   ),
+  /**
+   * UAT-9: broad categories (Labour, Technology, Cross-cutting, …) with one total each (tier 2's sum of their
+   * families), levers in display order, in order of their first lever. Absent from servers that predate it.
+   */
+  groups: z
+    .array(
+      z.object({
+        key: z.string().min(1),
+        label: z.string(),
+        value: z.number(),
+        levers: z.array(MemberKey),
+        families: z.array(z.string().min(1)),
+        /** UAT-05: the annualised view, Σ `lev.rr` (run-rate) of the group's levers; absent from older servers. */
+        runRate: z.number().optional(),
+        /** UAT-05: the group's share of the run-rate total (0..1, tier 2's division; 0 when the total is 0). */
+        runRateShare: z.number().min(0).max(1).optional(),
+      }),
+    )
+    .optional(),
+  /** UAT-05: `res.tot_rr`, the run-rate total the groups' `runRate` add up to; absent from older servers. */
+  runRateTotal: z.number().optional(),
 });
 export type LeversFamiliesView = z.infer<typeof LeversFamiliesView>;
 

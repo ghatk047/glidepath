@@ -11,7 +11,6 @@ import {
 import axe from 'axe-core';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScenarioId, TenantSlug, apiRoutes, type ChangesetRequest } from '@glidepath/api-contract';
 import {
@@ -26,32 +25,9 @@ import { parseViewSearch } from '../../app/search';
 import { BindProvider } from '../../bind';
 import { DataProvider, createDataClient, createServerState } from '../../data';
 import { createSessionClient } from '../../session';
+import { viewStore } from '../../app/view-store';
 import { wizardStore } from './store';
 
-// The real provider belongs to WIZ-06; the tape is driven here through a controllable double.
-const optimizer = vi.hoisted(() => ({
-  state: {
-    objective: 'min_risk_exposure',
-    setObjective: () => undefined,
-    perVp: false,
-    setPerVp: () => undefined,
-    busy: false,
-    jobId: null as string | null,
-    run: null,
-    result: null,
-    moves: [],
-    moved: new Set<string>(),
-    error: null,
-    find: () => undefined,
-    applying: false,
-    apply: () => undefined,
-    discard: () => undefined,
-  } as Record<string, unknown>,
-}));
-vi.mock('./optimizer', () => ({
-  OptimizerProvider: ({ children }: { children: ReactNode }) => children,
-  useWizardOptimizer: () => optimizer.state,
-}));
 vi.mock('./StepPolicy', () => ({
   StepPolicy: () => <section data-wizard-step="3" aria-label="Policy" />,
 }));
@@ -71,10 +47,20 @@ const cell = (id: string, member = '') => C.cells[`${id}[${member}]`] as number;
 const members = specFixtures.members.dimensions['lever']!;
 const memberLabel = (key: string) => members.find((m) => m.key === key)!.label;
 const leverKeys = members.map((m) => m.key as string);
+// Families as tier 2 sends them (UAT-9): each with its broad group and sub-family tag, and the groups with tier 2's
+// own totals (deliberately not the sum of the rows here, to prove the screen shows tier 2's number).
 const FAMILIES = [
-  { key: 'labour', label: 'Labour', levers: leverKeys.slice(0, 8) },
-  { key: 'technology', label: 'Technology', levers: leverKeys.slice(8, 14) },
-  { key: 'platforms', label: 'Platforms', levers: leverKeys.slice(14) },
+  { key: 'Labour (SI)', label: 'Labour (SI)', group: 'labour', tag: 'SI', levers: leverKeys.slice(0, 4) },
+  { key: 'Labour (location)', label: 'Labour (location)', group: 'labour', tag: 'location', levers: leverKeys.slice(4, 8) },
+  { key: 'Technology', label: 'Technology', group: 'technology', levers: leverKeys.slice(8, 14) },
+  { key: 'Mostly locked', label: 'Mostly locked', group: 'locked', levers: leverKeys.slice(14, 15) },
+  { key: 'Cross-cutting (avoidance)', label: 'Cross-cutting (avoidance)', group: 'cross_cutting', tag: 'avoidance', levers: leverKeys.slice(15) },
+];
+const GROUPS = [
+  { key: 'labour', label: 'Labour' },
+  { key: 'technology', label: 'Technology' },
+  { key: 'locked', label: 'Core platforms (mostly locked)' },
+  { key: 'cross_cutting', label: 'Cross-cutting' },
 ];
 const iy = (k: string) => cell('lev.iy', k);
 const familiesPayload = {
@@ -83,8 +69,21 @@ const familiesPayload = {
     ...f,
     value: f.levers.reduce((a, k) => a + iy(k), 0),
   })),
+  groups: GROUPS.map((g, i) => {
+    const fams = FAMILIES.filter((f) => f.group === g.key);
+    const levers = fams.flatMap((f) => f.levers);
+    return { ...g, families: fams.map((f) => f.key), levers, value: levers.reduce((a, k) => a + iy(k), 0) + i + 1 };
+  }),
 };
 const SCALE = Math.max(...leverKeys.map(iy));
+const monthlyOf = (k: string) => Array.from({ length: 12 }, (_, i) => (iy(k) * (i + 1)) / 78);
+const monthlyPayload = {
+  families: FAMILIES.map((f) => ({
+    key: f.key,
+    values: Array.from({ length: 12 }, (_, i) => f.levers.reduce((a, k) => a + monthlyOf(k)[i]!, 0)),
+  })),
+  levers: FAMILIES.flatMap((f) => f.levers.map((k) => ({ key: k, family: f.key, values: monthlyOf(k) }))),
+};
 const view = (name: string, payload: unknown) => ({
   v: 1 as const,
   type: 'view' as const,
@@ -120,10 +119,6 @@ beforeAll(() => {
 });
 beforeEach(() => {
   wizardStore.getState().reset();
-  optimizer.state['busy'] = false;
-  optimizer.state['jobId'] = null;
-  optimizer.state['moved'] = new Set<string>();
-  optimizer.state['find'] = () => undefined;
 });
 afterEach(() => {
   cleanup();
@@ -154,6 +149,7 @@ async function mount() {
     views: [
       view('levers.families', familiesPayload),
       view('levers.scale', { max: SCALE }),
+      view('levers.monthly', monthlyPayload),
     ] as never,
   });
   const frames: (() => void)[] = [];
@@ -249,80 +245,55 @@ describe('stepper', () => {
   });
 });
 
-describe('tape', () => {
-  it('shows res.tot_iy, res.tot_ot_it, res.net, res.bar and the gap chip on every step', async () => {
+describe('tape: the money headline on the Result step only (UAT-03)', () => {
+  it('is absent on steps 1 to 3; on Result it shows res.tot_iy, res.tot_ot_it, res.net, res.bar, the gap chip and no Find a path', async () => {
     const t = await mount();
-    for (const n of [1, 2, 3, 4]) {
+    for (const n of [1, 2, 3]) {
       fireEvent.click(stepBtn(n));
-      await t.until(() => expect(shown(tape().querySelector('[data-node="res.net"]')!)).toBeDefined());
-      for (const id of ['res.tot_iy', 'res.tot_ot_it', 'res.net', 'res.bar']) {
-        const el = tape().querySelector<HTMLElement>(`[data-node="${id}"]`)!;
-        expect(shown(el)).toBe(String(cell(id)));
-        expect(el.textContent).toContain(fmt.money(cell(id)));
-      }
-      const gap = cell('res.gap');
-      expect(tape().querySelector('.gp-chip')!.textContent).toContain(
-        fmt.money(gap >= 0 ? gap : -gap),
-      );
-      const meter = tape().querySelector<HTMLElement>('.gp-wz-meter > i')!;
-      expect(meter.style.getPropertyValue('--value')).toBe(String(cell('res.net')));
-      expect(meter.style.getPropertyValue('--max')).toBe(String(cell('res.bar')));
+      await t.settle();
+      expect(document.querySelector('[data-wizard-tape]')).toBeNull();
+      expect(viewStore.getState().summary).toBe(false);
     }
-  });
-
-  it('Find a path calls the optimizer; busy without a job shows ComputeFlow, with a job shows JobHeader', async () => {
-    const find = vi.fn();
-    optimizer.state['find'] = find;
-    const t = await mount();
-    const btn = () => tape().querySelector<HTMLButtonElement>('[data-wizard-optimize]')!;
-    expect(btn().textContent).toBe('Find a path');
-    expect(tape().querySelector('[data-compute]')).toBeNull();
-    fireEvent.click(btn());
-    expect(find).toHaveBeenCalledTimes(1);
-
-    optimizer.state['busy'] = true;
-    cleanup();
-    await mount();
+    fireEvent.click(stepBtn(4));
+    await t.until(() => expect(shown(tape().querySelector('[data-node="res.net"]')!)).toBeDefined());
+    expect(viewStore.getState().summary).toBe(true);
+    for (const id of ['res.tot_iy', 'res.tot_ot_it', 'res.net', 'res.bar']) {
+      const el = tape().querySelector<HTMLElement>(`[data-node="${id}"]`)!;
+      expect(shown(el)).toBe(String(cell(id)));
+      expect(el.textContent).toContain(fmt.money(cell(id)));
+    }
+    const gap = cell('res.gap');
+    expect(tape().querySelector('.gp-chip')!.textContent).toContain(fmt.money(gap >= 0 ? gap : -gap));
+    const meter = tape().querySelector<HTMLElement>('.gp-wz-meter > i')!;
+    expect(meter.style.getPropertyValue('--value')).toBe(String(cell('res.net')));
+    expect(meter.style.getPropertyValue('--max')).toBe(String(cell('res.bar')));
+    // UAT-07: the solver lives on Path
+    expect(document.querySelector('[data-wizard-optimize]')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Find a path' })).toBeNull();
+    fireEvent.click(stepBtn(1));
     await t.settle();
-    expect(btn().textContent).toBe('Starting…');
-    expect(btn().disabled).toBe(true);
-    expect(tape().querySelector('[data-compute]')).toBeTruthy();
-  });
-});
-
-describe('tape job', () => {
-  it('with a job id the tape shows JobHeader (tier 2 note and progress) and no starting state', async () => {
-    optimizer.state['busy'] = true;
-    optimizer.state['jobId'] = 'job-1';
-    const t = await mount();
-    await act(async () => {
-      await t.mock.replay([
-        {
-          v: 1 as const,
-          type: 'job' as const,
-          id: 'job-1',
-          status: 'running' as const,
-          progress: 0.4,
-          note: 'Searching 1,634 combinations…',
-        },
-      ] as never);
-    });
-    await t.settle();
-    const job = tape().querySelector('.gp-job')!;
-    expect(job).toBeTruthy();
-    expect(job.textContent).toContain('Searching 1,634 combinations…');
-    expect(job.querySelector('[data-compute]')).toBeTruthy();
+    expect(viewStore.getState().summary).toBe(false);
   });
 });
 
 describe('step 1: levers', () => {
-  it('lists the levers by family with a lev.on toggle each; toggling commits 1/0', async () => {
+  it('lists the levers by broad group with a lev.on toggle and sub-family tag each; toggling commits 1/0', async () => {
     const t = await mount();
     await t.until(() => expect(row('L10').querySelector('[data-value]')).toBeTruthy());
     const groups = screen.getAllByRole('group').filter((g) => g.classList.contains('gp-wz-group'));
-    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(
-      FAMILIES.map((f) => f.label),
-    );
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(GROUPS.map((g) => g.label));
+    // UAT-9: one total per broad group (tier 2's), none for a one-lever group (it would repeat the lever's value)
+    for (const g of familiesPayload.groups) {
+      const total = document.querySelector<HTMLElement>(`[data-group-total="${g.key}"]`);
+      if (g.levers.length > 1) expect(total?.dataset['value']).toBe(String(g.value));
+      else expect(total).toBeNull();
+    }
+    // each lever carries its sub-family tag, as tier 2 names it; levers of an untagged family carry none
+    for (const f of FAMILIES) {
+      for (const k of f.levers) {
+        expect(row(k).querySelector('[data-lever-tag]')?.textContent ?? null).toBe(f.tag ?? null);
+      }
+    }
     for (const k of leverKeys) {
       const li = row(k);
       expect(within(li).getByRole('button', { name: memberLabel(k) })).toBeTruthy();
@@ -346,12 +317,16 @@ describe('step 1: levers', () => {
     ]);
   });
 
-  it('families panel shows each family value and the res.tot_iy total; a name click focuses and opens Tune', async () => {
+  it('families panel shows each broad group value and the res.tot_iy total; a name click focuses and opens Tune', async () => {
     const t = await mount();
     await t.until(() => expect(document.querySelector('[data-family-total]')).toBeTruthy());
-    for (const f of familiesPayload.families) {
-      const el = document.querySelector<HTMLElement>(`[data-family-total="${f.key}"]`)!;
-      expect(el.dataset['value']).toBe(String(f.value));
+    // UAT-9: the bars use the same broad groups, with tier 2's group totals
+    expect([...document.querySelectorAll<HTMLElement>('.gp-wz-fam-row')].map((r) => r.dataset['family'])).toEqual(
+      GROUPS.map((g) => g.key),
+    );
+    for (const g of familiesPayload.groups) {
+      const el = document.querySelector<HTMLElement>(`[data-family-total="${g.key}"]`)!;
+      expect(el.dataset['value']).toBe(String(g.value));
     }
     await t.until(() =>
       expect(shown(document.querySelector('.gp-wz-total')!)).toBe(String(cell('res.tot_iy'))),
@@ -369,10 +344,10 @@ describe('step 1: levers', () => {
   });
 });
 
-describe('step 2: tune', () => {
+describe('step 2: tune (UAT-07: read-outs; the Lever studio is the one editor)', () => {
   const firstOn = leverKeys.find((k) => cell('lev.on', k) === 1)!;
 
-  it('lists only levers that are on and shows KPIs plus one slider per lev.<Lxx>.* variable', async () => {
+  it('lists only levers that are on and shows KPIs and every setting read only, with the way to the Lever studio', async () => {
     const t = await mount();
     wizardStore.getState().setFocusLever(firstOn);
     fireEvent.click(stepBtn(2));
@@ -390,30 +365,41 @@ describe('step 2: tune', () => {
     expect(shown(b!)).toBe(String(cell('lev.rr', firstOn)));
     expect(shown(c!)).toBe(String(cell('lev.ot', firstOn)));
 
+    // every lev.<Lxx>.* slider variable of the registry as a read-out (decisions first), plus confidence, start, ramp
     const params = specFixtures.bundle.variables.filter(
       (v) => v.id.startsWith(`lev.${firstOn}.`) && v.ui.control === 'slider',
     );
-    const decisions = params.filter((v) => v.kind === 'decision');
-    const rest = params.filter((v) => v.kind !== 'decision');
-    for (const p of decisions) {
-      const slider = await within(d).findByRole('slider', { name: p.label });
-      expect(slider.closest('[data-variant]')!.getAttribute('data-variant')).toBe('decision');
-      expect(slider.closest('details')).toBeNull();
+    const ordered = [...params.filter((v) => v.kind === 'decision'), ...params.filter((v) => v.kind !== 'decision')];
+    await t.until(() => expect(d.querySelector(`[data-variable-id="${ordered[0]!.id}"] dd[data-value]`)).toBeTruthy());
+    const ids = [...d.querySelectorAll<HTMLElement>('.gp-wz-setting')].map((e) => e.dataset['variableId']);
+    expect(ids).toEqual([...ordered.map((v) => v.id), 'lev.conf', 'lev.start', 'lev.ramp']);
+    for (const p of ordered) {
+      expect(d.querySelector<HTMLElement>(`[data-variable-id="${p.id}"] dd`)!.dataset['value']).toBe(String(cell(p.id)));
     }
-    const details = d.querySelector('details')!;
-    expect(details.open).toBe(false);
-    for (const p of rest) {
-      const slider = await within(details).findByRole('slider', { name: p.label, hidden: true });
-      expect(slider.closest('[data-variant]')!.getAttribute('data-variant')).toBe('estimate');
-    }
-    expect(
-      within(details).getByRole('slider', { name: 'Confidence', hidden: true }).getAttribute(
-        'aria-valuenow',
-      ),
-    ).toBe(String(cell('lev.conf', firstOn)));
+    expect(d.querySelector<HTMLElement>('[data-variable-id="lev.conf"] dd')!.dataset['value']).toBe(String(cell('lev.conf', firstOn)));
+    // no editor here: no slider, no dial
+    expect(within(d).queryAllByRole('slider')).toHaveLength(0);
+    // the one editor: the Lever studio on this lever
+    const link = within(d).getByRole('link', { name: 'Tune in Lever studio' });
+    expect(link.getAttribute('href')).toBe(`/${tenant}/${scenarioId}/levers?lever=${firstOn}`);
+    fireEvent.click(link);
+    await t.until(() => expect(t.router.state.location.pathname).toBe(`/${tenant}/${scenarioId}/levers`));
+    expect(t.router.state.location.search).toEqual({ lever: firstOn });
   });
 
-  it('shows Switched off with its toggle for an off lever and drops it from the chosen list', async () => {
+  it('shows the focused lever\'s 2027 month by month (moved from the Lever studio, UAT-05)', async () => {
+    const t = await mount();
+    wizardStore.getState().setFocusLever(firstOn);
+    fireEvent.click(stepBtn(2));
+    await t.until(() => expect(screen.getByRole('group', { name: 'Monthly savings in 2027 by lever family' })).toBeTruthy());
+    const chart = screen.getByRole('group', { name: 'Monthly savings in 2027 by lever family' });
+    const line = monthlyOf(firstOn)[11]!;
+    expect(
+      within(chart).getAllByRole('img', { name: new RegExp(`${fmt.money(line).replace(/[$]/g, '\\$')}/mo`) }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('drops a lever switched off from the chosen list', async () => {
     const t = await mount();
     const target = leverKeys.find((k) => k !== firstOn && cell('lev.on', k) === 1)!;
     wizardStore.getState().setFocusLever(target);
@@ -426,26 +412,7 @@ describe('step 2: tune', () => {
         { v: 1 as const, type: 'delta' as const, seq: 50, cells: { [`lev.on[${target}]`]: 0 } },
       ] as never);
     });
-    await t.until(() => expect(document.querySelector('.gp-wz-off')).toBeTruthy());
-    expect(document.querySelector('.gp-wz-off')!.textContent).toContain('Switched off');
-    expect(document.querySelector(`.gp-wz-chosen [data-lever="${target}"]`)).toBeNull();
-    expect(document.querySelector('[data-lever-detail] .gp-wz-sliders')).toBeNull();
-  });
-
-  it('marks variables the optimizer moved with data-moved', async () => {
-    const decision = specFixtures.bundle.variables.find(
-      (v) => v.id.startsWith(`lev.${firstOn}.`) && v.ui.control === 'slider' && v.kind === 'decision',
-    )!;
-    optimizer.state['moved'] = new Set([decision.id]);
-    const t = await mount();
-    wizardStore.getState().setFocusLever(firstOn);
-    fireEvent.click(stepBtn(2));
-    await t.until(() => expect(document.querySelector('[data-moved]')).toBeTruthy());
-    const marked = document.querySelectorAll('.gp-wz-slide[data-moved]');
-    expect(marked).toHaveLength(1);
-    expect(
-      await within(marked[0] as HTMLElement).findByRole('slider', { name: decision.label }),
-    ).toBeTruthy();
+    await t.until(() => expect(document.querySelector(`.gp-wz-chosen [data-lever="${target}"]`)).toBeNull());
   });
 
   it('is axe clean', async () => {

@@ -82,7 +82,23 @@ export interface LeversFamiliesView {
     readonly label: string;
     readonly value: number;
     readonly levers: readonly MemberId[];
+    /** UAT-9: the broad category (`groups[].key`) and the family's short tag (`SI`, `avoidance`; none for a whole group). */
+    readonly group: string;
+    readonly tag?: string;
   }[];
+  /** UAT-9: broad categories (Labour, Technology, …) with one total each, in order of their first lever. */
+  readonly groups: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly value: number;
+    readonly levers: readonly MemberId[];
+    readonly families: readonly string[];
+    /** UAT-05: the annualised view, Σ `lev.rr` of the group's levers, and its share of `runRateTotal` (0..1). */
+    readonly runRate: number;
+    readonly runRateShare: number;
+  }[];
+  /** UAT-05: `res.tot_rr`. */
+  readonly runRateTotal: number;
 }
 
 /** "2027 by month" (contract `LeversMonthlyView`): every series has `MONTHS_IN_YEAR` values. */

@@ -128,3 +128,14 @@ export type {
   SkipReason,
   SkippedEntry,
 } from './toChangeset';
+
+// UAT-03: a quick summary of an uploaded spreadsheet for the onboarding brew (pure; TCO-04 replaces it with the importer).
+export {
+  DEFAULT_SUMMARY_LIMITS,
+  TabularFormatError,
+  checkTabular,
+  parseCsv,
+  summarizeTabular,
+  tabularFormatOf,
+} from './summary';
+export type { SummaryLimits, TabularFormat, TabularSheetSummary, TabularSummary } from './summary';
