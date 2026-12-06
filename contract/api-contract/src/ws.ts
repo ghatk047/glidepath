@@ -432,6 +432,10 @@ export const ChangesetApplied = message('changeset', {
   changesetId: ChangesetId.optional(),
   origin: ChangesetOrigin.optional(),
   author: ChangesetAuthor.nullable().optional(),
+  /** MUS-01: how many cells the changeset changed, for "Joe changed 3 inputs". */
+  changeCount: z.number().int().nonnegative().optional(),
+  /** MUS-01: it changed the shared baseline (a structural row or the tenant defaults), for "Joe updated the baseline". */
+  tenantDefaults: z.boolean().optional(),
 });
 
 /** One person on the tenant, as tier 2 aggregates their live sessions (MUS-01). */

@@ -50,6 +50,8 @@ export async function broadcastChange(
     changesetId: result.changesetId,
     origin: notice.origin,
     author: notice.author,
+    ...(notice.changeCount === undefined ? {} : { changeCount: notice.changeCount }),
+    ...(notice.tenantDefaults === undefined ? {} : { tenantDefaults: notice.tenantDefaults }),
   };
   await Promise.all(targets.map((t) => t.session.applyCommit({ on: t.on, state, message })));
   logger?.debug('session commit broadcast', { scenario: result.scenarioId, sessions: targets.length, kind: notice.kind });

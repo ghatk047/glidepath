@@ -19,8 +19,10 @@ import {
   patchScenario,
   revert,
 } from '@glidepath/domain';
+import { CHANGE_ROW_TARGET_KIND } from '@glidepath/domain';
 import type {
   Change,
+  Changeset,
   ChangesetDraft,
   ChangesetStore,
   CreateScenarioSpec,
@@ -102,6 +104,12 @@ async function toDraftChanges(store: ChangesetStore, changes: readonly ContractC
   });
 }
 
+/** MUS-01: what the WS `changeset` message tells others about the commit: how many cells, and whether the shared baseline changed. */
+const changeFacts = (cs: Changeset): { changeCount: number; tenantDefaults: boolean } => ({
+  changeCount: cs.changes.length,
+  tenantDefaults: cs.scenario_id === null || cs.changes.some((ch) => CHANGE_ROW_TARGET_KIND[ch.target] === 'structural'),
+});
+
 /**
  * The write half of 04 section 3, on `/api/t/:tenant/*` after the tenant middleware (authenticated,
  * member, handler inside `withTenant`; the CSRF and role guards already ran for these state-changing
@@ -143,7 +151,7 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
       const result = await toChangesetResult(t.tx, applied);
       if (!applied.replayed) {
         const author = await authorOf(t.tx, t.userId);
-        afterCommit(c, () => hub.changeApplied({ tenantId: t.tenantId, kind: 'apply', result, origin: applied.changeset.origin, author }));
+        afterCommit(c, () => hub.changeApplied({ tenantId: t.tenantId, kind: 'apply', result, origin: applied.changeset.origin, author, ...changeFacts(applied.changeset) }));
       }
       return c.json(result, 200);
     }),
@@ -178,7 +186,7 @@ export function registerWriteRoutes(app: Hono<AppEnv>, deps: WriteRoutesDeps): v
       const result = checked('revert result', RevertResult, { ...base, reverts: id });
       const author = await authorOf(t.tx, t.userId);
       afterCommit(c, () =>
-        hub.changeApplied({ tenantId: t.tenantId, kind: 'revert', result, origin: applied.changeset.origin, author, reverts: result.reverts }),
+        hub.changeApplied({ tenantId: t.tenantId, kind: 'revert', result, origin: applied.changeset.origin, author, ...changeFacts(applied.changeset), reverts: result.reverts }),
       );
       return c.json(result, 200);
     }),
