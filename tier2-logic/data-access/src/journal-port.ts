@@ -19,8 +19,13 @@ import type { TenantTx } from './tenant';
 export function createJournalPort(tx: TenantTx): JournalPort {
   return {
     scenarioVersion: async (id) => (await getScenario(tx, id))?.version ?? null,
-    resolvedInputs: async (id) => inputsSnapshot((await loadResolvedInputs(tx, id))?.values ?? []),
-    resolvedOverrides: async (id) => overridesSnapshot((await loadResolvedInputs(tx, id))?.overrides ?? []),
+    resolvedState: async (id) => {
+      const resolved = await loadResolvedInputs(tx, id);
+      return {
+        inputs: inputsSnapshot(resolved?.values ?? []),
+        overrides: overridesSnapshot(resolved?.overrides ?? []),
+      };
+    },
     latestCalc: async (id) => {
       const run = await getLatestCalcRun(tx, id);
       return run === null ? null : { inputHash: run.input_hash, outputs: run.outputs as Outputs };

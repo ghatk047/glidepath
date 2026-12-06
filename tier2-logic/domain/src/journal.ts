@@ -425,10 +425,10 @@ export interface NewRunData {
 export interface JournalPort {
   /** The scenario's current version; null when it is not one of the tenant's. */
   scenarioVersion(scenarioId: string): Promise<number | null>;
-  /** The scenario's resolved input cells now. */
-  resolvedInputs(scenarioId: string): Promise<RunInputs>;
-  /** The scenario's own node pins now. */
-  resolvedOverrides(scenarioId: string): Promise<RunOverrides>;
+  /** The scenario's resolved input cells and its own node pins now (one read: the resolved view is the costly part). */
+  resolvedState(
+    scenarioId: string,
+  ): Promise<{ readonly inputs: RunInputs; readonly overrides: RunOverrides }>;
   /** The scenario's newest calc_run (cache key and output cells), or null. */
   latestCalc(
     scenarioId: string,
@@ -493,8 +493,7 @@ export async function recordRun(port: JournalPort, o: RecordRunOptions): Promise
   const outputs = o.outputs ?? calc?.outputs ?? {};
   const inputHash = o.inputHash ?? calc?.inputHash ?? '';
   const headline = headlineOf(outputs, o.headlineNodes ?? DEFAULT_HEADLINE_NODES);
-  const inputs = await port.resolvedInputs(o.scenarioId);
-  const node_overrides = await port.resolvedOverrides(o.scenarioId);
+  const { inputs, overrides: node_overrides } = await port.resolvedState(o.scenarioId);
 
   let move: AutoRunAction = { action: 'insert' };
   if (o.kind === 'auto') {

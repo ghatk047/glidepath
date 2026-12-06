@@ -244,8 +244,7 @@ function memoryPort(state: {
   let n = 0;
   const port: JournalPort = {
     scenarioVersion: (id) => Promise.resolve(id === 's1' ? state.version : null),
-    resolvedInputs: () => Promise.resolve(state.inputs),
-    resolvedOverrides: () => Promise.resolve(state.overrides ?? {}),
+    resolvedState: () => Promise.resolve({ inputs: state.inputs, overrides: state.overrides ?? {} }),
     latestCalc: () => Promise.resolve({ inputHash: `h${state.version}`, outputs: state.outputs }),
     latestRun: (_id, f) =>
       Promise.resolve(
