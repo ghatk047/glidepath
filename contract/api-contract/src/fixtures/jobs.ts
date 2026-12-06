@@ -513,9 +513,9 @@ export const solverProblemFixtures = {
             count: 12000,
             today: { option: 'buy', cycle: 4, eac: 398 },
             best: { option: 'daas', cycle: 3, eac: 277 },
-            saving: 1_450_000,
+            saving: 1.45,
             spares: 60,
-            sparesCost: 3800,
+            sparesCost: 0.004,
           },
         ],
         years: [

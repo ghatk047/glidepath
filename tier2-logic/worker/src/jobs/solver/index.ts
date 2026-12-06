@@ -20,6 +20,7 @@ export type { TraceSnapshot } from './trace';
 export {
   NO_FLAGS,
   QUEUE_CONFIDENCE,
+  QUEUE_DEVICE_LIFECYCLE,
   QUEUE_CVAR_FRONTIER,
   QUEUE_MIN_RISK_MIX,
   QUEUE_MONTE_CARLO,

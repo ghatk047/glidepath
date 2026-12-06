@@ -17,13 +17,13 @@ describe('QNT-04 quant queues', () => {
   it('solver.cvar_frontier and solver.sobol are registered beside the JOB-03 set, and on the default registry', () => {
     const reg = new HandlerRegistry();
     registerQuantHandlers(reg, deps);
-    expect(reg.queues()).toEqual(['solver.confidence', 'solver.cvar_frontier', 'solver.robust_plan', 'solver.sobol', 'solver.why_not']);
+    expect(reg.queues()).toEqual(['solver.confidence', 'solver.cvar_frontier', 'solver.device_lifecycle', 'solver.robust_plan', 'solver.sobol', 'solver.why_not']);
     expect(quantQueues().sort()).toEqual(reg.queues());
     // The JOB-03 registration is unchanged by them.
     const core = new HandlerRegistry();
     registerSolverHandlers(core, deps);
     expect(core.queues()).not.toContain('solver.sobol');
-    expect(defaultRegistry.queues()).toEqual(expect.arrayContaining(['solver.cvar_frontier', 'solver.sobol', 'solver.robust_plan', 'solver.confidence', 'solver.why_not', 'solver.monte_carlo']));
+    expect(defaultRegistry.queues()).toEqual(expect.arrayContaining(['solver.cvar_frontier', 'solver.sobol', 'solver.robust_plan', 'solver.confidence', 'solver.why_not', 'solver.device_lifecycle', 'solver.monte_carlo']));
   });
 });
 

@@ -119,12 +119,13 @@ describe('POST solver-runs/:id/apply', () => {
 });
 
 describe('GET studies', () => {
-  it('lists the five studies in order; none is available yet, none has data or a run, and nothing is study-backed', async () => {
+  it('lists the five studies in order; only devices (DEV-17) is available, none has data or a run, and nothing is study-backed', async () => {
     const res = await get(`/api/t/aa/studies?scenarioId=${C}`);
     expect(res.status, await res.clone().text()).toBe(200);
     const v = StudiesView.parse(await res.json());
     expect(v.tiles.map((t) => t.study)).toEqual(['tel', 'dev', 'lic', 'slb', 'loc']);
-    expect(v.tiles.every((t) => !t.available && t.run === null && !t.inPlan)).toBe(true);
+    expect(v.tiles.map((t) => t.available)).toEqual([false, true, false, false, false]);
+    expect(v.tiles.every((t) => t.run === null && !t.inPlan)).toBe(true);
     expect(v.tiles[0]!.data.map((d) => d.kind)).toEqual(['site', 'offer']);
     expect(v.backed.amount).toBe(0);
     expect(v.backed.of).toBeGreaterThan(0);
@@ -146,7 +147,7 @@ describe('GET studies', () => {
       });
     await write(5, 'study:dev:run-9 Devices');
     const inPlan = StudiesView.parse(await (await get(`/api/t/aa/studies?scenarioId=${scenario}`)).json());
-    // the dev handoff map is still empty, so the write is in place (tile "In plan") but backs no lever yet
+    // the write is in place (tile "In plan") but sets none of the hand-off inputs, so it backs no lever
     expect(inPlan.tiles.find((t) => t.study === 'dev')?.inPlan).toBe(true);
     expect(inPlan.backed.amount).toBe(0);
     await write(6);

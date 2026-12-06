@@ -1,7 +1,7 @@
 import { CapacityInput, SolverSpec as SolverSpecSchema } from '@glidepath/api-contract';
 import type { SolverSpec } from '@glidepath/api-contract';
-import { loadCapacityRoles, loadLeverDemand, loadMembers, loadSourcingMembers } from '@glidepath/data-access';
-import { capacityInputOf, resolveCapacity } from '@glidepath/domain';
+import { loadCapacityRoles, loadInventoryMembers, loadLeverDemand, loadMembers, loadSourcingMembers } from '@glidepath/data-access';
+import { capacityInputOf, deviceCatalog, inventoryHash, resolveCapacity, studyOfProblem } from '@glidepath/domain';
 import type { TenantTx } from '@glidepath/data-access';
 
 /**
@@ -69,9 +69,33 @@ export async function withCapacity(tx: TenantTx, params: WavePlanParams): Promis
  * range is a 422 like a bad request); any other spec as given.
  */
 export async function withTenantDefaults(tx: TenantTx, spec: SolverSpec): Promise<SolverSpec> {
+  if (spec.problem === 'device_lifecycle') return withDeviceDefaults(tx, spec);
   if (spec.problem !== 'wave_plan') return spec;
   const { members } = await loadSourcingMembers(tx);
   const values = sourcingParamValues(members['sourcing_param'] ?? []);
   const params = await withCapacity(tx, withWavePlanDefaults(spec.params, values));
   return SolverSpecSchema.parse({ ...spec, params });
+}
+
+/**
+ * DEV-17: a `device_lifecycle` spec with the study's data pinned. `catalog` (the classes, defaults, hand-off map and sample
+ * mix of the domain's data files) and `basis` (the registry's node) are filled when absent; a tenant run carries the hash of
+ * the asset register it is solved on (always recomputed here, never taken from the request), so the stored spec and a
+ * changed register can never be mistaken for each other. The sample carries no hash: it reads nothing of the tenant's.
+ */
+async function withDeviceDefaults(tx: TenantTx, spec: Extract<SolverSpec, { problem: 'device_lifecycle' }>): Promise<SolverSpec> {
+  const study = studyOfProblem('device_lifecycle')!;
+  const data =
+    spec.params.data.source === 'tenant'
+      ? { source: 'tenant' as const, hashes: { inv_asset: inventoryHash(await loadInventoryMembers(tx, 'asset')) } }
+      : { source: 'sample' as const };
+  return SolverSpecSchema.parse({
+    ...spec,
+    params: {
+      ...spec.params,
+      data,
+      catalog: spec.params.catalog ?? deviceCatalog(),
+      ...(spec.params.basis === undefined && study.basis !== null ? { basis: study.basis } : {}),
+    },
+  });
 }

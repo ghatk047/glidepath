@@ -2,9 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { QuickSolverSpec } from '@glidepath/api-contract';
-import { listScenarios, loadResolvedInputs } from '@glidepath/data-access';
+import { listScenarios, loadInventoryMembers, loadResolvedInputs } from '@glidepath/data-access';
 import type { TenantTx } from '@glidepath/data-access';
-import { withDecisionBounds } from '@glidepath/solvers';
+import { assetRowsOf, isStale } from '@glidepath/domain';
+import { SolverError, withDecisionBounds } from '@glidepath/solvers';
 import type { SolverModel } from '@glidepath/solvers';
 import { decisionBoundsFor } from '@glidepath/spec';
 import { ApiError } from '../../app/problem';
@@ -114,6 +115,13 @@ export async function solverModelFor(
     }
     case 'stress_presets':
       return { ...base, presets: await sources.stressPresets() };
+    // DEV-17: a tenant run reads the asset register it pinned (a changed register is a stale run); a sample reads nothing.
+    case 'device_lifecycle': {
+      if (spec.params.data.source !== 'tenant') return base;
+      const members = await loadInventoryMembers(tx, 'asset');
+      if (isStale(spec.params.data.hashes?.inv_asset, members)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      return { ...base, studyData: { assets: assetRowsOf(members) } };
+    }
     default:
       return base;
   }

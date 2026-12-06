@@ -17,6 +17,7 @@ import {
   QUEUE_VP_FEASIBLE,
   QUEUE_WAVE_PLAN,
   QUEUE_WHY_NOT,
+  QUEUE_DEVICE_LIFECYCLE,
   solverFlagsFromEnv,
 } from './types';
 import type { SolverFlags, SolverJobDeps, SolverJobPayload } from './types';
@@ -59,6 +60,8 @@ export const QUANT_QUEUES: readonly QueueDef[] = [
   { queue: QUEUE_CONFIDENCE, handler: { problem: 'confidence' } },
   // WHY-01
   { queue: QUEUE_WHY_NOT, handler: { problem: 'why_not' } },
+  // DEV-17
+  { queue: QUEUE_DEVICE_LIFECYCLE, handler: { problem: 'device_lifecycle' } },
 ];
 
 /** Queue names `registerQuantHandlers` registers. */

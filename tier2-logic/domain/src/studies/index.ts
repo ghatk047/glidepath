@@ -4,3 +4,5 @@ export { STUDY_IDS, STUDY_KINDS, parseStudyNote, runNote, studyOf, studyOfProble
 export type { CashEntry, HandoffEntry, StudyId, StudyKind } from './registry';
 export { buildStudiesView, writeHolds } from './view';
 export type { BackedView, Headline, RunFact, StudiesViewData, StudiesViewInput, StudyTileView, StudyWrite } from './view';
+export { assetRowsOf, isStale } from './data';
+export type { StudyAssetRow } from './data';

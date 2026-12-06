@@ -219,7 +219,8 @@ export function registerSolverRoutes(app: Hono<AppEnv>, deps: SolverRoutesDeps):
       TenantParams.parse(c.req.param());
       const req = QuickSolverRunRequest.parse(await c.req.json());
       const t = c.get('tenant');
-      const spec: QuickSolverSpec = req.spec;
+      // DEV-17: a study's data is pinned in the spec (and so in the stored run) before it runs.
+      const spec = (await withTenantDefaults(t.tx, req.spec)) as QuickSolverSpec;
       const state = await deps.loader.load({ tenantId: t.tenantId, userId: t.userId }, req.scenarioId);
       if (state === null) throw noScenario();
       const meta: RunMeta = { quick: true, save: req.save === true, scenarioVersion: state.version };

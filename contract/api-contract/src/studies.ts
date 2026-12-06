@@ -147,7 +147,7 @@ export type DeviceLifecycleParams = z.infer<typeof DeviceLifecycleParams>;
 
 const DevicePolicy = z.object({ option: DeviceOption, cycle: z.number(), eac: z.number() });
 
-/** What one class costs and saves: money in dollars (`eac` per device-year, `saving` and `sparesCost` per year). */
+/** What one class costs and saves: `eac` is dollars per device-year, `saving` and `sparesCost` are $M a year. */
 export const DeviceClassRow = z.object({
   class: z.string(),
   label: z.string(),

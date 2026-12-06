@@ -865,8 +865,13 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     A.run = (r.json as { id: string }).id;
     await p.own('quick blend of two presets', 'ana', 'POST', own('/solver-runs/quick'), json({ scenarioId: A.presetC, spec: { problem: 'scenario_blend', params: { from: A.presetC, to: A.presetD } } }));
     await p.own('quick breakeven (reads the C and D presets)', 'ana', 'POST', own('/solver-runs/quick'), json({ scenarioId: A.fork, spec: { problem: 'breakeven', params: {} } }));
+    // DEV-17: the device study on the labelled sample (scaled by this tenant's own model) and, without a register, the tenant source is a 422
+    const device = (source: 'sample' | 'tenant') => json({ scenarioId: A.fork, spec: { problem: 'device_lifecycle', params: { data: { source } } } });
+    await p.own('quick device study on the sample', 'ana', 'POST', own('/solver-runs/quick'), device('sample'));
+    await p.own('quick device study without a register of its own', 'ana', 'POST', own('/solver-runs/quick'), device('tenant'), [422]);
     for (const t of OTHERS) {
       const o = other[t];
+      await p.aimed('quick device study on their scenario', 'POST', (s) => at(s, '/solver-runs/quick'), json({ scenarioId: o.fork, spec: { problem: 'device_lifecycle', params: { data: { source: 'sample' } } } }), t, [o.fork]);
       await p.aimed('quick run on their scenario', 'POST', (s) => at(s, '/solver-runs/quick'), json({ scenarioId: o.fork, spec: { problem: 'sensitivity', params: { method: 'tornado', outputs: ['res.net[]'] } } }), t, [o.fork]);
       await p.aimed('quick blend towards their scenario', 'POST', (s) => at(s, '/solver-runs/quick'), json({ scenarioId: A.presetC, spec: { problem: 'scenario_blend', params: { from: A.presetC, to: o.fork } } }), t, [o.fork]);
     }

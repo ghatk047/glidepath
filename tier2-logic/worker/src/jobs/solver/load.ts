@@ -5,16 +5,17 @@ import {
   listScenarios,
   latestBadYearPlan,
   robustMixOf,
+  loadInventoryMembers,
   loadMembers,
   loadModelDefs,
   loadResolvedInputs,
 } from '@glidepath/data-access';
 import type { ScenarioRecord, SolverRunRecord, TenantRow, TenantTx } from '@glidepath/data-access';
 import type { JsonValue } from '@glidepath/domain';
-import { engineOverrides, engineValues, modelCacheKey } from '@glidepath/domain';
+import { assetRowsOf, engineOverrides, engineValues, isStale, modelCacheKey } from '@glidepath/domain';
 import { compile } from '@glidepath/engine';
 import type { CellKey } from '@glidepath/engine';
-import { withDecisionBounds } from '@glidepath/solvers';
+import { SolverError, withDecisionBounds } from '@glidepath/solvers';
 import type { ReferenceScenario, SolverModel, SolverSpec } from '@glidepath/solvers';
 import { decisionBoundsFor } from '@glidepath/spec';
 import type { ModelBundle } from '@glidepath/spec';
@@ -188,12 +189,22 @@ export async function loadSolverInput(tx: TenantTx, runId: string, deps: SolverJ
     references.set(p.key, resolved);
   }
 
+  // DEV-17: a tenant device run reads the asset register it pinned; a changed register is a stale run.
+  let studyData: SolverModel['studyData'];
+  const dataParams = spec.problem === 'device_lifecycle' ? (spec.params as { data?: { source?: string; hashes?: { inv_asset?: string } } }).data : undefined;
+  if (dataParams?.source === 'tenant') {
+    const assets = await loadInventoryMembers(tx, 'asset');
+    if (isStale(dataParams.hashes?.inv_asset, assets)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+    studyData = { assets: assetRowsOf(assets) };
+  }
+
   const model: SolverModel = withDecisionBounds(
     {
       compiled,
       base: compiled.evaluate(values, overrides),
       bundle,
       members,
+      ...(studyData === undefined ? {} : { studyData }),
       ...(stretch.length === 0 ? {} : { stretch }),
       ...(references.size === 0 ? {} : { references }),
     },

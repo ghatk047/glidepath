@@ -622,7 +622,7 @@ export interface SolverDetailMap {
       readonly warnings: readonly string[];
     };
     readonly basis: { readonly node: string; readonly label: string; readonly value: number; readonly covered: number } | null;
-    /** By saving, largest first; money in dollars (a class's cost is per device-year, its saving per year). */
+    /** By saving, largest first. `eac` is dollars per device-year; `saving` and `sparesCost` are $M a year. */
     readonly classes: readonly {
       readonly class: string;
       readonly label: string;

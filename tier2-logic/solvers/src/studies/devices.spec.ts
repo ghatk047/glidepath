@@ -73,7 +73,7 @@ describe('DEV-17 closed forms on one class', () => {
   });
   it('1,000 devices on a 5-year cycle save 15,687.5 a year at the best cycle', async () => {
     const run = await runToy([{ class: 'toy', year: 2020, count: 1000, unit_cost: 1000, ownership: 'own' }]);
-    expect(run.detail!.classes[0]!.saving).toBeCloseTo(15687.5, 1);
+    expect(run.detail!.classes[0]!.saving * 1e6).toBeCloseTo(15687.5, 1);
     expect(run.detail!.classes[0]!.best).toMatchObject({ option: 'buy', cycle: 4 });
     expect(run.detail!.classes[0]!.today).toMatchObject({ option: 'buy', cycle: 5 });
   });
@@ -88,7 +88,7 @@ describe('DEV-17 closed forms on one class', () => {
   });
 });
 
-async function runToy(rows: readonly never[] | readonly { class: string; year: number; count: number; unit_cost: number; ownership: 'own' | 'lease' | 'daas' }[], extra: object = {}) {
+async function runToy(rows: readonly { class: string; year: number; count: number; unit_cost: number; ownership: 'own' | 'lease' | 'daas'; monthly?: number }[], extra: object = {}) {
   const model = { base: { has: () => false, get: () => 0 }, bundle: { variables: [] }, studyData: { assets: rows } } as unknown as SolverModel;
   const out = await deviceLifecycleProblem(
     { model, batch: async () => undefined, evaluateBatch: async () => ({}) } as never,
@@ -178,7 +178,7 @@ describe('DEV-17 seed smoke on the sample (AA)', () => {
     expect(pct!.value).toBeLessThanOrEqual(def.max!);
     // the matched run-rate of L14 equals the end-user saving
     const after = model.compiled.rerun(model.base, r.changes);
-    const eu = d.classes.filter((c) => c.family === 'end_user').reduce((s, c) => s + c.saving, 0) / 1e6;
+    const eu = d.classes.filter((c) => c.family === 'end_user').reduce((s, c) => s + c.saving, 0);
     if (pct!.value < def.max!) expect(after.get('lev.rr[L14]')).toBeCloseTo(eu, 4);
     expect(d.kpis).toHaveLength(3);
     console.info('DEV-17 AA sample', JSON.stringify({ headline: d.headline.value, best: d.classes.slice(0, 3).map((c) => `${c.class}:${c.best.option}${c.best.cycle}`), rows: d.handoff.rows.map((x) => `${x.var} ${x.from}->${x.to}`), warnings: d.handoff.warnings }));
