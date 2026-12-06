@@ -158,3 +158,23 @@ export type {
   RenewalPlanResult,
   RenewalPlanRow,
 } from './sourcing/renewal-plan';
+// SSS-01: sourcing strategy simulator (blocks over the spend cube, 36-month timeline, seeded Monte Carlo).
+export { hhiOfTotals } from './sourcing/consolidation';
+export { STRATEGY_BLOCK_TYPES, STRATEGY_ROWS, StrategyError, blockTriangles, compareStrategies, triangleInverse } from './sourcing/strategy';
+export type {
+  Percentiles,
+  ResolvedTriangle,
+  StrategyBlock,
+  StrategyBlockDefaults,
+  StrategyBlockResult,
+  StrategyBlockType,
+  StrategyComparisonResult,
+  StrategyConcentration,
+  StrategyDefaults,
+  StrategyInput,
+  StrategyResult,
+  StrategyRow,
+  StrategySpec,
+  StrategyTotals,
+  StrategyTriangle,
+} from './sourcing/strategy';

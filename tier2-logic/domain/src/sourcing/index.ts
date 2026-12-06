@@ -27,3 +27,16 @@ export type {
 export { ADDRESSABLE_TAGS, NO_VENDOR, TOP_VENDORS, bucketNames, vendorSpend } from './vendor-spend';
 export { RENEWAL_BAR_CELL, renewalPlanInputs } from './renewal-plan-input';
 export type { RenewalPlanContractInput, RenewalPlanInputArgs, RenewalPlanInputs } from './renewal-plan-input';
+export { LEVER_METRICS, LEVER_START_VAR, STRATEGY_BLOCK_TYPE_IDS, STRATEGY_DEFAULTS, parseStrategyDefaults, strategyRecipe } from './strategy-defaults';
+export type {
+  LeverMapEntry,
+  LeverMetric,
+  RecipeVariable,
+  StrategyBlockDefault,
+  StrategyBlockTypeId,
+  StrategyDefaultsFile,
+  StrategyRecipe,
+  StrategyRecipeBlock,
+  StrategyRecipeInput,
+  UnmappedBlock,
+} from './strategy-defaults';
