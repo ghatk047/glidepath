@@ -11,8 +11,12 @@ import type { Clock, Timer } from './clock';
  * (`PRESENCE_DEBOUNCE_MS`). A session leaves with its socket, so the idle close of the hub removes it too.
  */
 
-/** Screens whose edits change the tenant defaults, shared by every scenario (baseline lines, company inputs). */
-export const TENANT_DEFAULT_MODULES: readonly AppModule[] = ['baseline'];
+/**
+ * Screens whose edits change the tenant defaults, shared by every scenario: structural rows (baseline lines, on
+ * `baseline`; sourcing parameters, on `sourcing` and `plan`), the tenant's bundle import (`data`) and its
+ * benchmark overrides (`benchmarks`). Scenario inputs (levers, VPs, market) are per scenario and not listed.
+ */
+export const TENANT_DEFAULT_MODULES: readonly AppModule[] = ['baseline', 'sourcing', 'plan', 'data', 'benchmarks'];
 
 /** The parts of a session presence reads and writes. */
 export interface PresenceSession {

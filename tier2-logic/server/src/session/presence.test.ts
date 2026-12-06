@@ -102,6 +102,20 @@ describe('presence aggregation (MUS-01)', () => {
     expect(presence.people(T1)[0]).toMatchObject({ editing: true, editingTenantDefaults: false });
   });
 
+  it('every screen that writes tenant defaults flags it, and scenario screens do not', () => {
+    const { presence } = setup();
+    const a = new FakeSession(tom, { tenantId: T1 });
+    presence.join(a, 'Tom');
+    for (const module of ['baseline', 'sourcing', 'plan', 'data', 'benchmarks'] as const) {
+      presence.report(a, { module, editing: true });
+      expect(presence.people(T1)[0], module).toMatchObject({ editingTenantDefaults: true });
+    }
+    for (const module of ['cockpit', 'wizard', 'levers', 'vps', 'path', 'market', 'excel', 'builder', 'quant', 'journal'] as const) {
+      presence.report(a, { module, editing: true });
+      expect(presence.people(T1)[0], module).toMatchObject({ editingTenantDefaults: false });
+    }
+  });
+
   it('two sessions of one person are one entry; a closed session (idle close) drops out', () => {
     const { clock, presence } = setup();
     const a1 = new FakeSession(tom, { tenantId: T1 });
