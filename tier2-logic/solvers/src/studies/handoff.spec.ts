@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildHandoff, type HandoffTarget } from './handoff';
+import { buildHandoff, priceHandoff, rateFigure, type HandoffTarget, type PriceRun } from './handoff';
 
 const entries: HandoffTarget[] = [
   { id: 'a', lever: 'L01', var: 'x.rate', target: 'x.out' },
@@ -32,5 +32,40 @@ describe('buildHandoff (STU-01)', () => {
     const h = buildHandoff(entries, { a: { value: Number.NaN } }, current);
     expect(h.changes).toEqual([]);
     expect(h.warnings).toEqual(['a: not a number']);
+  });
+});
+
+describe('rateFigure (STU-01)', () => {
+  it('is the saving over what it covered when inside the range', () => {
+    expect(rateFigure(3, 20, [0, 0.25])).toEqual({ value: 0.15, capped: null });
+  });
+  it('is clamped to the max and says so', () => {
+    expect(rateFigure(10, 20, [0, 0.25])).toEqual({ value: 0.25, capped: 'max' });
+  });
+  it('is clamped to the min and says so', () => {
+    expect(rateFigure(1, 20, [0.1, 0.25])).toEqual({ value: 0.1, capped: 'min' });
+    expect(rateFigure(-1, 20, [0, 0.25])).toEqual({ value: 0, capped: 'min' });
+  });
+  it('is a warning, never a figure, when nothing was covered', () => {
+    expect(rateFigure(3, 0, [0, 0.25])).toHaveProperty('warning');
+    expect(rateFigure(3, -1, [0, 0.25])).toHaveProperty('warning');
+  });
+});
+
+describe('priceHandoff (STU-01)', () => {
+  const base = new Map<string, number>([['res.net', 100], ['lev.rr[L01]', 10], ['lev.rr[L02]', 5]]);
+  const run: PriceRun = {
+    model: { base: base as never, bundle: { variables: [{ id: 'x.rate', unit: '%' }, { id: 'x.one', unit: '$M' }] } as never },
+    evaluateBatch: async (input) => {
+      expect(input.size).toBe(1);
+      return { size: 1, values: new Map([['res.net', Float64Array.of(103)], ['lev.rr[L01]', Float64Array.of(13)]]), failed: new Uint8Array(1), errors: new Map() } as never;
+    },
+  };
+  const row = (lever: string, v: string) => ({ lever, var: v, member: '', from: 0.1, to: 0.2, capped: null, kept: false });
+  it('reads the net and each lever\'s run-rate before and after, once per lever in the sum', async () => {
+    const p = await priceHandoff(run, [{ target: 'variable', cell: 'x.rate' as never, value: 0.2 }], [row('L01', 'x.rate'), row('L01', 'x.one'), row('L02', 'x.rate')]);
+    expect(p.net).toEqual({ from: 100, to: 103 });
+    expect(p.rows.map((r) => [r.rate, r.rr])).toEqual([[true, { from: 10, to: 13 }], [false, { from: 10, to: 13 }], [true, { from: 5, to: 5 }]]);
+    expect(p.assumed).toBe(15);
   });
 });

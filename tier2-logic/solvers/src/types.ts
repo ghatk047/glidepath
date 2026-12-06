@@ -441,19 +441,41 @@ export interface LeasebackParams {
   /** `'max'`, or an amount of cash to raise, $M. */
   readonly cashTarget?: 'max' | number;
   readonly maxBookLoss?: number | null;
-  readonly covenant?: { readonly cap?: number; readonly leaseIsDebt?: boolean; readonly leaseInEbitda?: boolean; readonly ebitda?: number; readonly netDebt?: number };
+  readonly covenant?: { readonly cap?: number | null; readonly leaseIsDebt?: boolean; readonly ebitdar?: number; readonly netDebt?: number };
+  /** Asset families offered for sale; default is tier 2's (end-user kit is opt-in). */
+  readonly families?: readonly string[];
   readonly taxRate?: number;
   readonly discountRate?: number;
   readonly haircut?: number;
   readonly carveOut?: { readonly enabled: boolean; readonly families?: readonly string[]; readonly haircut?: number; readonly servicePremium?: number };
 }
 
-/** One leaseback plan's figures: $M, `implicitRate` a fraction (null when the flows have none), `headroom` null without EBITDA and net debt. */
+/** What a study writes to the plan, priced: rows with their lever's run-rate, `res.net` and the run-rate the plan assumes ($M). */
+export interface StudyHandoffDetail {
+  readonly rows: readonly {
+    readonly lever: string;
+    readonly var: string;
+    readonly label: string;
+    readonly unit: string;
+    readonly from: number;
+    readonly to: number;
+    readonly rate: boolean;
+    readonly rr: { readonly from: number; readonly to: number } | null;
+    readonly capped: 'max' | 'min' | null;
+    readonly kept: boolean;
+  }[];
+  readonly net: { readonly from: number; readonly to: number } | null;
+  readonly assumed: number | null;
+  readonly unmapped: readonly string[];
+  readonly warnings: readonly string[];
+}
+
+/** One leaseback plan's figures: $M, `implicitRate` a fraction (null when the flows have none), `leverage` (net debt over EBITDAR after the plan) null without EBITDAR and net debt. */
 export interface LeasebackPlanFigures {
   readonly cashNow: number;
   readonly npv: number;
   readonly pnlY1: number;
-  readonly headroom: number | null;
+  readonly leverage: number | null;
   readonly itRunDelta: number;
   readonly implicitRate: number | null;
 }
@@ -705,11 +727,7 @@ export interface SolverDetailMap {
     readonly sample: boolean;
     readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
     readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
-    readonly handoff: {
-      readonly rows: readonly { readonly lever: string; readonly var: string; readonly label: string; readonly unit: string; readonly from: number; readonly to: number }[];
-      readonly unmapped: readonly string[];
-      readonly warnings: readonly string[];
-    };
+    readonly handoff: StudyHandoffDetail;
     readonly basis: { readonly node: string; readonly label: string; readonly value: number; readonly covered: number } | null;
     /** By saving, largest first. `eac` is dollars per device-year; `saving` and `sparesCost` are $M a year. */
     readonly classes: readonly {
@@ -733,11 +751,7 @@ export interface SolverDetailMap {
     readonly sample: boolean;
     readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
     readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
-    readonly handoff: {
-      readonly rows: readonly { readonly lever: string; readonly var: string; readonly label: string; readonly unit: string; readonly from: number; readonly to: number }[];
-      readonly unmapped: readonly string[];
-      readonly warnings: readonly string[];
-    };
+    readonly handoff: StudyHandoffDetail;
     readonly basis: { readonly node: string; readonly label: string; readonly value: number; readonly covered: number } | null;
     /** Entitlement cost today and at the cheapest compliant mix, $M a year. */
     readonly today: number;
@@ -761,11 +775,7 @@ export interface SolverDetailMap {
     readonly sample: boolean;
     readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
     readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
-    readonly handoff: {
-      readonly rows: readonly { readonly lever: string; readonly var: string; readonly label: string; readonly unit: string; readonly from: number; readonly to: number }[];
-      readonly unmapped: readonly string[];
-      readonly warnings: readonly string[];
-    };
+    readonly handoff: StudyHandoffDetail;
     readonly basis: { readonly node: string; readonly label: string; readonly value: number; readonly covered: number } | null;
     readonly prices: 'tenant' | 'sample';
     /** Today's bill, the designed run cost, the gap and the install cost of the new links: $M a year (install: $M once). */
@@ -796,11 +806,7 @@ export interface SolverDetailMap {
     readonly sample: boolean;
     readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
     readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
-    readonly handoff: {
-      readonly rows: readonly { readonly lever: string; readonly var: string; readonly label: string; readonly unit: string; readonly from: number; readonly to: number }[];
-      readonly unmapped: readonly string[];
-      readonly warnings: readonly string[];
-    };
+    readonly handoff: StudyHandoffDetail;
     readonly basis: { readonly node: string; readonly label: string; readonly value: number; readonly covered: number } | null;
     /** Money in $M; `implicitRate` a fraction. */
     readonly plans: {
@@ -820,9 +826,12 @@ export interface SolverDetailMap {
       readonly cash: number;
       readonly npv: number;
     }[];
-    readonly covenant: { readonly cap: number; readonly ebitda: number; readonly netDebt: number; readonly netDebtAfter: number; readonly before: number; readonly after: number } | null;
+    /** Net debt over EBITDAR on the model's own basis, before and after; null when the model and the person gave no EBITDAR and net debt. */
+    readonly leverage: { readonly before: number; readonly after: number; readonly cap: number | null } | null;
+    /** The model's average coupon on fixed-rate debt (a fraction), null when it has none. */
+    readonly debtRate: number | null;
     readonly finance: {
-      readonly ebitda: LeasebackFact;
+      readonly ebitdar: LeasebackFact;
       readonly netDebt: LeasebackFact;
       readonly taxRate: LeasebackFact;
     };
@@ -836,11 +845,7 @@ export interface SolverDetailMap {
     readonly sample: boolean;
     readonly headline: { readonly value: number; readonly unit: string; readonly label: string };
     readonly kpis: readonly { readonly id: string; readonly label: string; readonly value: number; readonly unit: string; readonly tone?: 'pos' | 'warn' }[];
-    readonly handoff: {
-      readonly rows: readonly { readonly lever: string; readonly var: string; readonly label: string; readonly unit: string; readonly from: number; readonly to: number }[];
-      readonly unmapped: readonly string[];
-      readonly warnings: readonly string[];
-    };
+    readonly handoff: StudyHandoffDetail;
     readonly basis: null;
     readonly horizon: number;
     readonly locations: readonly {

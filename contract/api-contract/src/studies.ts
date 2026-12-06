@@ -85,7 +85,28 @@ export const StudyDetailBase = z.object({
   headline: StudyHeadline,
   kpis: z.array(z.object({ id: z.string(), label: z.string(), value: z.number(), unit: z.string(), tone: z.enum(['pos', 'warn']).optional() })).max(3),
   handoff: z.object({
-    rows: z.array(z.object({ lever: z.string(), var: z.string(), label: z.string(), unit: z.string(), from: z.number(), to: z.number() })),
+    rows: z.array(
+      z.object({
+        lever: z.string(),
+        var: z.string(),
+        label: z.string(),
+        unit: z.string(),
+        from: z.number(),
+        to: z.number(),
+        /** The input is a share (shown as a percent). */
+        rate: z.boolean(),
+        /** The lever's run-rate (`lev.rr`, $M) before and after the run's changes; null for cash. */
+        rr: z.object({ from: z.number(), to: z.number() }).nullable(),
+        /** The study's figure was clamped to the input's range. */
+        capped: z.enum(['max', 'min']).nullable(),
+        /** The study has no move for this input: nothing is written. */
+        kept: z.boolean(),
+      }),
+    ),
+    /** `res.net` ($M) before and after all the run's changes; null for cash. */
+    net: z.object({ from: z.number(), to: z.number() }).nullable(),
+    /** Sum of the levers' run-rates the plan assumes now ($M, tier 2); null for cash. */
+    assumed: z.number().nullable(),
     unmapped: z.array(z.string()),
     warnings: z.array(z.string()),
   }),
@@ -313,7 +334,7 @@ export type LeasebackEnd = z.infer<typeof LeasebackEnd>;
 
 /**
  * Params of the leaseback study. `catalog` and `basis` are tier 2's to fill (the study's data files: the stored spec then
- * pins them); tier 1 sends what the person chose. `cashTarget` is `'max'` or an amount in $M. `covenant.ebitda` and
+ * pins them); tier 1 sends what the person chose. `cashTarget` is `'max'` or an amount in $M. `covenant.ebitdar` and
  * `covenant.netDebt` ($M) and `taxRate` set a finance fact the model does not hold (or override it).
  */
 export const LeasebackParams = z.object({
@@ -326,13 +347,15 @@ export const LeasebackParams = z.object({
   maxBookLoss: z.number().min(0).max(1_000_000).nullable().optional(),
   covenant: z
     .object({
-      cap: z.number().min(0).max(20).optional(),
+      /** Net debt over EBITDAR the plan is held to; null: none (the default, a covenant is the tenant's own term). */
+      cap: z.number().min(0).max(20).nullable().optional(),
       leaseIsDebt: z.boolean().optional(),
-      leaseInEbitda: z.boolean().optional(),
-      ebitda: z.number().min(0).max(10_000_000).optional(),
+      ebitdar: z.number().min(0).max(10_000_000).optional(),
       netDebt: z.number().min(-10_000_000).max(10_000_000).optional(),
     })
     .optional(),
+  /** Asset families offered for sale; end-user kit is opt-in. */
+  families: z.array(z.string()).max(8).optional(),
   taxRate: z.number().min(0).max(0.6).optional(),
   discountRate: z.number().min(0).max(0.3).optional(),
   haircut: z.number().min(0).max(0.5).optional(),
@@ -347,8 +370,8 @@ export const LeasebackPlan = z.object({
   cashNow: z.number(),
   npv: z.number(),
   pnlY1: z.number(),
-  /** Covenant headroom after the plan; null when the model and the person gave no EBITDA and net debt. */
-  headroom: z.number().nullable(),
+  /** Net debt over EBITDAR after the plan; null when the model and the person gave no EBITDAR and net debt. */
+  leverage: z.number().nullable(),
   itRunDelta: z.number(),
   implicitRate: z.number().nullable(),
 });
@@ -365,10 +388,12 @@ export const LeasebackDetail = StudyDetailBase.extend({
   cohorts: z.array(
     z.object({ class: z.string(), label: z.string(), icon: z.string(), band: z.string(), count: z.number(), nbv: z.number(), fmv: z.number(), choice: LeasebackChoice, cash: z.number(), npv: z.number() }),
   ),
-  /** Null when there is no EBITDA or net debt to measure against. `netDebtAfter` is the net debt once the leaseback plan is in. */
-  covenant: z.object({ cap: z.number(), ebitda: z.number(), netDebt: z.number(), netDebtAfter: z.number(), before: z.number(), after: z.number() }).nullable(),
+  /** Net debt over EBITDAR on the model's own basis, before and after the plan; null without EBITDAR or net debt. `cap` null: none set. */
+  leverage: z.object({ before: z.number(), after: z.number(), cap: z.number().nullable() }).nullable(),
+  /** The model's average coupon on fixed-rate debt (a fraction), to set the plan's implied rate against; null when it has none. */
+  debtRate: z.number().nullable(),
   /** The finance facts used and where each came from (the screen lets the person set a missing one). */
-  finance: z.object({ ebitda: LeasebackFact, netDebt: LeasebackFact, taxRate: LeasebackFact }),
+  finance: z.object({ ebitdar: LeasebackFact, netDebt: LeasebackFact, taxRate: LeasebackFact }),
   /** Share of the owned estate (by fair value) the leaseback plan sells. */
   soldShare: z.number(),
   /** Optimality gap of the choice in the objective's unit ($M), and the most cash the limits allow ($M). */

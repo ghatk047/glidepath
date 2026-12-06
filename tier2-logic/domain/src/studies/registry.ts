@@ -19,6 +19,8 @@ export interface HandoffEntry {
   /** The one-time-cost input of the same lever (`ot_pct` style), set from the study's one-time figure. */
   readonly ot?: string;
   readonly member?: string;
+  /** `rate`: the figure is the study's saving over what it covered, clamped to the input's range. */
+  readonly mode?: 'rate';
 }
 
 /** A cash input a study adds to directly (SLB-15: proceeds into `corp.slb`). */
@@ -45,7 +47,7 @@ export interface StudyKind {
 /** The five studies, in the order of the tiles. Hand-off maps are filled by each study's own item. */
 export const STUDY_KINDS: readonly StudyKind[] = [
   { id: 'tel', problem: 'network_design', title: 'Network', reads: ['site', 'offer'], requires: ['site'], basis: { node: 'lv.net', label: 'Network spend' }, savings: true, handoff: { savings: [NETWORK_HANDOFF], cash: [] } },
-  { id: 'dev', problem: 'device_lifecycle', title: 'Devices', reads: ['asset'], requires: ['asset'], basis: { node: 'lv.euc', label: 'End-user spend' }, savings: true, handoff: { savings: [DEVICE_HANDOFF.end_user, DEVICE_HANDOFF.dc], cash: [] } },
+  { id: 'dev', problem: 'device_lifecycle', title: 'Devices', reads: ['asset'], requires: ['asset'], basis: { node: 'lv.euc', label: 'End-user spend' }, savings: true, handoff: { savings: [DEVICE_HANDOFF.end_user], cash: [] } },
   { id: 'lic', problem: 'licence_mix', title: 'Licences', reads: ['licence', 'usage'], requires: ['licence', 'usage'], basis: { node: 'lev.L09.sw9', label: 'Software spend' }, savings: true, handoff: { savings: [LICENCE_HANDOFF], cash: [] } },
   { id: 'slb', problem: 'leaseback', title: 'Leaseback', reads: ['asset'], requires: ['asset'], basis: null, savings: false, handoff: { savings: [], cash: LEASEBACK_HANDOFF.cash } },
   { id: 'loc', problem: 'location_plan', title: 'Footprint', reads: [], requires: [], basis: null, savings: true, handoff: { savings: LOCATION_HANDOFF, cash: [] } },

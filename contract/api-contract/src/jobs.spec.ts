@@ -322,7 +322,7 @@ describe('jobs.spec: solver-runs (POST, POST quick, GET, DELETE) for every solve
   it('leaseback (SLB-15) takes the study params and rejects values outside the screen\'s choices', () => {
     const run = (params: unknown) => ok(QuickSolverRunRequest, { scenarioId: 'sc-1', spec: { problem: 'leaseback', params } });
     expect(run({ data: { source: 'sample' } })).toBe(true);
-    expect(run({ data: { source: 'tenant', hashes: { inv_asset: 'sha256:1' } }, terms: [24, 36], ends: ['refresh'], cashTarget: 40, covenant: { cap: 3.5, leaseIsDebt: false, ebitda: 4000 }, carveOut: { enabled: true } })).toBe(true);
+    expect(run({ data: { source: 'tenant', hashes: { inv_asset: 'sha256:1' } }, terms: [24, 36], ends: ['refresh'], cashTarget: 40, covenant: { cap: 3.5, leaseIsDebt: false, ebitdar: 4000 }, carveOut: { enabled: true } })).toBe(true);
     expect(run({})).toBe(false);
     expect(run({ data: { source: 'sample' }, terms: [30] })).toBe(false);
     expect(run({ data: { source: 'sample' }, ends: [] })).toBe(false);

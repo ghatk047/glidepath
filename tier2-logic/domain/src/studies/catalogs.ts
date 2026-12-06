@@ -113,7 +113,7 @@ export const DEVICE_DEFAULTS = deviceDefaultsFile as unknown as {
 };
 
 /** DEV-17: family → the lever input the study's saving is matched to (`devices/handoff.json`). */
-export const DEVICE_HANDOFF = deviceHandoffFile as unknown as Readonly<Record<'end_user' | 'dc', { id: string; lever: string; var: string; target: string; ot?: string; member?: string }>>;
+export const DEVICE_HANDOFF = deviceHandoffFile as unknown as Readonly<Record<'end_user', { id: string; lever: string; var: string; target: string; ot?: string; member?: string }>>;
 
 /** DEV-17: the illustrative fleet per 1,000 users used as the labelled Sample (`devices/sample.json`). */
 export const DEVICE_SAMPLE = deviceSampleFile as { readonly per: number; readonly classes: readonly { readonly class: string; readonly count: number; readonly ages: readonly number[] }[] };
@@ -231,7 +231,8 @@ export const LEASEBACK_DEFAULTS = leasebackDefaultsFile as unknown as {
   readonly haircut: number;
   readonly discountRate: number;
   readonly taxRate: number;
-  readonly covenant: { readonly cap: number; readonly leaseIsDebt: boolean; readonly leaseInEbitda: boolean };
+  readonly covenant: { readonly cap: number | null; readonly leaseIsDebt: boolean };
+  readonly families: readonly string[];
   readonly cashTarget: 'max' | number;
   readonly maxBookLoss: number | null;
   readonly carveOut: { readonly families: readonly string[]; readonly haircut: number; readonly servicePremium: number };
@@ -241,10 +242,11 @@ export const LEASEBACK_DEFAULTS = leasebackDefaultsFile as unknown as {
 
 /** SLB-15: where the finance facts sit in the model (`leaseback/finance-map.json`). */
 export const LEASEBACK_FINANCE = {
-  ebitda: leasebackFinanceFile.ebitda,
+  ebitdar: leasebackFinanceFile.ebitdar,
   netDebt: leasebackFinanceFile.netDebt,
   taxRate: leasebackFinanceFile.taxRate,
-} as { readonly ebitda: string; readonly netDebt: string; readonly taxRate: string };
+  debtRate: leasebackFinanceFile.debtRate,
+} as { readonly ebitdar: string; readonly netDebt: string; readonly taxRate: string; readonly debtRate: string };
 
 /** SLB-15: carve-out service prices by asset class (`leaseback/service.json`). */
 export const LEASEBACK_SERVICE = Object.fromEntries(Object.entries(leasebackServiceFile).filter(([k]) => k !== '$comment')) as unknown as Readonly<
@@ -341,6 +343,8 @@ export const LOCATION_DEFAULTS = locationDefaultsFile as unknown as {
   readonly knowledgeTransfer: { readonly block: string; readonly triangle: string; readonly pick: string };
 };
 export const LOCATION_HANDOFF = locationHandoffFile.pairs as unknown as readonly LocationHandoffPair[];
+/** The plan year the hand-off cumulates moves through (`location/handoff.json`). */
+export const LOCATION_HANDOFF_YEAR: number = locationHandoffFile.year;
 
 /** The knowledge-transfer cost of a new hire as a share of the home rate: SSS-01's captive transition-cost mode. */
 export function knowledgeTransferShare(): number {
@@ -357,9 +361,10 @@ export function locationCatalog(): {
   today: typeof LOCATION_TODAY;
   defaults: typeof LOCATION_DEFAULTS;
   handoff: readonly LocationHandoffPair[];
+  handoffYear: number;
   kt: number;
 } {
-  return { locations: LOCATIONS, families: LOCATION_FAMILIES, today: LOCATION_TODAY, defaults: LOCATION_DEFAULTS, handoff: LOCATION_HANDOFF, kt: knowledgeTransferShare() };
+  return { locations: LOCATIONS, families: LOCATION_FAMILIES, today: LOCATION_TODAY, defaults: LOCATION_DEFAULTS, handoff: LOCATION_HANDOFF, handoffYear: LOCATION_HANDOFF_YEAR, kt: knowledgeTransferShare() };
 }
 
 /** A location with every link resolved to a number, and the benchmark each linked figure came from. */

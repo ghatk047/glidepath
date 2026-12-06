@@ -97,7 +97,7 @@ describe('device catalog (DEV-17)', () => {
       expect(s.ages.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
     }
     expect(deviceCatalog().handoff.end_user).toMatchObject({ lever: 'L14', var: 'lev.L14.pct', target: 'lev.rr[L14]', ot: 'lev.L14.ot_pct' });
-    expect(studyOf('dev')?.handoff.savings.map((e) => e.lever)).toEqual(['L14', 'L12']);
+    expect(studyOf('dev')?.handoff.savings.map((e) => e.lever)).toEqual(['L14']);
   });
 });
 
@@ -176,7 +176,11 @@ describe('leaseback catalog (SLB-15)', () => {
     expect(slb.savings).toBe(false);
     expect(slb.handoff.savings).toEqual([]);
     expect(slb.handoff.cash).toEqual([{ var: 'corp.slb', member: 'fy27' }]);
-    expect(leasebackCatalog().finance).toEqual({ ebitda: 'pl.ebitda[fy27it]', netDebt: 'pl.net_debt[fy27it]', taxRate: 'corp.cash_tax[fy27]' });
+    expect(leasebackCatalog().finance).toEqual({ ebitdar: 'pl.ebitdar[fy27it]', netDebt: 'pl.net_debt[fy27it]', taxRate: 'corp.cash_tax[fy27]', debtRate: 'corp.fix_rate[fy27]' });
+    // no invented covenant; end-user kit is opt-in
+    expect(LEASEBACK_DEFAULTS.covenant).toEqual({ cap: null, leaseIsDebt: true });
+    expect(LEASEBACK_DEFAULTS.families).toEqual(['dc', 'network', 'facility']);
+    for (const f of LEASEBACK_DEFAULTS.families) expect(families.has(f as never), f).toBe(true);
     expect(JSON.stringify(leasebackCatalog())).not.toMatch(/\b(AA|American|Delta|United)\b/);
   });
   it('the asset rows carry the net book and tax values the register holds', () => {
@@ -242,6 +246,7 @@ describe('footprint catalog (LOC-24)', () => {
       ['si_offshore', 'captive', 'L04', 'lev.L04.pct', 'lev.L04.h'],
       ['employee_onshore', 'captive', 'L05', 'lev.L05.rel', 'lev.L05.r'],
     ]);
+    expect(locationCatalog().handoffYear).toBe(2);
     const loc = studyOf('loc')!;
     expect(loc.savings).toBe(true);
     expect(loc.handoff.savings.map((e) => e.lever)).toEqual(['L03', 'L04', 'L05']);
