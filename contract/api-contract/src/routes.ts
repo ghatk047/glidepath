@@ -76,6 +76,17 @@ import {
 } from './sourcing';
 import { BusinessCase, PlanQuery } from './plan';
 import {
+  JournalCompare,
+  JournalCompareQuery,
+  JournalInsights,
+  JournalQuery,
+  JournalResponse,
+  JournalRun,
+  JournalRunParams,
+  RestoreRunResponse,
+  SaveRunRequest,
+} from './journal';
+import {
   GenerateEstimate,
   IndustryDetectRequest,
   IndustryDetectResponse,
@@ -658,6 +669,50 @@ export const benchmarkRoutes = {
 
 export type BenchmarkRouteId = keyof typeof benchmarkRoutes;
 
+/** Scenario memory and decision journal (MUS-03). */
+export const journalRoutes = {
+  runSave: {
+    method: 'POST',
+    path: '/api/t/:tenant/scenarios/:id/runs',
+    status: 201,
+    params: ScenarioParams,
+    body: SaveRunRequest,
+    response: JournalRun,
+  },
+  journalList: {
+    method: 'GET',
+    path: '/api/t/:tenant/journal',
+    status: 200,
+    params: TenantParams,
+    query: JournalQuery,
+    response: JournalResponse,
+  },
+  journalCompare: {
+    method: 'GET',
+    path: '/api/t/:tenant/journal/compare',
+    status: 200,
+    params: TenantParams,
+    query: JournalCompareQuery,
+    response: JournalCompare,
+  },
+  journalInsights: {
+    method: 'GET',
+    path: '/api/t/:tenant/journal/insights',
+    status: 200,
+    params: TenantParams,
+    response: JournalInsights,
+  },
+  journalRestore: {
+    method: 'POST',
+    path: '/api/t/:tenant/journal/:runId/restore',
+    status: 201,
+    params: JournalRunParams,
+    response: RestoreRunResponse,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type JournalRouteId = keyof typeof journalRoutes;
+
 /**
  * Every REST route of the contract, by id: what `createClient()` and `assertContract()` cover:
  * the CON-01 core routes, the CON-03 job routes, the SRC-03 sourcing and plan routes and the NXT-02
@@ -675,6 +730,7 @@ export const apiRoutes = {
   ...peopleRoutes,
   ...builderRoutes,
   ...benchmarkRoutes,
+  ...journalRoutes,
 } as const satisfies Record<
   string,
   RouteDef

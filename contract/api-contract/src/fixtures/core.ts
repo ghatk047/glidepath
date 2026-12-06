@@ -36,7 +36,7 @@ const scenarioC = {
   visibility: 'shared',
 } as const;
 
-const customC = {
+export const customC = {
   ...scenarioC,
   id: 'sc-custom-c',
   key: 'user-1',
