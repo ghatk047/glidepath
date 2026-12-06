@@ -256,6 +256,11 @@ const CASES: Record<string, Entry> = {
   latestScenarioRun: tenant(read([GC_A], [[GC_B]])),
   listScenarioRuns: tenant(read([{}], [[{ scenarioId: GC_B }], [{ q: 'tenant-b' }]])),
   listRunsForDrift: tenant(read([])),
+  // ASK-01: the user's own asks. B's ids find nothing; B's scenario cannot be asked about from A
+  createAskJob: tenant(write([{ scenario_id: GC_A, scenario_version: 0, question: 'what if' }], [[{ scenario_id: GC_B, scenario_version: 0, question: 'what if' }], [{ id: IDS.B.ask, scenario_id: GC_A, scenario_version: 0, question: 'taken' }]])),
+  getAskJob: tenant(read([IDS.A.ask], [[IDS.B.ask]])),
+  listAskJobs: tenant(read([{ scenarioId: GC_A }], [[{ scenarioId: GC_B }]])),
+  updateAskJob: tenant(write([IDS.A.ask, { status: 'discarded' }], [[IDS.B.ask, { status: 'discarded', result: { answer: 'hijacked' } }]])),
   lastEditAt: tenant(read([GC_A, ANA], [[GC_B, BOB]], { ownMayBeEmpty: true })),
   loadCellAuthors: tenant(read([GC_A, null], [[GC_B, null]], { ownMayBeEmpty: true })),
   loadVariableChanges: tenant(read([], [], { ownMayBeEmpty: true })),

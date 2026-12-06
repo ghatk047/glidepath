@@ -723,6 +723,35 @@ export const scenario_run = pgTable(
   ],
 );
 
+// Manual migration manual/0017_ask_job.sql (ADR-023); declared in tools/gen-schema manual-overlay.ts.
+export const ask_job = pgTable(
+  'ask_job',
+  {
+    tenant_id: uuid('tenant_id').notNull(),
+    id: uuid('id').notNull().defaultRandom(),
+    scenario_id: uuid('scenario_id').notNull(),
+    scenario_version: integer('scenario_version').notNull(),
+    created_by: uuid('created_by').notNull(),
+    question: text('question').notNull(),
+    status: text('status').notNull(),
+    intent: text('intent'),
+    result: jsonb('result').notNull().default({}),
+    error: jsonb('error'),
+    usage: jsonb('usage').notNull().default({}),
+    changeset_id: uuid('changeset_id'),
+    created_at: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updated_at: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'ask_job_pkey', columns: [t.id] }),
+    foreignKey({ name: 'ask_job_tenant_id_fkey', columns: [t.tenant_id], foreignColumns: [tenant.id] }),
+    foreignKey({ name: 'ask_job_scenario_id_fkey', columns: [t.tenant_id, t.scenario_id], foreignColumns: [scenario.tenant_id, scenario.id] }),
+    foreignKey({ name: 'ask_job_changeset_id_fkey', columns: [t.tenant_id, t.changeset_id], foreignColumns: [changeset.tenant_id, changeset.id] }),
+    foreignKey({ name: 'ask_job_created_by_fkey', columns: [t.created_by], foreignColumns: [app_user.id] }),
+    index('ask_job_tenant_id_created_by_created_at_idx').on(t.tenant_id, t.created_by, t.created_at),
+  ],
+);
+
 // Manual migration manual/0010_access_domain_rule.sql (ADR-023); declared in tools/gen-schema manual-overlay.ts.
 export const access_domain_rule = pgTable(
   'access_domain_rule',
@@ -775,5 +804,6 @@ export const tables = {
   tenant_invite,
   market_benchmark,
   scenario_run,
+  ask_job,
   access_domain_rule,
 } as const;

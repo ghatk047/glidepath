@@ -119,6 +119,32 @@ describe('manual migrations (ADR-023)', () => {
     }
   });
 
+  it('ASK-01: ask_job is a tenant table with RLS FORCEd, the tenant_isolation policy, checks and grants for the app role', async () => {
+    const c = await columns('ask_job');
+    for (const k of ['tenant_id', 'id', 'scenario_id', 'scenario_version', 'created_by', 'question', 'status', 'intent', 'result', 'error', 'usage', 'changeset_id', 'created_at', 'updated_at'])
+      expect(c, k).toHaveProperty(k);
+    expect(c.tenant_id).toMatchObject({ is_nullable: 'NO' });
+    expect(c.result).toMatchObject({ data_type: 'jsonb', is_nullable: 'NO' });
+    expect(c.error).toMatchObject({ data_type: 'jsonb', is_nullable: 'YES' });
+    const rls = await db.query<{ relrowsecurity: boolean; relforcerowsecurity: boolean }>(
+      `SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'ask_job'::regclass`,
+    );
+    expect(rls.rows[0]).toMatchObject({ relrowsecurity: true, relforcerowsecurity: true });
+    const pol = await db.query<{ polname: string }>(`SELECT polname FROM pg_policy WHERE polrelid = 'ask_job'::regclass`);
+    expect(pol.rows.map((r) => r.polname)).toEqual(['tenant_isolation']);
+    for (const name of ['ask_job_question_check', 'ask_job_status_check', 'ask_job_intent_check', 'ask_job_result_check', 'ask_job_error_check', 'ask_job_usage_check']) {
+      const chk = await db.query(`SELECT 1 FROM pg_constraint WHERE conname = $1 AND contype = 'c'`, [name]);
+      expect(chk.rowCount, name).toBe(1);
+    }
+    for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+      const r = await db.query<{ ok: boolean }>(`SELECT has_table_privilege('glidepath_app', 'ask_job', $1) AS ok`, [priv]);
+      expect(r.rows[0]?.ok, priv).toBe(true);
+    }
+    // the same-tenant guards: scenario and changeset by (tenant_id, id), the asker by app_user
+    const fks = await db.query<{ conname: string }>(`SELECT conname FROM pg_constraint WHERE conrelid = 'ask_job'::regclass AND contype = 'f' ORDER BY 1`);
+    expect(fks.rows.map((r) => r.conname)).toEqual(['ask_job_changeset_id_fkey', 'ask_job_created_by_fkey', 'ask_job_scenario_id_fkey', 'ask_job_tenant_id_fkey']);
+  });
+
   it('grep: each manual migration file names ADR-023 in a header comment', () => {
     expect(sqlFiles.length).toBeGreaterThanOrEqual(2);
     for (const f of sqlFiles) {
