@@ -189,9 +189,9 @@ export async function loadSolverInput(tx: TenantTx, runId: string, deps: SolverJ
     references.set(p.key, resolved);
   }
 
-  // DEV-17: a tenant device run reads the asset register it pinned; a changed register is a stale run.
+  // DEV-17 and SLB-15: a tenant device or leaseback run reads the asset register it pinned; a changed register is a stale run.
   let studyData: SolverModel['studyData'];
-  const dataParams = spec.problem === 'device_lifecycle' ? (spec.params as { data?: { source?: string; hashes?: { inv_asset?: string } } }).data : undefined;
+  const dataParams = spec.problem === 'device_lifecycle' || spec.problem === 'leaseback' ? (spec.params as { data?: { source?: string; hashes?: { inv_asset?: string } } }).data : undefined;
   if (dataParams?.source === 'tenant') {
     const assets = await loadInventoryMembers(tx, 'asset');
     if (isStale(dataParams.hashes?.inv_asset, assets)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');

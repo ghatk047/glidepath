@@ -77,5 +77,8 @@ export function toEngineSpec(spec: QuickSolverSpec): EngineSolverSpec {
     // TEL-16: likewise.
     case 'network_design':
       return { problem: 'network_design', params: spec.params as never };
+    // SLB-15: likewise.
+    case 'leaseback':
+      return { problem: 'leaseback', params: spec.params as never };
   }
 }

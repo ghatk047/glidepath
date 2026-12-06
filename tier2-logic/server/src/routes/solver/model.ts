@@ -141,6 +141,13 @@ export async function solverModelFor(
       if (isStale(spec.params.data.hashes?.inv_offer, offers)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
       return { ...base, studyData: { sites: siteRowsOf(sites), offers: offerRowsOf(offers) } };
     }
+    // SLB-15: the asset register it pinned (owned cohorts, with book and tax values); a changed register is a stale run.
+    case 'leaseback': {
+      if (spec.params.data.source !== 'tenant') return base;
+      const members = await loadInventoryMembers(tx, 'asset');
+      if (isStale(spec.params.data.hashes?.inv_asset, members)) throw new SolverError('STALE_DATA', 'The data changed. Run again.');
+      return { ...base, studyData: { assets: assetRowsOf(members) } };
+    }
     default:
       return base;
   }

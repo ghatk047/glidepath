@@ -1,7 +1,7 @@
 import { CapacityInput, SolverSpec as SolverSpecSchema } from '@glidepath/api-contract';
 import type { SolverSpec } from '@glidepath/api-contract';
 import { loadCapacityRoles, loadInventoryMembers, loadLeverDemand, loadMembers, loadSourcingMembers } from '@glidepath/data-access';
-import { capacityInputOf, deviceCatalog, inventoryHash, licenceCatalog, networkCatalog, resolveCapacity, studyOfProblem } from '@glidepath/domain';
+import { capacityInputOf, deviceCatalog, inventoryHash, leasebackCatalog, licenceCatalog, networkCatalog, resolveCapacity, studyOfProblem } from '@glidepath/domain';
 import type { TenantTx } from '@glidepath/data-access';
 
 /**
@@ -72,6 +72,7 @@ export async function withTenantDefaults(tx: TenantTx, spec: SolverSpec): Promis
   if (spec.problem === 'device_lifecycle') return withDeviceDefaults(tx, spec);
   if (spec.problem === 'licence_mix') return withLicenceDefaults(tx, spec);
   if (spec.problem === 'network_design') return withNetworkDefaults(tx, spec);
+  if (spec.problem === 'leaseback') return withLeasebackDefaults(tx, spec);
   if (spec.problem !== 'wave_plan') return spec;
   const { members } = await loadSourcingMembers(tx);
   const values = sourcingParamValues(members['sourcing_param'] ?? []);
@@ -144,6 +145,27 @@ async function withNetworkDefaults(tx: TenantTx, spec: Extract<SolverSpec, { pro
       ...spec.params,
       data: sample ? { source: 'sample' as const } : { source: 'tenant' as const, hashes },
       catalog: spec.params.catalog ?? networkCatalog(),
+      ...(spec.params.basis === undefined && study.basis !== null ? { basis: study.basis } : {}),
+    },
+  });
+}
+
+/**
+ * SLB-15: a `leaseback` spec with the study's data pinned. A tenant run carries the hash of the asset register it is solved
+ * on (recomputed here, never taken from the request); the sample carries none: it reads nothing of the tenant's.
+ */
+async function withLeasebackDefaults(tx: TenantTx, spec: Extract<SolverSpec, { problem: 'leaseback' }>): Promise<SolverSpec> {
+  const study = studyOfProblem('leaseback')!;
+  const data =
+    spec.params.data.source === 'tenant'
+      ? { source: 'tenant' as const, hashes: { inv_asset: inventoryHash(await loadInventoryMembers(tx, 'asset')) } }
+      : { source: 'sample' as const };
+  return SolverSpecSchema.parse({
+    ...spec,
+    params: {
+      ...spec.params,
+      data,
+      catalog: spec.params.catalog ?? leasebackCatalog(),
       ...(spec.params.basis === undefined && study.basis !== null ? { basis: study.basis } : {}),
     },
   });

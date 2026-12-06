@@ -873,12 +873,17 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     const licence = (source: 'sample' | 'tenant') => json({ scenarioId: A.fork, spec: { problem: 'licence_mix', params: { data: { source } } } });
     await p.own('quick licence study on the sample', 'ana', 'POST', own('/solver-runs/quick'), licence('sample'));
     await p.own('quick licence study without licences of its own', 'ana', 'POST', own('/solver-runs/quick'), licence('tenant'), [422]);
+    // SLB-15: the leaseback study likewise
+    const leaseback = (source: 'sample' | 'tenant') => json({ scenarioId: A.fork, spec: { problem: 'leaseback', params: { data: { source } } } });
+    await p.own('quick leaseback study on the sample', 'ana', 'POST', own('/solver-runs/quick'), leaseback('sample'));
+    await p.own('quick leaseback study without a register of its own', 'ana', 'POST', own('/solver-runs/quick'), leaseback('tenant'), [422]);
     // TEL-16: the network study likewise
     const network = (source: 'sample' | 'tenant') => json({ scenarioId: A.fork, spec: { problem: 'network_design', params: { data: { source } } } });
     await p.own('quick network study on the sample', 'ana', 'POST', own('/solver-runs/quick'), network('sample'));
     await p.own('quick network study without sites of its own', 'ana', 'POST', own('/solver-runs/quick'), network('tenant'), [422]);
     for (const t of OTHERS) {
       const o = other[t];
+      await p.aimed('quick leaseback study on their scenario', 'POST', (s) => at(s, '/solver-runs/quick'), json({ scenarioId: o.fork, spec: { problem: 'leaseback', params: { data: { source: 'sample' } } } }), t, [o.fork]);
       await p.aimed('quick network study on their scenario', 'POST', (s) => at(s, '/solver-runs/quick'), json({ scenarioId: o.fork, spec: { problem: 'network_design', params: { data: { source: 'sample' } } } }), t, [o.fork]);
       await p.aimed('quick device study on their scenario', 'POST', (s) => at(s, '/solver-runs/quick'), json({ scenarioId: o.fork, spec: { problem: 'device_lifecycle', params: { data: { source: 'sample' } } } }), t, [o.fork]);
       await p.aimed('quick licence study on their scenario', 'POST', (s) => at(s, '/solver-runs/quick'), json({ scenarioId: o.fork, spec: { problem: 'licence_mix', params: { data: { source: 'sample' } } } }), t, [o.fork]);

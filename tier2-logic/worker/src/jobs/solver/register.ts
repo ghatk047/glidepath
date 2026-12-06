@@ -20,6 +20,7 @@ import {
   QUEUE_DEVICE_LIFECYCLE,
   QUEUE_LICENCE_MIX,
   QUEUE_NETWORK_DESIGN,
+  QUEUE_LEASEBACK,
   solverFlagsFromEnv,
 } from './types';
 import type { SolverFlags, SolverJobDeps, SolverJobPayload } from './types';
@@ -68,6 +69,8 @@ export const QUANT_QUEUES: readonly QueueDef[] = [
   { queue: QUEUE_LICENCE_MIX, handler: { problem: 'licence_mix' } },
   // TEL-16
   { queue: QUEUE_NETWORK_DESIGN, handler: { problem: 'network_design' } },
+  // SLB-15
+  { queue: QUEUE_LEASEBACK, handler: { problem: 'leaseback' } },
 ];
 
 /** Queue names `registerQuantHandlers` registers. */
