@@ -13,7 +13,7 @@ import type { Db, DbHandle } from '../../src/db';
 import { createAiReconfigJob, createExportJob, createImportJob, createSolverRun } from '../../src/jobs';
 import { migrate } from '../../src/migrate';
 import { sha256Hex } from '../../src/objects/port';
-import { app_user, audit_log, changeset, dimension_member, line_item_lever, market_snapshot, source, stored_object, tenant_invite, tenant_membership } from '../../src/schema';
+import { app_user, audit_log, changeset, dimension_member, line_item_lever, market_snapshot, scenario_run, source, stored_object, tenant_invite, tenant_membership } from '../../src/schema';
 import { withTenant } from '../../src/tenant';
 import { createAppRoleDb } from '../../src/testing/app-db';
 import { ANA, BOB, SCN, TENANT_A, TENANT_B, seedMinimal, twinB } from '../../src/testing/minimal-seed';
@@ -97,6 +97,11 @@ async function seedTenant(owner: Db, t: 'A' | 'B'): Promise<void> {
     await tx.insert(audit_log).values({
       tenant_id: tenantId, actor: user, action: tag('action'), entity: 'scenario', entity_key: gc, before: { label: tag('before') }, after: { label: tag('after') },
       at: new Date('2026-11-06T09:00:00Z'),
+    });
+    await tx.insert(scenario_run).values({
+      tenant_id: tenantId, scenario_id: gc, scenario_version: 0, input_hash: tag('hash'), kind: 'save', created_by: user,
+      created_at: new Date(b ? '2026-11-08T08:00:00Z' : '2026-11-07T08:00:00Z'), note: tag('run note'),
+      headline: { 'res.net[]': b ? 7.5 : 1.5 }, changed_summary: { count: 0, top: [] }, inputs: {},
     });
     await tx.insert(tenant_invite).values({
       tenant_id: tenantId, id: ids.invite, email: INVITE_EMAILS[t], role: b ? 'editor' : 'viewer',
