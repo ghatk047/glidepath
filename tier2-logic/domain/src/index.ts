@@ -252,3 +252,44 @@ export * from './builder';
 export * from './benchmarks';
 // TEN-03: the tenant bundle (export, check, import plan and apply).
 export * from './bundle';
+
+// MUS-03: scenario memory and decision journal (pure: diffs, summaries, burst rule, restore plan, insights).
+export {
+  DEFAULT_BURST_GAP_MS,
+  DEFAULT_HEADLINE_NODES,
+  JOURNAL_KINDS,
+  LEVER_VARIABLE_PREFIX,
+  SUMMARY_TOP,
+  autoRunAction,
+  challengedAssumptions,
+  diffHeadline,
+  diffInputs,
+  headlineMoves,
+  headlineOf,
+  inputKey,
+  inputsSnapshot,
+  leverGroups,
+  planDrift,
+  restoreChanges,
+  restoredLabel,
+  splitInputKey,
+  summarizeRun,
+  unusedLevers,
+} from './journal';
+export type {
+  AutoRunAction,
+  AutoRunInput,
+  ChallengedAssumption,
+  ChangeFact,
+  ChangedInputEntry,
+  ChangedSummaryData,
+  DriftRun,
+  DriftSeries,
+  Headline,
+  HeadlineDeltaRow,
+  InputDiffRow,
+  JournalKind,
+  LeverGroup,
+  RunInputs,
+  SummarizeOptions,
+} from './journal';
