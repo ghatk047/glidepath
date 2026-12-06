@@ -79,6 +79,11 @@ describe('sourcingRowEntries (pure)', () => {
     expect(sourcingRowEntries('sourcing_param', 'x', { label: 'x', attrs: {} })[0]?.message).toMatch(/value, min, max, step/);
     // contract and benchmark rows carry no range rule
     expect(sourcingRowEntries('contract', 'c', { label: 'c', attrs: {} })).toEqual([]);
+    // CRT-01: dates and terms, when present, are checked
+    expect(sourcingRowEntries('contract', 'c', { label: 'c', attrs: { renewal_month: '2027-09', notice_days: 90, etf_pct: 0.5 } })).toEqual([]);
+    const bad = sourcingRowEntries('contract', 'c', { label: 'c', attrs: { renewal_month: '2027-13', notice_days: -1, etf_pct: 'x' } });
+    expect(bad).toHaveLength(1);
+    expect(bad[0]!.message).toMatch(/renewal_month must be YYYY-MM.*notice_days.*etf_pct/);
   });
 });
 

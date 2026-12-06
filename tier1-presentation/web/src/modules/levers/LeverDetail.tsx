@@ -3,6 +3,7 @@ import { fmt } from '@glidepath/ui/format';
 import { MONTH_NAMES } from '@glidepath/ui/charts/monthly';
 import { Dial } from '@glidepath/ui/inputs/controls';
 import { BoundEditable, BoundSlider, Value, useGhosts, useVariable } from '../../bind';
+import { LeverQuality, type QualityData } from '../quality';
 
 export interface LeverDetailProps {
   lever: string;
@@ -12,6 +13,8 @@ export interface LeverDetailProps {
   /** `hypothesis` attribute of the lever member, when tier 2 sends it. */
   hypothesis: string | undefined;
   variables: BundleResponse['variables'] | undefined;
+  /** Savings quality (SQW-01): the lever's four shares; the row is left out without it. */
+  quality?: QualityData;
 }
 
 /** Scenario keys whose values show as ghost ticks (inventory #7). */
@@ -90,6 +93,7 @@ export function LeverDetail({
   family,
   hypothesis,
   variables,
+  quality,
 }: LeverDetailProps) {
   // One slider per `lev.Lxx.*` parameter in the registry (ids verbatim, order as tier 2 sent).
   const params = (variables ?? []).filter(
@@ -132,6 +136,7 @@ export function LeverDetail({
         ))}
       </div>
       <Timing lever={lever} />
+      {quality && <LeverQuality lever={lever} quality={quality} />}
       {hypothesis !== undefined && hypothesis !== '' && <p className="gp-lv-hyp">{hypothesis}</p>}
     </div>
   );

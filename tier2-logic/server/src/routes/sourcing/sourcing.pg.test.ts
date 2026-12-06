@@ -1,4 +1,4 @@
-import { BenchmarkGap, ConsolidationResult, PROBLEM_CONTENT_TYPE, RenewalCalendar, SourcingMembers, SourcingParams, UserId, VendorSpend, sourcingRoutes } from '@glidepath/api-contract';
+import { BenchmarkGap, ConsolidationResult, PROBLEM_CONTENT_TYPE, RenewalCalendar, RenewalPlan, SourcingMembers, SourcingParams, UserId, VendorSpend, sourcingRoutes } from '@glidepath/api-contract';
 import { aaSeed } from '@glidepath/testkit';
 import type { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -231,6 +231,43 @@ describe('SRC-10 POST consolidation', () => {
   });
 });
 
+describe('CRT-01 POST sourcing/renewal-plan', () => {
+  const plan = (payload: unknown, who = ana, tenant = 'aa') =>
+    app.request(path('sourcingRenewalPlan', undefined, tenant), {
+      method: 'POST',
+      headers: { ...who.headers, 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+  it('answers the contract schema for scenario C: the PSS contract locked for 2027, notice dates in order, every contract listed', async () => {
+    const p = await body(await plan({ scenarioId: C() }), RenewalPlan);
+    expect(p.year).toBe(2027);
+    expect(p.today).toBe('2026-12-01');
+    expect(p.rows).toHaveLength(dims.contract.length);
+    expect(p.rows.find((r) => r.contract === 'c_sabre_pss')).toMatchObject({ action: 'locked', lockReason: 'flag' });
+    expect(p.totals.lockedContracts).toContain('c_sabre_pss');
+    expect(p.totals.lockedSpend).toBeGreaterThan(0);
+    expect(p.totals.captured).toBeLessThan(p.totals.unconstrained);
+    expect(p.runRate).toHaveLength(36);
+    process.stdout.write(`CRT-01 scenario C: ${JSON.stringify({ ...p.totals, lockedContracts: p.totals.lockedContracts.length, bar: p.bar, hitDate: p.hitDate, gap: p.gap })}\n`);
+  });
+
+  it('`today` moves the notice windows: later in the year more contracts have missed notice', async () => {
+    const early = await body(await plan({ scenarioId: C(), today: '2026-12-01' }), RenewalPlan);
+    const late = await body(await plan({ scenarioId: C(), today: '2027-06-15' }), RenewalPlan);
+    expect(late.today).toBe('2027-06-15');
+    expect(late.totals.captured).toBeLessThan(early.totals.captured);
+    expect(late.totals.lockedSpend).toBeGreaterThanOrEqual(early.totals.lockedSpend);
+  });
+
+  it('a body that is not a RenewalPlanRequest is a 422, an unknown scenario a 404, no session a 401', async () => {
+    expect((await plan({ scenario: C() })).status).toBe(422);
+    expect((await plan({ scenarioId: C(), today: 'soon' })).status).toBe(422);
+    expect((await plan({ scenarioId: '00000000-0000-4000-8000-000000000000' })).status).toBe(404);
+    expect((await app.request(path('sourcingRenewalPlan'), { method: 'POST', body: JSON.stringify({ scenarioId: C() }) })).status).toBe(401);
+  });
+});
+
 describe('SRC-07 reference tenant numbers (scenario C), for the record', () => {
   it('prints the headline numbers', async () => {
     const v = await body(await get(path('sourcingVendors', C())), VendorSpend);
@@ -326,6 +363,41 @@ describe('SRC-07 edits', () => {
     expect(row).toMatchObject({ renewalMonth: '2029-03', status: 'later', capture: 0 });
     expect(after.totals.byStatus.overdue).toBe(before.totals.byStatus.overdue - 1);
     expect(after.totals.capture).toBeLessThan(before.totals.capture);
+  });
+
+  it('an edit of a contract\'s end date moves its row of the renewal plan; a malformed date is refused', async () => {
+    const plan = async () =>
+      body(
+        await app.request(path('sourcingRenewalPlan'), {
+          method: 'POST',
+          headers: { ...ana.headers, 'content-type': 'application/json' },
+          body: JSON.stringify({ scenarioId: MINE }),
+        }),
+        RenewalPlan,
+      );
+    const before = (await plan()).rows.find((r) => r.contract === 'c_dxc_msa')!;
+    expect(before.effective).toBe('2027-09-01');
+    const i = dims.contract.findIndex((m) => m.id === 'c_dxc_msa');
+    const { label, ...rest } = dims.contract[i]!;
+    const attrs = Object.fromEntries(Object.entries(rest).filter(([k]) => k !== 'id'));
+    const write = async (renewal_month: string) => {
+      const scenarios = (await (await get('/api/t/aa/scenarios')).json()) as { scenarios: { id: string; version: number }[] };
+      const mine = scenarios.scenarios.find((s) => s.id === MINE)!;
+      return app.request('/api/t/aa/changesets', {
+        method: 'POST',
+        headers: { ...ana.headers, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          scenarioId: MINE,
+          baseVersion: mine.version,
+          changes: [{ target: 'structural', key: 'contract', member: 'c_dxc_msa', value: { label, attrs: { ...attrs, renewal_month }, sort: i + 1, active: true } }],
+        }),
+      });
+    };
+    expect((await write('2027-13')).status).toBeGreaterThanOrEqual(400);
+    const ok = await write('2029-03');
+    expect(ok.status, await ok.clone().text()).toBe(200);
+    const after = (await plan()).rows.find((r) => r.contract === 'c_dxc_msa')!;
+    expect(after).toMatchObject({ effective: '2029-03-01', action: 'locked', lockReason: 'timing', captured: 0 });
   });
 
   it('a parameter the views cannot use is a 422 problem that names it, not a 500', async () => {

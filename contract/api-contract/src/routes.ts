@@ -67,6 +67,8 @@ import {
   ConsolidationRequest,
   ConsolidationResult,
   RenewalCalendar,
+  RenewalPlan,
+  RenewalPlanRequest,
   SourcingMembers,
   SourcingMembersQuery,
   SourcingParams,
@@ -75,6 +77,8 @@ import {
   VendorSpend,
 } from './sourcing';
 import { BusinessCase, PlanQuery } from './plan';
+import { InteractionOverrideRequest, InteractionParams, InteractionsQuery, LeverInteractions } from './interactions';
+import { QualityOverrideRequest, QualityParams, QualityQuery, SavingsQuality } from './quality';
 import {
   JournalCompare,
   JournalCompareQuery,
@@ -445,6 +449,14 @@ export const sourcingRoutes = {
     body: ConsolidationRequest,
     response: ConsolidationResult,
   },
+  sourcingRenewalPlan: {
+    method: 'POST',
+    path: '/api/t/:tenant/sourcing/renewal-plan',
+    status: 200,
+    params: TenantParams,
+    body: RenewalPlanRequest,
+    response: RenewalPlan,
+  },
 } as const satisfies Record<string, RouteDef>;
 
 export type SourcingRouteId = keyof typeof sourcingRoutes;
@@ -669,6 +681,50 @@ export const benchmarkRoutes = {
 
 export type BenchmarkRouteId = keyof typeof benchmarkRoutes;
 
+/** Savings quality waterfall (SQW-01): the classified savings of a scenario and the tenant's per-lever shares. */
+export const qualityRoutes = {
+  qualityRead: {
+    method: 'GET',
+    path: '/api/t/:tenant/quality',
+    status: 200,
+    params: TenantParams,
+    query: QualityQuery,
+    response: SavingsQuality,
+  },
+  qualityOverride: {
+    method: 'POST',
+    path: '/api/t/:tenant/quality/levers/:lever',
+    status: 200,
+    params: QualityParams,
+    body: QualityOverrideRequest,
+    response: SavingsQuality,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type QualityRouteId = keyof typeof qualityRoutes;
+
+/** Lever interaction effects (LIX-01): the overlap between levers on the same cost pool and the tenant's dials. */
+export const interactionRoutes = {
+  interactionsRead: {
+    method: 'GET',
+    path: '/api/t/:tenant/interactions',
+    status: 200,
+    params: TenantParams,
+    query: InteractionsQuery,
+    response: LeverInteractions,
+  },
+  interactionsOverride: {
+    method: 'POST',
+    path: '/api/t/:tenant/interactions/:a/:b',
+    status: 200,
+    params: InteractionParams,
+    body: InteractionOverrideRequest,
+    response: LeverInteractions,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type InteractionRouteId = keyof typeof interactionRoutes;
+
 /** Scenario memory and decision journal (MUS-03). */
 export const journalRoutes = {
   runSave: {
@@ -730,6 +786,8 @@ export const apiRoutes = {
   ...peopleRoutes,
   ...builderRoutes,
   ...benchmarkRoutes,
+  ...qualityRoutes,
+  ...interactionRoutes,
   ...journalRoutes,
 } as const satisfies Record<
   string,

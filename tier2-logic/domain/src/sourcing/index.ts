@@ -25,3 +25,5 @@ export type {
   VendorSpendView,
 } from './types';
 export { ADDRESSABLE_TAGS, NO_VENDOR, TOP_VENDORS, bucketNames, vendorSpend } from './vendor-spend';
+export { RENEWAL_BAR_CELL, renewalPlanInputs } from './renewal-plan-input';
+export type { RenewalPlanContractInput, RenewalPlanInputArgs, RenewalPlanInputs } from './renewal-plan-input';

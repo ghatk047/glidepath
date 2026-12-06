@@ -1,0 +1,4 @@
+{
+  "note": "CRT-01: illustrative default, not tenant data. Lever ids whose saving comes from leaving a vendor or retiring a product (the plan names the action exit, not renegotiate, when at least half of a contract's saving comes from them). A tenant's own set replaces it in its contract members' `exit_levers` attribute.",
+  "exitLevers": ["L04", "L07", "L09"]
+}

@@ -6,6 +6,8 @@ import {
   BusinessCase,
   ConsolidationRequest,
   ConsolidationResult,
+  RenewalPlan,
+  RenewalPlanRequest,
   ProblemId,
   RenewalCalendar,
   RenewalStatus,
@@ -48,6 +50,7 @@ describe('sourcing.spec: SRC-03 sourcing and plan routes', () => {
         'GET /api/t/:tenant/sourcing/params',
         'GET /api/t/:tenant/sourcing/members',
         'POST /api/t/:tenant/sourcing/consolidation',
+        'POST /api/t/:tenant/sourcing/renewal-plan',
         'GET /api/t/:tenant/plan/business-case',
       ].sort(),
     );
@@ -66,7 +69,19 @@ describe('sourcing.spec: SRC-03 sourcing and plan routes', () => {
     expect(sourcingRoutes.sourcingMembers.response).toBe(SourcingMembers);
     expect(sourcingRoutes.sourcingConsolidation.body).toBe(ConsolidationRequest);
     expect(sourcingRoutes.sourcingConsolidation.response).toBe(ConsolidationResult);
+    expect(sourcingRoutes.sourcingRenewalPlan.body).toBe(RenewalPlanRequest);
+    expect(sourcingRoutes.sourcingRenewalPlan.response).toBe(RenewalPlan);
     expect(planRoutes.planBusinessCase.response).toBe(BusinessCase);
+  });
+
+  it('the renewal plan: dates and actions are validated', () => {
+    const p = fx.sourcingRenewalPlan.response;
+    expect(ok(RenewalPlan, { ...p, hitMonth: null, hitDate: null, bar: null })).toBe(true);
+    expect(ok(RenewalPlan, { ...p, today: '2026-13-01' })).toBe(false);
+    expect(ok(RenewalPlan, { ...p, rows: [{ ...p.rows[0]!, action: 'sell' }] })).toBe(false);
+    expect(ok(RenewalPlan, { ...p, hitDate: '2027-7' })).toBe(false);
+    expect(ok(RenewalPlanRequest, { scenarioId: p.scenarioId, today: '2026-12-01' })).toBe(true);
+    expect(ok(RenewalPlanRequest, { scenarioId: p.scenarioId, today: 'soon' })).toBe(false);
   });
 
   const parts = ['params', 'query', 'body', 'response'] as const;

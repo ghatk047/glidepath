@@ -1,0 +1,17 @@
+{
+  "$comment": "SQW-01: default savings-quality shares by lever, as data (docs/spec stays read-only; no number is written in code). Each axis is a fraction 0..1. hard = share that is cash (the rest is productivity or capacity freed, soft); recurring = share of the remaining that repeats every year (the rest is one-time); avoid = share of the remaining hard saving that stops growth which has not happened yet (cost avoidance: it does not reduce the CY26 baseline). The capex share is not here: it comes from the engine (`lev.cx`, the capex share of the lever's saving). A lever takes `default`, then the entry of its family tag, of its family (the lever `category`, verbatim), then of its own id; each entry overrides only the axes it names. Illustrative starting points, editable per tenant in the Lever studio (dimension `lever_quality`).",
+  "default": { "hard": 1, "recurring": 1, "avoid": 0 },
+  "tags": {
+    "productivity": { "hard": 0.5 },
+    "avoidance": { "avoid": 1 }
+  },
+  "families": {
+    "Cross-cutting (avoidance)": { "avoid": 1 }
+  },
+  "levers": {
+    "L05": { "hard": 0.85 },
+    "L12": { "recurring": 0.8 },
+    "L14": { "recurring": 0.8 },
+    "L16": { "recurring": 0.6 }
+  }
+}

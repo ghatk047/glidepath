@@ -130,3 +130,9 @@ export * as schema from './schema';
 // TEN-03: the tenant bundle (export state, import); inside withTenant.
 export { importTenantBundle, loadTenantBundleState } from './tenant-bundle';
 export type { ImportTenantBundleOptions, TenantBundleImportRecord } from './tenant-bundle';
+// SQW-01: a tenant's savings-quality shares per lever (data-only dimension `lever_quality`); inside withTenant.
+export { loadLeverQuality, setLeverQuality } from './lever-quality';
+export type { SetLeverQualityInput } from './lever-quality';
+// LIX-01: a tenant's overlap dial per pair of levers (data-only dimension `lever_overlap`); inside withTenant.
+export { loadLeverOverlap, setLeverOverlap } from './lever-overlap';
+export type { SetLeverOverlapInput } from './lever-overlap';

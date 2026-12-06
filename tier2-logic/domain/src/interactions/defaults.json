@@ -1,0 +1,16 @@
+{
+  "$comment": "LIX-01: default overlap factors (0..1) between levers that touch the same cost pool, as data. ILLUSTRATIVE starting points, not benchmarks: the share of the smaller lever's saving on the shared pool that the other lever already captures, ON TOP of what the engine's own pool sequencing removes. A pair that shares no pool has factor 0. A pair takes `sharedPool`, then the entry of its two families (the lever `category`, verbatim, either order), then the entry of the two lever ids; a family whose tag is in `noOverlapTags` (cost avoidance does not compete with a reduction) always gets 0. Editable per tenant in the Lever studio (dimension `lever_overlap`).",
+  "sharedPool": 0.1,
+  "noOverlapTags": ["avoidance"],
+  "familyPairs": [
+    { "a": "Labour (location)", "b": "Labour (sourcing)", "factor": 0 },
+    { "a": "Labour (commercial)", "b": "Labour (price)", "factor": 0.3 },
+    { "a": "Labour (commercial)", "b": "Labour (location)", "factor": 0.25 },
+    { "a": "Labour (commercial)", "b": "Labour (sourcing)", "factor": 0.25 },
+    { "a": "Labour (commercial)", "b": "Labour (productivity)", "factor": 0.2 },
+    { "a": "Labour (productivity)", "b": "Labour (location)", "factor": 0.15 },
+    { "a": "Labour (productivity)", "b": "Labour (sourcing)", "factor": 0.15 },
+    { "a": "Labour (productivity)", "b": "Labour (price)", "factor": 0.1 }
+  ],
+  "leverPairs": []
+}

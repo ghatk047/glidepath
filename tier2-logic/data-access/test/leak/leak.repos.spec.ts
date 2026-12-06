@@ -183,6 +183,17 @@ const overrideAsA = async (tx: TenantTx): Promise<unknown> => {
   });
 };
 
+/** setLeverQuality / setLeverOverlap as tenant A, the same way (SQW-01, LIX-01): a data-only dimension row through applyChangeset. */
+const emptyBundle = { variables: [], nodes: [], dimensions: [] } as unknown as ApplyOptions['bundle'];
+const qualityAsA = async (tx: TenantTx): Promise<unknown> => {
+  await tx.execute(sql`update line_item set active = false`);
+  return dataAccess.setLeverQuality(tx, { lever: 'L03', label: 'L03', patch: { hard: 0.5 }, actor: ANA as UserId, bundle: emptyBundle });
+};
+const overlapAsA = async (tx: TenantTx): Promise<unknown> => {
+  await tx.execute(sql`update line_item set active = false`);
+  return dataAccess.setLeverOverlap(tx, { a: 'L06', b: 'L03', factor: 0.4, actor: ANA as UserId, bundle: emptyBundle });
+};
+
 /**
  * TEN-03: tenant A's own export imported back into tenant A (a plan with nothing to write). The bundle is built from
  * tenant A's state on the first (own) call and kept, so the crossed call imports A's bundle with tenant B's scope:
@@ -289,6 +300,11 @@ const CASES: Record<string, Entry> = {
   listBenchmarks: tenant(read([])),
   getBenchmark: tenant(read([BENCHMARKS[0].id])),
   setBenchmarkOverride: tenant(write(overrideAsA)),
+  // SQW-01 / LIX-01: a tenant's own lever_quality and lever_overlap members; B's never show, B's lever ids write nothing of A's
+  loadLeverQuality: tenant(read([])),
+  setLeverQuality: tenant(write(qualityAsA)),
+  loadLeverOverlap: tenant(read([])),
+  setLeverOverlap: tenant(write(overlapAsA)),
   // TEN-03: the tenant bundle. Rows carry keys, never ids, so there is nothing of B to aim at by id; the crossed call
   // (B's scope over A's connection) must find no tenant to read or import into.
   loadTenantBundleState: tenant(read([])),
