@@ -1,6 +1,6 @@
 import type { ModelBundle, TenantMembers, VariableDef } from '@glidepath/spec';
 import { describe, expect, it } from 'vitest';
-import { buildCatalog, composeAnswer, guardSummary, hasNumber, okChanges, previewAsk, validateCalls } from './index';
+import { askCellKey, buildCatalog, composeAnswer, guardSummary, hasNumber, okChanges, previewAsk, validateCalls } from './index';
 import type { AnswerPart, AskCall, ValidateContext, ValidatedCall } from './index';
 
 /** The toy registry of the ASK-01 design: lev.L03.pct [0, 0.7], lev.start[lever] int [1, 12], base.onshore_contr = 280 FTE. */
@@ -202,5 +202,17 @@ describe('buildCatalog', () => {
     expect(c.outputs.map((x) => x.id)).toEqual(['res.net', 'res.gap']);
     expect(c.planYearNote).toBe('lev.start is month 1..12; Q1=1, Q2=4, Q3=7, Q4=10');
     expect(JSON.stringify(c)).not.toMatch(/280|"value"/);
+  });
+});
+
+describe('contract cell keys of answer parts', () => {
+  it('a scalar engine key gets [], a member key is kept, so every part is a valid contract CellKey', () => {
+    expect(askCellKey('res.net')).toBe('res.net[]');
+    expect(askCellKey('lev.start[L03]')).toBe('lev.start[L03]');
+    const parts = composeAnswer({
+      intent: 'what_if',
+      validated: [{ tool: 'set_input', args: {}, status: 'ok', change: { var: 'lev.start', member: 'L03', label: 'Start', memberLabel: 'Cloud', unit: 'month', from: 3, to: 4 } }],
+    });
+    expect(parts.find((p) => p.kind === 'delta')).toMatchObject({ cell: 'lev.start[L03]' });
   });
 });

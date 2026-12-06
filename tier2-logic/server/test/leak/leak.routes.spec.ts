@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BaselineGroupBy, WS_PROTOCOL_VERSION, viewNames } from '@glidepath/api-contract';
-import { createAiReconfigJob, createInvite, getTenantLifecycle, schema, sql, updateSolverRun, withTenant } from '@glidepath/data-access';
+import { createAiReconfigJob, createAskJob, createInvite, getTenantLifecycle, schema, sql, updateAskJob, updateSolverRun, withTenant } from '@glidepath/data-access';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { VirtualAuthenticator } from '../../src/auth/testing/virtual-authenticator';
@@ -76,6 +76,8 @@ interface OtherIds {
   exportId: string;
   importId: string;
   aiJob: string;
+  /** ASK-01: the tenant's own finished ask, by its own user. */
+  askId: string;
   /** QNT-04 jobs on the fork: a CVaR frontier and Sobol indices (queued; the leak stack only records solver jobs). */
   quantRuns: string[];
   /** The raw token of the tenant's own invite (TEN-02), for the accept case. */
@@ -100,6 +102,8 @@ const A = {
   exportId: '',
   importId: '',
   aiJob: '',
+  askId: '',
+  askReadyId: '',
   book: null as Book | null,
   outputs: [] as string[],
   passkey: null as { authenticator: VirtualAuthenticator; options: PublicKeyCredentialCreationOptionsJSON } | null,
@@ -231,9 +235,18 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
   // Tables no route writes yet (AI reconfiguration, market snapshots, invites): rows of the tenant, as its own user.
   const user = { A: USERS.ana, B: USERS.bob, C: USERS.cleo }[t];
   let aiJob = '';
+  let askId = '';
   let inviteToken = '';
   await withTenant(stack.app.db, TENANT_ID[t], user.id, async (tx) => {
     aiJob = (await createAiReconfigJob(tx, { prompt: `${slug}-only prompt`, plan: { note: `${slug}-only plan` }, status: 'review' })).id;
+    // ASK-01: a finished ask of the tenant's own user (no route writes a finished one without the worker).
+    const ask = await createAskJob(tx, { scenario_id: fork, scenario_version: 0, question: `${slug}-only question` });
+    askId = ask.id;
+    await updateAskJob(tx, ask.id, {
+      status: 'ready',
+      intent: 'what_if',
+      result: { stage: 'done', calls: [{ tool: 'set_input', args: {}, status: 'ok', change: { var: 'lev.start', member: 'L03', label: 'Start', memberLabel: `${slug}-only lever`, unit: 'month', from: 3, to: 4 } }], answer: [{ kind: 'label', text: `${slug}-only answer` }], explainCells: [] },
+    });
     const source = randomUUID();
     await tx.insert(schema.source).values({
       tenant_id: TENANT_ID[t], id: source, code: `${slug}-only-feed`, kind: 'market', title: `${slug}-only market feed`, url: null, as_of: '2026-11-20',
@@ -269,6 +282,7 @@ async function act(client: LeakClient, b: Browser, t: TenantName, o: { preset: s
     exportId: exported.id,
     importId: upload.id,
     aiJob,
+    askId,
     quantRuns,
     inviteToken,
   };
@@ -713,6 +727,56 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
       await p.aimed('interaction dial on their scenario', 'POST', (s) => at(s, '/interactions/L03/L06'), json({ scenarioId: other[t].fork, factor: 0.9137 }), t, [other[t].fork]);
     }
     await p.foreign('interaction dial', 'POST', (s) => at(s, '/interactions/L03/L06'), json({ scenarioId: A.fork, factor: 0.9137 }));
+  },
+
+  // ----- ask the model (ASK-01): an ask is private to its author, in its tenant
+  'GET /api/t/:tenant/ask/status': async (p) => {
+    const r = await p.own('ask status', 'ana', 'GET', own('/ask/status'));
+    expect(r.json).toMatchObject({ available: true, fixture: true });
+    await p.foreign('ask status', 'GET', (s) => at(s, '/ask/status'));
+  },
+  'POST /api/t/:tenant/ask': async (p) => {
+    const r = await p.own('ask', 'ana', 'POST', own('/ask'), json({ scenarioId: A.fork, question: 'tenant A only: why is the gap what it is?' }), [201]);
+    A.askId = (r.json as { id: string }).id;
+    // a question about another tenant's scenario is "no such scenario", the answer for an id that does not exist
+    for (const t of OTHERS) await p.aimed('ask about their scenario', 'POST', (s) => at(s, '/ask'), json({ scenarioId: other[t].fork, question: 'whose gap is this?' }), t, [other[t].fork]);
+    await p.foreign('ask', 'POST', (s) => at(s, '/ask'), json({ scenarioId: A.fork, question: 'tenant A only' }));
+    // the ask is committed `queued` and handed to the worker's queue
+    expect(stack.solverJobs.some((j) => j.queue === 'ai.ask' && (j.payload as { askId?: string }).askId === A.askId)).toBe(true);
+    // a finished ask of tenant A's own, for the apply and discard cases
+    await withTenant(stack.app.db, TENANT_ID.A, USERS.ana.id, async (tx) => {
+      const ask = await createAskJob(tx, { scenario_id: A.fork, scenario_version: 0, question: 'tenant A only: finished' });
+      A.askReadyId = ask.id;
+      await updateAskJob(tx, ask.id, { status: 'ready', intent: 'explain', result: { stage: 'done', calls: [], answer: [{ kind: 'text', text: 'No model input matches that question.' }], explainCells: [] } });
+    });
+  },
+  'GET /api/t/:tenant/ask': async (p) => {
+    const r = await p.own('its own asks', 'ana', 'GET', own(`/ask?scenarioId=${A.fork}&limit=10`));
+    const mine = (r.json as { asks: { id: string; question: string }[] }).asks;
+    expect(mine.map((a) => a.id)).toContain(A.askId);
+    expect(mine.map((a) => a.question).filter((q) => !q.startsWith('tenant A only') && q !== `${SLUG.A}-only question`)).toEqual([]);
+    // MAX belongs to tenant A and to the copy: he sees none of ana's asks, nor any of B's or C's
+    const his = await w.client.request(w.browsers.max, 'GET', own(`/ask?limit=10`));
+    expect(his.status).toBe(200);
+    expect((his.json as { asks: unknown[] }).asks).toEqual([]);
+    for (const t of OTHERS) await p.aimed('asks listed on their scenario', 'GET', (s) => at(s, `/ask?scenarioId=${other[t].fork}`), undefined, t, [other[t].fork]);
+    await p.foreign('ask list', 'GET', (s) => at(s, '/ask'));
+  },
+  'GET /api/t/:tenant/ask/:id': async (p) => {
+    await p.own('its own ask', 'ana', 'GET', own(`/ask/${A.askId}`));
+    await p.refused("tenant A's ask by another member of tenant A", 'max', 'GET', own(`/ask/${A.askId}`), undefined, [A.askId]);
+    for (const t of OTHERS) await p.aimed('ask', 'GET', (s) => at(s, `/ask/${other[t].askId}`), undefined, t, [other[t].askId]);
+  },
+  'POST /api/t/:tenant/ask/:id/apply': async (p) => {
+    // A finished ask with nothing to apply: 422 from its own tenant is the answer that proves it was read.
+    await p.own('apply of its own ask', 'ana', 'POST', own(`/ask/${A.askReadyId}/apply`), json({ clientRequestId: 'rq-leak-ask-apply' }), [422]);
+    await p.refused("apply of tenant A's ask by another member of tenant A", 'max', 'POST', own(`/ask/${A.askId}/apply`), json({ clientRequestId: 'rq-leak-ask-max' }), [A.askId]);
+    for (const t of OTHERS) await p.aimed('apply of their ask', 'POST', (s) => at(s, `/ask/${other[t].askId}/apply`), json({ clientRequestId: 'rq-leak-ask-apply' }), t, [other[t].askId]);
+  },
+  'POST /api/t/:tenant/ask/:id/discard': async (p) => {
+    await p.refused("discard of tenant A's ask by another member of tenant A", 'max', 'POST', own(`/ask/${A.askReadyId}/discard`), json({}), [A.askReadyId]);
+    for (const t of OTHERS) await p.aimed('discard of their ask', 'POST', (s) => at(s, `/ask/${other[t].askId}/discard`), json({}), t, [other[t].askId]);
+    await p.own('discard of its own ask', 'ana', 'POST', own(`/ask/${A.askReadyId}/discard`), json({}));
   },
 
   // ----- change capacity (CAP-01): the calendar and demand of the tenant's own rows only, against the load of its own scenario

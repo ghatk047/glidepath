@@ -69,4 +69,5 @@ export function explainFacts(model: Pick<CompiledModel, 'explain'>, at: Paramete
 }
 
 /** The contract cell key of an engine cell (`res.net` is `res.net[]`). */
-export const askCellKey = contractCell;
+/** The contract CellKey of an engine cell key (`res.net` is `res.net[]`; `lev.start[L03]` is as it is). */
+export const askCellKey = (engineKey: string): string => (engineKey.includes('[') ? engineKey : contractCell(engineKey));
