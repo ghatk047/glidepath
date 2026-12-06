@@ -21,6 +21,7 @@ import { GlobalLayout } from '../../global/shell';
 import { createSessionClient } from '../../session';
 import Studies from './index';
 import { resetLicenceSettings } from './licences/params';
+import { resetNetworkSettings } from './network/params';
 
 /** STU-01: the Studies home (five tiles), the shared four-step flow, "Add to plan" and the data sheet, msw answering as tier 2. */
 
@@ -39,6 +40,7 @@ beforeAll(() => {
 afterEach(() => {
   VIEW = studiesRouteFixtures.studiesView.response;
   resetLicenceSettings();
+  resetNetworkSettings();
   cleanup();
   server.resetHandlers();
   vi.restoreAllMocks();
@@ -66,12 +68,12 @@ function serve(role: MembershipRole = 'owner', applyStatus = 200): Served {
     http.get(`${BASE}/api/t/:tenant/studies`, () => HttpResponse.json(VIEW)),
     http.get(`${BASE}/api/t/:tenant/solver-runs/:id`, ({ params }) => {
       const id = String(params['id']);
-      return HttpResponse.json({ ...(id.startsWith('run-lic') ? solverRunFixtures.licence_mix : solverRunFixtures.device_lifecycle), id });
+      return HttpResponse.json({ ...(id.startsWith('run-lic') ? solverRunFixtures.licence_mix : id.startsWith('run-tel') ? solverRunFixtures.network_design : solverRunFixtures.device_lifecycle), id });
     }),
     http.post(`${BASE}/api/t/:tenant/solver-runs/quick`, async ({ request }) => {
       const body = (await request.json()) as { spec: { problem: string } };
       served.quick.push(body);
-      return HttpResponse.json(body.spec.problem === 'licence_mix' ? solverRunFixtures.licence_mix : solverRunFixtures.device_lifecycle);
+      return HttpResponse.json(body.spec.problem === 'licence_mix' ? solverRunFixtures.licence_mix : body.spec.problem === 'network_design' ? solverRunFixtures.network_design : solverRunFixtures.device_lifecycle);
     }),
     http.get(`${BASE}/api/t/:tenant/inventory`, () => HttpResponse.json(inventoryRouteFixtures.inventoryView.response)),
     http.post(`${BASE}/api/t/:tenant/solver-runs/:id/apply`, async ({ params, request }) => {
@@ -409,5 +411,100 @@ describe('LIC-20: the licence study', () => {
     await waitFor(() => expect(t.served.applies).toHaveLength(1));
     expect(t.served.applies[0]!.id).toBe('run-lic-1');
     await t.until(() => expect(t.main().querySelector('[data-part="net"]')!.textContent).toBe('Net +$3.1M'));
+  });
+});
+
+describe('TEL-16: the network study', () => {
+  const at = '2026-12-01T00:00:00.000Z';
+  /** The tenant has sites and a finished network run. */
+  const withRun = () => {
+    const base = studiesRouteFixtures.studiesView.response;
+    VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'tel' ? { ...x, run: { runId: 'run-tel-1', at, status: 'done' as const, sample: true, headline: { value: 7.9, unit: '$M/yr', label: 'Designed' }, stale: false } } : x)) };
+  };
+  const openTel = async (t: Mounted) => {
+    await tiles(t);
+    fireEvent.click(within(tile(t, 'tel')).getByRole('button', { name: /^Open/ }));
+    return within(t.main()).findByRole('list', { name: 'Study steps' });
+  };
+  const stepBtn = (steps: HTMLElement, name: string) => within(steps).getByRole('button', { name });
+
+  it('opens at the result: designed cost against today with the difference, the price and sample marks, the map and three tiles', async () => {
+    withRun();
+    const t = await mount();
+    await openTel(t);
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+    expect(t.main().querySelector('[data-part="hero"]')!.textContent).toBe('$7.9M/yrDesigned');
+    expect(t.main().querySelector('[data-part="today"]')!.textContent).toBe('vs $10.4M today');
+    expect(t.main().querySelector('[data-part="delta"]')!.textContent).toBe('−$2.5M');
+    expect(t.main().querySelector('[data-part="sample"]')!.textContent).toBe('Sample');
+    expect(t.main().querySelector('[data-part="prices"]')!.textContent).toBe('Sample prices');
+    expect(t.main().querySelector('[data-part="basis"]')!.textContent).toBe('Covers 100% of Network spend');
+    expect(t.main().querySelectorAll('[data-part="sitemap"] [data-site]')).toHaveLength(1);
+    expect(t.main().querySelector('[data-site="S-001"]')!.getAttribute('data-risk')).toBe('true');
+    expect([...t.main().querySelectorAll('[data-kpi]')].map((k) => k.getAttribute('data-kpi'))).toEqual(['risk', 'carriers', 'onetime']);
+    expect(t.main().querySelector('[data-kpi="risk"]')!.getAttribute('data-tone')).toBe('warn');
+    expect(t.main().querySelector('[data-kpi="onetime"]')!.textContent).toContain('$0.6M');
+    expect(t.main().querySelectorAll('[data-part="share"] i')).toHaveLength(2);
+  });
+
+  it('has no serious or critical accessibility violation on the result and the settings', async () => {
+    withRun();
+    const t = await mount();
+    const steps = await openTel(t);
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+    const bad = async () => (await axe.run(t.main(), { rules: { 'color-contrast': { enabled: false } } })).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.help}`);
+    expect(await bad()).toEqual([]);
+    fireEvent.click(stepBtn(steps, 'Settings'));
+    await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
+    expect(await bad()).toEqual([]);
+  });
+
+  it('settings: the redundancy matrix, carriers stepper and latency edit the params, and Run sends only what was changed', async () => {
+    withRun();
+    const t = await mount();
+    const steps = await openTel(t);
+    fireEvent.click(stepBtn(steps, 'Settings'));
+    const set = await t.until(() => expect(t.main().querySelector('[data-part="matrix"]')).toBeTruthy()).then(() => t.main().querySelector<HTMLElement>('[data-part="settings"]')!);
+    const row = set.querySelector('[data-kind="airport"]')!;
+    expect(within(row as HTMLElement).getByRole('button', { name: 'Gold' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(row as HTMLElement).getByRole('button', { name: 'Silver' }));
+    fireEvent.click(within(set).getByRole('button', { name: 'Max carriers down' }));
+    fireEvent.click(within(set).getByRole('button', { name: 'Tight' }));
+    fireEvent.click(set.querySelector<HTMLButtonElement>('[data-part="run"]')!);
+    await waitFor(() => expect(t.served.quick).toHaveLength(1));
+    const body = t.served.quick[0] as { spec: { problem: string; params: Record<string, unknown> } };
+    expect(body.spec.problem).toBe('network_design');
+    expect(body.spec.params).toEqual({ data: { source: 'tenant' }, tiers: { airport: 'silver' }, maxCarriers: 2, latencyScale: 0.75 });
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+  });
+
+  it('Add to plan shows the lever input the study sets, from and to, and the net it moved', async () => {
+    withRun();
+    const t = await mount();
+    const steps = await openTel(t);
+    fireEvent.click(stepBtn(steps, 'Add to plan'));
+    await t.until(() => expect(t.main().querySelector('[data-part="handoff"]')).toBeTruthy());
+    const row = t.main().querySelector('[data-lever="L13"]')!;
+    expect(row.textContent).toContain('22.0%');
+    expect(row.textContent).toContain('18.0%');
+    fireEvent.click(footerAction(t));
+    await waitFor(() => expect(t.served.applies).toHaveLength(1));
+    expect(t.served.applies[0]!.id).toBe('run-tel-1');
+    await t.until(() => expect(t.main().querySelector('[data-part="net"]')!.textContent).toBe('Net +$3.1M'));
+  });
+
+  it('with no sites the data step says Sample prices and offers Use sample, which runs on the sample', async () => {
+    const base = studiesRouteFixtures.studiesView.response;
+    VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'tel' ? { ...x, data: [{ kind: 'site' as const, rows: 0, at: null }, { kind: 'offer' as const, rows: 0, at: null }], ready: false } : x)) };
+    const t = await mount();
+    const steps = await openTel(t);
+    fireEvent.click(stepBtn(steps, 'Data'));
+    const use = await t.until(() => expect(t.main().querySelector('[data-part="use-sample"]')).toBeTruthy()).then(() => t.main().querySelector<HTMLButtonElement>('[data-part="use-sample"]')!);
+    expect(t.main().querySelector('[data-kind="offer"]')!.textContent).toContain('Sample prices');
+    fireEvent.click(use);
+    await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
+    fireEvent.click(t.main().querySelector<HTMLButtonElement>('[data-part="run"]')!);
+    await waitFor(() => expect(t.served.quick).toHaveLength(1));
+    expect((t.served.quick[0] as { spec: { params: unknown } }).spec.params).toEqual({ data: { source: 'sample' } });
   });
 });

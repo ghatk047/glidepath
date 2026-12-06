@@ -730,6 +730,8 @@ export interface SolverDetailMap {
       readonly lat?: number;
       readonly lon?: number;
       readonly tier: 'gold' | 'silver' | 'bronze';
+      /** The hub the site reaches the core through. */
+      readonly hub?: string;
       readonly links: readonly { readonly carrier: string; readonly tech: string; readonly mbps: number; readonly monthly: number; readonly role: 'primary' | 'backup' | 'second' }[];
     }[];
     readonly siteTotal: number;

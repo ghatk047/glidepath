@@ -5,6 +5,7 @@ import { StepFlow, type FlowStep } from '@glidepath/ui/flow';
 import { useAddToPlan } from '../../commit';
 import { setDeviceSource } from './devices/params';
 import { hasLicences, hasUsage, setLicenceSource } from './licences/params';
+import { setNetworkSource } from './network/params';
 import { Icon } from '../../global/shell/modules';
 import { COPY, KIND_LABEL, STATE_LABEL } from './copy';
 import { studyKind } from './registry';
@@ -59,6 +60,7 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
   const useSample = () => {
     if (tile.study === 'dev') setDeviceSource('sample');
     if (tile.study === 'lic') setLicenceSource(usageOnly ? 'tenant' : 'sample', usageOnly);
+    if (tile.study === 'tel') setNetworkSource('sample');
     setStep('settings');
   };
 
@@ -104,7 +106,7 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
               {tile.data.map((d) => (
                 <li key={d.kind} data-kind={d.kind} data-empty={d.rows === 0 || undefined}>
                   <span>{KIND_LABEL[d.kind]}</span>
-                  <strong>{d.rows === 0 ? COPY.none : COPY.rows(fmt.fte(d.rows))}</strong>
+                  <strong>{d.rows === 0 ? (tile.study === 'tel' && d.kind === 'offer' ? COPY.samplePrices : COPY.none) : COPY.rows(fmt.fte(d.rows))}</strong>
                 </li>
               ))}
               <li className="gp-st-data-add">

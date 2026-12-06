@@ -29,6 +29,7 @@ export const COPY = {
   rows: (n: string) => `${n} rows`,
   none: 'No data',
   useSampleUsage: 'Use sample usage',
+  samplePrices: 'Sample prices',
 } as const;
 
 export const STATE_LABEL = {

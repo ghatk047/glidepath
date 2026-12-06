@@ -157,6 +157,8 @@ export interface SiteResult {
   readonly risk: string | null;
   /** Install of the links that are not identical to a current circuit, dollars. */
   readonly install: number;
+  /** The hub the site reaches the core through (null for a hub itself, or when there is none). */
+  readonly hub: string | null;
 }
 
 export interface CoreLink {
@@ -371,6 +373,7 @@ export async function designNetwork(
   const hubSites = ordered.map((s, i) => ({ s, i })).filter(({ s }) => kindOf.get(s.kind)!.hub);
   const bwOf = ordered.map((s) => need(s).bw);
   const hubLoad = new Map<number, number>(hubSites.map(({ i }) => [i, 0]));
+  const hubOf = new Map<number, string>();
   const near = (a: NetworkSite, b: NetworkSite): number => (a.lat !== undefined && a.lon !== undefined && b.lat !== undefined && b.lon !== undefined ? (a.lat - b.lat) ** PAIR + (a.lon - b.lon) ** PAIR : Number.POSITIVE_INFINITY);
   if (hubSites.length > 0) {
     ordered.forEach((s, i) => {
@@ -387,6 +390,7 @@ export async function designNetwork(
         }
       }
       hubLoad.set(best.i, hubLoad.get(best.i)! + (s.weight ?? 1) * bwOf[i]!);
+      hubOf.set(i, best.s.id);
     });
   }
   let hubs = hubSites;
@@ -544,7 +548,7 @@ export async function designNetwork(
         else install += l.install;
       }
     }
-    return { site: s, tier: n.tier, bw: n.bw, links, risk: riskOf(s, n.tier, n.bw), install };
+    return { site: s, tier: n.tier, bw: n.bw, links, risk: riskOf(s, n.tier, n.bw), install, hub: hubOf.get(i) ?? null };
   });
   const weightOf = (r: SiteResult): number => r.site.weight ?? 1;
   const carrierCost = [...spend].map(([carrier, s]) => ({ carrier, cost: s * (1 - (disc.get(carrier) ?? 0)) * MONTHS }));
@@ -769,6 +773,7 @@ export async function networkDesignProblem(run: SolverRun<'network_design'>, par
       ...(r.site.lat === undefined ? {} : { lat: r.site.lat }),
       ...(r.site.lon === undefined ? {} : { lon: r.site.lon }),
       tier: r.tier,
+      ...(r.hub === null ? {} : { hub: r.hub }),
       links: (r.links ?? []).map((l) => ({ carrier: l.carrier, tech: l.tech, mbps: l.mbps, monthly: l.monthly, role: l.role })),
     })),
     siteTotal: out.sites.length,

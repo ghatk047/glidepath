@@ -715,6 +715,20 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
     await expect(main.locator('[data-part="waterfall"] li')).toHaveCount(7);
   });
 
+  // TEL-16: Studies, Network, Use sample, Run: one designed-cost hero, the site map and three tiles on the sample scaled to the
+  // tenant's network spend. A run is a quick solver run (Add to plan is covered by the route and screen tests).
+  test('q_network_study_use_sample_run_shows_designed_cost_and_map', async () => {
+    await open(page, presetC, 'studies');
+    const main = page.getByRole('main', { name: 'Studies' });
+    await main.getByRole('button', { name: /^Open Network/ }).click();
+    await main.getByRole('button', { name: 'Use sample' }).click();
+    await main.locator('[data-part="run"]').click();
+    await expect(main.locator('[data-part="hero"]')).toContainText(/^\$.*\/yrDesigned$/);
+    await expect(main.locator('[data-part="sample"]')).toHaveText('Sample');
+    await expect(main.locator('[data-part="sitemap"] [data-site]').first()).toBeVisible();
+    await expect(main.locator('[data-kpi]')).toHaveCount(3);
+  });
+
   // ASK-01 "Ask the model": a plain-English what-if answered from the recorded reply (a stack started with
   // AI_ASK_FIXTURES=1 and this run started with it too; never a real model), previewed, applied to the draft.
   // Not part of the smoke suite: skipped unless the run says the stack answers from recordings.

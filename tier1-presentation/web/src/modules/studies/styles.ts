@@ -1,6 +1,7 @@
 import { rem } from '@glidepath/ui/shell';
 import { devicesCss } from './devices/styles';
 import { licencesCss } from './licences/styles';
+import { networkCss } from './network/styles';
 
 /**
  * Studies module CSS, token CSS vars only; metrics with no token are rem. The tile grid and each step fit the desktop
@@ -55,4 +56,5 @@ export const studiesCss = [
   `.gp-st-reading { margin: 0; color: var(--ink-3); }`,
   devicesCss,
   licencesCss,
+  networkCss,
 ].join('\n');

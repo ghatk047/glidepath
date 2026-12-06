@@ -272,6 +272,8 @@ export const NetworkSiteRow = z.object({
   lat: z.number().optional(),
   lon: z.number().optional(),
   tier: NetworkTier,
+  /** The hub the site reaches the core through (absent for a hub itself). */
+  hub: z.string().optional(),
   links: z.array(NetworkLink),
 });
 export type NetworkSiteRow = z.infer<typeof NetworkSiteRow>;
