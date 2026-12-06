@@ -28,6 +28,7 @@ export const COPY = {
   loadFailed: 'Studies did not load.',
   rows: (n: string) => `${n} rows`,
   none: 'No data',
+  useSampleUsage: 'Use sample usage',
 } as const;
 
 export const STATE_LABEL = {

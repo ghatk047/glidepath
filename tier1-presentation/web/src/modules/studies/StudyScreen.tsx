@@ -4,6 +4,7 @@ import { fmt } from '@glidepath/ui/format';
 import { StepFlow, type FlowStep } from '@glidepath/ui/flow';
 import { useAddToPlan } from '../../commit';
 import { setDeviceSource } from './devices/params';
+import { hasLicences, hasUsage, setLicenceSource } from './licences/params';
 import { Icon } from '../../global/shell/modules';
 import { COPY, KIND_LABEL, STATE_LABEL } from './copy';
 import { studyKind } from './registry';
@@ -53,8 +54,11 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
   const Plan = step === 'plan' ? kind.Plan : undefined;
   const stepProps = { tile, scenarioId, go: setStep, canWrite };
   const sampleOnly = !tile.ready && tile.available && kind.Settings !== undefined;
+  // Licences with no usage uploaded: the tenant's own licences against an illustrative usage picture.
+  const usageOnly = tile.study === 'lic' && hasLicences(tile) && !hasUsage(tile);
   const useSample = () => {
     if (tile.study === 'dev') setDeviceSource('sample');
+    if (tile.study === 'lic') setLicenceSource(usageOnly ? 'tenant' : 'sample', usageOnly);
     setStep('settings');
   };
 
@@ -109,7 +113,7 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
                 </button>
                 {sampleOnly && (
                   <button type="button" className="gp-st-btn" data-part="use-sample" onClick={useSample}>
-                    <Icon paths='<path d="M5 12l4 4 10-10"/>' /> {COPY.useSample}
+                    <Icon paths='<path d="M5 12l4 4 10-10"/>' /> {usageOnly ? COPY.useSampleUsage : COPY.useSample}
                   </button>
                 )}
               </li>

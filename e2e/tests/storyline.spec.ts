@@ -702,6 +702,19 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
     await expect(main.locator('[data-class]').first()).toBeVisible();
   });
 
+  // LIC-20: Studies, Licences, Use sample, Run: one hero number and a waterfall on the sample scaled to the tenant's software
+  // spend. A run is a quick solver run (nothing is added to the plan here; Add to plan is covered by the route and screen tests).
+  test('q_licences_study_use_sample_run_shows_one_saving', async () => {
+    await open(page, presetC, 'studies');
+    const main = page.getByRole('main', { name: 'Studies' });
+    await main.getByRole('button', { name: /^Open Licences/ }).click();
+    await main.getByRole('button', { name: 'Use sample' }).click();
+    await main.locator('[data-part="run"]').click();
+    await expect(main.locator('[data-part="hero"]')).toContainText(/^Save \$/);
+    await expect(main.locator('[data-part="sample"]')).toHaveText('Sample');
+    await expect(main.locator('[data-part="waterfall"] li')).toHaveCount(7);
+  });
+
   // ASK-01 "Ask the model": a plain-English what-if answered from the recorded reply (a stack started with
   // AI_ASK_FIXTURES=1 and this run started with it too; never a real model), previewed, applied to the draft.
   // Not part of the smoke suite: skipped unless the run says the stack answers from recordings.

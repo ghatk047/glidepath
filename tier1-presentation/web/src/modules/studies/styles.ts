@@ -1,5 +1,6 @@
 import { rem } from '@glidepath/ui/shell';
 import { devicesCss } from './devices/styles';
+import { licencesCss } from './licences/styles';
 
 /**
  * Studies module CSS, token CSS vars only; metrics with no token are rem. The tile grid and each step fit the desktop
@@ -53,4 +54,5 @@ export const studiesCss = [
   `.gp-st-field select { height: ${rem(30)}; border-radius: var(--radius-control); border: ${line}; background: var(--glass); color: var(--ink); font: inherit; padding: 0 ${rem(8)}; }`,
   `.gp-st-reading { margin: 0; color: var(--ink-3); }`,
   devicesCss,
+  licencesCss,
 ].join('\n');

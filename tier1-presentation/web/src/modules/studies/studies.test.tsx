@@ -20,6 +20,7 @@ import { DataProvider, createDataClient, createServerState } from '../../data';
 import { GlobalLayout } from '../../global/shell';
 import { createSessionClient } from '../../session';
 import Studies from './index';
+import { resetLicenceSettings } from './licences/params';
 
 /** STU-01: the Studies home (five tiles), the shared four-step flow, "Add to plan" and the data sheet, msw answering as tier 2. */
 
@@ -27,7 +28,7 @@ const BASE = 'http://tier2.test';
 const fx = coreRouteFixtures;
 const tenant = TenantSlug.parse(specFixtures.tenant);
 const PRESET_C = ScenarioId.parse(presetSnapshot('C').scenarioId);
-const VIEW = studiesRouteFixtures.studiesView.response;
+let VIEW: Record<string, unknown> = studiesRouteFixtures.studiesView.response;
 const ROW = fx.tenants.response.tenants[0]!;
 
 const server = setupServer();
@@ -36,6 +37,8 @@ beforeAll(() => {
   window.scrollTo = () => undefined;
 });
 afterEach(() => {
+  VIEW = studiesRouteFixtures.studiesView.response;
+  resetLicenceSettings();
   cleanup();
   server.resetHandlers();
   vi.restoreAllMocks();
@@ -61,10 +64,14 @@ function serve(role: MembershipRole = 'owner', applyStatus = 200): Served {
     http.get(`${BASE}${apiRoutes.scenarioCalc.path}`, ({ params }) => HttpResponse.json({ ...fx.scenarioCalc.response, scenarioId: String(params['id']) })),
     http.get(`${BASE}${apiRoutes.changesetHistory.path}`, ({ params }) => HttpResponse.json({ scenarioId: String(params['id']), changesets: [], nextCursor: null })),
     http.get(`${BASE}/api/t/:tenant/studies`, () => HttpResponse.json(VIEW)),
-    http.get(`${BASE}/api/t/:tenant/solver-runs/:id`, ({ params }) => HttpResponse.json({ ...solverRunFixtures.device_lifecycle, id: String(params['id']) })),
+    http.get(`${BASE}/api/t/:tenant/solver-runs/:id`, ({ params }) => {
+      const id = String(params['id']);
+      return HttpResponse.json({ ...(id.startsWith('run-lic') ? solverRunFixtures.licence_mix : solverRunFixtures.device_lifecycle), id });
+    }),
     http.post(`${BASE}/api/t/:tenant/solver-runs/quick`, async ({ request }) => {
-      served.quick.push(await request.json());
-      return HttpResponse.json(solverRunFixtures.device_lifecycle);
+      const body = (await request.json()) as { spec: { problem: string } };
+      served.quick.push(body);
+      return HttpResponse.json(body.spec.problem === 'licence_mix' ? solverRunFixtures.licence_mix : solverRunFixtures.device_lifecycle);
     }),
     http.get(`${BASE}/api/t/:tenant/inventory`, () => HttpResponse.json(inventoryRouteFixtures.inventoryView.response)),
     http.post(`${BASE}/api/t/:tenant/solver-runs/:id/apply`, async ({ params, request }) => {
@@ -148,7 +155,8 @@ describe('STU-01: Studies home', () => {
     await tiles(t);
     expect([...t.main().querySelectorAll('[data-study]')].map((e) => e.getAttribute('data-study'))).toEqual(['tel', 'dev', 'lic', 'slb', 'loc']);
     expect(tile(t, 'tel').getAttribute('data-state')).toBe('ready');
-    expect(tile(t, 'lic').getAttribute('data-state')).toBe('soon');
+    expect(tile(t, 'lic').getAttribute('data-state')).toBe('sample');
+    expect(tile(t, 'slb').getAttribute('data-state')).toBe('soon');
     expect(tile(t, 'dev').getAttribute('data-state')).toBe('plan');
     expect(within(tile(t, 'dev')).getByText('In plan')).toBeTruthy();
     expect(tile(t, 'tel').querySelector('[data-part="headline"]')!.textContent).toBe('—');
@@ -173,7 +181,7 @@ describe('STU-01: Studies home', () => {
   it('a study not in this build keeps Result and Add to plan locked and says it arrives soon', async () => {
     const t = await mount();
     await tiles(t);
-    fireEvent.click(within(tile(t, 'lic')).getByRole('button', { name: /^Open/ }));
+    fireEvent.click(within(tile(t, 'slb')).getByRole('button', { name: /^Open/ }));
     const steps = await within(t.main()).findByRole('list', { name: 'Study steps' });
     for (const name of ['Settings', 'Result', 'Add to plan']) expect((within(steps).getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
     expect(t.main().querySelector('[data-part="soon"]')).toBeTruthy();
@@ -307,6 +315,99 @@ describe('DEV-17: the device study', () => {
     expect(row.textContent).toContain('15.0%');
     expect(row.textContent).toContain('17.0%');
     fireEvent.click(footerAction(t));
+    await t.until(() => expect(t.main().querySelector('[data-part="net"]')!.textContent).toBe('Net +$3.1M'));
+  });
+});
+
+describe('LIC-20: the licence study', () => {
+  const openLic = async (t: Mounted) => {
+    await tiles(t);
+    fireEvent.click(within(tile(t, 'lic')).getByRole('button', { name: /^Open/ }));
+    return within(t.main()).findByRole('list', { name: 'Study steps' });
+  };
+  const stepBtn = (steps: HTMLElement, name: string) => within(steps).getByRole('button', { name });
+
+  it('opens at the result: one hero number with the in-year part, the sample mark, the waterfall, three tiles and the biggest products', async () => {
+    const t = await mount();
+    await openLic(t);
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+    expect(t.main().querySelector('[data-part="hero"]')!.textContent).toBe('Save $1.9M/yr');
+    expect(t.main().querySelector('[data-part="in-year"]')!.textContent).toBe('In-year $0.9M');
+    expect(t.main().querySelector('[data-part="sample"]')!.textContent).toBe('Sample');
+    expect(t.main().querySelector('[data-part="basis"]')!.textContent).toBe('Covers 40% of Software spend');
+    const fall = t.main().querySelector('[data-part="waterfall"]')!;
+    expect([...fall.querySelectorAll('li')].map((l) => l.getAttribute('data-step'))).toEqual(['today', 'harvest', 'downgrade', 'rebundle', 'metric', 'compliance', 'best']);
+    expect(fall.querySelector('[data-step="harvest"] .gp-lc-val')!.textContent).toBe('−$0.9M');
+    expect(fall.querySelector('[data-step="compliance"]')!.getAttribute('data-cost')).toBe('true');
+    expect(fall.querySelector('[data-step="best"] .gp-lc-val')!.textContent).toBe('$6.1M');
+    expect([...t.main().querySelectorAll('[data-kpi]')].map((k) => k.getAttribute('data-kpi'))).toEqual(['unused', 'shortfall', 'renewal']);
+    expect(t.main().querySelector('[data-kpi="renewal"]')!.textContent).toContain('Jul');
+    const row = t.main().querySelector('[data-product="Suite"]')!;
+    expect(row.textContent).toContain('6,000');
+    expect(row.textContent).toContain('1,000');
+    expect(row.textContent).toContain('$1.6M');
+  });
+
+  it('has no serious or critical accessibility violation on the result and the settings', async () => {
+    const t = await mount();
+    const steps = await openLic(t);
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+    const bad = async () => (await axe.run(t.main(), { rules: { 'color-contrast': { enabled: false } } })).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.help}`);
+    expect(await bad()).toEqual([]);
+    fireEvent.click(stepBtn(steps, 'Settings'));
+    await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
+    expect(await bad()).toEqual([]);
+  });
+
+  it('settings: move chips toggle but never to none, and Run sends only what was changed, then shows the result', async () => {
+    const t = await mount();
+    const steps = await openLic(t);
+    fireEvent.click(stepBtn(steps, 'Settings'));
+    await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
+    const set = t.main().querySelector<HTMLElement>('[data-part="settings"]')!;
+    const chip = (name: string) => within(set).getByRole('button', { name }) as HTMLButtonElement;
+    for (const m of ['Harvest', 'Downgrade', 'Rebundle']) fireEvent.click(chip(m));
+    expect(chip('Harvest').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(chip('Metric'));
+    expect(chip('Metric').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(chip('Harvest'));
+    fireEvent.click(within(set).getByRole('button', { name: 'Buffer up' }));
+    fireEvent.click(within(set).getByRole('switch', { name: 'Wait for renewal' }));
+    fireEvent.click(set.querySelector<HTMLButtonElement>('[data-part="run"]')!);
+    await waitFor(() => expect(t.served.quick).toHaveLength(1));
+    const body = t.served.quick[0] as { spec: { problem: string; params: Record<string, unknown> } };
+    expect(body.spec.problem).toBe('licence_mix');
+    expect(body.spec.params).toEqual({ data: { source: 'sample' }, moves: ['harvest', 'metric'], buffer: 0.04, respectRenewals: false });
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+  });
+
+  it('with licences but no usage the data step offers Use sample usage, and the run reads the tenant licences', async () => {
+    const base = studiesRouteFixtures.studiesView.response;
+    const at = '2026-12-01T00:00:00.000Z';
+    VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'lic' ? { ...x, data: [{ kind: 'licence' as const, rows: 12, at }, { kind: 'usage' as const, rows: 0, at: null }], ready: false } : x)) };
+    const t = await mount();
+    const steps = await openLic(t);
+    fireEvent.click(stepBtn(steps, 'Data'));
+    const use = await t.until(() => expect(t.main().querySelector('[data-part="use-sample"]')).toBeTruthy()).then(() => t.main().querySelector<HTMLButtonElement>('[data-part="use-sample"]')!);
+    expect(use.textContent).toContain('Use sample usage');
+    fireEvent.click(use);
+    await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
+    fireEvent.click(t.main().querySelector<HTMLButtonElement>('[data-part="run"]')!);
+    await waitFor(() => expect(t.served.quick).toHaveLength(1));
+    expect((t.served.quick[0] as { spec: { params: unknown } }).spec.params).toEqual({ data: { source: 'tenant' }, sampleUsage: true });
+  });
+
+  it('Add to plan shows the lever input the study sets, from and to, and the net it moved', async () => {
+    const t = await mount();
+    const steps = await openLic(t);
+    fireEvent.click(stepBtn(steps, 'Add to plan'));
+    await t.until(() => expect(t.main().querySelector('[data-part="handoff"]')).toBeTruthy());
+    const row = t.main().querySelector('[data-lever="L10"]')!;
+    expect(row.textContent).toContain('2.0%');
+    expect(row.textContent).toContain('9.0%');
+    fireEvent.click(footerAction(t));
+    await waitFor(() => expect(t.served.applies).toHaveLength(1));
+    expect(t.served.applies[0]!.id).toBe('run-lic-1');
     await t.until(() => expect(t.main().querySelector('[data-part="net"]')!.textContent).toBe('Net +$3.1M'));
   });
 });
