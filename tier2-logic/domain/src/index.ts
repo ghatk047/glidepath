@@ -125,6 +125,7 @@ export {
   UNDO_BOUNDS_POLICY,
   applyChangeset,
   draftName,
+  plainLabel,
   firstName,
   forkName,
   forksOnWrite,

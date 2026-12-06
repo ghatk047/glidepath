@@ -154,7 +154,7 @@ describe(`M1 on the seeded stack: preset ${PRESET} (INT-02)`, () => {
     expect(back.cells[cell('res.gap')]).toBe(snap.cells[cell('res.gap')]);
   });
 
-  it('POST /changesets on C persists, forks Custom (from C), recomputes; the session hears the commit', async () => {
+  it("POST /changesets on C persists, forks into the writer's draft, recomputes; the session hears the commit", async () => {
     if (!socket) throw new Error('needs the session of the previous step');
     const t0 = performance.now();
     commit = await api.changesetApply({
@@ -168,7 +168,7 @@ describe(`M1 on the seeded stack: preset ${PRESET} (INT-02)`, () => {
     });
     timings.commit = Math.round(performance.now() - t0);
 
-    // Fork: a locked preset is never written; the edit lands on Custom (from C).
+    // Fork: a locked preset is never written; the edit lands on the writer's own draft.
     expect(commit.forkedFrom).toBe(presetC.id);
     expect(commit.scenarioId).not.toBe(presetC.id);
     expect(commit.editsCount).toBeGreaterThanOrEqual(1);
@@ -207,8 +207,14 @@ describe(`M1 on the seeded stack: preset ${PRESET} (INT-02)`, () => {
       locked: false,
       version: commit.version,
       editsCount: commit.editsCount,
+      visibility: 'draft',
+      ownerName: expect.any(String),
     });
-    expect(fork?.label).toMatch(new RegExp(`^Custom \\(from ${PRESET}\\)( \\d+)?$`));
+    // MUS-02: '<First name> · from <the preset's plain name>' ('C. Balanced (recommended)' reads 'Balanced'), numbered
+    // when the user already holds drafts from this preset.
+    const first = fork!.ownerName!.trim().split(/\s+/)[0]!;
+    const plain = presetC.label.replace(`${PRESET}. `, '').replace(/\s*\([^()]*\)\s*$/, '');
+    expect(fork!.label).toBe(`${first} · from ${plain}`);
 
     const inputs = await api.scenarioInputs({ params: { tenant: config.tenant, id: commit.scenarioId } });
     expect(inputs.inputs.find((i) => i.var === TARGET && i.member === '')).toMatchObject({

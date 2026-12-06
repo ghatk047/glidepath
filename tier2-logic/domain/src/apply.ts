@@ -154,6 +154,17 @@ export function forkName(
 export const firstName = (displayName: string): string => displayName.trim().split(/\s+/)[0] ?? '';
 
 /**
+ * A scenario's plain name for a draft's label: the label without its key prefix ('C. ') and a closing remark in
+ * parentheses ('(recommended)'), so 'C. Balanced (recommended)' reads 'Balanced'. A label with neither is unchanged.
+ */
+export function plainLabel(source: Pick<ScenarioRow, 'key' | 'label'>): string {
+  const prefix = `${source.key}. `;
+  const bare = source.label.startsWith(prefix) ? source.label.slice(prefix.length) : source.label;
+  const plain = bare.replace(/\s*\([^()]*\)\s*$/, '').trim();
+  return plain === '' ? source.label : plain;
+}
+
+/**
  * Key and label of the `n`-th draft `owner` forked from `source` (n from 1): key `draft-ada-A`, label
  * 'Ada · from Balanced'; then `draft-ada-A-2`, 'Ada · from Balanced 2', ... The key slug is the first name
  * lower-cased to a-z, 0-9 and `-`.
@@ -166,8 +177,8 @@ export function draftName(
   const first = firstName(ownerName) || 'Draft';
   const slug = first.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'draft';
   return n === 1
-    ? { key: `draft-${slug}-${source.key}`, label: `${first} · from ${source.label}` }
-    : { key: `draft-${slug}-${source.key}-${n}`, label: `${first} · from ${source.label} ${n}` };
+    ? { key: `draft-${slug}-${source.key}`, label: `${first} · from ${plainLabel(source)}` }
+    : { key: `draft-${slug}-${source.key}-${n}`, label: `${first} · from ${plainLabel(source)} ${n}` };
 }
 
 // ------------------------------------------------------------------------------------------ records

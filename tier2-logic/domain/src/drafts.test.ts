@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { applyChangeset, draftName, firstName, forksOnWrite, type ApplyOptions } from './apply';
+import { applyChangeset, draftName, plainLabel, firstName, forksOnWrite, type ApplyOptions } from './apply';
 import { revert } from './history';
 import { ScenarioOperationError, ScenarioPermissionError } from './apply-errors';
 import type { ChangesetDraft, ChangesetOrigin, ScenarioId } from './changeset';
@@ -101,6 +101,15 @@ describe('draft names', () => {
       label: 'Ada · from Balanced 3',
     });
     expect(draftName('Zoë-Ann K', src, 1).key).toBe('draft-zo-ann-B');
+  });
+
+  it("names a preset by its plain name: no key prefix, no closing remark", () => {
+    const c = { key: 'C', label: 'C. Balanced (recommended)' };
+    expect(plainLabel(c)).toBe('Balanced');
+    expect(draftName('Demo User', c, 1).label).toBe('Demo · from Balanced');
+    expect(draftName('Demo User', c, 2).label).toBe('Demo · from Balanced 2');
+    expect(plainLabel({ key: 'X', label: 'Board case' })).toBe('Board case');
+    expect(plainLabel({ key: 'X', label: '(draft)' })).toBe('(draft)');
   });
 });
 

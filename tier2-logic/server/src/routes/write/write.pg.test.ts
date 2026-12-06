@@ -203,7 +203,7 @@ describe('locked preset: the first edit forks', () => {
     const after = ((await (await get('/api/t/aa/scenarios')).json()) as { scenarios: Scenario[] }).scenarios;
     expect(after.length).toBe(before.length + 1);
     const fork = after.find((s) => s.id === body.scenarioId);
-    expect(fork).toMatchObject({ kind: 'user', label: expect.stringMatching(/^Ana · from B\./), ownerName: 'Ana', visibility: 'draft', locked: false, editsCount: 1 });
+    expect(fork).toMatchObject({ kind: 'user', label: expect.stringMatching(/^Ana · from Operating-model reset$/), ownerName: 'Ana', visibility: 'draft', locked: false, editsCount: 1 });
     expect(after.find((s) => s.id === preset)).toMatchObject({ version: 0, locked: true });
     const note = notices.changes.at(-1);
     expect(note?.result.forkedFrom).toBe(preset);
@@ -560,7 +560,7 @@ describe('personal drafts: fork on write, make a draft, publish', () => {
     const first = await assertContract('scenarioDraft', await post(`/api/t/aa/scenarios/${presetId('B')}/draft`, '', carol));
     expect(first.created).toBe(true);
     expect(first.scenario).toMatchObject({ visibility: 'draft', ownerId: CAROL, parentId: presetId('B'), locked: false });
-    expect(first.scenario.label).toMatch(/^Carol · from B\./);
+    expect(first.scenario.label).toMatch(/^Carol · from Operating-model reset$/);
     expect(notices.scenarios.at(-1)).toMatchObject({ change: 'created', scenario: { id: first.scenario.id } });
     const second = await assertContract('scenarioDraft', await post(`/api/t/aa/scenarios/${presetId('B')}/draft`, '', carol));
     expect(second).toMatchObject({ created: false });

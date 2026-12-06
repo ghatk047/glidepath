@@ -121,10 +121,15 @@ test.describe('M2 walking skeleton on the compose stack (INT-03)', () => {
   test('edits_persist_across_reload', async () => {
     const before = await numberOf(barNode(page));
     // UAT-07: the Cockpit's bar is read only; the net target's slider in "Your inputs" moves one registry step up and
-    // commits an edit. C is locked, so tier 2 forks "Custom (from C)" and the URL follows the fork.
+    // commits an edit. C is locked, so tier 2 forks the user's own draft ("<First name> · from Balanced") and the URL follows
+    // it. A user holds one draft per source (MUS-02), so an earlier spec's edits on C may already be in it: the count is
+    // that draft's earlier edits plus this one, and the reload must bring back exactly that count.
     const t0 = Date.now();
     await page.locator(`[data-variable-id="${TARGET}"] input[type="range"]`).first().press('ArrowRight');
-    await expect(edits(page)).toHaveAccessibleName('1 edit: open changeset');
+    await expect(edits(page)).toHaveAccessibleName(/^\d+ edits?: open changeset$/);
+    await expect(edits(page)).not.toHaveAccessibleName('0 edits: open changeset');
+    const editsLabel = (await edits(page).getAttribute('aria-label'))!;
+    expect(Number(editsLabel.split(' ')[0])).toBeGreaterThanOrEqual(1);
     timings.commitFromPopover = Date.now() - t0;
     await expect(page).not.toHaveURL(new RegExp(presetC));
     await expect.poll(() => numberOf(barNode(page))).toBeGreaterThan(before);
@@ -149,11 +154,11 @@ test.describe('M2 walking skeleton on the compose stack (INT-03)', () => {
     await page.reload();
     await expect(page.getByRole('main', { name: 'Cockpit' })).toBeVisible();
     await expect(page).toHaveURL(url);
-    await expect(edits(page)).toHaveAccessibleName('1 edit: open changeset');
+    await expect(edits(page)).toHaveAccessibleName(editsLabel);
     // the fork is the selected scenario: a custom scenario lives in the bar's overflow menu
     await expect(moreScenarios(page)).toHaveAttribute('data-active', 'true');
     await expect(moreScenarios(page)).toHaveAccessibleName(
-      new RegExp(`^More scenarios, Custom \\(from C\\)( \\d+)? selected$`),
+      new RegExp(`^More scenarios, \\S+ · from Balanced( \\d+)? selected$`),
     );
     await moreScenarios(page).click();
     await expect(page.locator(`[role="menuitemradio"][data-scenario="${fork}"]`)).toHaveAttribute(
@@ -170,12 +175,12 @@ test.describe('M2 walking skeleton on the compose stack (INT-03)', () => {
       page.locator(`[data-variable-id="${TARGET}"] input[type="range"]`).first(),
     ).toHaveValue(edited.target);
 
-    // the changeset is in the tray after the reload too (one row, the target's label)
+    // the changeset is in the tray after the reload too (a row with the target's label)
     await edits(page).click();
     await expect(
-      tray(page).getByRole('list', { name: 'Changes' }).getByRole('listitem'),
-    ).toHaveCount(1);
-    await expect(tray(page).getByRole('listitem').first()).toContainText(targetDef!.label);
+      tray(page).getByRole('list', { name: 'Changes' }).getByRole('listitem').first(),
+    ).toBeVisible();
+    await expect(tray(page).getByRole('list', { name: 'Changes' })).toContainText(targetDef!.label);
     await page.keyboard.press('Escape');
 
     // the locked preset is untouched: still 0 edits and still the numbers the spec quotes
