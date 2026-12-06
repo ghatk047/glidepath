@@ -744,7 +744,7 @@ describe('RMO-11: worst-case mode of the robust plan', () => {
     await open(t);
     await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="worst-case"]')).not.toBeNull());
     const panel = t.panel('quant-badyear');
-    expect(panel.querySelector('[data-field="hero"]')!.textContent).toBe(fmt.money(WORST_CASE.plan.worst, { digits: 0 }));
+    expect(panel.querySelector('[data-field="hero"]')!.textContent).toBe(fmt.money(WORST_CASE.plan.worst));
     expect(panel.querySelector('[data-field="gain"]')!.textContent).toBe(`${fmt.signed(WORST_CASE.worstGain)} vs today`);
     expect(panel.querySelector('[data-field="worst"]')!.textContent).toBe(fmt.money(WORST_CASE.plan.worst));
     expect(panel.querySelector('[data-field="expected"]')!.textContent).toBe(fmt.money(WORST_CASE.plan.nominal));
@@ -799,10 +799,11 @@ describe('RMO-11: worst-case mode of the robust plan', () => {
     await open(t);
     await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="worst-case"]')).not.toBeNull());
     const add = t.panel('quant-badyear').querySelector<HTMLButtonElement>('[data-part="add-to-plan"]')!;
-    expect(add.textContent).toBe('Add to plan');
+    expect(add.textContent).toBe('Use this plan');
+    expect(t.panel('quant-badyear').querySelector('[data-part="expected"]')!.textContent).toBe(`Expected ${fmt.signed(-WORST_CASE.priceOfSafety)}`);
     fireEvent.click(add);
     await t.until(() => expect(t.served.applies).toEqual(['job-worst-1']));
-    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="add-to-plan"]')!.textContent).toBe('Added to plan'));
+    await t.until(() => expect(t.panel('quant-badyear').querySelector('[data-part="add-to-plan"]')!.textContent).toBe('In plan'));
     // the bad-year mode keeps its own save: no Add to plan there
   });
 

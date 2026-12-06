@@ -122,8 +122,9 @@ export const COPY = {
   worstAt: 'Worst at',
   points: (n: string, at: string) => `${n} points · ${at} at once`,
   worstPlanName: 'Worst-case plan',
-  addToPlan: 'Add to plan',
-  addedToPlan: 'Added to plan',
+  addToPlan: 'Use this plan',
+  addedToPlan: 'In plan',
+  expectedDelta: (v: string) => `Expected ${v}`,
   planMoved: 'The plan moved since this run. Run it again.',
 
   confidencePanel: 'Target confidence',

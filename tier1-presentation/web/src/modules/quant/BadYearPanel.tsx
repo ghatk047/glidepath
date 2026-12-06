@@ -192,6 +192,11 @@ export function BadYearPanel({ tenant, mode, onMode, worst, run, current, busy, 
             {added === runId ? COPY.addedToPlan : COPY.addToPlan}
           </button>
         )}
+        {mode === 'worst_case' && wc && (
+          <span className="gp-qt-faint" data-part="expected">
+            {COPY.expectedDelta(fmt.signed(-wc.priceOfSafety))}
+          </span>
+        )}
         {canWrite === false && <p className="gp-qt-faint">{COPY.readOnly}</p>}
         {saved && saved.runId === runId && (
           <p className="gp-qt-faint" data-part="saved">

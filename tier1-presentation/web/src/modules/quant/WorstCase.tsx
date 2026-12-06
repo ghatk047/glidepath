@@ -147,7 +147,7 @@ export function WorstResult({ detail, onRunBadYear, canRun }: WorstResultProps) 
     <div className="gp-qt-by-main" data-part="worst-case">
       <p className="gp-qt-hero" data-part="hero">
         <span className="gp-qt-eyebrow">{COPY.worstHero}</span>
-        <strong data-field="hero">{fmt.money(detail.plan.worst, { digits: 0 })}</strong>
+        <strong data-field="hero">{fmt.money(detail.plan.worst)}</strong>
         <span className="gp-qt-faint" data-field="gain">
           {fmt.signed(detail.worstGain)} {COPY.vsToday}
         </span>
