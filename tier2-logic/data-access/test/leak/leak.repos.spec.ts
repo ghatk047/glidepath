@@ -216,6 +216,13 @@ const CASES: Record<string, Entry> = {
   loadResolvedInputs: tenant(read([GC_A], [[GC_B]])),
   listChangesetHistory: tenant(read([GC_A], [[GC_B]])),
   getChangeset: tenant(read([CS.c1], [[twinB(CS.c1)], [IDS.B.changeset]])),
+  loadCellChangesByOthers: tenant(
+    read(
+      [BOB, [{ scenarioId: GC_A, since: '2000-01-01T00:00:00Z' }]],
+      [[BOB, [{ scenarioId: GC_B, since: '2000-01-01T00:00:00Z' }]]],
+      { ownMayBeEmpty: true },
+    ),
+  ),
   getLatestCalcRun: tenant(read([GC_A], [[GC_B]])),
   getTenant: tenant(read([])),
   listTenantMembers: tenant(read([])),

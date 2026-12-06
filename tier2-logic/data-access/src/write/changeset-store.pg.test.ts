@@ -176,6 +176,7 @@ describe('ChangesetStore over Postgres (DATA-06): locks, reads, writes, bumpVers
     expect(row).toEqual({
       id: GC, key: 'grandchild', label: 'grandchild', kind: 'user', parent_id: SCN.child, model_version_id: MV1,
       version: 4, locked: false, created_by: ANA, created_at: '2026-10-03T00:00:00.000Z',
+      archived: false, owner_id: null, visibility: 'shared',
     });
     expect(log.some((q) => /for update/i.test(q.text) && q.text.includes('"scenario"'))).toBe(true);
 
@@ -238,7 +239,7 @@ describe('ChangesetStore over Postgres (DATA-06): locks, reads, writes, bumpVers
   it('loadScenarios: every scenario of the tenant as domain rows, oldest first', async () => {
     const a = await asA((s) => s.loadScenarios());
     expect(a.map((r) => r.key)).toEqual(['root', 'child', 'sibling', 'grandchild']);
-    expect(a.every((r) => !('archived' in r) && !('tenant_id' in r))).toBe(true);
+    expect(a.every((r) => !('tenant_id' in r) && typeof r.archived === 'boolean')).toBe(true);
     const b = await scratch(TENANT_B, BOB, (s) => s.loadScenarios());
     expect(b.map((r) => r.id)).toEqual(expect.arrayContaining([twinB(GC)]));
     expect(b.some((r) => r.id === GC)).toBe(false);
@@ -472,9 +473,10 @@ describe('ChangesetStore over Postgres (DATA-06): locks, reads, writes, bumpVers
       const row = {
         id: uuid(0x701), key: 'custom-x', label: 'Custom (from x)', kind: 'user' as const, parent_id: SCN.root!, model_version_id: MV1,
         version: 0, locked: false, created_by: CAROL, created_at: '2026-11-22T08:30:00.000Z',
+        owner_id: CAROL, visibility: 'draft' as const,
       };
       await s.createScenario(row);
-      expect((await s.loadScenarios()).find((r) => r.id === row.id)).toEqual(row);
+      expect((await s.loadScenarios()).find((r) => r.id === row.id)).toEqual({ ...row, archived: false });
       expect(await s.bumpVersion(row.id, 0)).toBe(1);
       expect((await s.loadScenarioForUpdate(row.id))?.version).toBe(1);
       expect(await s.bumpVersion(row.id, 1)).toBe(2);
@@ -535,6 +537,9 @@ describe('ChangesetStore over Postgres (DATA-06): locks, reads, writes, bumpVers
       await s.updateScenario(GC, {}); // nothing named, nothing written
       row = (await tx.select().from(scenario).where(eq(scenario.id, GC)))[0]!;
       expect(row).toEqual({ ...before, label: 'Renamed', locked: true, archived: true });
+      await s.updateScenario(GC, { visibility: 'draft' }); // MUS-02: publish / unpublish names visibility only
+      row = (await tx.select().from(scenario).where(eq(scenario.id, GC)))[0]!;
+      expect(row).toEqual({ ...before, label: 'Renamed', locked: true, archived: true, visibility: 'draft' });
       await expect(s.updateScenario(GC_B, { label: 'hijacked' })).rejects.toThrow(/no scenario/);
       await expect(s.updateScenario('not-a-uuid', { label: 'x' })).rejects.toThrow(/no scenario/);
     });

@@ -250,7 +250,7 @@ export const scenario = pgTable(
     sort_order: integer('sort_order'), // manual/0005_scenario_sort_order.sql
     is_default: boolean('is_default').notNull().default(false), // manual/0007_scenario_is_default.sql
     owner_id: uuid('owner_id'), // manual/0015_scenario_owner_visibility.sql
-    visibility: text('visibility').notNull().default('shared'), // manual/0015_scenario_owner_visibility.sql ('draft' | 'shared')
+    visibility: text('visibility').notNull().default('shared'), // manual/0015_scenario_owner_visibility.sql
   },
   (t) => [
     primaryKey({ name: 'scenario_pkey', columns: [t.id] }),

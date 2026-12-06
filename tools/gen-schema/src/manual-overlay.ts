@@ -121,6 +121,7 @@ const M9 = 'manual/0009_market_benchmark.sql';
 const M10 = 'manual/0010_access_domain_rule.sql';
 const M11 = 'manual/0011_user_registration.sql';
 const M12 = 'manual/0012_generate_run_actuals.sql';
+const M14 = 'manual/0014_tenant_model_version.sql';
 const M15 = 'manual/0015_scenario_owner_visibility.sql';
 
 /** Composite (tenant_id, column) -> target (tenant_id, id): a tenant row can only reference its own tenant's rows. */
@@ -386,6 +387,8 @@ export const MANUAL_OVERLAY: ManualOverlay = {
     { source: M6, routines: ['access_provision_user(citext, text)'] },
     // NXT-06: the brew estimate's actuals (a function and an owner-only policy on tenant; no table, column or key)
     { source: M12, routines: ['generate_run_actuals(text, integer)'] },
+    // UAT-03: create_tenant and upgrade_tenants_model_version (functions and an owner-only policy; no table, column or key)
+    { source: M14, routines: ['create_tenant(text, text, text, text, uuid)', 'upgrade_tenants_model_version(text)'] },
   ],
 };
 
