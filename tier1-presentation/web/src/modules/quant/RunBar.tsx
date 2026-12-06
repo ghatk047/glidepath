@@ -4,6 +4,13 @@ import { RunIndicator } from '../../jobs';
 import { COPY } from './copy';
 import { FIELDS, type Draft, type FieldErrors, type FieldKey, type QuantProblem } from './params';
 
+const RUN_LABEL: Readonly<Record<QuantProblem, string>> = {
+  cvar_frontier: COPY.runFrontier,
+  sobol: COPY.runSobol,
+  robust_plan: COPY.runBadYear,
+  confidence: COPY.runConfidence,
+};
+
 export interface RunBarProps {
   problem: QuantProblem;
   onProblem: (p: QuantProblem) => void;
@@ -44,6 +51,8 @@ export function RunBar(props: RunBarProps) {
           options={[
             { id: 'cvar_frontier', label: COPY.frontier },
             { id: 'sobol', label: COPY.sobol },
+            { id: 'robust_plan', label: COPY.badYear },
+            { id: 'confidence', label: COPY.confidence },
           ]}
           onChange={props.onProblem}
         />
@@ -72,7 +81,7 @@ export function RunBar(props: RunBarProps) {
           })}
         </div>
         <button type="submit" className="gp-qt-btn" data-primary disabled={!props.canRun || props.busy}>
-          {problem === 'cvar_frontier' ? COPY.runFrontier : COPY.runSobol}
+          {RUN_LABEL[problem]}
         </button>
         {props.baseName && <span className="gp-qt-faint gp-qt-base">{COPY.base(props.baseName)}</span>}
         <span className="gp-qt-bar-status">

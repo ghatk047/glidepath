@@ -180,6 +180,9 @@ export async function saveScenarioRecipe<R = undefined>(
       locked: false,
       created_by: options.actor,
       created_at: now(),
+      // MUS-02: a saved recipe is the builder's own draft; its first values must not fork it.
+      owner_id: options.actor,
+      visibility: 'draft',
     };
     await tx.createScenario(row);
     await tx.appendAudit({

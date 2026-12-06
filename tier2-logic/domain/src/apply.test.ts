@@ -253,6 +253,8 @@ describe("locked preset → fork 'Custom (from X)' and retarget the draft; resul
       locked: false,
       created_by: ACTOR,
       created_at: T0,
+      owner_id: ACTOR,
+      visibility: 'draft',
     });
     expect(r.changeset).toMatchObject({
       scenario_id: r.scenarioId,
@@ -273,6 +275,7 @@ describe("locked preset → fork 'Custom (from X)' and retarget the draft; resul
     expect(store.methods()).toEqual([
       'loadScenarioForUpdate',
       'changesSince',
+      'loadScenarios',
       'loadScenarios',
       'createScenario',
       'appendAudit',
@@ -299,7 +302,14 @@ describe("locked preset → fork 'Custom (from X)' and retarget the draft; resul
     expect(again.forkedFrom).toBeUndefined();
     expect(again).toMatchObject({ version: 2, editsCount: 2 });
 
-    const second = await applyChangeset(store, draft('ui', C, 1, set('g.target_net', '', 130)), o);
+    // The same person's next edit of C reuses their draft; another person's forks C again.
+    const reused = await applyChangeset(store, draft('ui', C, 1, set('g.target_net', '', 125)), o);
+    expect(reused.scenarioId).toBe(first.scenarioId);
+    const second = await applyChangeset(
+      store,
+      draft('ui', C, 1, set('g.target_net', '', 130)),
+      opts({ actor: OTHER_USER, newId: o.newId }),
+    );
     expect(store.tables.scenarios.get(second.scenarioId!)).toMatchObject({
       key: 'custom-C-2',
       label: 'Custom (from C) 2',

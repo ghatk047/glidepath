@@ -18,6 +18,7 @@ import { importMaxBytes } from '../routes/excel';
 import { createBrewEstimator, createIndustryDetector, loadKeywordTable } from '../routes/onboarding';
 import type { KeywordTable } from '../routes/onboarding';
 import { specBundleFromDir } from '../routes/read/spec-source';
+import { authorOf } from '../routes/write/support';
 import { createSessionHub, dbScenarioLoader } from '../session';
 import type { SessionHub } from '../session';
 import { createApp } from './app';
@@ -96,6 +97,9 @@ export async function startServer(
     allowedOrigin: (url) => allowedOrigin(auth.settings, url),
     loader,
     idleMs: config.SESSION_IDLE_MIN * MS_PER_MIN,
+    presenceEditingMs: config.PRESENCE_EDITING_SEC * 1000,
+    presenceDebounceMs: config.PRESENCE_DEBOUNCE_MS,
+    userName: async (tenantId, userId) => (await withTenant(tenantId, userId, (tx) => authorOf(tx, userId)))?.name ?? null,
   });
   // The job queue (pg-boss, direct DATABASE_URL, connects on first job): solver jobs and the Excel jobs go through it.
   const queue = queueOverride ?? createJobQueue({ databaseUrl: config.DATABASE_URL, schema: config.JOB_QUEUE_SCHEMA, logger });
@@ -134,6 +138,10 @@ export async function startServer(
     logger,
   });
   // `sessions` is also the write routes' hub: committed changesets reach every open session (API-07).
+  const journalOptions = {
+    burstGapMs: config.JOURNAL_BURST_GAP_MIN * MS_PER_MIN,
+    ...(config.JOURNAL_HEADLINE_NODES.length === 0 ? {} : { headlineNodes: config.JOURNAL_HEADLINE_NODES }),
+  };
   const app = createApp({
     logger,
     db,
@@ -150,8 +158,9 @@ export async function startServer(
       jobs: aiJobsOverQueue(queue),
       objects: (who) => new PostgresObjectStore(db.db, who.tenantId, who.userId),
     },
+    journal: journalOptions,
     tenancy: { maxBundleBytes: importMaxBytes(env), onReady: (who) => tenantJobs.startWarm(who) },
-    solver: { loader, specBundle, submit: createSolverSubmitter({ withTenant, enqueue: queue.enqueue, logger }) },
+    solver: { loader, specBundle, submit: createSolverSubmitter({ withTenant, enqueue: queue.enqueue, logger }), journal: journalOptions },
     ...deps,
   });
 

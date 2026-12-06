@@ -31,9 +31,12 @@ const scenarioC = {
   archived: false,
   createdBy: null,
   createdAt: at,
+  ownerId: null,
+  ownerName: null,
+  visibility: 'shared',
 } as const;
 
-const customC = {
+export const customC = {
   ...scenarioC,
   id: 'sc-custom-c',
   key: 'user-1',
@@ -44,6 +47,9 @@ const customC = {
   version: 0,
   locked: false,
   createdBy: 'u-1',
+  ownerId: 'u-1',
+  ownerName: 'Pat Owner',
+  visibility: 'draft',
 } as const;
 
 const changesetResult = {
@@ -171,6 +177,15 @@ export const coreRouteFixtures = {
     params: { tenant, id: 'sc-custom-c' },
     body: { label: 'Board case', locked: true },
     response: { ...customC, label: 'Board case', locked: true },
+  },
+  scenarioPublish: {
+    params: { tenant, id: 'sc-custom-c' },
+    body: { label: 'Board case' },
+    response: { ...customC, label: 'Board case', visibility: 'shared' },
+  },
+  scenarioDraft: {
+    params: { tenant, id: 'sc-preset-c' },
+    response: { scenario: customC, created: true },
   },
   scenarioInputs: {
     params: { tenant, id: 'sc-custom-c' },
@@ -366,6 +381,28 @@ export const changesetConflictFixture = {
       op: 'update',
       oldValue: 9000,
       newValue: 9100,
+    },
+  ],
+  // MUS-01: tier 2 found no pending cell among the changes since: a safe merge.
+  overlaps: [],
+  authors: [{ id: 'u-2', name: 'Joe' }],
+} satisfies z.input<typeof ChangesetConflict>;
+
+/**
+ * MUS-01: the same 409 when the pending edit sets `hc.us`, which Joe changed to 9100 meanwhile:
+ * tier 1 must not re-send; it shows who, when, their value and the pending one.
+ */
+export const changesetOverlapFixture = {
+  ...changesetConflictFixture,
+  overlaps: [
+    {
+      target: 'variable',
+      key: 'hc.us',
+      member: '',
+      mine: 9500,
+      theirs: 9100,
+      by: { id: 'u-2', name: 'Joe' },
+      at: '2026-12-04T10:42:00.000Z',
     },
   ],
 } satisfies z.input<typeof ChangesetConflict>;

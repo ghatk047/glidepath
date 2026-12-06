@@ -1,10 +1,11 @@
 import type { CSSProperties } from 'react';
-import type { Member, SolverOutcome, SourcingParam } from '@glidepath/api-contract';
+import type { Member, SolverOutcome, SourcingParam, VariableDef } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
 import { GlassPanel } from '@glidepath/ui/glass';
 import { ParamStrip } from '../sourcing/ParamStrip';
 import { Kpis, Tag, type Tone } from '../sourcing/parts';
 import { COPY, GROUP } from './copy';
+import { WhyNot } from '../whynot/WhyNot';
 import { RunError, RunStatus, monthName, plain } from './parts';
 import type { PlanRun } from './usePlanRun';
 
@@ -27,6 +28,7 @@ export function WavePanel({
   tile,
   params,
   levers,
+  variables,
   onCommitted,
   onOpen,
   opening,
@@ -35,6 +37,7 @@ export function WavePanel({
   tile: PlanRun;
   params: readonly SourcingParam[];
   levers: readonly Member[] | undefined;
+  variables?: readonly VariableDef[] | undefined;
   onCommitted(): void;
   onOpen(): void;
   opening: boolean;
@@ -52,6 +55,10 @@ export function WavePanel({
     if (q.launches > count) count = q.launches;
     if (q.launchCap !== null && q.launchCap > count) count = q.launchCap;
   }
+  // WHY-01: each moved start month can be asked "why not this month?" of the plan tier 2 answered.
+  const spec = tile.run?.spec;
+  const startDef = variables?.find((v) => v.id === 'lev.start');
+  const plan = result && spec?.problem === 'wave_plan' ? { base: spec, original: result } : null;
   const nameOf = (lever: string) => levers?.find((m) => m.key === lever)?.label ?? lever;
   const canOpen = detail !== null && result?.status !== 'infeasible' && !tile.busy && !opening;
 
@@ -177,6 +184,9 @@ export function WavePanel({
                       {monthName(l.to)}
                     </span>
                     <span className="gp-src-num gp-src-sub">Q{l.quarter}</span>
+                    {plan && startDef && (
+                      <WhyNot plan={plan} target={{ kind: 'cell', cell: `lev.start[${l.lever}]`, label: nameOf(l.lever), def: startDef, now: l.to }} />
+                    )}
                   </li>
                 ))}
               </ol>

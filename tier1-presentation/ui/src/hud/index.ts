@@ -14,3 +14,12 @@ export {
 } from './StatusChip';
 export { Toast, type ToastProps } from './Toast';
 export { hudCss, toastHoldMs, toastSpringMs } from './styles';
+export {
+  PresenceAvatars,
+  NoticeBanner,
+  initialsOf,
+  type PresencePerson,
+  type PresenceAvatarsProps,
+  type NoticeBannerProps,
+} from './Presence';
+export { ConflictCard, type ConflictCardProps, type ConflictItem } from './ConflictCard';

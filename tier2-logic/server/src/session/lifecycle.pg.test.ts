@@ -106,6 +106,8 @@ describe('commit broadcast', () => {
         changesetId: result.changesetId,
         origin: 'ui',
         author: { id: ANA, name: expect.any(String) },
+        changeCount: 1,
+        tenantDefaults: false,
       });
       const delta = await c.socket.expect('delta');
       expect(delta.seq).toBeNull();

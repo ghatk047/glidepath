@@ -30,6 +30,12 @@ export const DEFAULT_IMPACT_NODES: readonly string[] = [
 /** Scenarios an import previews at most (a change of the tenant defaults touches every scenario). */
 export const DEFAULT_MAX_IMPACT_SCENARIOS = 8;
 
+/**
+ * How far back a foreign workbook's import looks for cells other people changed when the importer has no draft of
+ * the scenario yet (MUS-02). With a draft, its creation time is the start instead.
+ */
+export const DEFAULT_FOREIGN_HISTORY_DAYS = 30;
+
 /** Everything the three handlers take from outside the database: spec files, object store, clock, ids. */
 export interface ExcelJobDeps {
   /** `docs/spec/excel_template.json`, parsed. */
@@ -44,6 +50,8 @@ export interface ExcelJobDeps {
   newId(): string;
   readonly impactNodes: readonly string[];
   readonly maxImpactScenarios: number;
+  /** `DEFAULT_FOREIGN_HISTORY_DAYS` when absent. */
+  readonly foreignHistoryDays?: number;
 }
 
 /** In-process cache of compiled models keyed by (tenant, model version, members hash). */

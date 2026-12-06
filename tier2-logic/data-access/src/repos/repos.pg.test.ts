@@ -21,7 +21,7 @@ import type { OwnedDatabase } from '../testing/owner-db';
 import * as repos from './index';
 import { InvalidCursorError } from './changesets';
 import {
-  findMyMembership, getChangeset, getCurrentUser, getLatestCalcRun, getScenario, getTenant, listChangesetHistory,
+  findMyMembership, getChangeset, loadCellChangesByOthers, getCurrentUser, getLatestCalcRun, getScenario, getTenant, listChangesetHistory,
   listMyMemberships, listScenarios, listTenantMembers, loadEditsCounts, loadMembers, loadModelDefs, loadResolvedInputs,
 } from './index';
 
@@ -140,6 +140,7 @@ describe('read repos: model bundle defs (global tables), members via v_dimension
     expect(list[0]).toEqual({
       id: SCN.root, key: 'root', label: 'root', kind: 'preset', parent_id: null, model_version_id: MV1, version: 3,
       locked: true, created_by: ANA, created_at: '2026-10-01T00:00:00.000Z', archived: false, is_default: false,
+      owner_id: null, owner_name: null, visibility: 'shared',
     });
     expect(list.find((s) => s.key === 'sibling')).toMatchObject({ parent_id: SCN.root, archived: true, kind: 'user', locked: false });
     expect(await asA((tx) => getScenario(tx, SCN.grandchild!))).toMatchObject({ key: 'grandchild', parent_id: SCN.child, version: 4 });
@@ -251,6 +252,27 @@ describe('read repos: model bundle defs (global tables), members via v_dimension
     expect(b.changesets.map((c) => [c.id, c.created_by_name, c.changes.length])).toEqual([[twinB(CS.c1), 'Bob', 2]]);
   });
 
+  it('loadCellChangesByOthers: the newest change of each cell by someone else since the level\'s start, by name; tenant-scoped (MUS-02)', async () => {
+    const level = (scenarioId: string | null, since: string) => ({ scenarioId, since });
+    // grandchild's changesets: c1 (Ana, 2026-11-01), c2, c3 (excel_import), c5 (Carol, 2026-11-03), c4 is elsewhere
+    const all = await asA((tx) => loadCellChangesByOthers(tx, BOB, [level(SCN.grandchild!, '2000-01-01T00:00:00Z')]));
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.every((r) => r.scenario_id === SCN.grandchild)).toBe(true);
+    expect(new Set(all.map((r) => `${r.scenario_id}|${r.key}|${r.member_key}`)).size).toBe(all.length); // one row per cell
+    const target = all.find((r) => r.key === 'g.target_net');
+    expect(target).toBeDefined();
+    expect(target!.at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+    // the asking user's own changes are not "others'"
+    const excludingAna = await asA((tx) => loadCellChangesByOthers(tx, ANA, [level(SCN.grandchild!, '2000-01-01T00:00:00Z')]));
+    expect(excludingAna.every((r) => r.by !== 'Ana')).toBe(true);
+    // nothing since a start in the future; unknown levels and bad ids give nothing
+    expect(await asA((tx) => loadCellChangesByOthers(tx, BOB, [level(SCN.grandchild!, '2999-01-01T00:00:00Z')]))).toEqual([]);
+    expect(await asA((tx) => loadCellChangesByOthers(tx, 'not-a-uuid', [level(SCN.grandchild!, '2000-01-01T00:00:00Z')]))).toEqual([]);
+    expect(await asA((tx) => loadCellChangesByOthers(tx, BOB, []))).toEqual([]);
+    // tenant B's scenario is invisible from A
+    expect(await asA((tx) => loadCellChangesByOthers(tx, ANA, [level(twinB(SCN.grandchild!), '2000-01-01T00:00:00Z')]))).toEqual([]);
+  });
+
   it('getLatestCalcRun: the newest calc_run of the scenario', async () => {
     expect(await asA((tx) => getLatestCalcRun(tx, SCN.grandchild!))).toEqual({
       id: RUN.r2, scenario_id: SCN.grandchild, scenario_version: 4, model_version_id: MV1, input_hash: 'h2', ms: 12,
@@ -356,6 +378,7 @@ const ARGS: Record<string, unknown[]> = {
   loadResolvedInputs: [SCN.root],
   listChangesetHistory: [SCN.grandchild],
   getChangeset: [CS.c1],
+  loadCellChangesByOthers: [BOB, []],
   getLatestCalcRun: [SCN.grandchild],
   findMyMembership: [SLUG_A],
 };
@@ -373,7 +396,8 @@ describe('a repo call outside withTenant throws', () => {
   it('every read repository rejects the plain Db, a bare transaction and an ended withTenant, before any SQL', async () => {
     expect(allRepos.map(([n]) => n).sort()).toEqual([
       'findMyMembership', 'getChangeset', 'getCurrentUser', 'getLatestCalcRun', 'getScenario', 'getTenant',
-      'listChangesetHistory', 'listMyMemberships', 'listScenarios', 'listTenantMembers', 'loadEditsCounts', 'loadMembers',
+      'listChangesetHistory', 'listMyMemberships', 'listScenarios', 'listTenantMembers', 'loadCellChangesByOthers',
+      'loadEditsCounts', 'loadMembers',
       'loadModelDefs',
       'loadResolvedInputs',
     ]);

@@ -43,6 +43,7 @@ export type OverlayDefault =
   | 'now()'
   | 'gen_random_uuid()'
   | "'ready'::text"
+  | "'shared'::text"
   | "'{}'::jsonb"
   | "'editor'::tenant_membership_role";
 
@@ -120,6 +121,9 @@ const M9 = 'manual/0009_market_benchmark.sql';
 const M10 = 'manual/0010_access_domain_rule.sql';
 const M11 = 'manual/0011_user_registration.sql';
 const M12 = 'manual/0012_generate_run_actuals.sql';
+const M14 = 'manual/0014_tenant_model_version.sql';
+const M15 = 'manual/0015_scenario_owner_visibility.sql';
+const M16 = 'manual/0016_scenario_run.sql';
 
 /** Composite (tenant_id, column) -> target (tenant_id, id): a tenant row can only reference its own tenant's rows. */
 const sameTenant = (table: string, column: string, refTable: string): OverlayFk => ({
@@ -155,6 +159,14 @@ export const MANUAL_OVERLAY: ManualOverlay = {
       table: 'scenario',
       source: M7,
       columns: [{ name: 'is_default', type: 'boolean', notNull: true, default: 'false' }],
+    },
+    {
+      table: 'scenario',
+      source: M15,
+      columns: [
+        { name: 'owner_id', type: 'uuid', notNull: false },
+        { name: 'visibility', type: 'text', notNull: true, default: "'shared'::text" },
+      ],
     },
     {
       table: 'tenant',
@@ -323,6 +335,45 @@ export const MANUAL_OVERLAY: ManualOverlay = {
       indexes: [{ name: 'market_benchmark_category_idx', columns: ['category'], unique: false }],
     },
     {
+      name: 'scenario_run',
+      source: M16,
+      scope: 'tenant',
+      columns: [
+        { name: 'tenant_id', type: 'uuid', notNull: true },
+        { name: 'id', type: 'uuid', notNull: true, default: 'gen_random_uuid()' },
+        { name: 'scenario_id', type: 'uuid', notNull: true },
+        { name: 'scenario_version', type: 'integer', notNull: true },
+        { name: 'input_hash', type: 'text', notNull: true },
+        { name: 'kind', type: 'text', notNull: true },
+        { name: 'created_by', type: 'uuid', notNull: true },
+        { name: 'created_at', type: 'timestamptz', notNull: true, default: 'now()' },
+        { name: 'note', type: 'text', notNull: false },
+        { name: 'headline', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
+        { name: 'changed_summary', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
+        { name: 'inputs', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
+        { name: 'node_overrides', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
+      ],
+      primaryKey: ['id'],
+      fks: [
+        { name: 'scenario_run_tenant_id_fkey', columns: ['tenant_id'], refTable: 'tenant', refColumns: ['id'] },
+        {
+          name: 'scenario_run_scenario_id_fkey',
+          columns: ['tenant_id', 'scenario_id'],
+          refTable: 'scenario',
+          refColumns: ['tenant_id', 'id'],
+        },
+        { name: 'scenario_run_created_by_fkey', columns: ['created_by'], refTable: 'app_user', refColumns: ['id'] },
+      ],
+      indexes: [
+        { name: 'scenario_run_tenant_id_created_at_idx', columns: ['tenant_id', 'created_at'], unique: false },
+        {
+          name: 'scenario_run_tenant_id_scenario_id_created_at_idx',
+          columns: ['tenant_id', 'scenario_id', 'created_at'],
+          unique: false,
+        },
+      ],
+    },
+    {
       name: 'access_domain_rule',
       source: M10,
       scope: 'global',
@@ -376,6 +427,8 @@ export const MANUAL_OVERLAY: ManualOverlay = {
     { source: M6, routines: ['access_provision_user(citext, text)'] },
     // NXT-06: the brew estimate's actuals (a function and an owner-only policy on tenant; no table, column or key)
     { source: M12, routines: ['generate_run_actuals(text, integer)'] },
+    // UAT-03: create_tenant and upgrade_tenants_model_version (functions and an owner-only policy; no table, column or key)
+    { source: M14, routines: ['create_tenant(text, text, text, text, uuid)', 'upgrade_tenants_model_version(text)'] },
   ],
 };
 
@@ -386,6 +439,7 @@ const OVERLAY_DEFAULTS: readonly string[] = [
   'now()',
   'gen_random_uuid()',
   "'ready'::text",
+  "'shared'::text",
   "'{}'::jsonb",
   "'editor'::tenant_membership_role",
 ];

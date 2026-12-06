@@ -70,7 +70,7 @@ export const pathCss = [
   `.gp-path-moves-head { display: flex; justify-content: space-between; align-items: baseline; gap: ${rem(12)}; margin: ${rem(24)} 0 ${rem(6)}; }`,
   `.gp-path-moves-head .gp-path-eyebrow { margin: 0; }`,
   `.gp-path-moves { list-style: none; margin: 0; padding: 0; }`,
-  `.gp-path-moves > li { animation: gp-path-land var(--motion-value) var(--motion-ease) both; }`,
+  `.gp-path-moves > li { position: relative; animation: gp-path-land var(--motion-value) var(--motion-ease) both; }`,
   `@keyframes gp-path-land { from { opacity: 0; transform: translateY(${rem(6)}); } to { opacity: 1; transform: none; } }`,
   `.gp-path-problem { margin: ${rem(10)} 0 0; font-size: var(--type-s-size); color: var(--neg); }`,
   `.gp-path-compare { width: 100%; margin-top: ${rem(18)}; border-collapse: collapse; font-size: var(--type-s-size); }`,

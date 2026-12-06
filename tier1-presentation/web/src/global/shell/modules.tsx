@@ -86,6 +86,12 @@ export const MODULE_COPY: Readonly<Record<ModuleId, ModuleCopy>> = {
     title: 'Tenant data',
     icon: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
   },
+  // MUS-03: scenario memory and decision journal.
+  journal: {
+    label: 'Journal',
+    title: 'Decision journal',
+    icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  },
 };
 
 /** Tool icons of the top bar (prototype `ICONS.search`, `ICONS.sun`). */

@@ -198,6 +198,7 @@ async function seedAaTenant(owner: Db): Promise<void> {
       {
         tenant_id: AA_ID, id: MINE, key: 'custom-c', label: 'Custom (from C)', kind: 'user' as const, parent_id: presetId('C'),
         model_version_id: MV, version: 4, locked: false, created_by: ANA, created_at: at('2026-11-01T09:00:00Z'), archived: false,
+        owner_id: ANA, visibility: 'draft' as const, // MUS-02: Ana's own draft, so her edits land in place
       },
     ]);
     await tx.insert(schema.scenario_value).values(

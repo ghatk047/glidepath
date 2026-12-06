@@ -88,3 +88,51 @@ export const SOBOL_DEFAULTS: SobolDefaults = {
   screenHigh: 0.95,
   traceInputs: 5,
 };
+
+/** `robust_plan` defaults (CNF-01): the bad-year plan. Method settings are those of `cvar_frontier`. */
+export interface RobustPlanDefaults {
+  /** Scenarios in the set ("~5,000 simulated futures"). */
+  readonly scenarios: number;
+  readonly seed: number;
+  /** Tail level: 0.95 = the worst 5 %. */
+  readonly alpha: number;
+  readonly output: CellKey;
+  /** The cell whose start value is the bar when the caller gives none: the gross bar to clear (formula graph `res.bar`). */
+  readonly barCell: CellKey;
+  readonly method: CvarFrontierMethod;
+}
+
+export const ROBUST_PLAN_DEFAULTS: RobustPlanDefaults = {
+  scenarios: 5000,
+  seed: MONTE_CARLO_DEFAULTS.seed,
+  alpha: 0.95,
+  output: 'res.net',
+  barCell: 'res.bar',
+  method: 'lp',
+};
+
+/** `confidence` defaults (CNF-01): the target confidence test. The stress ranges themselves are data (`stress-priors.json`). */
+export interface ConfidenceDefaults {
+  /** Base sample size N: 2N points on the exceedance curve, N × (families + 2) engine lanes. */
+  readonly samples: number;
+  readonly seed: number;
+  readonly output: CellKey;
+  /** The cell whose start value is the bar the probability is read at. */
+  readonly barCell: CellKey;
+  /** Points of the exceedance grid. */
+  readonly grid: number;
+  /** Leading drivers reported. */
+  readonly drivers: number;
+  /** Engine lanes per batch (whole design rows; a cancel lands between batches). */
+  readonly batchSize: number;
+}
+
+export const CONFIDENCE_DEFAULTS: ConfidenceDefaults = {
+  samples: 1500,
+  seed: MONTE_CARLO_DEFAULTS.seed,
+  output: 'res.net',
+  barCell: 'res.bar',
+  grid: 41,
+  drivers: 3,
+  batchSize: 2000,
+};

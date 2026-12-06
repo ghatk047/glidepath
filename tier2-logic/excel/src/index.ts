@@ -83,6 +83,7 @@ export type {
 export {
   DiffError,
   EXPORT_PRECISION_DIGITS,
+  changedByKey,
   cellStatus,
   diff,
   sameValue,
@@ -93,6 +94,7 @@ export type {
   CellDiff,
   CellStatus,
   CellTarget,
+  ChangedByOther,
   CurrentSnapshot,
   DeltaEntry,
   DeltaEntryStatus,

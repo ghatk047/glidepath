@@ -56,7 +56,7 @@ export async function loadResolvedInputs(
   const res = await tx.execute<Raw>(sql`
     select kind, key, member_key, value, resolved_from, from_scenario_id, confidence, note, reason
     from v_inputs_resolved
-    where tenant_id = ${tenantId}::uuid and scenario_id is not distinct from ${scenarioId}::uuid
+    where tenant_id = ${tenantId}::uuid and ${scenarioId === null ? sql`scenario_id is null` : sql`scenario_id = ${scenarioId}::uuid`}
     order by kind collate "C", key collate "C", member_key collate "C"`);
 
   const values: ResolvedInputRecord[] = [];

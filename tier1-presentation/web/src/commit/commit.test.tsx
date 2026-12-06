@@ -23,6 +23,7 @@ import {
 } from '@glidepath/api-contract';
 import {
   changesetConflictFixture,
+  changesetOverlapFixture,
   coreRouteFixtures,
   serverMessageFixtures,
   specFixtures,
@@ -35,6 +36,8 @@ import { initialSessionState, type SessionState } from '../session/state';
 import {
   COMMIT_DEBOUNCE_MS,
   CommitProvider,
+  ConflictDroppedError,
+  ConflictPendingError,
   createCommitQueue,
   useCommit,
   useCommitState,
@@ -294,6 +297,145 @@ describe('AC2: 409 → pending edits re-sent on the server version', () => {
     await expect(done).rejects.toThrow();
     expect(q.store.getState().error?.detail).toBe(changesetConflictFixture.detail);
     expect(session.settled).toEqual(['rejected']);
+  });
+});
+
+describe("MUS-01: a stale save never silently overwrites someone else's change", () => {
+  const conflictAnswer = (body: object) => (n: number) =>
+    n === 1 ? problemJson(body, 409) : HttpResponse.json(fx.changesetApply.response);
+  const edit = () => variable(TARGET.key, TARGET.value as number);
+
+  it('no overlap: re-sends on its own and reports who changed what, once it went through', async () => {
+    const t = serve(conflictAnswer(changesetConflictFixture));
+    const onMerged = vi.fn();
+    const session = fakeSession(PRESET, presetC!.version);
+    const q = createCommitQueue({
+      tenant,
+      scenarioId: PRESET,
+      client: client(),
+      session,
+      onMerged,
+    });
+    const done = q.commit(edit());
+    await q.flush();
+    await done;
+    expect(t.posts).toHaveLength(2);
+    expect(q.store.getState().conflict).toBeNull();
+    expect(onMerged).toHaveBeenCalledWith({
+      authors: changesetConflictFixture.authors,
+      changes: changesetConflictFixture.changesSince,
+    });
+  });
+
+  it("overlap: sends nothing more, holds tier 2's list and waits for the person", async () => {
+    const t = serve(conflictAnswer(changesetOverlapFixture));
+    const { q, session } = queue();
+    const done = q.commit(edit());
+    const outcome = vi.fn();
+    void done.then(outcome, outcome);
+    void q.flush().catch(() => undefined);
+    await waitFor(() => expect(q.store.getState().conflict).not.toBeNull());
+    expect(q.store.getState().conflict).toMatchObject({
+      scenarioId: PRESET,
+      serverVersion: changesetOverlapFixture.serverVersion,
+      overlaps: changesetOverlapFixture.overlaps,
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(t.posts).toHaveLength(1); // not re-sent
+    expect(outcome).not.toHaveBeenCalled();
+    expect(session.settled).toEqual([]);
+    q.resolveConflict('mine');
+    await done;
+  });
+
+  it('flush() does not hang behind an open conflict card: it rejects with the conflict, and the card stays', async () => {
+    const t = serve(conflictAnswer(changesetOverlapFixture));
+    const { q } = queue();
+    const done = q.commit(edit());
+    void done.catch(() => undefined);
+    // Called before the 409 is known, the way navigation or publish calls it.
+    const flushed = q.flush();
+    await expect(flushed).rejects.toBeInstanceOf(ConflictPendingError);
+    await expect(flushed).rejects.toMatchObject({ conflict: { scenarioId: PRESET, overlaps: changesetOverlapFixture.overlaps } });
+    expect(q.store.getState().conflict).not.toBeNull();
+    // And once it is already open.
+    await expect(q.flush()).rejects.toBeInstanceOf(ConflictPendingError);
+    expect(t.posts).toHaveLength(1);
+    // After the person chooses, flush settles normally and the edits went through.
+    q.resolveConflict('mine');
+    await done;
+    await expect(q.flush()).resolves.toBeUndefined();
+    expect(q.store.getState().conflict).toBeNull();
+  });
+
+  it('Keep mine: re-sends the same edits on the server version, with a new request id', async () => {
+    const t = serve(conflictAnswer(changesetOverlapFixture));
+    const { q, session } = queue();
+    const done = q.commit(edit());
+    void q.flush().catch(() => undefined);
+    await waitFor(() => expect(q.store.getState().conflict).not.toBeNull());
+    q.resolveConflict('mine');
+    const result = await done;
+    expect(t.posts).toHaveLength(2);
+    expect(t.posts[1]!.baseVersion).toBe(changesetOverlapFixture.serverVersion);
+    expect(t.posts[1]!.changes).toEqual(t.posts[0]!.changes);
+    expect(t.posts[1]!.clientRequestId).not.toBe(t.posts[0]!.clientRequestId);
+    expect(result.changesetId).toBe(applied.changesetId);
+    expect(q.store.getState()).toMatchObject({ conflict: null, error: null });
+    expect(session.settled).toEqual(['resolved']);
+  });
+
+  it('Take theirs: drops the edits, sends nothing, asks the screen to refresh, shows no error', async () => {
+    const t = serve(conflictAnswer(changesetOverlapFixture));
+    const onTakeTheirs = vi.fn();
+    const session = fakeSession(PRESET, presetC!.version);
+    const q = createCommitQueue({
+      tenant,
+      scenarioId: PRESET,
+      client: client(),
+      session,
+      onTakeTheirs,
+    });
+    const done = q.commit(edit());
+    const rejected = expect(done).rejects.toBeInstanceOf(ConflictDroppedError);
+    void q.flush().catch(() => undefined);
+    await waitFor(() => expect(q.store.getState().conflict).not.toBeNull());
+    q.resolveConflict('theirs');
+    await rejected;
+    expect(t.posts).toHaveLength(1);
+    expect(onTakeTheirs).toHaveBeenCalledWith(PRESET);
+    expect(q.store.getState()).toMatchObject({ conflict: null, error: null });
+    expect(session.settled).toEqual(['rejected']);
+  });
+
+  it('an unclassified 409 (older server) is not re-sent either: the person decides', async () => {
+    const { overlaps: _o, authors: _a, ...plain } = changesetConflictFixture;
+    void _o;
+    void _a;
+    const t = serve(conflictAnswer(plain));
+    const { q } = queue();
+    const done = q.commit(edit());
+    void q.flush().catch(() => undefined);
+    await waitFor(() => expect(q.store.getState().conflict).toMatchObject({ overlaps: null }));
+    expect(t.posts).toHaveLength(1);
+    q.resolveConflict('mine');
+    await done;
+    expect(t.posts).toHaveLength(2);
+  });
+
+  it('the next batch waits behind an open conflict so edits stay in order', async () => {
+    const t = serve(conflictAnswer(changesetOverlapFixture));
+    const { q } = queue();
+    const a = q.commit(edit());
+    void q.flush().catch(() => undefined);
+    await waitFor(() => expect(q.store.getState().conflict).not.toBeNull());
+    const b = q.commit(variable(LEVER, leverD));
+    void q.flush().catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(t.posts).toHaveLength(1);
+    q.resolveConflict('mine');
+    await Promise.all([a, b]);
+    expect(t.posts.map((p) => p.changes.length)).toEqual([1, 1, 1]);
   });
 });
 

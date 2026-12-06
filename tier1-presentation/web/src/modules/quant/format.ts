@@ -19,13 +19,15 @@ export const indexText = (v: number): string => fmt.pct(v);
 /** A whole count (iterations, samples). */
 export const count = (v: number | null | undefined): string => fmt.fte(v);
 
-/** A trace objective: E[net] in $M for the frontier, the leading total index for Sobol. */
+/** A trace objective: E[net] in $M for the frontier and the bad-year plan, the leading total index for Sobol, P(at bar) for the confidence test. */
 export const objectiveText = (problem: QuantProblem, v: number): string =>
-  problem === 'cvar_frontier' ? fmt.money(v) : indexText(v);
+  problem === 'cvar_frontier' || problem === 'robust_plan' ? fmt.money(v) : indexText(v);
 
 /** A trace constraint's value or limit, in its own unit. */
 export function constraintValue(problem: QuantProblem, name: string, v: number): string {
   if (problem === 'cvar_frontier') return name === 'cvar' || name === 'var' ? fmt.money(v) : plain(v);
+  if (problem === 'robust_plan') return fmt.money(v);
+  if (problem === 'confidence') return indexText(v);
   return name === 'variance' ? plain(v) : indexText(v);
 }
 

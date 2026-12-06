@@ -15,9 +15,10 @@ import type { ProblemId as SpecProblemId } from '@glidepath/spec/generated';
 /**
  * Problems the product adds beyond `solvers.json` (read-only), as in the contract's `extensionProblems`:
  * `wave_plan`, the SRC epic's wave planner (SRC-14), then the QNT epic's `cvar_frontier` (QNT-02) and `sobol`
- * (QNT-03).
+ * (QNT-03), then the CNF epic's `robust_plan` (bad-year plan) and `confidence` (target confidence test) (CNF-01),
+ * then `why_not` (WHY-01): re-runs a chosen plan's problem with a decision forced and explains the cost.
  */
-export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol'] as const;
+export const EXTENSION_PROBLEMS = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not'] as const;
 
 /** `solvers.json` problem ids, then {@link EXTENSION_PROBLEMS}. */
 export type ProblemId = SpecProblemId | (typeof EXTENSION_PROBLEMS)[number];
@@ -270,6 +271,97 @@ export interface SobolParams {
   readonly batchSize?: number;
 }
 
+/**
+ * `robust_plan` (CNF-01; contract `RobustPlanParams`): the lever intensities that maximise E[`output`] subject to
+ * the average of the worst `1 − alpha` of the outputs (CVaR of the absolute outcome) being at least `bar`, on a
+ * seeded Monte Carlo scenario set. Absent fields take `ROBUST_PLAN_DEFAULTS`; an absent `bar` is the start
+ * point's value of `barCell` (`res.bar`, the gross bar to clear).
+ */
+export interface RobustPlanParams {
+  /** The floor X the worst-case average must clear, $M. */
+  readonly bar?: number;
+  readonly scenarios?: number;
+  readonly seed?: number;
+  /** Tail level in (0, 1): 0.95 looks at the worst 5 %. */
+  readonly alpha?: number;
+  readonly levers?: readonly string[];
+  readonly output?: CellKey;
+  readonly method?: CvarFrontierMethod;
+}
+
+/** How a stress family moves one variable: multiplies every cell by the draw, or adds it (a month, a growth point). */
+export type StressEffect = 'scale' | 'add';
+
+/** One stress family's expert prior: a triangular range min ≤ mode ≤ max of the draw (common shock to all its cells). */
+export interface StressPrior {
+  readonly id: string;
+  /** Short label, one line. */
+  readonly label: string;
+  readonly unit: string;
+  /** Variables the draw is applied to, and how. */
+  readonly targets: readonly { readonly variable: string; readonly effect: StressEffect }[];
+  readonly min: number;
+  readonly mode: number;
+  readonly max: number;
+  /** Extent and step of the range editor (display data; the run itself accepts any min ≤ mode ≤ max). */
+  readonly bounds: { readonly lo: number; readonly hi: number; readonly step: number };
+}
+
+/** A run's edit of one family's range (`min`, `mode`, `max`; absent = the default). */
+export interface StressPriorEdit {
+  readonly min?: number;
+  readonly mode?: number;
+  readonly max?: number;
+}
+
+/**
+ * `confidence` (CNF-01; contract `ConfidenceParams`): stresses the start point with independent stress families
+ * (default: slippage, vendor pushback, FX, inflation; `STRESS_PRIORS`), each drawn from its triangular prior
+ * (`priors` edits a family's range). Reports the exceedance curve P(`output` ≥ s), the probability at the bar and
+ * the leading drivers (Sobol indices over the families).
+ */
+export interface ConfidenceParams {
+  /** Per family id: its edited range. */
+  readonly priors?: Readonly<Record<string, StressPriorEdit>>;
+  /** Base sample size N of the Saltelli design (2N points on the curve; the run costs N × (families + 2) lanes). */
+  readonly samples?: number;
+  readonly seed?: number;
+  readonly output?: CellKey;
+  /** The bar the probability is read at, $M; absent = the start point's `barCell` (`res.bar`). */
+  readonly bar?: number;
+  /** Points of the exceedance grid. */
+  readonly grid?: number;
+}
+
+/** The problems whose result is a chosen plan, so a "why not" can be asked of it (WHY-01). */
+export const WHY_NOT_PROBLEMS = ['min_risk_mix', 'vp_feasible', 'wave_plan', 'robust_plan'] as const;
+export type WhyNotProblemId = (typeof WHY_NOT_PROBLEMS)[number];
+
+/** A decision the user would rather have: one input cell at a value, or a lever at a level of its decision range. */
+export type ForcedDecision =
+  | { readonly kind: 'cell'; readonly cell: CellKey; readonly value: number }
+  /** `level` 0 = the lever's lever-intensity inputs at their floor (off), 1 = at the solver's cap for each input. */
+  | { readonly kind: 'lever'; readonly lever: string; readonly level: number };
+
+/** What the caller already holds of the original run, so `why_not` need not repeat it. */
+export interface WhyNotOriginal {
+  readonly status: Exclude<SolverStatus, 'cancelled'>;
+  readonly changes: readonly Change[];
+  readonly metrics: Readonly<Record<string, number>>;
+}
+
+/**
+ * `why_not` (WHY-01; contract `WhyNotParams`): re-runs `base` (one of {@link WHY_NOT_PROBLEMS}) with `forced`
+ * decisions pinned and reports what the alternative costs against the original. Without `original`, the original
+ * is run too (same spec, same seed).
+ */
+export type WhyNotBase = { [P in WhyNotProblemId]: { readonly problem: P; readonly params: SolverParamsMap[P] } }[WhyNotProblemId];
+export interface WhyNotParams {
+  readonly base: WhyNotBase;
+  readonly forced: readonly ForcedDecision[];
+  readonly original?: WhyNotOriginal;
+}
+
 /** Parameters of each problem id. */
 export interface SolverParamsMap {
   readonly goal_seek: GoalSeekParams;
@@ -284,6 +376,9 @@ export interface SolverParamsMap {
   readonly wave_plan: WavePlanParams;
   readonly cvar_frontier: CvarFrontierParams;
   readonly sobol: SobolParams;
+  readonly robust_plan: RobustPlanParams;
+  readonly confidence: ConfidenceParams;
+  readonly why_not: WhyNotParams;
 }
 
 /** One problem and its parameters (`solver_run.spec`). */
@@ -408,6 +503,104 @@ export interface SolverDetailMap {
     /** Sorted by `total`, largest first (ties in input order). */
     readonly rows: readonly SobolRow[];
   };
+  readonly robust_plan: {
+    readonly bar: number;
+    readonly alpha: number;
+    readonly scenarios: number;
+    readonly seed: number;
+    /** False when no mix of the levers lifts the worst-case average to the bar: `plan` is then the best reachable. */
+    readonly clears: boolean;
+    readonly plan: PlanFigures;
+    /** The start point, on the same scenarios. */
+    readonly current: PlanFigures;
+    /** `lever` member → intensity (1 = the start point's values). */
+    readonly mix: Readonly<Record<string, number>>;
+    /** One line: what the plan clears in a bad year. */
+    readonly sentence: string;
+  };
+  readonly why_not: {
+    readonly inner: WhyNotProblemId;
+    /** False when the forced decision breaks a limit of the problem. */
+    readonly possible: boolean;
+    /** The limit it breaks, one phrase; null when possible. */
+    readonly breach: string | null;
+    readonly forced: readonly { readonly kind: 'cell' | 'lever'; readonly key: string; readonly label: string; readonly from: number; readonly to: number; readonly text: string }[];
+    readonly rows: readonly WhyNotRow[];
+    /** The largest moves of other decisions against the original plan, largest first. */
+    readonly shifts: readonly WhyNotShift[];
+    /** One line: what the alternative costs. */
+    readonly sentence: string;
+  };
+  readonly confidence: {
+    readonly output: CellKey;
+    readonly samples: number;
+    readonly seed: number;
+    readonly bar: number;
+    /** P(output ≥ bar) on the curve. */
+    readonly pBar: number;
+    readonly mean: number;
+    readonly p10: number;
+    readonly p50: number;
+    readonly p90: number;
+    /** P(output ≥ s), s ascending over the grid (p non-increasing). */
+    readonly curve: readonly ExceedancePoint[];
+    /** The ranges the run used, by family. */
+    readonly priors: readonly StressPrior[];
+    /** The three families that drive the variance most, largest total index first. */
+    readonly drivers: readonly DriverRow[];
+    /** Every family's indices. */
+    readonly families: readonly DriverRow[];
+  };
+}
+
+/** One headline figure of a why-not: original, alternative and their difference, raw and formatted for its unit. */
+export interface WhyNotRow {
+  readonly id: string;
+  readonly label: string;
+  readonly unit: string;
+  readonly original: number | null;
+  readonly alternative: number | null;
+  readonly delta: number | null;
+  readonly originalText: string;
+  readonly alternativeText: string;
+  readonly deltaText: string;
+}
+
+/** A decision the solver moved to make up for the forced one. */
+export interface WhyNotShift {
+  readonly cell: CellKey;
+  readonly label: string;
+  readonly from: number;
+  readonly to: number;
+  readonly fromText: string;
+  readonly toText: string;
+}
+
+/** What a lever mix delivers over the scenario set ($M). */
+export interface PlanFigures {
+  readonly expectedNet: number;
+  /** Share of the scenarios whose output is at least the bar. */
+  readonly pClear: number;
+  /** Average of the worst `1 − alpha` of the outputs. */
+  readonly worstAvg: number;
+}
+
+/** One point of an exceedance curve. */
+export interface ExceedancePoint {
+  /** Savings level s, $M. */
+  readonly s: number;
+  /** P(output ≥ s). */
+  readonly p: number;
+}
+
+/** One driving assumption of the confidence test. */
+export interface DriverRow {
+  readonly id: string;
+  readonly label: string;
+  /** First-order Sobol index: share of the output's variance this family explains alone. */
+  readonly first: number;
+  /** Total Sobol index (with interactions). */
+  readonly total: number;
 }
 
 /** A confidence interval. */

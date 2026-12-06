@@ -20,6 +20,11 @@ export const KIND_OF_PROBLEM: Readonly<Record<ProblemId, SolverRunKind>> = {
   // NXT-02: the quant problems (QNT-02, QNT-03), worker jobs on `solver.cvar_frontier` and `solver.sobol` (QNT-04).
   cvar_frontier: 'optimize',
   sobol: 'sensitivity',
+  // CNF-01: the bad-year plan is an optimiser, the confidence test a sensitivity of named stress families.
+  robust_plan: 'optimize',
+  confidence: 'sensitivity',
+  // WHY-01: a re-run of an optimiser with a decision pinned.
+  why_not: 'optimize',
 };
 
 export const solverKind = (problem: ProblemId): SolverRunKind => KIND_OF_PROBLEM[problem];

@@ -90,6 +90,9 @@ const scenarioRow = (r: ScenarioDbRow): ScenarioRow => ({
   locked: r.locked,
   created_by: r.created_by,
   created_at: iso(r.created_at),
+  archived: r.archived,
+  owner_id: r.owner_id,
+  visibility: r.visibility === 'draft' ? 'draft' : 'shared',
 });
 
 /** Code-point order, as the spec's member order and the read repositories use. */
@@ -542,6 +545,8 @@ export function changesetTx(tx: TenantTx, options: ChangesetStoreOptions = {}): 
         locked: row.locked,
         created_by: row.created_by,
         created_at: toDate(row.created_at),
+        owner_id: row.owner_id ?? null,
+        visibility: row.visibility ?? 'shared',
       });
       known.add(row.id);
     },
@@ -667,6 +672,7 @@ export function changesetTx(tx: TenantTx, options: ChangesetStoreOptions = {}): 
         ...(patch.label === undefined ? {} : { label: patch.label }),
         ...(patch.locked === undefined ? {} : { locked: patch.locked }),
         ...(patch.archived === undefined ? {} : { archived: patch.archived }),
+        ...(patch.visibility === undefined ? {} : { visibility: patch.visibility }),
       };
       if (Object.keys(set).length === 0) return;
       const done = isUuid(scenarioId)

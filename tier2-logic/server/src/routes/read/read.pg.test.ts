@@ -183,7 +183,9 @@ describe('GET scenarios (kind, parent, version, locked)', () => {
     expect(c).toMatchObject({ id: presetId('C'), kind: 'preset', parentId: null, version: 0, locked: true, archived: false, editsCount: 0, modelVersionId: MV });
     expect(scenarios.find((s) => s.key === 'custom-c')).toMatchObject({
       id: MINE, kind: 'user', parentId: presetId('C'), version: 4, locked: false, createdBy: ANA, label: 'Custom (from C)',
+      ownerId: ANA, ownerName: 'Ana', visibility: 'draft',
     });
+    expect(c).toMatchObject({ ownerId: null, ownerName: null, visibility: 'shared' });
   });
 
   it('names the seed default_scenario as defaultScenarioId (WEB-12)', async () => {

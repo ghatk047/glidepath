@@ -118,6 +118,8 @@ describe('create copy, empty child and blend-from(A, B, λ) drafts', () => {
       locked: false,
       created_by: ACTOR,
       created_at: T0,
+      owner_id: ACTOR,
+      visibility: 'draft',
     });
     expect(store.tables.scenarios.get('new-1')).toEqual(r.scenario);
     expect(resolved(store, 'new-1')).toEqual(resolved(store, C));
@@ -197,6 +199,8 @@ describe('create copy, empty child and blend-from(A, B, λ) drafts', () => {
         locked: false,
         created_by: ACTOR,
         created_at: T0,
+        owner_id: ACTOR,
+        visibility: 'draft',
       },
       applied: null,
       unblended: [],
@@ -206,11 +210,11 @@ describe('create copy, empty child and blend-from(A, B, λ) drafts', () => {
     expect(ownCells(store, 'new-1')).toEqual([]);
     expect(store.methods()).toEqual(['loadScenarios', 'createScenario', 'appendAudit']);
 
-    // Forks and children share the names: the first edit of C now forks Custom (from C) 2.
+    // Forks and children share the names: another person's first edit of C now forks Custom (from C) 2.
     const edit = await applyChangeset(
       store,
       draft('ui', C, 1, set('g.target_net', '', 120)),
-      applyOpts(),
+      { ...applyOpts(), actor: OTHER_USER },
     );
     expect(store.tables.scenarios.get(edit.scenarioId!)).toMatchObject({
       key: 'custom-C-2',

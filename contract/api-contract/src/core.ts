@@ -325,6 +325,9 @@ export type ScenarioKind = z.infer<typeof ScenarioKind>;
  * `editsCount` is the scenario's edits counter, as `ChangesetResult.editsCount` reports it
  * after a commit (0 for a preset), so the scenario bar shows it without a commit.
  */
+export const ScenarioVisibility = z.enum(['draft', 'shared']);
+export type ScenarioVisibility = z.infer<typeof ScenarioVisibility>;
+
 export const Scenario = z.object({
   id: ScenarioId,
   key: z.string().min(1),
@@ -340,6 +343,14 @@ export const Scenario = z.object({
   archived: z.boolean(),
   createdBy: UserId.nullable(),
   createdAt: Timestamp,
+  /** MUS-02: whose draft this is (null for presets and system scenarios) and the owner's display name. */
+  ownerId: UserId.nullable().default(null),
+  ownerName: z.string().nullable().default(null),
+  /**
+   * `draft`: only the owner writes it in place, anyone else's edit forks it into their own draft. `shared`: the whole
+   * tenant sees it; an edit forks it into the editor's draft. Presets are `shared` and locked.
+   */
+  visibility: ScenarioVisibility.default('shared'),
 });
 export type Scenario = z.infer<typeof Scenario>;
 
@@ -387,6 +398,14 @@ export const PatchScenarioRequest = z
     message: 'nothing to change',
   });
 export type PatchScenarioRequest = z.infer<typeof PatchScenarioRequest>;
+
+/** POST /scenarios/:id/publish: a draft becomes shared, optionally under a new label. */
+export const PublishScenarioRequest = z.object({ label: z.string().min(1).optional() });
+export type PublishScenarioRequest = z.infer<typeof PublishScenarioRequest>;
+
+/** POST /scenarios/:id/draft: my draft from this scenario (`created: false` when I already had one). */
+export const MakeDraftResponse = z.object({ scenario: Scenario, created: z.boolean() });
+export type MakeDraftResponse = z.infer<typeof MakeDraftResponse>;
 
 // ---------------------------------------------------------------------------
 // GET /api/t/:tenant/scenarios/:id/inputs  (v_inputs_resolved)
@@ -547,7 +566,7 @@ export type ExplainResponse = z.infer<typeof ExplainResponse>;
  * UAT-02: Baseline comes right after Cockpit, then Build (`wizard`), so the rail reads Cockpit, Baseline, Build, ...;
  * the in-tenant Airlines module is gone (the landing at `/` is the company switcher). NXT-02 appends the M6 modules:
  * `builder` (scenario builder, SCN-03), `quant` (Quant lab, QNT-05), `benchmarks` (BMK-04) and `data` (tenant data
- * export/import, TEN-05).
+ * export/import, TEN-05), and `journal` (scenario memory and decision journal, MUS-03).
  */
 export const AppModule = z.enum([
   'cockpit',
@@ -564,6 +583,7 @@ export const AppModule = z.enum([
   'quant',
   'benchmarks',
   'data',
+  'journal',
 ]);
 export type AppModule = z.infer<typeof AppModule>;
 

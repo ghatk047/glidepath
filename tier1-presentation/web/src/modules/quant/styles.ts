@@ -15,7 +15,7 @@ const eyebrow = `font: var(--type-xs-weight) var(--type-xs-size)/1.2 ${mono}; le
 const M = '.gp-module[data-module="quant"]';
 const pct = (v: string) => `calc(100% * clamp(0, ${v}, var(--max, 1)) / var(--max, 1))`;
 /** Panels whose body is a flex column (in place on desktop, and in the full-screen overlay). */
-const COLUMN = ['gp-qt-tape-panel', 'gp-qt-frontier-panel', 'gp-qt-sobol-panel'];
+const COLUMN = ['gp-qt-tape-panel', 'gp-qt-frontier-panel', 'gp-qt-sobol-panel', 'gp-qt-badyear-panel', 'gp-qt-confidence-panel'];
 
 export const quantCss = [
   '/* web modules/quant: generated from tokens in src/modules/quant/styles.ts */',
@@ -101,7 +101,7 @@ export const quantCss = [
   `.gp-qt-kv dt { ${eyebrow} }`,
   `.gp-qt-kv dd { margin: 0; font-family: ${num}; font-variant-numeric: tabular-nums; color: var(--ink); font-size: var(--type-s-size); }`,
   `.gp-qt-mix { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: ${rem(2)}; }`,
-  `.gp-qt-mix > li { display: flex; justify-content: space-between; gap: ${rem(6)}; font-size: var(--type-xs-size); border-bottom: ${hair}; padding-bottom: ${rem(2)}; }`,
+  `.gp-qt-mix > li { position: relative; display: flex; justify-content: space-between; gap: ${rem(6)}; font-size: var(--type-xs-size); border-bottom: ${hair}; padding-bottom: ${rem(2)}; }`,
   `.gp-qt-mix-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }`,
   `.gp-qt-name { margin-top: ${rem(4)}; }`,
   // sobol
@@ -120,6 +120,36 @@ export const quantCss = [
   `.gp-qt-sbar > b { position: absolute; top: 50%; height: ${rem(1)}; left: ${pct('var(--lo)')}; width: calc(${pct('var(--hi)')} - ${pct('var(--lo)')}); background: var(--ink); opacity: .75; }`,
   `.gp-qt-sbar > b::before { content: ''; position: absolute; left: ${rem(-1)}; right: ${rem(-1)}; top: ${rem(-4)}; bottom: ${rem(-4)}; border-left: ${rem(1)} solid var(--ink); border-right: ${rem(1)} solid var(--ink); }`,
   `.gp-qt-legend-note { line-height: 1.35; }`,
+  // bad-year plan and confidence (CNF-01)
+  `.gp-qt-badyear { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(${rem(170)}, 34%); gap: ${rem(12)}; min-height: 0; }`,
+  `.gp-qt-badyear[data-stale] .gp-qt-by-main, .gp-qt-confidence[data-stale] .gp-qt-conf-result { opacity: .6; }`,
+  `.gp-qt-by-main { display: flex; flex-direction: column; gap: ${rem(14)}; min-width: 0; }`,
+  `.gp-qt-verdict { margin: 0; font-size: var(--type-l-size, var(--type-m-size)); font-weight: var(--type-m-weight); color: var(--ink); line-height: 1.3; }`,
+  `.gp-qt-verdict[data-clears="false"] { color: var(--warn); }`,
+  `.gp-qt-compare { border-collapse: collapse; width: 100%; font-size: var(--type-s-size); }`,
+  `.gp-qt-compare th, .gp-qt-compare td { padding: ${rem(6)} ${rem(8)}; text-align: right; font-family: ${num}; font-variant-numeric: tabular-nums; border-bottom: ${hair}; white-space: nowrap; }`,
+  `.gp-qt-compare thead th { ${eyebrow} }`,
+  `.gp-qt-compare tbody th { text-align: left; font-family: inherit; font-weight: normal; color: var(--ink-2); white-space: normal; }`,
+  `.gp-qt-compare td[data-field] { color: var(--ink); font-weight: var(--type-m-weight); }`,
+  `.gp-qt-confidence { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(${rem(220)}, 40%); gap: ${rem(14)}; min-height: 0; }`,
+  `.gp-qt-conf-result, .gp-qt-conf-edit { display: flex; flex-direction: column; gap: ${rem(8)}; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }`,
+  `.gp-qt-big { display: flex; align-items: baseline; gap: ${rem(10)}; }`,
+  `.gp-qt-big > strong { font-family: ${num}; font-variant-numeric: tabular-nums; font-size: ${rem(44)}; line-height: 1; font-weight: var(--type-m-weight); color: var(--ink); }`,
+  `.gp-qt-exceed { width: 100%; height: auto; overflow: visible; }`,
+  `.gp-qt-grid { stroke: var(--chart-grid); stroke-width: 1; stroke-dasharray: 2 3; }`,
+  `.gp-qt-exceed-area { fill: var(--accent); opacity: .12; }`,
+  `.gp-qt-bar-line { stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 4 3; }`,
+  `.gp-qt-spread { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }`,
+  `.gp-qt-drivers, .gp-qt-priors { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: ${rem(8)}; }`,
+  `.gp-qt-drivers > li { display: flex; flex-direction: column; gap: ${rem(2)}; }`,
+  `.gp-qt-prior { display: flex; flex-direction: column; gap: ${rem(2)}; padding-bottom: ${rem(6)}; border-bottom: ${hair}; }`,
+  `.gp-qt-ranges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: ${rem(6)}; }`,
+  `.gp-qt-range { display: flex; flex-direction: column; gap: ${rem(2)}; min-width: 0; }`,
+  `.gp-qt-range input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); }`,
+  `.gp-qt-range input[type="range"]:focus-visible { ${focus} }`,
+  `.gp-qt-prior[data-edited] .gp-qt-srow-label { color: var(--accent); }`,
+  `.gp-qt-link { margin-left: ${rem(8)}; padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: var(--type-xs-size); cursor: pointer; text-decoration: underline; }`,
+  `.gp-qt-link:focus-visible { ${focus} }`,
   `@media (prefers-reduced-motion: reduce) { .gp-qt-gauge-track > i, .gp-qt-sbar > i, .gp-qt-dot { transition: none; } .gp-qt-tape > .gp-qt-row:last-child { animation: none; } }`,
   // desktop (UIX-01): no page scroll. The bar on top, the three panels one row as tall as what is left; long parts
   // (tape, lever mix, Sobol rows) scroll inside their panel.
@@ -127,7 +157,7 @@ export const quantCss = [
   `  ${M} > .gp-grid { grid-template-rows: auto minmax(0, 1fr); }`,
   `  ${M} .gp-panel { min-height: 0; display: flex; flex-direction: column; }`,
   `  ${M} .gp-panel > .gp-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }`,
-  `  ${M} .gp-qt-tape-body, ${M} .gp-qt-frontier, ${M} .gp-qt-sobol { flex: 1 1 0; }`,
+  `  ${M} .gp-qt-tape-body, ${M} .gp-qt-frontier, ${M} .gp-qt-sobol, ${M} .gp-qt-badyear, ${M} .gp-qt-confidence { flex: 1 1 0; }`,
   `  ${M} .gp-qt-tape { flex: 1 1 0; max-height: none; }`,
   `  ${M} .gp-qt-sobol-rows { flex: 1 1 0; min-height: 0; }`,
   `}`,
@@ -140,7 +170,7 @@ export const quantCss = [
   `}`,
   // full-screen view (POP-01): the overlay carries the panel's class, not the module ancestor
   ...COLUMN.map((c) => `.gp-expand.${c} > .gp-body { display: flex; flex-direction: column; min-height: 0; }`),
-  `.gp-expand .gp-qt-tape-body, .gp-expand .gp-qt-frontier, .gp-expand .gp-qt-sobol { flex: 1 1 0; min-height: 0; }`,
+  `.gp-expand .gp-qt-tape-body, .gp-expand .gp-qt-frontier, .gp-expand .gp-qt-sobol, .gp-expand .gp-qt-badyear, .gp-expand .gp-qt-confidence { flex: 1 1 0; min-height: 0; }`,
   `.gp-expand .gp-qt-tape { flex: 1 1 0; max-height: none; }`,
   `.gp-expand .gp-qt-sobol-rows { flex: 1 1 0; min-height: 0; }`,
   `.gp-expand .gp-qt-legend-note { display: block; }`,

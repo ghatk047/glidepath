@@ -1,9 +1,10 @@
-import { getExportJob, getImportJob, sql, updateImportJob } from '@glidepath/data-access';
+import { getExportJob, getImportJob, loadCellChangesByOthers, sql, updateImportJob } from '@glidepath/data-access';
 import type { ScenarioRecord, TenantTx } from '@glidepath/data-access';
 import type { ChangesetDraft, JsonValue } from '@glidepath/domain';
 import {
   ParseError,
   buildReport,
+  changedByKey,
   buildWorkbook,
   buildTemplate,
   diff,
@@ -13,7 +14,8 @@ import {
   validateParsed,
   withImpact,
 } from '@glidepath/excel';
-import type { BuiltReport, ExportMeta, ParsedWorkbook, SheetDef } from '@glidepath/excel';
+import type { BuiltReport, ChangedByOther, ExportMeta, ParsedWorkbook, SheetDef } from '@glidepath/excel';
+import { DEFAULT_FOREIGN_HISTORY_DAYS } from './deps';
 import type { ExcelJobDeps } from './deps';
 import { previewImpact } from './impact';
 import {
@@ -126,7 +128,8 @@ async function importWorkbook(
   const stored = await ctx.withTenant(async (tx) => {
     const state = await loadTenantState(tx, deps, exported === null ? 'live' : exported.scenarios.map((s) => s.id));
     const columns = columnsOf(state.scenarios, exported);
-    return buildStored(ctx, state, columns, parsed, exported, payload, first.job.file_uri, deps);
+    const others = exported === null ? await changedByOthersOf(tx, state, columns, ctx.userId, deps) : undefined;
+    return buildStored(ctx, state, columns, parsed, exported, payload, first.job.file_uri, deps, others);
   });
 
   ctx.progress(0.95, 'saving the report');
@@ -164,6 +167,52 @@ function columnsOf(scenarios: readonly ScenarioRecord[], exported: StoredExportS
   return scenarios.filter((s) => !s.archived).map((record) => ({ record, id: record.label }));
 }
 
+/**
+ * MUS-02, foreign workbooks: the cells of each column's scenario (and of the tenant defaults it inherits) that someone
+ * other than the importer changed since the importer's draft of that scenario was created, or within the history
+ * window when they have none. The diff turns a file change against such a value into a conflict that names them.
+ */
+async function changedByOthersOf(
+  tx: TenantTx,
+  state: TenantState,
+  columns: readonly ColumnScenario[],
+  userId: string,
+  deps: ExcelJobDeps,
+): Promise<Map<string, ChangedByOther>> {
+  const windowStart = new Date(deps.now().getTime() - (deps.foreignHistoryDays ?? DEFAULT_FOREIGN_HISTORY_DAYS) * 86_400_000);
+  const sinceOf = (scenarioId: string): string => {
+    const drafts = state.scenarios.filter(
+      (s) => s.parent_id === scenarioId && s.owner_id === userId && s.visibility === 'draft' && !s.archived,
+    );
+    const created = drafts.map((d) => d.created_at).sort().at(-1);
+    return created ?? windowStart.toISOString();
+  };
+  const since = new Map(columns.map((c) => [c.record.id, sinceOf(c.record.id)]));
+  const defaultsSince = [...since.values()].sort()[0] ?? windowStart.toISOString();
+  const found = await loadCellChangesByOthers(tx, userId, [
+    { scenarioId: null, since: defaultsSince },
+    ...columns.map((c) => ({ scenarioId: c.record.id, since: since.get(c.record.id)! })),
+  ]);
+  const out = new Map<string, ChangedByOther>();
+  const keep = (k: string, f: ChangedByOther): void => {
+    const old = out.get(k);
+    if (old === undefined || Date.parse(old.at) < Date.parse(f.at)) out.set(k, f);
+  };
+  for (const r of found) {
+    const fact = { by: r.by, at: r.at };
+    if (r.scenario_id === null) {
+      keep(changedByKey(null, r.key, r.member_key), fact);
+      for (const c of columns) {
+        if (Date.parse(r.at) >= Date.parse(since.get(c.record.id)!)) keep(changedByKey(c.id, r.key, r.member_key), fact);
+      }
+    } else {
+      const col = columns.find((c) => c.record.id === r.scenario_id);
+      if (col !== undefined) keep(changedByKey(col.id, r.key, r.member_key), fact);
+    }
+  }
+  return out;
+}
+
 function buildStored(
   ctx: ExcelJobContext,
   state: TenantState,
@@ -173,6 +222,7 @@ function buildStored(
   payload: ImportPayload,
   fileUri: string,
   deps: ExcelJobDeps,
+  changedByOthers?: ReadonlyMap<string, ChangedByOther>,
 ): StoredImportReport {
   const defs = exported === null ? sheetDefs(state) : sheetDefs(state, exported.sheets);
 
@@ -199,7 +249,7 @@ function buildStored(
       scenarios: Object.fromEntries(values.scenarios.map((s) => [s.id, s.values])),
     },
   });
-  const diffResult = diff(exported?.snapshot ?? null, parsed, current, defs);
+  const diffResult = diff(exported?.snapshot ?? null, parsed, current, defs, changedByOthers === undefined ? {} : { changedByOthers });
   const built = buildReport(diffResult, entries, {
     importJobId: payload.importJobId,
     exportJobId: exported?.snapshot.exportJobId ?? null,

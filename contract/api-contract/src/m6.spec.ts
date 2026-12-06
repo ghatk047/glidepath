@@ -223,6 +223,31 @@ describe('m6.spec: quant solvers and trace', () => {
     );
   });
 
+  it('robust_plan and confidence (CNF-01) are worker problems with spec, result and detail', () => {
+    for (const id of ['robust_plan', 'confidence'] as const) {
+      expect(ProblemId.options).toContain(id);
+      expect((quickProblems as readonly string[]).includes(id)).toBe(false);
+      const fx = solverProblemFixtures[id];
+      expectParses(SolverSpec, fx.spec, `${id}.spec`);
+      expectParses(SolverResult, fx.result, `${id}.result`);
+    }
+    const plan = solverProblemFixtures.robust_plan.result.detail;
+    expect(Object.keys(plan.plan).sort()).toEqual(['expectedNet', 'pClear', 'worstAvg']);
+    expect(ok(SolverSpec, { problem: 'confidence', params: { priors: { slippage: { max: 4 } } } })).toBe(true);
+    expect(solverProblemFixtures.confidence.result.detail.drivers.length).toBeLessThanOrEqual(3);
+  });
+
+  it('why_not (WHY-01) is a worker problem over the four plan problems, with spec, result and detail', () => {
+    expect((quickProblems as readonly string[]).includes('why_not')).toBe(false);
+    const fx = solverProblemFixtures.why_not;
+    expectParses(SolverSpec, fx.spec, 'why_not.spec');
+    expectParses(SolverResult, fx.result, 'why_not.result');
+    expect(ok(SolverSpec, { problem: 'why_not', params: { base: { problem: 'goal_seek', params: {} }, forced: [{ kind: 'lever', lever: 'L1', level: 0 }] } })).toBe(false);
+    expect(ok(SolverSpec, { problem: 'why_not', params: { base: { problem: 'wave_plan', params: {} }, forced: [] } })).toBe(false);
+    expect(ok(SolverSpec, { problem: 'why_not', params: { base: { problem: 'wave_plan', params: {} }, forced: [{ kind: 'cell', cell: 'lev.start[L03]', value: 1 }] } })).toBe(true);
+    expect(fx.result.detail.sentence).toMatch(/^Keeping Cloud off/);
+  });
+
   it('SolverTrace rides on the WS job message, optional', () => {
     const trace = {
       iter: 12,
@@ -248,10 +273,10 @@ describe('m6.spec: benchmarks and modules', () => {
     expect(ok(MarketBenchmark, { ...b, confidence: 'X' })).toBe(false);
   });
 
-  it("AppModule gains 'builder', 'quant', 'benchmarks', 'data' after every old module", () => {
+  it("AppModule gains 'builder', 'quant', 'benchmarks', 'data', 'journal' after every old module", () => {
     const old = ['cockpit', 'baseline', 'wizard', 'levers', 'vps', 'path', 'sourcing', 'plan', 'market', 'excel'];
     for (const m of old) expect(ok(AppModule, m)).toBe(true);
-    expect([...AppModule.options]).toEqual([...old, 'builder', 'quant', 'benchmarks', 'data']);
+    expect([...AppModule.options]).toEqual([...old, 'builder', 'quant', 'benchmarks', 'data', 'journal']);
     // UAT-02: the in-tenant Airlines module is gone
     expect(ok(AppModule, 'airlines')).toBe(false);
   });

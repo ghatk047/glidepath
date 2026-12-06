@@ -4,6 +4,7 @@ import type { ReconfigJob } from '../ai';
 import type { ProblemId, SolverResult, SolverRun, SolverSpec } from '../solvers';
 import type { ApiRouteId, apiRoutes, jobRoutes, JobRouteId } from '../routes';
 import { coreRouteFixtures, type RouteFixture } from './core';
+import { journalRouteFixtures } from './journal';
 import { planRouteFixtures, sourcingRouteFixtures } from './sourcing';
 import {
   adminRouteFixtures,
@@ -361,6 +362,108 @@ export const solverProblemFixtures = {
       },
     },
   },
+  robust_plan: {
+    spec: { problem: 'robust_plan', params: { bar: 90, scenarios: 500, seed: 7, alpha: 0.95 } },
+    result: {
+      problem: 'robust_plan',
+      status: 'feasible',
+      changes: [{ target: 'variable', key: 'lev.L01.pct', member: '', value: 0.7 }],
+      ranked: [],
+      metrics: { expected_net: 112, p_clear_bar: 0.81, worst_avg: 91.2 },
+      diagnostics: { iterations: 40, ms: 9200, seed: 7 },
+      detail: {
+        problem: 'robust_plan',
+        bar: 90,
+        alpha: 0.95,
+        scenarios: 500,
+        seed: 7,
+        clears: true,
+        plan: { expectedNet: 112, pClear: 0.81, worstAvg: 91.2 },
+        current: { expectedNet: 104, pClear: 0.7, worstAvg: 80.5 },
+        mix: { L01: 0.7, L09: 0.9 },
+        sentence: 'This plan clears $90M in a bad year (worst 5% average).',
+      },
+    },
+  },
+  confidence: {
+    spec: { problem: 'confidence', params: { priors: { slippage: { max: 4 } }, samples: 512, seed: 7, bar: 100 } },
+    result: {
+      problem: 'confidence',
+      status: 'feasible',
+      changes: [],
+      ranked: [],
+      metrics: { p_at_bar: 0.42 },
+      diagnostics: { iterations: 4, ms: 400, seed: 7 },
+      detail: {
+        problem: 'confidence',
+        output: 'res.net[]',
+        samples: 512,
+        seed: 7,
+        bar: 100,
+        pBar: 0.42,
+        mean: 98,
+        p10: 82,
+        p50: 98,
+        p90: 113,
+        curve: [
+          { s: 70, p: 1 },
+          { s: 100, p: 0.42 },
+          { s: 125, p: 0 },
+        ],
+        priors: [
+          { id: 'slippage', label: 'Start delays', unit: 'months', min: 0, mode: 1, max: 4, bounds: { lo: 0, hi: 12, step: 0.5 } },
+          { id: 'inflation', label: 'Inflation', unit: '%', min: -0.01, mode: 0.005, max: 0.04, bounds: { lo: -0.03, hi: 0.1, step: 0.001 } },
+        ],
+        drivers: [
+          { id: 'slippage', label: 'Start delays', first: 0.6, total: 0.62 },
+          { id: 'inflation', label: 'Inflation', first: 0.2, total: 0.22 },
+        ],
+        families: [
+          { id: 'slippage', label: 'Start delays', first: 0.6, total: 0.62 },
+          { id: 'inflation', label: 'Inflation', first: 0.2, total: 0.22 },
+        ],
+      },
+    },
+  },
+  why_not: {
+    spec: {
+      problem: 'why_not',
+      params: {
+        base: { problem: 'min_risk_mix', params: {} },
+        forced: [{ kind: 'lever', lever: 'L11', level: 0 }],
+      },
+    },
+    result: {
+      problem: 'why_not',
+      status: 'feasible',
+      changes: [{ target: 'variable', key: 'lev.L11.pct', member: '', value: 0 }],
+      ranked: [],
+      metrics: { net: 143.1, net_original: 147.3, net_delta: -4.2 },
+      diagnostics: { iterations: 40, ms: 1800, seed: 1 },
+      detail: {
+        problem: 'why_not',
+        inner: 'min_risk_mix',
+        possible: true,
+        breach: null,
+        forced: [{ kind: 'lever', key: 'L11', label: 'Cloud', from: 0.5, to: 0, text: 'Keeping Cloud off' }],
+        rows: [
+          {
+            id: 'net',
+            label: 'Net savings',
+            unit: '$M',
+            original: 147.3,
+            alternative: 143.1,
+            delta: -4.2,
+            originalText: '$147.3M',
+            alternativeText: '$143.1M',
+            deltaText: '-$4.2M',
+          },
+        ],
+        shifts: [{ cell: 'lev.L12.life[]', label: 'Data centre', from: 0.15, to: 0.3, fromText: '15%', toText: '30%' }],
+        sentence: 'Keeping Cloud off costs $4.2M of net savings; the solver compensates by turning up Data centre.',
+      },
+    },
+  },
 } satisfies { [P in ProblemId]: ProblemFixture<P> };
 
 const solverRun = (
@@ -673,7 +776,14 @@ export const jobRouteFixtures = {
       changesetId: 'cs-10',
       editsCount: 2,
       scenarios: [
-        { scenarioId: 'sc-custom-c', version: 4, editsCount: 3, forkedFrom: 'sc-preset-c' },
+        {
+          scenarioId: 'sc-custom-c',
+          version: 4,
+          editsCount: 3,
+          forkedFrom: 'sc-preset-c',
+          scenarioLabel: 'Pat · from Plan C',
+          draft: true,
+        },
       ],
       warnings: [],
     },
@@ -753,4 +863,5 @@ export const apiRouteFixtures = {
   ...peopleRouteFixtures,
   ...builderRouteFixtures,
   ...benchmarkRouteFixtures,
+  ...journalRouteFixtures,
 } satisfies ApiRouteFixtures;

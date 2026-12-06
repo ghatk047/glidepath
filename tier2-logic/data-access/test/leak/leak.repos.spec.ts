@@ -200,6 +200,12 @@ const importOwnBundle = async (tx: TenantTx): Promise<unknown> => {
   });
 };
 
+const newRun = (scenario_id: string) => ({
+  scenario_id, scenario_version: 1, input_hash: 'h-run', kind: 'save', created_by: ANA, note: 'leak run', headline: {},
+  changed_summary: {}, inputs: {}, node_overrides: {},
+});
+const runPatch = { scenario_version: 2, input_hash: 'h-run-2', headline: {}, changed_summary: {}, inputs: {}, node_overrides: {} };
+
 // ---------------------------------------------------------------------------------- the exports
 
 /** Every repository data-access exports, with its leak case. */
@@ -216,7 +222,24 @@ const CASES: Record<string, Entry> = {
   loadResolvedInputs: tenant(read([GC_A], [[GC_B]])),
   listChangesetHistory: tenant(read([GC_A], [[GC_B]])),
   getChangeset: tenant(read([CS.c1], [[twinB(CS.c1)], [IDS.B.changeset]])),
+  loadCellChangesByOthers: tenant(
+    read(
+      [BOB, [{ scenarioId: GC_A, since: '2000-01-01T00:00:00Z' }]],
+      [[BOB, [{ scenarioId: GC_B, since: '2000-01-01T00:00:00Z' }]]],
+      { ownMayBeEmpty: true },
+    ),
+  ),
   getLatestCalcRun: tenant(read([GC_A], [[GC_B]])),
+  // MUS-03: the decision journal
+  insertScenarioRun: tenant(write([newRun(GC_A)], [[newRun(GC_B)]])),
+  updateScenarioRun: tenant(write([IDS.A.scenarioRun, runPatch], [[IDS.B.scenarioRun, { ...runPatch, headline: { 'res.net[]': 999 } }]])),
+  getScenarioRuns: tenant(read([[IDS.A.scenarioRun]], [[[IDS.B.scenarioRun]]])),
+  latestScenarioRun: tenant(read([GC_A], [[GC_B]])),
+  listScenarioRuns: tenant(read([{}], [[{ scenarioId: GC_B }], [{ q: 'tenant-b' }]])),
+  listRunsForDrift: tenant(read([])),
+  lastEditAt: tenant(read([GC_A, ANA], [[GC_B, BOB]], { ownMayBeEmpty: true })),
+  loadCellAuthors: tenant(read([GC_A, null], [[GC_B, null]], { ownMayBeEmpty: true })),
+  loadVariableChanges: tenant(read([], [], { ownMayBeEmpty: true })),
   getTenant: tenant(read([])),
   listTenantMembers: tenant(read([])),
   getCurrentUser: { via: 'either', case: read([]) },
@@ -283,6 +306,7 @@ const NOT_REPOSITORIES: Record<string, string> = {
   createDb: 'opens a pool; sets no tenant and reads nothing',
   migrate: 'migration runner (owner role, DDL)',
   loadMarketBenchmarks: 'seed loader of the global market_benchmark table (owner role, BMK-02): no tenant rows',
+  createJournalPort: 'composes the journal and read repositories (each has its own leak case above and checks the scope itself)',
   listMigrations: 'lists migration files',
   poolConfig: 'configuration',
   connectionConfig: 'configuration',
@@ -416,7 +440,7 @@ function nothingFound(v: unknown): boolean {
   return false;
 }
 
-/** How a call was refused, or null: nothing found, RLS, an id that is taken, or a data-access not-found error. */
+/** How a call was refused, or null: nothing found, RLS, an id that is taken, a same-tenant foreign key (DATA-12), or a data-access not-found error. */
 function refusal(o: Outcome): string | null {
   if (o.ok) return nothingFound(o.value) ? 'nothing found' : null;
   const e = o.error as { code?: string; cause?: { code?: string } };
@@ -424,6 +448,7 @@ function refusal(o: Outcome): string | null {
   const text = errorText(o.error);
   if (code === '42501' && /row-level security/.test(text)) return 'row-level security';
   if (code === '23505') return 'id already taken';
+  if (code === '23503') return 'same-tenant foreign key';
   if (o.error instanceof ScenarioVersionError) return 'not found (version)';
   if (/data-access: no (scenario|changeset) |resolveScenarioChain: unknown scenario/.test(text)) return 'not found';
   return null;

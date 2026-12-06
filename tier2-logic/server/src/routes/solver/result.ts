@@ -73,6 +73,15 @@ function detail(problem: string, d: Raw): Raw {
     // QNT-04: a frontier point's moves stay in the stored result (the contract has the point's saved scenario, none here).
     case 'cvar_frontier':
       return { ...d, points: list(d.points).map((p) => ({ scenarioId: null, ...p, changes: undefined })) };
+    case 'confidence':
+      return withWireCell(d, 'output');
+    // WHY-01: a forced input's key and each shift's cell are cells; a lever's key is a member, kept as is.
+    case 'why_not':
+      return {
+        ...d,
+        forced: list(d.forced).map((f) => (f.kind === 'cell' ? withWireCell(f, 'key') : f)),
+        shifts: list(d.shifts).map((r) => withWireCell(r, 'cell')),
+      };
     case 'sobol':
       return { ...withWireCell(d, 'output'), rows: list(d.rows).map((r) => withWireCell(r, 'input')) };
     default:

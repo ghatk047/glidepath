@@ -14,7 +14,17 @@ import {
 import { Problem } from './problem';
 import { Outputs, VariableChange } from './changeset';
 import { JobProgressFraction, JobStatus } from './ws';
-import { CvarFrontierDetail, CvarFrontierParams, SobolDetail, SobolParams } from './quant';
+import {
+  ConfidenceDetail,
+  ConfidenceParams,
+  CvarFrontierDetail,
+  CvarFrontierParams,
+  RobustPlanDetail,
+  RobustPlanParams,
+  SobolDetail,
+  StressPrior,
+  SobolParams,
+} from './quant';
 
 /**
  * Solver runs (CON-03): `POST /solver-runs` (worker job), `POST /solver-runs/quick` (≤ 2 s in
@@ -29,9 +39,10 @@ import { CvarFrontierDetail, CvarFrontierParams, SobolDetail, SobolParams } from
 /**
  * Problems the product adds beyond `solvers.json` (which is read-only): `wave_plan`, the SRC epic's
  * wave planner (F10), then the QNT epic's `cvar_frontier` (CVaR efficient frontier) and `sobol` (Sobol
- * indices with confidence intervals; quant.ts, NXT-02). Listed after the spec's ids in `ProblemId`.
+ * indices with confidence intervals; quant.ts, NXT-02), then the CNF epic's `robust_plan` (a plan that survives a bad year)
+ * and `confidence` (target confidence test; quant.ts, CNF-01), then `why_not` (WHY-01). Listed after the spec's ids in `ProblemId`.
  */
-export const extensionProblems = ['wave_plan', 'cvar_frontier', 'sobol'] as const;
+export const extensionProblems = ['wave_plan', 'cvar_frontier', 'sobol', 'robust_plan', 'confidence', 'why_not'] as const;
 
 /** `solvers.json` `problems[].id`, in spec order, then `extensionProblems`. */
 export const ProblemId = z.enum([
@@ -229,6 +240,82 @@ export const StressPresetsParams = z.object({
 const spec = <P extends string, S extends z.ZodType>(problem: P, params: S) =>
   z.object({ problem: z.literal(problem), params });
 
+// ---------------------------------------------------------------------------
+// why_not (WHY-01): "why not this instead?" for a chosen plan
+// ---------------------------------------------------------------------------
+
+/** The problems whose result is a chosen plan, so a why-not can be asked of it. */
+export const whyNotProblems = ['min_risk_mix', 'vp_feasible', 'wave_plan', 'robust_plan'] as const;
+export const WhyNotProblem = z.enum(whyNotProblems);
+export type WhyNotProblem = z.infer<typeof WhyNotProblem>;
+
+/** The plan's own problem and parameters: the same ones are re-run with the forced decisions pinned. */
+export const WhyNotBase = z.discriminatedUnion('problem', [
+  spec('min_risk_mix', MinRiskMixParams),
+  spec('vp_feasible', VpFeasibleParams),
+  spec('wave_plan', WavePlanParams),
+  spec('robust_plan', RobustPlanParams),
+]);
+export type WhyNotBase = z.infer<typeof WhyNotBase>;
+
+/** What the user would rather have: one input at a value (`lev.start[L03]` in month 1), or a lever at a level of its range (0 = off, 1 = at the solver's cap). */
+export const ForcedDecision = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('cell'), cell: CellKey, value: z.number() }),
+  z.object({ kind: z.literal('lever'), lever: MemberKey, level: z.number().min(0).max(1) }),
+]);
+export type ForcedDecision = z.infer<typeof ForcedDecision>;
+
+/**
+ * Re-runs `base` with `forced` pinned and compares it with the original. Without `original` (the stored result of
+ * the plan, as the client holds it) tier 2 runs the original too. A worker job (a few seconds); the alternative
+ * comes back as `SolverResult.changes`, so the client saves it as a scenario like any solver result.
+ */
+export const WhyNotParams = z.object({
+  base: WhyNotBase,
+  forced: z.array(ForcedDecision).min(1),
+  original: z
+    .object({
+      status: z.enum(['optimal', 'feasible', 'infeasible', 'unreachable']),
+      changes: z.array(VariableChange),
+      metrics: z.record(z.string(), z.number()),
+    })
+    .optional(),
+});
+export type WhyNotParams = z.infer<typeof WhyNotParams>;
+
+/** One headline figure, original against alternative, raw and formatted for its unit by tier 2. */
+export const WhyNotRow = z.object({
+  id: z.string().min(1),
+  label: OneLine,
+  unit: z.string(),
+  original: z.number().nullable(),
+  alternative: z.number().nullable(),
+  delta: z.number().nullable(),
+  originalText: z.string(),
+  alternativeText: z.string(),
+  deltaText: z.string(),
+});
+export type WhyNotRow = z.infer<typeof WhyNotRow>;
+
+export const WhyNotDetail = z.object({
+  problem: z.literal('why_not'),
+  inner: WhyNotProblem,
+  /** false when the forced decision breaks a limit of the problem (`breach` names it). */
+  possible: z.boolean(),
+  breach: OneLine.nullable(),
+  forced: z.array(
+    z.object({ kind: z.enum(['cell', 'lever']), key: z.string().min(1), label: OneLine, from: z.number(), to: z.number(), text: OneLine }),
+  ),
+  rows: z.array(WhyNotRow),
+  /** The largest moves of other decisions against the original plan, largest first. */
+  shifts: z.array(
+    z.object({ cell: CellKey, label: OneLine, from: z.number(), to: z.number(), fromText: z.string(), toText: z.string() }),
+  ),
+  /** One line: what the alternative costs. */
+  sentence: OneLine,
+});
+export type WhyNotDetail = z.infer<typeof WhyNotDetail>;
+
 /** `solver_run.spec`: one problem of solvers.json and its parameters. */
 export const SolverSpec = z.discriminatedUnion('problem', [
   spec('goal_seek', GoalSeekParams),
@@ -243,6 +330,9 @@ export const SolverSpec = z.discriminatedUnion('problem', [
   spec('wave_plan', WavePlanParams),
   spec('cvar_frontier', CvarFrontierParams),
   spec('sobol', SobolParams),
+  spec('robust_plan', RobustPlanParams),
+  spec('confidence', ConfidenceParams),
+  spec('why_not', WhyNotParams),
 ]);
 export type SolverSpec = z.infer<typeof SolverSpec>;
 
@@ -481,6 +571,9 @@ export const SolverDetail = z.discriminatedUnion('problem', [
   }),
   CvarFrontierDetail,
   SobolDetail,
+  RobustPlanDetail,
+  ConfidenceDetail,
+  WhyNotDetail,
 ]);
 export type SolverDetail = z.infer<typeof SolverDetail>;
 
@@ -600,10 +693,13 @@ export type SolverLookupQuery = z.infer<typeof SolverLookupQuery>;
  * - `trials`: the draws a Monte Carlo run with these params would make (`params.iterations`, else
  *   the solver default held by tier 2); `null` for the other problems. Tier 1 prints it, never
  *   holds the number.
+ * - `priors` (CNF-01): for `confidence` only, the default stress families and their ranges as tier 2 holds them
+ *   (data), so the card can show the editable ranges before any run; absent for the other problems.
  */
 export const SolverLookup = z.object({
   run: SolverRun.nullable(),
   current: z.boolean(),
   trials: z.number().int().positive().nullable(),
+  priors: z.array(StressPrior).optional(),
 });
 export type SolverLookup = z.infer<typeof SolverLookup>;
