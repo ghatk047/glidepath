@@ -133,3 +133,6 @@ export type { ImportTenantBundleOptions, TenantBundleImportRecord } from './tena
 // SQW-01: a tenant's savings-quality shares per lever (data-only dimension `lever_quality`); inside withTenant.
 export { loadLeverQuality, setLeverQuality } from './lever-quality';
 export type { SetLeverQualityInput } from './lever-quality';
+// LIX-01: a tenant's overlap dial per pair of levers (data-only dimension `lever_overlap`); inside withTenant.
+export { loadLeverOverlap, setLeverOverlap } from './lever-overlap';
+export type { SetLeverOverlapInput } from './lever-overlap';

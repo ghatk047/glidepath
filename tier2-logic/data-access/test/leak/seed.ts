@@ -83,6 +83,11 @@ async function seedTenant(owner: Db, t: 'A' | 'B'): Promise<void> {
       tenant_id: tenantId, dim_key: 'bmk_override', member_key: BENCHMARKS[0].id, label: BENCHMARKS[0].name,
       attrs: { value: BENCHMARK_OVERRIDES[t], by: user, at: b ? '2026-12-02T08:00:00.000Z' : '2026-12-01T08:00:00.000Z' }, sort: 0, active: true,
     });
+    // SQW-01 / LIX-01: the tenant's own savings-quality share and overlap dial (data-only dimensions); B's numbers are never A's
+    await tx.insert(dimension_member).values([
+      { tenant_id: tenantId, dim_key: 'lever_quality', member_key: 'L03', label: 'L03', attrs: { hard: b ? 0.4187 : 0.3719 }, sort: 0, active: true },
+      { tenant_id: tenantId, dim_key: 'lever_overlap', member_key: 'L03,L06', label: 'L03 × L06', attrs: { factor: b ? 0.6183 : 0.2917 }, sort: 0, active: true },
+    ]);
     await tx.insert(changeset).values({
       tenant_id: tenantId, id: ids.changeset, origin: 'api', scenario_id: null, base_scenario_version: 0, status: 'applied',
       summary: { client_request_id: CLIENT_REQUEST, by: tag('request') }, created_by: user, created_at: new Date(b ? '2026-11-05T08:00:00Z' : '2026-11-04T08:00:00Z'), reverts_id: null,
