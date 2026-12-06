@@ -729,6 +729,21 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
     await expect(main.locator('[data-kpi]')).toHaveCount(3);
   });
 
+  // SLB-15: Studies, Leaseback, Use sample, Run: one cash-now hero, the covenant headroom before and after, three tiles and the
+  // plans side by side on the sample scaled to the tenant's own spend. Cash goes to corp.slb (Add to plan: route and screen tests).
+  test('q_leaseback_study_use_sample_run_shows_cash_now_and_headroom', async () => {
+    await open(page, presetC, 'studies');
+    const main = page.getByRole('main', { name: 'Studies' });
+    await main.getByRole('button', { name: /^Open Leaseback/ }).click();
+    await main.getByRole('button', { name: 'Use sample' }).click();
+    await main.locator('[data-part="run"]').click();
+    await expect(main.locator('[data-part="hero"]')).toContainText(/^\$.*Cash now$/);
+    await expect(main.locator('[data-part="sample"]')).toHaveText('Sample');
+    await expect(main.locator('[data-part="gauge"]')).toBeVisible();
+    await expect(main.locator('[data-part="compare"] thead th')).toHaveCount(2);
+    await expect(main.locator('[data-kpi]')).toHaveCount(3);
+  });
+
   // ASK-01 "Ask the model": a plain-English what-if answered from the recorded reply (a stack started with
   // AI_ASK_FIXTURES=1 and this run started with it too; never a real model), previewed, applied to the draft.
   // Not part of the smoke suite: skipped unless the run says the stack answers from recordings.

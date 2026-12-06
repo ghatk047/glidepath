@@ -5,6 +5,7 @@ import { StepFlow, type FlowStep } from '@glidepath/ui/flow';
 import { useAddToPlan } from '../../commit';
 import { setDeviceSource } from './devices/params';
 import { hasLicences, hasUsage, setLicenceSource } from './licences/params';
+import { setLeasebackSource } from './leaseback/params';
 import { setNetworkSource } from './network/params';
 import { Icon } from '../../global/shell/modules';
 import { COPY, KIND_LABEL, STATE_LABEL } from './copy';
@@ -61,6 +62,7 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
     if (tile.study === 'dev') setDeviceSource('sample');
     if (tile.study === 'lic') setLicenceSource(usageOnly ? 'tenant' : 'sample', usageOnly);
     if (tile.study === 'tel') setNetworkSource('sample');
+    if (tile.study === 'slb') setLeasebackSource('sample');
     setStep('settings');
   };
 
@@ -121,6 +123,7 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
               </li>
             </ul>
           )}
+          {step === 'data' && kind.Data !== undefined && <kind.Data {...stepProps} />}
           {Body !== undefined && <Body {...stepProps} />}
           {step === 'settings' && Body === undefined && <p className="gp-st-empty">{COPY.settingsEmpty}</p>}
           {step === 'result' && Body === undefined && run?.headline && (
@@ -136,7 +139,7 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
             </p>
           )}
           {Plan !== undefined && <Plan {...stepProps} />}
-          {added?.net != null && (
+          {added?.net != null && tile.study !== 'slb' && (
             <p className="gp-st-note" data-part="net" role="status">
               {COPY.net(fmt.signed(added.net))}
             </p>

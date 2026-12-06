@@ -21,6 +21,7 @@ import { GlobalLayout } from '../../global/shell';
 import { createSessionClient } from '../../session';
 import Studies from './index';
 import { resetLicenceSettings } from './licences/params';
+import { resetLeasebackSettings } from './leaseback/params';
 import { resetNetworkSettings } from './network/params';
 
 /** STU-01: the Studies home (five tiles), the shared four-step flow, "Add to plan" and the data sheet, msw answering as tier 2. */
@@ -30,6 +31,16 @@ const fx = coreRouteFixtures;
 const tenant = TenantSlug.parse(specFixtures.tenant);
 const PRESET_C = ScenarioId.parse(presetSnapshot('C').scenarioId);
 let VIEW: Record<string, unknown> = studiesRouteFixtures.studiesView.response;
+/** The leaseback run the msw handlers answer: with or without the carve-out column, and with a target out of reach or not. */
+let SLB_CARVE = true;
+let SLB_MISSED = false;
+const slbRun = (id?: string) => {
+  const run = JSON.parse(JSON.stringify(solverRunFixtures.leaseback)) as { id: string; result: { detail: { plans: { carveOut?: unknown }; feasible: boolean } } };
+  if (id !== undefined) run.id = id;
+  if (!SLB_CARVE) delete run.result.detail.plans.carveOut;
+  if (SLB_MISSED) run.result.detail.feasible = false;
+  return run;
+};
 const ROW = fx.tenants.response.tenants[0]!;
 
 const server = setupServer();
@@ -41,6 +52,9 @@ afterEach(() => {
   VIEW = studiesRouteFixtures.studiesView.response;
   resetLicenceSettings();
   resetNetworkSettings();
+  resetLeasebackSettings();
+  SLB_CARVE = true;
+  SLB_MISSED = false;
   cleanup();
   server.resetHandlers();
   vi.restoreAllMocks();
@@ -68,11 +82,16 @@ function serve(role: MembershipRole = 'owner', applyStatus = 200): Served {
     http.get(`${BASE}/api/t/:tenant/studies`, () => HttpResponse.json(VIEW)),
     http.get(`${BASE}/api/t/:tenant/solver-runs/:id`, ({ params }) => {
       const id = String(params['id']);
+      if (id.startsWith('run-slb')) return HttpResponse.json(slbRun(id));
       return HttpResponse.json({ ...(id.startsWith('run-lic') ? solverRunFixtures.licence_mix : id.startsWith('run-tel') ? solverRunFixtures.network_design : solverRunFixtures.device_lifecycle), id });
     }),
     http.post(`${BASE}/api/t/:tenant/solver-runs/quick`, async ({ request }) => {
       const body = (await request.json()) as { spec: { problem: string } };
       served.quick.push(body);
+      if (body.spec.problem === 'leaseback') {
+        SLB_CARVE = (body as unknown as { spec: { params: { carveOut?: { enabled: boolean } } } }).spec.params.carveOut?.enabled === true;
+        return HttpResponse.json(slbRun('run-slb-1'));
+      }
       return HttpResponse.json(body.spec.problem === 'licence_mix' ? solverRunFixtures.licence_mix : body.spec.problem === 'network_design' ? solverRunFixtures.network_design : solverRunFixtures.device_lifecycle);
     }),
     http.get(`${BASE}/api/t/:tenant/inventory`, () => HttpResponse.json(inventoryRouteFixtures.inventoryView.response)),
@@ -158,7 +177,8 @@ describe('STU-01: Studies home', () => {
     expect([...t.main().querySelectorAll('[data-study]')].map((e) => e.getAttribute('data-study'))).toEqual(['tel', 'dev', 'lic', 'slb', 'loc']);
     expect(tile(t, 'tel').getAttribute('data-state')).toBe('ready');
     expect(tile(t, 'lic').getAttribute('data-state')).toBe('sample');
-    expect(tile(t, 'slb').getAttribute('data-state')).toBe('soon');
+    expect(tile(t, 'slb').getAttribute('data-state')).toBe('sample');
+    expect(tile(t, 'loc').getAttribute('data-state')).toBe('ready');
     expect(tile(t, 'dev').getAttribute('data-state')).toBe('plan');
     expect(within(tile(t, 'dev')).getByText('In plan')).toBeTruthy();
     expect(tile(t, 'tel').querySelector('[data-part="headline"]')!.textContent).toBe('—');
@@ -183,7 +203,7 @@ describe('STU-01: Studies home', () => {
   it('a study not in this build keeps Result and Add to plan locked and says it arrives soon', async () => {
     const t = await mount();
     await tiles(t);
-    fireEvent.click(within(tile(t, 'slb')).getByRole('button', { name: /^Open/ }));
+    fireEvent.click(within(tile(t, 'loc')).getByRole('button', { name: /^Open/ }));
     const steps = await within(t.main()).findByRole('list', { name: 'Study steps' });
     for (const name of ['Settings', 'Result', 'Add to plan']) expect((within(steps).getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
     expect(t.main().querySelector('[data-part="soon"]')).toBeTruthy();
@@ -501,6 +521,145 @@ describe('TEL-16: the network study', () => {
     fireEvent.click(stepBtn(steps, 'Data'));
     const use = await t.until(() => expect(t.main().querySelector('[data-part="use-sample"]')).toBeTruthy()).then(() => t.main().querySelector<HTMLButtonElement>('[data-part="use-sample"]')!);
     expect(t.main().querySelector('[data-kind="offer"]')!.textContent).toContain('Sample prices');
+    fireEvent.click(use);
+    await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
+    fireEvent.click(t.main().querySelector<HTMLButtonElement>('[data-part="run"]')!);
+    await waitFor(() => expect(t.served.quick).toHaveLength(1));
+    expect((t.served.quick[0] as { spec: { params: unknown } }).spec.params).toEqual({ data: { source: 'sample' } });
+  });
+});
+
+describe('SLB-15: the leaseback study', () => {
+  const at = '2026-12-01T00:00:00.000Z';
+  /** The tenant has a finished leaseback run (on the sample). */
+  const withRun = () => {
+    const base = studiesRouteFixtures.studiesView.response;
+    VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'slb' ? { ...x, run: { runId: 'run-slb-1', at, status: 'done' as const, sample: true, headline: { value: 38, unit: '$M', label: 'Cash now' }, stale: false } } : x)) };
+  };
+  const openSlb = async (t: Mounted) => {
+    await tiles(t);
+    fireEvent.click(within(tile(t, 'slb')).getByRole('button', { name: /^Open/ }));
+    return within(t.main()).findByRole('list', { name: 'Study steps' });
+  };
+  const stepBtn = (steps: HTMLElement, name: string) => within(steps).getByRole('button', { name });
+
+  it('opens at the result: cash now as the one hero, the NPV and implied rate muted, headroom before and after, three tiles and the three plans', async () => {
+    withRun();
+    const t = await mount();
+    await openSlb(t);
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+    expect(t.main().querySelector('[data-part="hero"]')!.textContent).toBe('$38.0MCash now');
+    expect(t.main().querySelector('[data-part="sub"]')!.textContent).toBe('NPV −$4.1M · 7.9% implied');
+    expect(t.main().querySelector('[data-part="sample"]')!.textContent).toBe('Sample');
+    const gauge = t.main().querySelector('[data-part="gauge"]')!;
+    expect(gauge.querySelector('[data-mark="before"]')).toBeTruthy();
+    expect(gauge.querySelector('[data-mark="after"]')).toBeTruthy();
+    expect(gauge.querySelector('[data-part="before"]')!.textContent).toBe('Before $10M');
+    expect(gauge.querySelector('[data-part="after"]')!.textContent).toBe('After $12M');
+    expect([...t.main().querySelectorAll('[data-kpi]')].map((k) => k.getAttribute('data-kpi'))).toEqual(['pnl', 'run', 'headroom']);
+    expect(t.main().querySelector('[data-kpi="pnl"]')!.getAttribute('data-tone')).toBe('warn');
+    expect(t.main().querySelector('[data-kpi="run"]')!.textContent).toContain('$3.1M/yr');
+    const compare = t.main().querySelector('[data-part="compare"]')!;
+    expect([...compare.querySelectorAll('thead th')].map((h) => h.getAttribute('data-plan'))).toEqual(['hold', 'leaseback', 'carveOut']);
+    expect(compare.querySelector('[data-part="bold"]')!.textContent).toBe('Bold');
+    expect([...compare.querySelectorAll('tbody tr')].map((r) => r.getAttribute('data-row'))).toEqual(['cash', 'npv', 'pnl', 'headroom', 'run']);
+    expect([...compare.querySelectorAll('[data-row="cash"] td')].map((c) => c.textContent)).toEqual(['$0.0M', '$38.0M', '$21.0M']);
+  });
+
+  it('has no serious or critical accessibility violation on the result, the settings and the data step', async () => {
+    withRun();
+    const t = await mount();
+    const steps = await openSlb(t);
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+    const bad = async () => (await axe.run(t.main(), { rules: { 'color-contrast': { enabled: false } } })).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.help}`);
+    expect(await bad()).toEqual([]);
+    fireEvent.click(stepBtn(steps, 'Settings'));
+    await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
+    expect(await bad()).toEqual([]);
+    fireEvent.click(stepBtn(steps, 'Data'));
+    await t.until(() => expect(t.main().querySelector('[data-part="finance"]')).toBeTruthy());
+    expect(await bad()).toEqual([]);
+  });
+
+  it('settings: four controls; terms never go to none; the carve-out toggle and an amount are sent, nothing else, and the new column appears', async () => {
+    withRun();
+    SLB_CARVE = false;
+    const t = await mount();
+    const steps = await openSlb(t);
+    await t.until(() => expect(t.main().querySelector('[data-part="result"]')).toBeTruthy());
+    expect(t.main().querySelectorAll('[data-plan]')).toHaveLength(2);
+    fireEvent.click(stepBtn(steps, 'Settings'));
+    await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
+    const set = t.main().querySelector<HTMLElement>('[data-part="settings"]')!;
+    const btn = (name: string) => within(set).getByRole('button', { name }) as HTMLButtonElement;
+    fireEvent.click(btn('24'));
+    expect(btn('24').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(btn('36'));
+    fireEvent.click(btn('48'));
+    expect(btn('48').getAttribute('aria-pressed')).toBe('true');
+    expect(set.querySelector('[data-part="amount"]')).toBeNull();
+    fireEvent.click(btn('Amount'));
+    expect(set.querySelector('[data-part="amount"]')).toBeTruthy();
+    fireEvent.click(btn('Amount up'));
+    fireEvent.click(within(set).getByRole('switch', { name: 'Carve-out' }));
+    fireEvent.click(set.querySelector<HTMLButtonElement>('[data-part="run"]')!);
+    await waitFor(() => expect(t.served.quick).toHaveLength(1));
+    const body = t.served.quick[0] as { spec: { problem: string; params: Record<string, unknown> } };
+    expect(body.spec.problem).toBe('leaseback');
+    expect(body.spec.params).toEqual({ data: { source: 'sample' }, cashTarget: 30, terms: [48], carveOut: { enabled: true } });
+    await t.until(() => expect(t.main().querySelectorAll('[data-plan]')).toHaveLength(3));
+  });
+
+  it('a target out of reach says so in one chip with the most the limits allow', async () => {
+    withRun();
+    SLB_MISSED = true;
+    const t = await mount();
+    await openSlb(t);
+    await t.until(() => expect(t.main().querySelector('[data-part="missed"]')).toBeTruthy());
+    expect(t.main().querySelector('[data-part="missed"]')!.textContent).toBe('Target out of reach. Most $38.0M');
+  });
+
+  it('the data step shows the finance facts with where each came from, and a value typed in is sent as Set', async () => {
+    withRun();
+    const t = await mount();
+    const steps = await openSlb(t);
+    fireEvent.click(stepBtn(steps, 'Data'));
+    await t.until(() => expect(t.main().querySelector('[data-part="finance"]')).toBeTruthy());
+    const facts = t.main().querySelector('[data-part="finance"]')!;
+    expect([...facts.querySelectorAll('li')].map((l) => l.getAttribute('data-fact'))).toEqual(['ebitda', 'netDebt', 'taxRate']);
+    expect([...facts.querySelectorAll('[data-part="source"]')].map((c) => c.textContent)).toEqual(['Model', 'Model', 'Model']);
+    fireEvent.change(within(facts as HTMLElement).getByLabelText('EBITDA'), { target: { value: '4100' } });
+    expect(facts.querySelector('[data-fact="ebitda"] [data-part="source"]')!.textContent).toBe('Set');
+    fireEvent.click(stepBtn(steps, 'Settings'));
+    await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
+    fireEvent.click(t.main().querySelector<HTMLButtonElement>('[data-part="run"]')!);
+    await waitFor(() => expect(t.served.quick).toHaveLength(1));
+    expect((t.served.quick[0] as { spec: { params: unknown } }).spec.params).toEqual({ data: { source: 'sample' }, covenant: { ebitda: 4100 } });
+  });
+
+  it('Add to plan shows the cash input from and to and the net debt, writes it, and says nothing of net savings', async () => {
+    withRun();
+    const t = await mount();
+    const steps = await openSlb(t);
+    fireEvent.click(stepBtn(steps, 'Add to plan'));
+    await t.until(() => expect(t.main().querySelector('[data-part="handoff"]')).toBeTruthy());
+    const row = t.main().querySelector('[data-lever="SLB"]')!;
+    expect(row.textContent).toContain('$300M');
+    expect(row.textContent).toContain('$338M');
+    expect(t.main().querySelector('[data-part="net-debt"]')!.textContent).toContain('$110M');
+    expect(t.main().querySelector('[data-part="handoff"]')!.textContent).toContain('IT run-cost change is shown, not written');
+    fireEvent.click(footerAction(t));
+    await waitFor(() => expect(t.served.applies).toHaveLength(1));
+    expect(t.served.applies[0]!.id).toBe('run-slb-1');
+    await t.until(() => expect(within(t.main()).getAllByText('Added to plan').length).toBeGreaterThan(0));
+    expect(t.main().querySelector('[data-part="net"]')).toBeNull();
+  });
+
+  it('with no register the data step offers Use sample, which runs on the sample', async () => {
+    const t = await mount();
+    const steps = await openSlb(t);
+    fireEvent.click(stepBtn(steps, 'Data'));
+    const use = await t.until(() => expect(t.main().querySelector('[data-part="use-sample"]')).toBeTruthy()).then(() => t.main().querySelector<HTMLButtonElement>('[data-part="use-sample"]')!);
     fireEvent.click(use);
     await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
     fireEvent.click(t.main().querySelector<HTMLButtonElement>('[data-part="run"]')!);

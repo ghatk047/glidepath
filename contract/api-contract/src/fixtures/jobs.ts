@@ -669,8 +669,8 @@ export const solverProblemFixtures = {
         cohorts: [
           { class: 'server_x86', label: 'x86 server', icon: '<path d="M4 6h16v5H4z"/>', band: '0-1', count: 100, nbv: 0.6, fmv: 0.5, choice: { option: 'leaseback', term: 36, end: 'buyback' }, cash: 0.46, npv: -0.07 },
         ],
-        covenant: { cap: 3, ebitda: 4, netDebt: 10, netDebtAfter: 9.6, before: 2, after: 2.4 },
-        finance: { ebitda: { value: 4, source: 'model' }, netDebt: { value: 10, source: 'model' }, taxRate: { value: 0.05, source: 'model' } },
+        covenant: { cap: 3, ebitda: 40, netDebt: 110, netDebtAfter: 108, before: 10, after: 12 },
+        finance: { ebitda: { value: 40, source: 'model' }, netDebt: { value: 110, source: 'model' }, taxRate: { value: 0.05, source: 'model' } },
         soldShare: 0.6,
         gap: 0,
         maxCash: 38,

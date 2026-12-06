@@ -1,5 +1,6 @@
 import { rem } from '@glidepath/ui/shell';
 import { devicesCss } from './devices/styles';
+import { leasebackCss } from './leaseback/styles';
 import { licencesCss } from './licences/styles';
 import { networkCss } from './network/styles';
 
@@ -57,4 +58,5 @@ export const studiesCss = [
   devicesCss,
   licencesCss,
   networkCss,
+  leasebackCss,
 ].join('\n');
