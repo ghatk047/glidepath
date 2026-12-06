@@ -88,6 +88,8 @@ export interface CommitState {
   readonly error: CommitError | null;
   /** MUS-01: set while the queue waits for the person to decide on overlapping edits. */
   readonly conflict: PendingConflict | null;
+  /** MUS-01: the last stale save that was merged without asking (for "Joe changed X. Merged."). */
+  readonly merged: MergedNotice | null;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly lastResult: ChangesetResult | null;
@@ -168,6 +170,7 @@ export function createCommitQueue(options: CommitQueueOptions): CommitQueue {
     inFlight: false,
     error: null,
     conflict: null,
+    merged: null,
     canUndo: false,
     canRedo: false,
     lastResult: null,
@@ -333,7 +336,10 @@ export function createCommitQueue(options: CommitQueueOptions): CommitQueue {
       undoStack.push(result.changesetId);
       redoStack = [];
       applied(result);
-      if (merged) options.onMerged?.(merged);
+      if (merged) {
+        store.setState({ merged });
+        options.onMerged?.(merged);
+      }
       return result;
     });
   }

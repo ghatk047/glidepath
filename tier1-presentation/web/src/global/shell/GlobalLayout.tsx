@@ -10,6 +10,7 @@ import {
 } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
 import { Aurora, GlassProvider, Skeleton, type GlassProviderProps } from '@glidepath/ui/glass';
+import { ConflictCard, NoticeBanner, PresenceAvatars, type PresencePerson } from '@glidepath/ui/hud';
 import { EditsTray } from '@glidepath/ui/overlays/palette';
 import { Rail, ScenarioBar, type TenantStatus } from '@glidepath/ui/shell';
 import { themeNames, type ThemeName } from '@glidepath/ui/tokens';
@@ -34,7 +35,7 @@ import {
 import type { SessionClient } from '../../session';
 import { FeedbackLink } from '../../feedback/FeedbackLink';
 import { TourButton, TourHost, tourStore } from '../tour';
-import { editChanges } from './changes';
+import { conflictLines, conflictTitle, editChanges, mergedToast, othersChangeToast } from './changes';
 import { Icon, MODULE_COPY, TOOL_ICONS, railItems } from './modules';
 import { useShellNavigation } from './navigation';
 import { scenarioBarModel } from './scenarios';
@@ -47,7 +48,8 @@ import { ToastProvider, useToast } from './toast';
 export type ShellSession = Pick<
   SessionClient,
   'store' | 'subscribe' | 'subscribeView' | 'preview' | 'settleCommit' | 'open'
->;
+> &
+  Partial<Pick<SessionClient, 'sendPresence'>>;
 
 export interface GlobalLayoutProps {
   /** The URL's tenant, scenario and module (`/:tenant/:scenario/:module`). */
@@ -182,6 +184,60 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
     [queue, toast, serverState, tenant],
   );
 
+  // ---- MUS-01: a stale save merged on its own says who changed what
+  const mergedLatest = useRef(bundle.data);
+  mergedLatest.current = bundle.data;
+  useEffect(
+    () =>
+      queue.store.subscribe((s, prev) => {
+        if (s.merged && s.merged !== prev.merged) toast(mergedToast(s.merged, mergedLatest.current));
+      }),
+    [queue, toast],
+  );
+  // ... and someone else's commit on this scenario is named (never mine: my own POST comes back too)
+  const meId = me.data?.user.id;
+  const meRef = useRef(meId);
+  meRef.current = meId;
+  useEffect(
+    () =>
+      session.store.subscribe((s, prev) => {
+        const m = s.changeset;
+        if (!m || m === prev.changeset || meRef.current === undefined) return;
+        if (!m.author || m.author.id === meRef.current) return;
+        const text = othersChangeToast(m);
+        if (text) toast(text);
+      }),
+    [session, toast],
+  );
+
+  // ---- MUS-01: presence: tell tier 2 where I am and whether edits are pending; show who else is here
+  const editing = useCommitState((s) => s.pending > 0 || s.inFlight || s.conflict !== null);
+  useEffect(() => {
+    session.sendPresence?.(module, editing);
+  }, [session, module, editing]);
+  const presence = useStore(session.store, (s) => s.presence);
+  const others = useMemo(
+    () => presence.filter((p) => meId === undefined || p.userId !== meId),
+    [presence, meId],
+  );
+  const people = useMemo<PresencePerson[]>(
+    () =>
+      others.map((p) => {
+        const place = p.module ? MODULE_COPY[p.module].label : null;
+        const scenario = list.find((x) => x.id === p.scenarioId)?.label;
+        return {
+          id: p.userId,
+          name: p.name,
+          editing: p.editing,
+          where: [place, scenario].filter(Boolean).join(' · ') || undefined,
+        };
+      }),
+    [others, list],
+  );
+  // soft lock: they are editing the shared baseline on the screen I am on (never blocks; 409 + card is the net)
+  const baselineEditor = others.find((p) => p.editingTenantDefaults && p.module === module);
+  const conflict = useCommitState((s) => s.conflict);
+
   const [actionError, setActionError] = useState<string | null>(null);
   const run = (job: () => Promise<unknown>) => {
     setActionError(null);
@@ -257,9 +313,9 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
   const tenantStatus: TenantStatus =
     tenantRow?.status === 'archived' ? 'unavailable' : tenants.isLoading ? 'switching' : 'ready';
   // ONB-07: another of the viewer's tenants is brewing (or its setup failed): a badge on the switcher.
-  const others = tenants.data?.tenants.filter((t) => t.slug !== tenant) ?? [];
-  const brewingCount = others.filter((t) => t.lifecycle === 'brewing').length;
-  const failedCount = others.filter((t) => t.lifecycle === 'failed').length;
+  const otherTenants = tenants.data?.tenants.filter((t) => t.slug !== tenant) ?? [];
+  const brewingCount = otherTenants.filter((t) => t.lifecycle === 'brewing').length;
+  const failedCount = otherTenants.filter((t) => t.lifecycle === 'failed').length;
   const tenantBadge = brewingCount > 0 ? 'brewing' : failedCount > 0 ? 'failed' : undefined;
   const tenantBadgeLabel =
     brewingCount > 0
@@ -305,6 +361,7 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
               <h1>{MODULE_COPY[module].title}</h1>
             </div>
             <div className="gp-tools">
+              <PresenceAvatars people={people} />
               <StateChips states={states} />
               {!headline ? null : scenarios.data ? (
                 <ScenarioBar
@@ -358,7 +415,20 @@ function ShellBody({ tenant, scenarioId, module, session, onTrace, children }: G
               <FeedbackLink variant="icon" tenant={{ slug: tenant, name: tenantRow?.name }} />
             </div>
           </header>
-          <div className="gp-content">{children}</div>
+          <div className="gp-content">
+            {baselineEditor ? (
+              <NoticeBanner>{`${baselineEditor.name} is editing the baseline`}</NoticeBanner>
+            ) : null}
+            {children}
+          </div>
+          {conflict ? (
+            <ConflictCard
+              title={conflictTitle(conflict)}
+              items={conflictLines(conflict, bundle.data)}
+              onKeepMine={() => queue.resolveConflict('mine')}
+              onTakeTheirs={() => queue.resolveConflict('theirs')}
+            />
+          ) : null}
         </div>
       </div>
       <BoundFlightStrip hidden={module === 'cockpit'} />

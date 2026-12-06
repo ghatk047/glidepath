@@ -23,6 +23,7 @@ import {
   type CreateScenarioRequest,
 } from '@glidepath/api-contract';
 import {
+  changesetOverlapFixture,
   coreRouteFixtures,
   createMockSession,
   presetSnapshot,
@@ -634,6 +635,89 @@ describe('AC4: theme, toast after commit, screen states', () => {
       );
       expect(document.querySelector('[data-hud]')?.hasAttribute('data-stale')).toBe(true);
     });
+  });
+});
+
+describe('MUS-01: others on the company: names, presence, baseline notice', () => {
+  const joe = { id: 'u-joe', name: 'Joe' };
+  const v = 1 as const;
+
+  it('names the author of a commit that is not mine, and stays quiet for my own', async () => {
+    const t = await mount(`/${tenant}/${CUSTOM}/levers`);
+    await t.until(() => expect(screen.getByRole('button', { name: /Theme/ })).toBeTruthy());
+    await t.until(() => expect(document.querySelector('.gp-bar-skeleton')).toBeNull());
+    await new Promise((r) => setTimeout(r, 50)); // `GET /api/me` lands: my own commits are known
+    t.mock.emit({ v, type: 'changeset', scenarioId: CUSTOM, version: 9, editsCount: 4, changesetId: 'cs-x', origin: 'ui', author: joe, changeCount: 3 });
+    await t.until(() => expect(document.querySelector('.gp-toast-region')!.textContent).toBe('Joe changed 3 inputs'));
+    t.mock.emit({ v, type: 'changeset', scenarioId: CUSTOM, version: 10, editsCount: 5, changesetId: 'cs-y', origin: 'ui', author: joe, tenantDefaults: true });
+    await t.until(() => expect(document.querySelector('.gp-toast-region')!.textContent).toBe('Joe updated the baseline'));
+    t.mock.emit({ v, type: 'changeset', scenarioId: CUSTOM, version: 11, editsCount: 6, changesetId: 'cs-z', origin: 'ui', author: { id: 'u-1', name: 'Pat Owner' }, changeCount: 1 });
+    await t.settle();
+    expect(document.querySelector('.gp-toast-region')!.textContent).toBe('Joe updated the baseline');
+  });
+
+  it('tells tier 2 the screen and shows monogram avatars of the others, with name and place on hover', async () => {
+    const t = await mount(`/${tenant}/${CUSTOM}/levers`);
+    await t.until(() => expect(t.mock.sentOf('presence').at(-1)).toMatchObject({ module: 'levers', editing: false }));
+    t.mock.emit({
+      v,
+      type: 'presence',
+      people: [
+        { userId: 'u-1', name: 'Pat Owner', module: 'levers', scenarioId: CUSTOM, editing: false, editingTenantDefaults: false },
+        { userId: 'u-joe', name: 'Joe', module: 'baseline', scenarioId: CUSTOM, editing: true, editingTenantDefaults: true },
+      ],
+    });
+    await t.until(() => expect(screen.getAllByTestId('presence-avatar').map((a) => a.textContent)).toEqual(['J']));
+    const pop = document.querySelector('.gp-presence-pop')!;
+    expect(pop.textContent).toContain('Joe');
+    expect(pop.textContent).toContain(MODULE_COPY.baseline.label);
+  });
+
+  it('banner "Joe is editing the baseline" shows only on the screen he edits it on, and blocks nothing', async () => {
+    const t = await mount(`/${tenant}/${CUSTOM}/baseline`);
+    await t.until(() => expect(screen.getByRole('main', { name: 'Module' })).toBeTruthy());
+    const joeEditing = (module: string) => ({
+      v,
+      type: 'presence' as const,
+      people: [{ userId: 'u-joe', name: 'Joe', module: module as ModuleId, scenarioId: CUSTOM, editing: true, editingTenantDefaults: true }],
+    });
+    t.mock.emit(joeEditing('levers'));
+    await t.settle();
+    expect(screen.queryByText('Joe is editing the baseline')).toBeNull();
+    t.mock.emit(joeEditing('baseline'));
+    await t.until(() => expect(screen.getByText('Joe is editing the baseline')).toBeTruthy());
+    expect(screen.getByRole('main', { name: 'Module' })).toBeTruthy();
+  });
+
+  it('a stale save with an overlapping cell shows the conflict card; Keep mine re-sends, Take theirs drops', async () => {
+    const overlap = coreRouteFixtures.changesetApply.body.changes[0]!;
+    let n = 0;
+    const t = await mount(`/${tenant}/${CUSTOM}/levers`, {
+      apply: () => {
+        n += 1;
+        if (n > 1) return HttpResponse.json(fx.changesetApply.response);
+        return HttpResponse.json(
+          {
+            ...changesetOverlapFixture,
+            overlaps: [{ ...changesetOverlapFixture.overlaps[0]!, key: overlap.key, member: overlap.member, mine: 130, theirs: 120 }],
+          },
+          { status: 409, headers: { 'content-type': 'application/problem+json' } },
+        );
+      },
+    });
+    await t.until(() => expect(queueRef).not.toBeNull());
+    await act(async () => {
+      void queueRef!.commit(variable(overlap.key, 130)).catch(() => undefined);
+      void queueRef!.flush();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    const card = await screen.findByRole('alertdialog');
+    expect(card.textContent).toContain('Joe changed the same numbers');
+    expect(card.textContent).toMatch(/Joe set .* to .* at .*\. Yours: .*\./);
+    expect(t.posts).toHaveLength(1);
+    fireEvent.click(within(card).getByRole('button', { name: 'Keep mine' }));
+    await waitFor(() => expect(t.posts).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 });
 

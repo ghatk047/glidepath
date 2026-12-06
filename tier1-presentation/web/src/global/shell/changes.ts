@@ -7,6 +7,7 @@ import type {
 import { EM_DASH } from '@glidepath/ui/format';
 import type { EditChange } from '@glidepath/ui/overlays/palette';
 import { formatFor } from '../../bind';
+import type { MergedNotice, PendingConflict } from '../../commit';
 
 /**
  * Tray rows from tier 2's changeset history (`GET /scenarios/:id/changesets`), newest first as
@@ -33,7 +34,9 @@ export interface ChangeLabels {
   me: string | undefined;
 }
 
-function describe(change: ChangeRecord, bundle: BundleResponse | undefined) {
+type Described = Pick<ChangeRecord, 'target' | 'key' | 'oldValue' | 'newValue'> & { member: string };
+
+function describe(change: Described, bundle: BundleResponse | undefined) {
   const def =
     change.target === 'variable'
       ? bundle?.variables.find((v) => v.id === change.key)
@@ -51,6 +54,88 @@ function describe(change: ChangeRecord, bundle: BundleResponse | undefined) {
     return JSON.stringify(v);
   };
   return { what, from: text(change.oldValue), to: text(change.newValue) };
+}
+
+/** The label tier 2's bundle gives a changed cell (`Label · member`), else its id. */
+export function cellLabel(
+  change: { target: string; key: string; member: string },
+  bundle: BundleResponse | undefined,
+): string {
+  return describe(
+    { target: change.target as ChangeRecord['target'], key: change.key, member: change.member, oldValue: null, newValue: null },
+    bundle,
+  ).what;
+}
+
+/** One cell's value as the bundle's unit shows it. */
+export function cellValueText(
+  change: { target: string; key: string; member: string },
+  value: unknown,
+  bundle: BundleResponse | undefined,
+): string {
+  return describe(
+    { target: change.target as ChangeRecord['target'], key: change.key, member: change.member, oldValue: null, newValue: value as ChangeRecord['newValue'] },
+    bundle,
+  ).to;
+}
+
+const NAME_FALLBACK = 'Someone';
+const names = (authors: readonly { name: string }[]): string =>
+  authors.length === 0 ? NAME_FALLBACK : authors.map((a) => a.name).join(' and ');
+const labelList = (labels: readonly string[]): string =>
+  labels.length <= 2
+    ? labels.join(' and ')
+    : `${labels[0]!} and ${String(labels.length - 1)} more`;
+
+/** "Joe changed Net target. Merged." (a stale save went through on the new version). */
+export function mergedToast(
+  merged: MergedNotice,
+  bundle: BundleResponse | undefined,
+): string {
+  const labels = [...new Set(merged.changes.map((c) => cellLabel(c, bundle)))];
+  const what = labels.length === 0 ? 'this scenario' : labelList(labels);
+  return `${names(merged.authors)} changed ${what}. Merged.`;
+}
+
+/** Toast for a changeset someone else committed on this scenario (WS `changeset` with an author). */
+export function othersChangeToast(m: {
+  author?: { name: string } | null | undefined;
+  changeCount?: number | undefined;
+  tenantDefaults?: boolean | undefined;
+}): string | null {
+  if (!m.author) return null;
+  if (m.tenantDefaults === true) return `${m.author.name} updated the baseline`;
+  if (m.changeCount === undefined) return `${m.author.name} changed this scenario`;
+  return `${m.author.name} changed ${String(m.changeCount)} ${m.changeCount === 1 ? 'input' : 'inputs'}`;
+}
+
+const clock = (at: string): string => {
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? at : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
+
+/** Lines of the conflict card: "Joe set Net target to $120M at 10:42. Yours: $130M." */
+export function conflictLines(
+  conflict: PendingConflict,
+  bundle: BundleResponse | undefined,
+): { id: string; text: string }[] {
+  return (conflict.overlaps ?? []).map((o) => ({
+    id: `${o.key}:${o.member}`,
+    text: `${o.by?.name ?? NAME_FALLBACK} set ${cellLabel(o, bundle)} to ${cellValueText(o, o.theirs, bundle)} at ${clock(o.at)}. Yours: ${cellValueText(o, o.mine, bundle)}.`,
+  }));
+}
+
+/** Title of the conflict card. */
+export function conflictTitle(conflict: PendingConflict): string {
+  const who =
+    conflict.overlaps === null
+      ? names(conflict.authors)
+      : names(
+          [...new Map(conflict.overlaps.flatMap((o) => (o.by ? [[o.by.id, o.by] as const] : []))).values()],
+        );
+  return conflict.overlaps === null
+    ? `${who} saved changes to this scenario first. Your edit is on hold.`
+    : `${who} changed the same numbers. Your edit is on hold.`;
 }
 
 export function editChanges(
