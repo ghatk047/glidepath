@@ -253,6 +253,33 @@ export interface CvarFrontierParams {
   readonly method?: CvarFrontierMethod;
 }
 
+/** RMO-11: a family of the worst-case set (see `quant/robust-sets.json`). */
+export interface RobustFamily {
+  readonly id: string;
+  readonly label: string;
+  /** `%` (a scale read as a share around 1), `mo` (months) or `pts` (an add read as percentage points). */
+  readonly unit: '%' | 'mo' | 'pts';
+  readonly effect: 'scale' | 'add';
+  readonly targets: readonly string[];
+  readonly lo: number;
+  readonly hi: number;
+  readonly symmetric: boolean;
+  /** Stepper extents of `reach`. */
+  readonly bounds: { readonly lo: number; readonly hi: number; readonly step: number };
+  /** How far the adverse side is from the centre (the half-width of a symmetric family): what the stepper edits. */
+  readonly reach: number;
+  /** The reach as the chip shows it (`±15%`). */
+  readonly text: string;
+}
+
+/** RMO-11: edits of the worst-case set; absent fields keep the defaults. */
+export interface RobustSetParams {
+  /** Per family: `reach` (the stepper's value; a symmetric family keeps lo and hi equally far from the centre), or lo / hi. */
+  readonly families?: Readonly<Record<string, { readonly reach?: number; readonly lo?: number; readonly hi?: number }>>;
+  /** Most families off centre at once (Γ), 1..3. */
+  readonly atOnce?: number;
+}
+
 /** Where the Saltelli design's uniforms come from: a scrambled Halton sequence (default) or seeded uniforms. */
 export type SobolSampler = 'halton' | 'random';
 
@@ -296,6 +323,12 @@ export interface RobustPlanParams {
   readonly levers?: readonly string[];
   readonly output?: CellKey;
   readonly method?: CvarFrontierMethod;
+  /** RMO-11: `worst_case` protects against every point of a drawn set (no probabilities); absent = `bad_year`. */
+  readonly mode?: 'bad_year' | 'worst_case';
+  /** RMO-11: the uncertainty set of the worst-case mode. */
+  readonly set?: RobustSetParams;
+  /** RMO-11, set by the worker (not the caller): the newest bad-year plan on this scenario, to contrast with. */
+  readonly compare?: { readonly runId: string; readonly mix: Readonly<Record<string, number>> };
 }
 
 /** How a stress family moves one variable: multiplies every cell by the draw, or adds it (a month, a growth point). */
@@ -540,6 +573,9 @@ export interface SolverDetailMap {
     readonly mix: Readonly<Record<string, number>>;
     /** One line: what the plan clears in a bad year. */
     readonly sentence: string;
+    /** RMO-11: absent = `bad_year`. */
+    readonly mode?: 'worst_case';
+    readonly worstCase?: WorstCaseDetail;
   };
   readonly why_not: {
     readonly inner: WhyNotProblemId;
@@ -597,6 +633,29 @@ export interface WhyNotShift {
   readonly to: number;
   readonly fromText: string;
   readonly toText: string;
+}
+
+/** RMO-11: what a mix delivers over the points of the set ($M). */
+export interface WorstCaseFigures {
+  readonly worst: number;
+  readonly average: number;
+  /** The centre lane: nothing goes wrong. */
+  readonly nominal: number;
+}
+
+/** RMO-11: the worst-case plan, against today's and the bad-year plan's on the same set. */
+export interface WorstCaseDetail {
+  readonly families: readonly Pick<RobustFamily, 'id' | 'label' | 'unit' | 'lo' | 'hi' | 'symmetric' | 'bounds' | 'reach' | 'text'>[];
+  readonly atOnce: number;
+  readonly points: number;
+  /** Lanes the adversarial check evaluated. */
+  readonly checked: number;
+  readonly plan: WorstCaseFigures;
+  readonly current: WorstCaseFigures;
+  readonly badYear: { readonly runId: string; readonly worst: number; readonly nominal: number } | null;
+  readonly worstPoint: readonly { readonly id: string; readonly label: string; readonly at: number; readonly text: string }[];
+  /** Nominal of today minus nominal of the plan; negative when the plan is also better in the expected case. */
+  readonly priceOfSafety: number;
 }
 
 /** What a lever mix delivers over the scenario set ($M). */

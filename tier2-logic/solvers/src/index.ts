@@ -142,6 +142,8 @@ export { cellQuantile } from './problems/monte-carlo/draw';
 export { ROBUST_PLAN_DEFAULTS, CONFIDENCE_DEFAULTS } from './quant/defaults';
 export type { RobustPlanDefaults, ConfidenceDefaults } from './quant/defaults';
 export { robustPlanProblem, sentenceOf } from './quant/robust-plan';
+export { atOnceOf, resolveFamilies, ROBUST_FAMILIES, ROBUST_SET_DEFAULTS, setPoints } from './quant/robust-set';
+export { worstCaseSentence } from './quant/worst-case';
 export { confidenceProblem, exceedanceCurve, rankDrivers } from './quant/confidence';
 export { STRESS_PRIORS, resolvePriors } from './quant/stress-priors';
 // WHY-01: the "why not" explainer.

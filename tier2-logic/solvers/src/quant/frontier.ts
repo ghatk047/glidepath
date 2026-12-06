@@ -221,6 +221,12 @@ type Goal = { readonly kind: 'min_risk' } | { readonly kind: 'max_gain'; readonl
 
 type Value = (c: IntensityCell, k: number) => number;
 
+/** Lanes handed to the frontier in place of sampled futures: `size` lanes, each cell's value in every one. */
+export interface FixedLanes {
+  readonly size: number;
+  readonly cells: ReadonlyMap<CellKey, Float64Array>;
+}
+
 export class Frontier {
   /** Scenarios in the set. */
   readonly size: number;
@@ -239,9 +245,11 @@ export class Frontier {
     private readonly run: SolverRun<'cvar_frontier' | 'robust_plan'>,
     readonly levers: readonly LeverIntensity[],
     readonly s: Settings,
+    /** RMO-11: given lanes replace the Monte Carlo draws (`robust_plan` mode `worst_case`: the points of a drawn set). */
+    fixed?: FixedLanes,
   ) {
     const { model } = run;
-    const draws = drawMonteCarlo(model, { iterations: s.scenarios }, s.seed);
+    const draws = fixed ?? drawMonteCarlo(model, { iterations: s.scenarios }, s.seed);
     const moved = new Set(levers.flatMap((l) => l.cells.map((c) => c.d.cell)));
     this.size = draws.size;
     this.alive = new Uint8Array(this.size).fill(1);
