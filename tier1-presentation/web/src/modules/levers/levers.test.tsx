@@ -20,6 +20,7 @@ import {
   coreRouteFixtures,
   createMockSession,
   presetSnapshot,
+  interactionRouteFixtures,
   qualityRouteFixtures,
   specFixtures,
 } from '@glidepath/api-contract/testing';
@@ -178,6 +179,7 @@ const fx = coreRouteFixtures;
 async function mount(search = '', families: unknown = familiesPayload, quality: ReturnType<typeof qualityView> = qualityView(qualityRow())) {
   const posts: ChangesetRequest[] = [];
   const qualityPosts: { lever: string; body: Record<string, unknown> }[] = [];
+  const dialPosts: { a: string; b: string; body: Record<string, unknown> }[] = [];
   server.use(
     http.get(`${BASE}${apiRoutes.bundle.path}`, () => HttpResponse.json(specFixtures.bundle)),
     http.get(`${BASE}${apiRoutes.members.path}`, () => HttpResponse.json(membersBody)),
@@ -198,6 +200,15 @@ async function mount(search = '', families: unknown = familiesPayload, quality: 
       const own = Object.fromEntries(['hard', 'recurring', 'capex', 'avoid'].filter((k) => body[k] !== undefined).map((k) => [k, body[k] !== null]));
       const effective = { ...SHARES, ...Object.fromEntries(Object.entries(body).filter(([k, v]) => k in SHARES && v !== null)) };
       return HttpResponse.json(qualityView(qualityRow(own, effective as typeof SHARES)));
+    }),
+    http.get(`${BASE}${apiRoutes.interactionsRead.path}`, () => HttpResponse.json(interactionRouteFixtures.interactionsRead.response)),
+    http.post(`${BASE}${apiRoutes.interactionsOverride.path}`, async ({ request, params }) => {
+      const body = (await request.json()) as { factor: number | null };
+      dialPosts.push({ a: String(params['a']), b: String(params['b']), body });
+      const base = interactionRouteFixtures.interactionsRead.response;
+      const pair = base.pairs[0]!;
+      const factor = body.factor ?? pair.defaultFactor;
+      return HttpResponse.json({ ...base, pairs: [{ ...pair, factor, overridden: body.factor !== null, adjustment: factor * pair.base }] });
     }),
     http.post(`${BASE}${apiRoutes.changesetApply.path}`, async ({ request }) => {
       posts.push((await request.json()) as ChangesetRequest);
@@ -269,7 +280,7 @@ async function mount(search = '', families: unknown = familiesPayload, quality: 
     }
   };
   await screen.findByRole('heading', { name: 'Levers' });
-  return { posts, qualityPosts, mock, router, settle, until, rendered };
+  return { posts, qualityPosts, dialPosts, mock, router, settle, until, rendered };
 }
 
 const row = (lever: string) =>
@@ -465,6 +476,72 @@ describe('SQW-01: the quality row of a lever', () => {
     expect(within(axis('hard')).getByRole('slider', { name: 'Hard' })).toHaveProperty('value', '0.5');
     expect(within(axis('hard')).getByRole('button', { name: 'Reset to default: Hard' })).toBeTruthy();
     expect(axis('recurring').hasAttribute('data-overridden')).toBe(false);
+  });
+});
+
+describe('LIX-01: the Interactions view', () => {
+  const ix = interactionRouteFixtures.interactionsRead.response;
+  const open = async (t: Awaited<ReturnType<typeof mount>>) => {
+    await t.until(() => expect(document.querySelector('[data-lever-detail]')).toBeTruthy());
+    fireEvent.click(await screen.findByRole('button', { name: 'Interactions' }));
+    return screen.findByTestId('interactions');
+  };
+
+  it('stays out of the way until asked: the levers view shows', async () => {
+    const t = await mount('?lever=L10');
+    await t.until(() => expect(document.querySelector('[data-lever-detail]')).toBeTruthy());
+    expect(screen.queryByTestId('interactions')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Interactions' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('draws tier 2\'s matrix: net to adjusted, a cell only for a pair tier 2 sends, the engine dot, the top overlaps', async () => {
+    const t = await mount('?lever=L10');
+    const view = await open(t);
+    expect(within(view).getByTestId('interactions-adjusted').textContent).toBe(fmt.money(ix.adjustedNet));
+    expect(within(view).getByTestId('interactions-adjustment').textContent).toBe(fmt.signed(-ix.adjustment));
+    const grid = within(view).getByRole('grid', { name: 'Lever interactions' });
+    const cells = grid.querySelectorAll('button.gp-ix-cell');
+    expect(cells).toHaveLength(ix.pairs.length);
+    expect(cells[0]!.getAttribute('data-pair')).toBe('lv_a,lv_b');
+    expect(cells[0]!.hasAttribute('data-engine')).toBe(true);
+    expect(cells[0]!.hasAttribute('data-own')).toBe(false);
+    const top = within(within(view).getByTestId('interactions-top')).getAllByRole('button');
+    expect(top).toHaveLength(ix.top.length);
+    expect(t.dialPosts).toHaveLength(0);
+  });
+
+  it('a cell opens the pair: what is in the model, the pools, the effect and the dial with the default ghost', async () => {
+    const t = await mount('?lever=L10');
+    const view = await open(t);
+    const p = ix.pairs[0]!;
+    expect(within(view).getByTestId('interaction-pair')).toBeTruthy(); // the largest overlap is open at first
+    fireEvent.click(view.querySelector('button.gp-ix-cell')!);
+    expect(within(view).getByTestId('interaction-engine').textContent).toBe(fmt.money(p.engine));
+    expect(within(view).getByTestId('interaction-pools').textContent).toBe(p.pools.join(', '));
+    expect(within(view).getByTestId('interaction-effect').textContent).toBe(fmt.money(p.adjustment));
+    const dial = within(view).getByTestId('interaction-dial');
+    expect(within(dial).getByRole('slider', { name: 'Extra overlap' })).toHaveProperty('value', String(p.factor));
+    expect(within(dial).getByText(/Reference marks: Default 10%/)).toBeTruthy();
+    expect(within(dial).queryByRole('button', { name: 'Reset to default' })).toBeNull();
+  });
+
+  it('a commit writes the dial through tier 2 (not a scenario value), marks it as the tenant\'s own and resets', async () => {
+    const t = await mount('?lever=L10');
+    const view = await open(t);
+    const slider = within(within(view).getByTestId('interaction-dial')).getByRole('slider', { name: 'Extra overlap' });
+    fireEvent.keyDown(slider, { key: 'ArrowRight' });
+    fireEvent.keyUp(slider, { key: 'ArrowRight' });
+    await waitFor(() => expect(t.dialPosts).toHaveLength(1));
+    expect(t.dialPosts[0]!.a).toBe('lv_a');
+    expect(t.dialPosts[0]!.b).toBe('lv_b');
+    expect(t.dialPosts[0]!.body['scenarioId']).toBe(C.scenarioId);
+    expect(t.dialPosts[0]!.body['factor'] as number).toBeCloseTo(0.15, 9);
+    expect(t.posts).toHaveLength(0);
+    await waitFor(() => expect(view.querySelector('[data-testid="interaction-dial"]')!.hasAttribute('data-overridden')).toBe(true));
+    fireEvent.click(within(view).getByRole('button', { name: 'Reset to default' }));
+    await waitFor(() => expect(t.dialPosts).toHaveLength(2));
+    expect(t.dialPosts[1]!.body['factor']).toBeNull();
+    await waitFor(() => expect(view.querySelector('[data-testid="interaction-dial"]')!.hasAttribute('data-overridden')).toBe(false));
   });
 });
 

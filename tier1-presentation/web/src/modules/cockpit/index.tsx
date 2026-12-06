@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Grid, GridCell } from '@glidepath/ui/glass';
 import { useBindContext } from '../../bind';
+import { AdjustedNet, interactionsCss } from '../interactions';
 import { QualityPanel, qualityCss, useQuality } from '../quality';
 import { useApiClient, useScenarios, useTenants } from '../../data';
 import { JobsProvider, solverRunCanceller } from '../../jobs';
@@ -76,12 +77,16 @@ export default function Cockpit() {
   return (
     <main className="gp-module gp-cockpit" aria-label={COPY.module}>
       <CockpitStyles />
+      <style href="glidepath-web-interactions" precedence="glidepath">
+        {interactionsCss}
+      </style>
       <CockpitJobs>
         <Grid data-testid="cockpit-grid">
           <NetSavingsPanel
             year={to}
             runRateYear={row ? row.targetYear + 1 : null}
             status={<ScenarioChip />}
+            adjusted={<AdjustedNet />}
           />
           <GridCell span={7} stack>
             <OutlayBridgePanel fromYear={from} toYear={to} />

@@ -1,0 +1,20 @@
+/** Lever interactions copy (LIX-01). Words only: every number on the screen comes from tier 2. */
+export const COPY = {
+  tab: 'Interactions',
+  levers: 'Levers',
+  matrix: 'Lever interactions',
+  net: 'Net',
+  adjusted: 'After overlap',
+  overlap: 'Overlap',
+  top: 'Largest overlaps',
+  engine: 'Already in the model',
+  extra: 'Extra overlap',
+  effect: 'Takes off',
+  pools: 'Shared pool',
+  reset: 'Reset to default',
+  none: 'No overlapping levers',
+  pick: 'Pick a pair',
+  failed: 'Could not read lever interactions',
+  retry: 'Retry',
+  illustrative: 'Defaults are illustrative',
+} as const;

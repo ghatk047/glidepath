@@ -14,6 +14,8 @@ export interface NetSavingsPanelProps {
   runRateYear: number | null;
   /** Scenario chip (`Balanced`, `· edited`). */
   status?: ReactNode;
+  /** The net after lever overlap (LIX-01), under the stats; tier 2's number. */
+  adjusted?: ReactNode;
 }
 
 /** The hero number without its unit; the unit is drawn smaller beside it (render: `$119.3`M). */
@@ -53,7 +55,7 @@ function Stat({ label, node }: { label: string; node: string }) {
  * `res.bar` bar" (edits the target), gap chip `res.gap`; stat row `res.risk`, `res.tot_rr`,
  * `res.tot_ot_it`. Every number is the session's; nothing is computed here.
  */
-export function NetSavingsPanel({ year, runRateYear, status }: NetSavingsPanelProps) {
+export function NetSavingsPanel({ year, runRateYear, status, adjusted }: NetSavingsPanelProps) {
   const net = useNode(NET_NODES.net);
   const bar = useNode(NET_NODES.bar);
   const target = useNode(NET_NODES.target);
@@ -95,6 +97,7 @@ export function NetSavingsPanel({ year, runRateYear, status }: NetSavingsPanelPr
         <Stat label={COPY.runRate(runRateYear)} node={NET_NODES.runRate} />
         <Stat label={COPY.oneTimeIt} node={NET_NODES.oneTimeIt} />
       </dl>
+      {adjusted}
     </GlassPanel>
   );
 }

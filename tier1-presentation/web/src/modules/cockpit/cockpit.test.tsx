@@ -19,6 +19,7 @@ import {
 import {
   coreRouteFixtures,
   createMockSession,
+  interactionRouteFixtures,
   presetSnapshot,
   qualityRouteFixtures,
   solverRunFixtures,
@@ -213,6 +214,7 @@ function serve(options: MountOptions = {}) {
           );
     }),
     http.get(`${BASE}${apiRoutes.qualityRead.path}`, () => HttpResponse.json(qualityRouteFixtures.qualityRead.response)),
+    http.get(`${BASE}${apiRoutes.interactionsRead.path}`, () => HttpResponse.json(interactionRouteFixtures.interactionsRead.response)),
     http.get(`${BASE}${apiRoutes.me.path}`, () => HttpResponse.json(fx.me.response)),
     http.get(`${BASE}${apiRoutes.tenants.path}`, () =>
       HttpResponse.json({ tenants: [options.tenantRow ?? tenantRow] }),
@@ -746,6 +748,19 @@ describe('SQW-01 Cockpit savings quality', () => {
     expect(screen.getByTestId('quality-counts').textContent).toBe(`${fmt.money(q.target.countable)} of ${fmt.money(q.target.bar)}`);
     // the stacked last bar and the bar's extent are tier 2's, not summed here
     expect(chart.querySelectorAll('.gp-cascade-part')).toHaveLength(2);
+    expect(t.posts).toHaveLength(0);
+  });
+});
+
+describe('LIX-01 Cockpit net after overlap', () => {
+  it('shows tier 2\'s adjusted net and the overlap under the headline net', async () => {
+    const ix = interactionRouteFixtures.interactionsRead.response;
+    const t = await mount();
+    await loaded(t);
+    const adjusted = await screen.findByTestId('cockpit-adjusted');
+    expect(within(panel('cockpit-net')).getByTestId('cockpit-adjusted')).toBe(adjusted);
+    expect(screen.getByTestId('cockpit-adjusted-net').textContent).toBe(fmt.money(ix.adjustedNet));
+    expect(adjusted.textContent).toContain(fmt.signed(-ix.adjustment));
     expect(t.posts).toHaveLength(0);
   });
 });
