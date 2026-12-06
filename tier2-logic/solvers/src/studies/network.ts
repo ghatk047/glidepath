@@ -10,10 +10,9 @@
  */
 import type { CellKey } from '@glidepath/engine';
 import { SolverError } from '../errors';
-import { seek } from '../problems/seek';
 import type { SolverRun } from '../run';
 import type { Change, NetworkDesignParams, SolverDetailMap, SolverOutcome } from '../types';
-import { buildHandoff } from './handoff';
+import { buildHandoff, priceHandoff, rateFigure } from './handoff';
 import type { Figure, HandoffTarget } from './handoff';
 
 /** Dollars in a model $M (a unit conversion, not a business number). */
@@ -626,30 +625,6 @@ type Detail = SolverDetailMap['network_design'];
 
 const bad = (message: string): SolverError => new SolverError('BAD_PARAMS', `network_design: ${message}`);
 
-/** A seek of one input so that the `output` cell equals `target`, evaluated lane by lane on the engine. */
-async function seekInput(
-  run: SolverRun<'network_design'>,
-  input: CellKey,
-  output: CellKey,
-  target: number,
-  range: readonly [number, number],
-  fixed: ReadonlyMap<CellKey, number>,
-): Promise<{ value: number; reachable: boolean }> {
-  const gen = seek(range[0], range[1], target);
-  let step = gen.next([]);
-  while (!step.done) {
-    const xs = step.value;
-    const lanes = new Map<CellKey, Float64Array>([[input, Float64Array.from(xs)]]);
-    for (const [cell, v] of fixed) lanes.set(cell, new Float64Array(xs.length).fill(v));
-    const batch = await run.evaluateBatch({ size: xs.length, values: lanes });
-    for (const err of batch.errors.values()) throw err;
-    const ys = batch.values.get(output);
-    if (ys === undefined) throw bad(`the model has no output ${output}`);
-    step = gen.next(Array.from(ys));
-  }
-  return { value: step.value.value, reachable: step.value.reachable };
-}
-
 const labelOf = (run: SolverRun<'network_design'>, variable: string): { label: string; unit: string } => {
   const v = run.model.bundle.variables.find((d) => d.id === variable);
   return { label: v?.label ?? variable, unit: v?.unit ?? '' };
@@ -703,24 +678,27 @@ export async function networkDesignProblem(run: SolverRun<'network_design'>, par
   const entries: HandoffTarget[] = [];
   const figures: Record<string, Figure> = {};
   const entry = catalog.handoff;
-  const valueM = perM(Math.max(0, out.gap));
+  const gapM = perM(Math.max(0, out.gap));
   const variable = run.model.bundle.variables.find((v) => v.id === entry.var);
   const onCell = `lev.on[${entry.lever}]` as CellKey;
-  if (out.status === 'optimal' && valueM > 0 && variable !== undefined && variable.min !== null && variable.max !== null && run.model.base.has(entry.var as CellKey) && run.model.base.has(entry.target as CellKey) && run.model.base.has(onCell)) {
-    const found = await seekInput(run, entry.var as CellKey, entry.target as CellKey, valueM, [variable.min, variable.max], new Map([[onCell, 1]]));
-    if (!found.reachable) warnings.push(found.value <= variable.min ? `${labelOf(run, entry.var).label}: study finds less than the lever's other terms give` : `${labelOf(run, entry.var).label}: study finds more than the lever allows`);
-    entries.push(entry, { id: `${entry.id}.on`, lever: entry.lever, var: 'lev.on', target: entry.target, member: entry.lever });
-    figures[entry.id] = { value: found.value };
-    figures[`${entry.id}.on`] = { value: 1 };
-    // One-time cost: the install of the new links as a share of the lever's run-rate.
-    const oneTimeM = perM(out.oneTime);
-    if (entry.ot !== undefined && oneTimeM > 0) {
-      const ot = run.model.bundle.variables.find((v) => v.id === entry.ot);
-      if (ot !== undefined && ot.min !== null && ot.max !== null && run.model.base.has(entry.ot as CellKey)) {
-        const want = oneTimeM / valueM;
-        const clamped = Math.min(ot.max, Math.max(ot.min, want));
-        if (clamped !== want) warnings.push(`${labelOf(run, entry.ot).label}: clamped to its range`);
-        figures[entry.id] = { value: found.value, oneTime: clamped };
+  if (out.status === 'optimal' && gapM > 0 && variable !== undefined && variable.min !== null && variable.max !== null && run.model.base.has(entry.var as CellKey) && run.model.base.has(onCell)) {
+    // The study's rate on what it covers: the gap over today's bill of the studied sites, clamped to the input's range.
+    const rate = rateFigure(Math.max(0, out.gap), out.bill, [variable.min, variable.max]);
+    if ('warning' in rate) warnings.push(rate.warning);
+    else {
+      entries.push(entry, { id: `${entry.id}.on`, lever: entry.lever, var: 'lev.on', target: entry.target, member: entry.lever });
+      figures[entry.id] = { value: rate.value, capped: rate.capped };
+      figures[`${entry.id}.on`] = { value: 1 };
+      // One-time cost: the install of the new links as a share of the gap.
+      const oneTimeM = perM(out.oneTime);
+      if (entry.ot !== undefined && oneTimeM > 0) {
+        const ot = run.model.bundle.variables.find((v) => v.id === entry.ot);
+        if (ot !== undefined && ot.min !== null && ot.max !== null && run.model.base.has(entry.ot as CellKey)) {
+          const want = oneTimeM / gapM;
+          const clamped = Math.min(ot.max, Math.max(ot.min, want));
+          if (clamped !== want) warnings.push(`${labelOf(run, entry.ot).label}: clamped to its range`);
+          figures[entry.id] = { ...figures[entry.id]!, oneTime: clamped };
+        }
       }
     }
   }
@@ -729,6 +707,7 @@ export async function networkDesignProblem(run: SolverRun<'network_design'>, par
     return run.model.base.has(cell) ? run.model.base.get(cell) : undefined;
   });
   const changes: Change[] = handoff.changes.map((c) => ({ ...c, cell: c.cell.replace(/\[\]$/, '') as CellKey }));
+  const priced = await priceHandoff(run, changes, handoff.rows);
 
   const atRisk = out.sites.filter((r) => r.risk !== null);
   const unserved = out.sites.filter((r) => r.links === null);
@@ -744,14 +723,16 @@ export async function networkDesignProblem(run: SolverRun<'network_design'>, par
 
   const detail: Detail = {
     sample,
-    headline: { value: perM(out.designed), unit: '$M/yr', label: 'Designed' },
+    headline: { value: perM(Math.max(0, out.gap)), unit: '$M/yr', label: 'Run-rate' },
     kpis: [
       { id: 'risk', label: 'Sites at risk', value: atRisk.length, unit: 'units', ...(atRisk.length > 0 ? { tone: 'warn' as const } : {}) },
       { id: 'carriers', label: 'Carriers', value: out.carrierSet.length, unit: 'units' },
       { id: 'onetime', label: 'One-time', value: perM(out.oneTime), unit: '$M' },
     ],
     handoff: {
-      rows: handoff.rows.map((r) => ({ lever: r.lever, var: r.var, ...labelOf(run, r.var), from: r.from, to: r.to })),
+      rows: priced.rows.map((r) => ({ lever: r.lever, var: r.var, ...labelOf(run, r.var), from: r.from, to: r.to, rate: r.rate, rr: r.rr, capped: r.capped, kept: r.kept })),
+      net: priced.net,
+      assumed: priced.assumed,
       unmapped: [...handoff.unmapped],
       warnings: [...warnings, ...handoff.warnings],
     },

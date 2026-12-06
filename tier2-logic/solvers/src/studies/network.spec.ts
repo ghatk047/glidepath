@@ -177,7 +177,8 @@ async function runToy(sites: NetworkSite[], offers: NetworkOffer[], extra: objec
 describe('TEL-16 the problem', () => {
   it('reports $M, the at-risk site, the prices of the tenant and no change when it is infeasible', async () => {
     const out = await runToy(SITES, OFFERS, { maxCarriers: 2, carrierCap: 1 });
-    expect(out.detail.headline.value).toBeCloseTo(0.02754, 9);
+    expect(out.detail.headline).toMatchObject({ unit: '$M/yr', label: 'Run-rate' });
+    expect(out.detail.headline.value).toBeCloseTo(0.00786, 9);
     expect(out.detail.bill).toBeCloseTo(0.0354, 9);
     expect(out.detail.gap).toBeCloseTo(0.00786, 9);
     expect(out.detail.atRisk).toEqual([{ site: 'A', label: 'Site A', reason: 'One carrier' }]);
@@ -216,6 +217,12 @@ describe('TEL-16 seed smoke on the sample (seed tenant)', () => {
     const def = model.bundle.variables.find((v) => v.id === 'lev.L13.pct')!;
     expect(pct!.value).toBeGreaterThanOrEqual(def.min!);
     expect(pct!.value).toBeLessThanOrEqual(def.max!);
+    // the study's rate on what it covers (gap over the bill), clamped to the input's range: the sample's gap is above it
+    expect(pct!.value).toBeCloseTo(Math.min(def.max!, d.gap / d.bill), 9);
+    expect(d.handoff.rows.find((x) => x.var === 'lev.L13.pct')).toMatchObject({ capped: 'max', rate: true });
+    expect(d.handoff.net!.to).toBeCloseTo(model.compiled.rerun(model.base, r.changes).get('res.net' as never), 9);
+    expect(d.headline).toMatchObject({ unit: '$M/yr', label: 'Run-rate' });
+    expect(d.headline.value).toBeCloseTo(d.gap, 9);
     expect(d.kpis).toHaveLength(3);
     console.info('TEL-16 seed sample', JSON.stringify({ designed: d.designed, bill: d.bill, gap: d.gap, oneTime: d.oneTime, carriers: d.carriers.map((x) => `${x.carrier}:${x.share.toFixed(2)}`), atRisk: d.atRisk.length, sites: d.siteTotal, rows: d.handoff.rows.map((x) => `${x.var} ${x.from}->${x.to}`), warnings: d.handoff.warnings, status: r.status }));
   });
