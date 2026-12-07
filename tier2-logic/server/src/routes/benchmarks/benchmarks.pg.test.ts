@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BenchmarksResponse, MarketBenchmark, Problem, UserId, benchmarkRoutes } from '@glidepath/api-contract';
+import { BenchmarksResponse, MarketBenchmark, MarketBenchmarkCategory, Problem, UserId, benchmarkRoutes } from '@glidepath/api-contract';
 import { createDb, loadMarketBenchmarks } from '@glidepath/data-access';
 import type { MarketBenchmarkSeedRow } from '@glidepath/data-access';
 import type { Hono } from 'hono';
@@ -89,10 +89,11 @@ describe('GET /api/t/:tenant/benchmarks', () => {
     const r = await listed(ANA);
     expect(r.benchmarks).toHaveLength(SNAPSHOT.length);
     expect(r.asOf).toBe(SNAPSHOT.map((b) => b.asOf).sort().at(-1));
-    expect(r.categories).toEqual(['compute', 'storage', 'network', 'labor', 'offshore', 'software', 'spend_ratio'].filter((c) => SNAPSHOT.some((b) => b.category === c)));
+    expect(r.categories).toEqual(MarketBenchmarkCategory.options.filter((c) => SNAPSHOT.some((b) => b.category === c)));
     expect(find(r, FIRST.id)).toEqual({
       id: FIRST.id, category: FIRST.category, name: FIRST.name, value: FIRST.value, unit: FIRST.unit, region: FIRST.region,
-      source: FIRST.source, asOf: FIRST.asOf, confidence: FIRST.confidence, override: null, effective: FIRST.value,
+      source: FIRST.source, asOf: FIRST.asOf, confidence: FIRST.confidence, facets: FIRST.facets ?? {},
+      method: FIRST.method ?? 'published', derivation: FIRST.derivation ?? null, override: null, effective: FIRST.value,
     });
     // grouped by category in chip order
     const ranks = r.benchmarks.map((b) => r.categories.indexOf(b.category));
@@ -110,6 +111,17 @@ describe('GET /api/t/:tenant/benchmarks', () => {
     const byText = await listed(ANA, 'aa', `?q=${encodeURIComponent(FIRST.name.toUpperCase())}`);
     expect(byText.benchmarks.map((b) => b.id)).toContain(FIRST.id);
     expect((await list(ANA, 'aa', '?category=fuel')).status).toBe(422);
+  });
+
+  it('filters the rate card and FTE rows by country, role and level (facets)', async () => {
+    const card = await listed(ANA, 'aa', '?category=labor_contingent&country=mx&role=data_engineer');
+    const want = SNAPSHOT.filter((b) => b.category === 'labor_contingent' && b.facets?.country === 'MX' && b.facets?.role === 'data_engineer');
+    expect(want).toHaveLength(4);
+    expect(card.benchmarks.map((b) => b.id).sort()).toEqual(want.map((b) => b.id).sort());
+    const lead = await listed(ANA, 'aa', '?country=US&level=lead');
+    expect(lead.benchmarks.length).toBeGreaterThan(0);
+    expect(lead.benchmarks.every((b) => b.facets.country === 'US' && b.facets.level === 'lead')).toBe(true);
+    expect((await list(ANA, 'aa', '?level=principal')).status).toBe(422);
   });
 
   it('a stranger to the tenant gets the 404 of an unknown tenant', async () => {

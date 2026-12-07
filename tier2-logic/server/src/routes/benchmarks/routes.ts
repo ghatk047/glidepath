@@ -49,6 +49,9 @@ const toMarketBenchmark = (r: MarketBenchmarkRecord): unknown => ({
   source: r.source,
   asOf: r.asOf,
   confidence: r.confidence,
+  facets: r.facets,
+  method: r.method,
+  derivation: r.derivation,
   override: r.override,
   effective: r.effective,
 });
@@ -63,7 +66,7 @@ function matches(r: MarketBenchmarkRecord, q: string): boolean {
  * `/api/t/:tenant/benchmarks` (BMK-03, contract `benchmarkRoutes`), behind the auth, tenant, role and brewing
  * middleware like every tenant route (so a viewer's POST is a 403):
  *
- * - `GET benchmarks?category&q&region`: the global market benchmark snapshot (market_benchmark) merged with this
+ * - `GET benchmarks?category&q&region&country&role&level`: the global market benchmark snapshot (market_benchmark) merged with this
  *   tenant's overrides (`bmk_override` members; RLS shows no other tenant's), each with the value in use
  *   (`effective`). `asOf` (newest row) and `categories` (the chips, in display order) describe the whole snapshot;
  *   the filters narrow `benchmarks` only.
@@ -85,6 +88,9 @@ export function registerBenchmarkRoutes(app: Hono<AppEnv>, deps: BenchmarkRoutes
       (r) =>
         (query.category === undefined || r.category === query.category) &&
         (query.region === undefined || r.region.toLowerCase() === query.region.toLowerCase()) &&
+        (query.country === undefined || r.facets.country === query.country.toUpperCase()) &&
+        (query.role === undefined || r.facets.role === query.role) &&
+        (query.level === undefined || r.facets.level === query.level) &&
         (query.q === undefined || matches(r, query.q)),
     );
     return json(c, checked('benchmarks', BenchmarksResponse, { asOf, categories, benchmarks: benchmarks.map(toMarketBenchmark) }));

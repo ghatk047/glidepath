@@ -43,6 +43,7 @@ export type OverlayDefault =
   | 'now()'
   | 'gen_random_uuid()'
   | "'ready'::text"
+  | "'published'::text"
   | "'shared'::text"
   | "'{}'::jsonb"
   | "'editor'::tenant_membership_role";
@@ -121,6 +122,7 @@ const M9 = 'manual/0009_market_benchmark.sql';
 const M10 = 'manual/0010_access_domain_rule.sql';
 const M11 = 'manual/0011_user_registration.sql';
 const M12 = 'manual/0012_generate_run_actuals.sql';
+const M13 = 'manual/0013_market_benchmark_taxonomy.sql';
 const M14 = 'manual/0014_tenant_model_version.sql';
 const M15 = 'manual/0015_scenario_owner_visibility.sql';
 const M16 = 'manual/0016_scenario_run.sql';
@@ -191,6 +193,15 @@ export const MANUAL_OVERLAY: ManualOverlay = {
         { name: 'registered_at', type: 'timestamptz', notNull: false },
         { name: 'last_seen_at', type: 'timestamptz', notNull: false },
         { name: 'created_at', type: 'timestamptz', notNull: false, default: 'now()' },
+      ],
+    },
+    {
+      table: 'market_benchmark',
+      source: M13,
+      columns: [
+        { name: 'facets', type: 'jsonb', notNull: true, default: "'{}'::jsonb" },
+        { name: 'method', type: 'text', notNull: true, default: "'published'::text" },
+        { name: 'derivation', type: 'text', notNull: false },
       ],
     },
   ],
@@ -526,6 +537,7 @@ const OVERLAY_DEFAULTS: readonly string[] = [
   'now()',
   'gen_random_uuid()',
   "'ready'::text",
+  "'published'::text",
   "'shared'::text",
   "'{}'::jsonb",
   "'editor'::tenant_membership_role",
@@ -571,14 +583,18 @@ export function buildFullModel(schema: SpecSchema, overlay: ManualOverlay = MANU
   const tables: ModelTable[] = base.tables.map((t) => ({ ...t, columns: [...t.columns] }));
   const byName = new Map(tables.map((t) => [t.name, t]));
 
-  for (const add of overlay.addedColumns) {
+  // Columns added to schema.json tables go first; columns a later manual migration adds to a manual table go after
+  // that table exists (below).
+  const overlayTableNames = new Set(overlay.tables.map((o) => o.name));
+  const addColumns = (add: OverlayAddedColumns): void => {
     const t = byName.get(add.table);
     if (!t) throw new Error(`overlay: columns added to unknown table "${add.table}"`);
     for (const c of add.columns) {
       if (t.columns.some((x) => x.name === c.name)) throw new Error(`overlay: ${add.table}.${c.name} already exists`);
       t.columns.push(overlayColumn(c, `${add.table}.${c.name}`, base.enums, add.source));
     }
-  }
+  };
+  for (const add of overlay.addedColumns) if (!overlayTableNames.has(add.table)) addColumns(add);
 
   for (const o of overlay.tables) {
     if (byName.has(o.name)) throw new Error(`overlay: table "${o.name}" already exists`);
@@ -622,6 +638,8 @@ export function buildFullModel(schema: SpecSchema, overlay: ManualOverlay = MANU
     tables.push(t);
     byName.set(t.name, t);
   }
+
+  for (const add of overlay.addedColumns) if (overlayTableNames.has(add.table)) addColumns(add);
 
   for (const add of overlay.addedKeys ?? []) {
     const t = byName.get(add.table);

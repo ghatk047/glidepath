@@ -54,8 +54,8 @@ export const INVITE_EMAILS = { A: 'dora@example.test', B: 'tenant-b-invitee@exam
  * a `bmk_override` member; B's value is a number tenant A never holds.
  */
 export const BENCHMARKS = [
-  { id: 'leak-bmk-compute', category: 'compute', name: 'Leak compute benchmark', value: 0.25, unit: 'USD/hour', region: 'us-east-1', source: { title: 'Leak source', url: 'https://example.test/compute' }, asOf: '2026-12-01', confidence: 'H' },
-  { id: 'leak-bmk-labor', category: 'labor', name: 'Leak labor benchmark', value: 61.5, unit: 'USD/hour', region: 'US', source: { title: 'Leak source', url: 'https://example.test/labor' }, asOf: '2026-12-01', confidence: 'M' },
+  { id: 'leak-bmk-compute', category: 'compute_cloud', name: 'Leak compute benchmark', value: 0.25, unit: 'USD/hour', region: 'us-east-1', source: { title: 'Leak source', url: 'https://example.test/compute' }, asOf: '2026-12-01', confidence: 'H' },
+  { id: 'leak-bmk-labor', category: 'labor_contingent', name: 'Leak labor benchmark', value: 61.5, unit: 'USD/hour', region: 'US', source: { title: 'Leak source', url: 'https://example.test/labor' }, asOf: '2026-12-01', confidence: 'M' },
 ] as const;
 export const BENCHMARK_OVERRIDES = { A: 0.375, B: 7654.321 } as const;
 

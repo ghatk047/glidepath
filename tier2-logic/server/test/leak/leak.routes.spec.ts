@@ -1150,7 +1150,7 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     const r = await p.own('benchmarks', 'ana', 'GET', own('/benchmarks'));
     const rows = (r.json as { benchmarks: { id: string; override: { value: number } | null }[] }).benchmarks;
     expect(rows.filter((b) => b.override !== null).map((b) => [b.id, b.override!.value])).toEqual([[BENCHMARK_ID, BMK.A]]);
-    await p.own('benchmarks by a member of the copy too, filtered', 'max', 'GET', own('/benchmarks?category=compute&q=ec2'));
+    await p.own('benchmarks by a member of the copy too, filtered', 'max', 'GET', own('/benchmarks?category=compute_cloud&q=ec2'));
     await p.foreign('benchmarks', 'GET', (s) => at(s, '/benchmarks'));
   },
   'POST /api/t/:tenant/benchmarks/:id/override': async (p) => {
