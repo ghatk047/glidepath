@@ -1,0 +1,3980 @@
+{
+ "tables": [
+  {
+   "s": "pgboss",
+   "t": "bam",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "version",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "status",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "queue",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "table_name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "command",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "error",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "created_on",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "started_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "completed_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "pgboss",
+   "t": "instance",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "name",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "host",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "pid",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "version",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "node_version",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "application_name",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "heartbeat_seconds",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "supervise",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "schedule",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "migrate",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "persist_queue_stats",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "persist_warnings",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "pool_max",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "pool_total",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "pool_idle",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "pool_waiting",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "workers",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "metrics",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "config",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "crash_restarts",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "crash_restarts_since",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "started_on",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "heartbeat_on",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "stopped_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "pgboss",
+   "t": "job",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "priority",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "data",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "state",
+     "y": "pgboss.job_state",
+     "nn": true
+    },
+    {
+     "n": "retry_limit",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "retry_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "retry_delay",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "retry_backoff",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "retry_delay_max",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "expire_seconds",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "deletion_seconds",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "singleton_key",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "singleton_on",
+     "y": "timestamp without time zone",
+     "nn": false
+    },
+    {
+     "n": "group_id",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "group_tier",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "start_after",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "created_on",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "started_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "completed_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "keep_until",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "output",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "dead_letter",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "policy",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "heartbeat_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "heartbeat_seconds",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "blocked",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "blocking",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "pending_dependencies",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "source_name",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "source_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "source_created_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "source_retry_count",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "source_output",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "source_root_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "trace_context",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "upsert_by_key",
+     "y": "boolean",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "id",
+    "name"
+   ],
+   "uq": null
+  },
+  {
+   "s": "pgboss",
+   "t": "job_dependency",
+   "rls": false,
+   "cols": [
+    {
+     "n": "child_name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "child_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "parent_name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "parent_id",
+     "y": "uuid",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "child_name",
+    "child_id",
+    "parent_name",
+    "parent_id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "pgboss",
+   "t": "queue",
+   "rls": false,
+   "cols": [
+    {
+     "n": "name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "policy",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "retry_limit",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "retry_delay",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "retry_backoff",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "retry_delay_max",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "expire_seconds",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "retention_seconds",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "deletion_seconds",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "dead_letter",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "partition",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "table_name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "deferred_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "blocked_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "queued_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "ready_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "warning_queued",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "active_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "failed_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "total_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "retained_count",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "retained_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "created_delta",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "completed_delta",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "failed_delta",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "delta_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "delta_seconds",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "wait_bins",
+     "y": "integer[]",
+     "nn": false
+    },
+    {
+     "n": "run_bins",
+     "y": "integer[]",
+     "nn": false
+    },
+    {
+     "n": "ready_oldest_seconds",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "ready_history",
+     "y": "integer[]",
+     "nn": true
+    },
+    {
+     "n": "heartbeat_seconds",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "notify",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "singletons_active",
+     "y": "text[]",
+     "nn": false
+    },
+    {
+     "n": "monitor_claim_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "monitor_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "maintain_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "created_on",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "updated_on",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "name"
+   ],
+   "uq": null
+  },
+  {
+   "s": "pgboss",
+   "t": "queue_stats",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "deferred_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "queued_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "ready_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "active_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "failed_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "total_count",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "created_delta",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "completed_delta",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "failed_delta",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "delta_seconds",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "delta_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "wait_bins",
+     "y": "integer[]",
+     "nn": false
+    },
+    {
+     "n": "run_bins",
+     "y": "integer[]",
+     "nn": false
+    },
+    {
+     "n": "ready_oldest_seconds",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "captured_on",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id",
+    "captured_on"
+   ],
+   "uq": null
+  },
+  {
+   "s": "pgboss",
+   "t": "schedule",
+   "rls": false,
+   "cols": [
+    {
+     "n": "name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "kind",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "cron",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "timezone",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "data",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "options",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "created_on",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "updated_on",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "last_job_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "sent_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "name",
+    "key"
+   ],
+   "uq": null
+  },
+  {
+   "s": "pgboss",
+   "t": "subscription",
+   "rls": false,
+   "cols": [
+    {
+     "n": "event",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "created_on",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "updated_on",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "event",
+    "name"
+   ],
+   "uq": null
+  },
+  {
+   "s": "pgboss",
+   "t": "version",
+   "rls": false,
+   "cols": [
+    {
+     "n": "version",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "cron_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "bam_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "flow_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "reindex_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "monitor_backoff_on",
+     "y": "timestamp with time zone",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "version"
+   ],
+   "uq": null
+  },
+  {
+   "s": "pgboss",
+   "t": "warning",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "type",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "message",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "data",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "created_on",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "access_domain_rule",
+   "rls": false,
+   "cols": [
+    {
+     "n": "domain",
+     "y": "citext",
+     "nn": true
+    },
+    {
+     "n": "tenant_slug",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "role",
+     "y": "tenant_membership_role",
+     "nn": true
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "created_by",
+     "y": "uuid",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "domain",
+    "tenant_slug"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "addr_tag",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "label",
+     "y": "text",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "ai_reconfig_job",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "prompt",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "plan",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "status",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "changeset_id",
+     "y": "uuid",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "app_user",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "email",
+     "y": "citext",
+     "nn": true
+    },
+    {
+     "n": "name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "registered_at",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "last_seen_at",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": [
+    "UNIQUE (email)"
+   ]
+  },
+  {
+   "s": "public",
+   "t": "ask_job",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "scenario_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "scenario_version",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "created_by",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "question",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "status",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "intent",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "result",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "error",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "usage",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "changeset_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "updated_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "audit_log",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "id",
+     "y": "bigint",
+     "nn": true
+    },
+    {
+     "n": "actor",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "action",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "entity",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "entity_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "before",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "after",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "at",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "auth_session",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "user_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "expires_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "auth_token",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "token_hash",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "email",
+     "y": "citext",
+     "nn": true
+    },
+    {
+     "n": "user_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "expires_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "consumed_at",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": [
+    "UNIQUE (token_hash)"
+   ]
+  },
+  {
+   "s": "public",
+   "t": "calc_run",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "scenario_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "scenario_version",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "model_version_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "input_hash",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "ms",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "outputs",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "canonical_pool",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "label",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "third_party",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "sort",
+     "y": "integer",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "change",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "changeset_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "seq",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "target",
+     "y": "change_target",
+     "nn": true
+    },
+    {
+     "n": "key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "member_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "op",
+     "y": "change_op",
+     "nn": true
+    },
+    {
+     "n": "old_value",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "new_value",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "export_value",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "status",
+     "y": "change_status",
+     "nn": true
+    },
+    {
+     "n": "messages",
+     "y": "jsonb",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "tenant_id",
+    "changeset_id",
+    "seq"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "changeset",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "origin",
+     "y": "changeset_origin",
+     "nn": true
+    },
+    {
+     "n": "scenario_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "base_scenario_version",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "status",
+     "y": "changeset_status",
+     "nn": true
+    },
+    {
+     "n": "summary",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "created_by",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "reverts_id",
+     "y": "uuid",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": [
+    "UNIQUE (tenant_id, id)"
+   ]
+  },
+  {
+   "s": "public",
+   "t": "dimension_def",
+   "rls": false,
+   "cols": [
+    {
+     "n": "model_version_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "dim_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "scope",
+     "y": "dimension_def_scope",
+     "nn": true
+    },
+    {
+     "n": "attributes",
+     "y": "text[]",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "model_version_id",
+    "dim_key"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "dimension_member",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "dim_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "member_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "label",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "attrs",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "sort",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "active",
+     "y": "boolean",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "tenant_id",
+    "dim_key",
+    "member_key"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "export_job",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "template_version",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "scenario_ids",
+     "y": "uuid[]",
+     "nn": true
+    },
+    {
+     "n": "snapshot",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "file_uri",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "checksum",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "created_by",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "import_job",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "export_job_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "file_uri",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "status",
+     "y": "import_job_status",
+     "nn": true
+    },
+    {
+     "n": "changeset_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "report",
+     "y": "jsonb",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "inventory_import",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "created_by",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "kind",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "file_name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "object_key",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "status",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "mapping",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "preview",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "error",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "changeset_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "updated_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "lever_template",
+   "rls": false,
+   "cols": [
+    {
+     "n": "model_version_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "code",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "label",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "category",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "default_alloc_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "node_keys",
+     "y": "text[]",
+     "nn": true
+    },
+    {
+     "n": "var_keys",
+     "y": "text[]",
+     "nn": true
+    },
+    {
+     "n": "library",
+     "y": "jsonb",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "model_version_id",
+    "code"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "line_item",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "member_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "legacy_id",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "pool_id",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "tenant_l1_label",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "l2",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "vendor_key",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "vendor_text",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "nature",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "accounting",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "driver_text",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "qty",
+     "y": "numeric",
+     "nn": true
+    },
+    {
+     "n": "unit",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "addr_tag",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "domain_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "scale_driver",
+     "y": "line_item_scale_driver",
+     "nn": true
+    },
+    {
+     "n": "in_scope",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "memo",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "confidence",
+     "y": "character(1)",
+     "nn": true
+    },
+    {
+     "n": "source_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "lever_hook_text",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "notes",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "active",
+     "y": "boolean",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "tenant_id",
+    "member_key"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "line_item_lever",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "line_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "lever_code",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "mapping_source",
+     "y": "line_item_lever_mapping_source",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "tenant_id",
+    "line_key",
+    "lever_code"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "market_benchmark",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "category",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "value",
+     "y": "numeric",
+     "nn": true
+    },
+    {
+     "n": "unit",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "region",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "source_title",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "source_url",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "as_of",
+     "y": "date",
+     "nn": true
+    },
+    {
+     "n": "confidence",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "note",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "updated_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "market_snapshot",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "as_of",
+     "y": "date",
+     "nn": true
+    },
+    {
+     "n": "payload",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "source_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "applied_changeset_id",
+     "y": "uuid",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "model_version",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "semver",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "status",
+     "y": "model_version_status",
+     "nn": true
+    },
+    {
+     "n": "notes",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": [
+    "UNIQUE (semver)"
+   ]
+  },
+  {
+   "s": "public",
+   "t": "node_def",
+   "rls": false,
+   "cols": [
+    {
+     "n": "model_version_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "node_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "dims",
+     "y": "text[]",
+     "nn": true
+    },
+    {
+     "n": "expr",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "cases",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "members",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "unit",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "label",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "layer",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "output",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "overridable",
+     "y": "boolean",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "model_version_id",
+    "node_key"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "node_override",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "scenario_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "node_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "member_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "value",
+     "y": "numeric",
+     "nn": true
+    },
+    {
+     "n": "reason",
+     "y": "text",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "tenant_id",
+    "scenario_id",
+    "node_key",
+    "member_key"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "page_view",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "user_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "session_id",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "tenant_slug",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "route",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "started_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "seconds",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "updated_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "passkey",
+   "rls": false,
+   "cols": [
+    {
+     "n": "credential_id",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "user_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "public_key",
+     "y": "bytea",
+     "nn": true
+    },
+    {
+     "n": "sign_count",
+     "y": "bigint",
+     "nn": true
+    },
+    {
+     "n": "transports",
+     "y": "text[]",
+     "nn": false
+    },
+    {
+     "n": "label",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "last_used_at",
+     "y": "timestamp with time zone",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "credential_id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "scenario",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "label",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "kind",
+     "y": "scenario_kind",
+     "nn": true
+    },
+    {
+     "n": "parent_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "model_version_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "version",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "locked",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "created_by",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "archived",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "sort_order",
+     "y": "integer",
+     "nn": false
+    },
+    {
+     "n": "is_default",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "owner_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "visibility",
+     "y": "text",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": [
+    "UNIQUE (tenant_id, key)",
+    "UNIQUE (tenant_id, id)"
+   ]
+  },
+  {
+   "s": "public",
+   "t": "scenario_run",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "scenario_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "scenario_version",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "input_hash",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "kind",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "created_by",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "note",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "headline",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "changed_summary",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "inputs",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "node_overrides",
+     "y": "jsonb",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "scenario_value",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "scenario_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "var_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "member_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "value",
+     "y": "numeric",
+     "nn": true
+    },
+    {
+     "n": "changeset_id",
+     "y": "uuid",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "tenant_id",
+    "scenario_id",
+    "var_key",
+    "member_key"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "schema_migration",
+   "rls": false,
+   "cols": [
+    {
+     "n": "id",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "checksum",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "applied_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "solver_run",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "kind",
+     "y": "solver_run_kind",
+     "nn": true
+    },
+    {
+     "n": "scenario_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "spec",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "status",
+     "y": "solver_run_status",
+     "nn": true
+    },
+    {
+     "n": "result",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "result_scenario_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "progress",
+     "y": "real",
+     "nn": true
+    },
+    {
+     "n": "progress_note",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "cancel_requested",
+     "y": "boolean",
+     "nn": true
+    },
+    {
+     "n": "updated_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "source",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "code",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "kind",
+     "y": "source_kind",
+     "nn": true
+    },
+    {
+     "n": "title",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "url",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "as_of",
+     "y": "date",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "stored_object",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "bucket",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "content_type",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "bytes",
+     "y": "bytea",
+     "nn": true
+    },
+    {
+     "n": "sha256",
+     "y": "character(64)",
+     "nn": true
+    },
+    {
+     "n": "size",
+     "y": "bigint",
+     "nn": true
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "expires_at",
+     "y": "timestamp with time zone",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "tenant_id",
+    "bucket",
+    "key"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "tenant",
+   "rls": true,
+   "cols": [
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "slug",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "name",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "currency",
+     "y": "character(3)",
+     "nn": true
+    },
+    {
+     "n": "base_year",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "target_year",
+     "y": "integer",
+     "nn": true
+    },
+    {
+     "n": "fiscal_calendar",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "ticker",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "model_version_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "status",
+     "y": "tenant_status",
+     "nn": true
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "lifecycle",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "lifecycle_detail",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "client_type",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "industry",
+     "y": "text",
+     "nn": false
+    },
+    {
+     "n": "created_by",
+     "y": "uuid",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": [
+    "UNIQUE (slug)"
+   ]
+  },
+  {
+   "s": "public",
+   "t": "tenant_invite",
+   "rls": true,
+   "cols": [
+    {
+     "n": "id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "email",
+     "y": "citext",
+     "nn": true
+    },
+    {
+     "n": "role",
+     "y": "tenant_membership_role",
+     "nn": true
+    },
+    {
+     "n": "token_hash",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "invited_by",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "created_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "expires_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    },
+    {
+     "n": "accepted_at",
+     "y": "timestamp with time zone",
+     "nn": false
+    },
+    {
+     "n": "accepted_by",
+     "y": "uuid",
+     "nn": false
+    }
+   ],
+   "pk": [
+    "id"
+   ],
+   "uq": [
+    "UNIQUE (token_hash)"
+   ]
+  },
+  {
+   "s": "public",
+   "t": "tenant_membership",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "user_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "role",
+     "y": "tenant_membership_role",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "tenant_id",
+    "user_id"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "variable_def",
+   "rls": false,
+   "cols": [
+    {
+     "n": "model_version_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "var_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "dims",
+     "y": "text[]",
+     "nn": true
+    },
+    {
+     "n": "label",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "unit",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "type",
+     "y": "variable_def_type",
+     "nn": true
+    },
+    {
+     "n": "min",
+     "y": "numeric",
+     "nn": false
+    },
+    {
+     "n": "max",
+     "y": "numeric",
+     "nn": false
+    },
+    {
+     "n": "step",
+     "y": "numeric",
+     "nn": false
+    },
+    {
+     "n": "group",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "layer",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "role",
+     "y": "variable_def_role",
+     "nn": true
+    },
+    {
+     "n": "ui",
+     "y": "jsonb",
+     "nn": true
+    },
+    {
+     "n": "dist",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "validation",
+     "y": "jsonb",
+     "nn": false
+    },
+    {
+     "n": "legacy",
+     "y": "jsonb",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "model_version_id",
+    "var_key"
+   ],
+   "uq": null
+  },
+  {
+   "s": "public",
+   "t": "variable_value",
+   "rls": true,
+   "cols": [
+    {
+     "n": "tenant_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "var_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "member_key",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "value",
+     "y": "numeric",
+     "nn": true
+    },
+    {
+     "n": "source_id",
+     "y": "uuid",
+     "nn": false
+    },
+    {
+     "n": "confidence",
+     "y": "character(1)",
+     "nn": true
+    },
+    {
+     "n": "note",
+     "y": "text",
+     "nn": true
+    },
+    {
+     "n": "changeset_id",
+     "y": "uuid",
+     "nn": true
+    },
+    {
+     "n": "updated_at",
+     "y": "timestamp with time zone",
+     "nn": true
+    }
+   ],
+   "pk": [
+    "tenant_id",
+    "var_key",
+    "member_key"
+   ],
+   "uq": null
+  }
+ ],
+ "fks": [
+  {
+   "from": "access_domain_rule",
+   "fs": "public",
+   "to": "app_user",
+   "ts": "public",
+   "cols": [
+    "created_by"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "ai_reconfig_job",
+   "fs": "public",
+   "to": "changeset",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "changeset_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "ai_reconfig_job",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "ask_job",
+   "fs": "public",
+   "to": "changeset",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "changeset_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "ask_job",
+   "fs": "public",
+   "to": "app_user",
+   "ts": "public",
+   "cols": [
+    "created_by"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "ask_job",
+   "fs": "public",
+   "to": "scenario",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "scenario_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "ask_job",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "audit_log",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "auth_session",
+   "fs": "public",
+   "to": "app_user",
+   "ts": "public",
+   "cols": [
+    "user_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "c"
+  },
+  {
+   "from": "auth_token",
+   "fs": "public",
+   "to": "app_user",
+   "ts": "public",
+   "cols": [
+    "user_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "c"
+  },
+  {
+   "from": "calc_run",
+   "fs": "public",
+   "to": "scenario",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "scenario_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "calc_run",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "change",
+   "fs": "public",
+   "to": "changeset",
+   "ts": "public",
+   "cols": [
+    "changeset_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "change",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "changeset",
+   "fs": "public",
+   "to": "changeset",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "reverts_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "changeset",
+   "fs": "public",
+   "to": "scenario",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "scenario_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "changeset",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "dimension_def",
+   "fs": "public",
+   "to": "model_version",
+   "ts": "public",
+   "cols": [
+    "model_version_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "dimension_member",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "export_job",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "import_job",
+   "fs": "public",
+   "to": "changeset",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "changeset_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "import_job",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "inventory_import",
+   "fs": "public",
+   "to": "changeset",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "changeset_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "inventory_import",
+   "fs": "public",
+   "to": "app_user",
+   "ts": "public",
+   "cols": [
+    "created_by"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "inventory_import",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "lever_template",
+   "fs": "public",
+   "to": "model_version",
+   "ts": "public",
+   "cols": [
+    "model_version_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "line_item",
+   "fs": "public",
+   "to": "addr_tag",
+   "ts": "public",
+   "cols": [
+    "addr_tag"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "line_item",
+   "fs": "public",
+   "to": "canonical_pool",
+   "ts": "public",
+   "cols": [
+    "pool_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "line_item",
+   "fs": "public",
+   "to": "source",
+   "ts": "public",
+   "cols": [
+    "source_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "line_item",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "line_item_lever",
+   "fs": "public",
+   "to": "line_item",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "line_key"
+   ],
+   "ref": [
+    "tenant_id",
+    "member_key"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "line_item_lever",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "market_snapshot",
+   "fs": "public",
+   "to": "changeset",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "applied_changeset_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "market_snapshot",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "node_def",
+   "fs": "public",
+   "to": "model_version",
+   "ts": "public",
+   "cols": [
+    "model_version_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "node_override",
+   "fs": "public",
+   "to": "scenario",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "scenario_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "node_override",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "page_view",
+   "fs": "public",
+   "to": "app_user",
+   "ts": "public",
+   "cols": [
+    "user_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "c"
+  },
+  {
+   "from": "passkey",
+   "fs": "public",
+   "to": "app_user",
+   "ts": "public",
+   "cols": [
+    "user_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "c"
+  },
+  {
+   "from": "queue",
+   "fs": "pgboss",
+   "to": "queue",
+   "ts": "pgboss",
+   "cols": [
+    "dead_letter"
+   ],
+   "ref": [
+    "name"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "scenario",
+   "fs": "public",
+   "to": "model_version",
+   "ts": "public",
+   "cols": [
+    "model_version_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "scenario",
+   "fs": "public",
+   "to": "scenario",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "parent_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "scenario",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "scenario_run",
+   "fs": "public",
+   "to": "app_user",
+   "ts": "public",
+   "cols": [
+    "created_by"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "scenario_run",
+   "fs": "public",
+   "to": "scenario",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "scenario_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "scenario_run",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "scenario_value",
+   "fs": "public",
+   "to": "changeset",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "changeset_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "scenario_value",
+   "fs": "public",
+   "to": "scenario",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "scenario_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "scenario_value",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "schedule",
+   "fs": "pgboss",
+   "to": "queue",
+   "ts": "pgboss",
+   "cols": [
+    "name"
+   ],
+   "ref": [
+    "name"
+   ],
+   "del": "c"
+  },
+  {
+   "from": "solver_run",
+   "fs": "public",
+   "to": "scenario",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "result_scenario_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "solver_run",
+   "fs": "public",
+   "to": "scenario",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "scenario_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "solver_run",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "stored_object",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "subscription",
+   "fs": "pgboss",
+   "to": "queue",
+   "ts": "pgboss",
+   "cols": [
+    "name"
+   ],
+   "ref": [
+    "name"
+   ],
+   "del": "c"
+  },
+  {
+   "from": "tenant",
+   "fs": "public",
+   "to": "app_user",
+   "ts": "public",
+   "cols": [
+    "created_by"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "tenant",
+   "fs": "public",
+   "to": "model_version",
+   "ts": "public",
+   "cols": [
+    "model_version_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "tenant_invite",
+   "fs": "public",
+   "to": "app_user",
+   "ts": "public",
+   "cols": [
+    "accepted_by"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "tenant_invite",
+   "fs": "public",
+   "to": "app_user",
+   "ts": "public",
+   "cols": [
+    "invited_by"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "tenant_invite",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "tenant_membership",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "tenant_membership",
+   "fs": "public",
+   "to": "app_user",
+   "ts": "public",
+   "cols": [
+    "user_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "variable_def",
+   "fs": "public",
+   "to": "model_version",
+   "ts": "public",
+   "cols": [
+    "model_version_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "variable_value",
+   "fs": "public",
+   "to": "changeset",
+   "ts": "public",
+   "cols": [
+    "tenant_id",
+    "changeset_id"
+   ],
+   "ref": [
+    "tenant_id",
+    "id"
+   ],
+   "del": "a"
+  },
+  {
+   "from": "variable_value",
+   "fs": "public",
+   "to": "tenant",
+   "ts": "public",
+   "cols": [
+    "tenant_id"
+   ],
+   "ref": [
+    "id"
+   ],
+   "del": "a"
+  }
+ ],
+ "views": [
+  "v_inputs_resolved",
+  "v_dimension_members"
+ ]
+}
