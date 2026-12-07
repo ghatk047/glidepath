@@ -246,24 +246,26 @@ export default function Landing({ signIn }: LandingProps) {
           </GlassPanel>
         ) : (
           <div className="gp-land-ctas">
+            <button
+              type="button"
+              className="gp-btn"
+              data-variant="primary"
+              data-size="l"
+              data-landing-signin=""
+              onClick={() => setSigningIn(true)}
+            >
+              {LANDING.signIn}
+              {arrow}
+            </button>
             <Link
               to="/start"
               className="gp-btn"
-              data-variant="primary"
+              data-variant="ghost"
               data-size="l"
               data-landing-start=""
             >
               {LANDING.start}
-              {arrow}
             </Link>
-            <button
-              type="button"
-              className="gp-btn"
-              data-size="l"
-              onClick={() => setSigningIn(true)}
-            >
-              {LANDING.signIn}
-            </button>
           </div>
         )}
       </section>
@@ -341,6 +343,9 @@ function SignedInLanding({ admin }: { admin: boolean }) {
         </div>
         <p className="gp-land-pitch">{LANDING.pitch}</p>
         <TutorialLink />
+        <p className="gp-land-pitch" data-choose="">
+          {LANDING.choose}
+        </p>
         {only ? (
           <div className="gp-land-ctas">
             <Link

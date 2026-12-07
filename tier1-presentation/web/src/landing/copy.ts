@@ -10,8 +10,10 @@ export const LANDING = {
   version: 'v1.1',
   betaLabel: 'Beta, version 1.1',
   pitch: 'Find the path to your IT cost target, for any enterprise.',
-  start: 'Click here to create your own company',
-  signIn: 'Sign in',
+  start: 'Create your own company',
+  signIn: 'Sign in with your email',
+  /** Signed in: the two ways forward. */
+  choose: 'Welcome. What would you like to do?',
   /** Signed in with exactly one ready company: the hero's primary button. */
   openOne: (name: string) => `Open ${name}`,
   close: 'Close',
@@ -38,7 +40,7 @@ export const LANDING = {
   createLine: 'Set up another company',
   /** Platform administrators: the access rules page. */
   admin: 'Access',
-  signInHint: 'We e-mail you a one-time sign-in link.',
+  signInHint: 'Enter your email to sign in.',
   visual: 'A cost line gliding down to its target',
   visualLevers: ['Cloud', 'Vendors', 'Labor', 'Apps'],
   visualTarget: 'target',
