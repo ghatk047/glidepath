@@ -5,6 +5,10 @@ export const LANDING = {
   label: 'Glidepath',
   eyebrow: 'IT cost · what-if',
   title: 'Glidepath',
+  /** The beta badge beside the title: a work-in-progress version. */
+  beta: 'beta',
+  version: 'v1.1',
+  betaLabel: 'Beta, version 1.1',
   pitch: 'Find the path to your IT cost target, for any enterprise.',
   start: 'Click here to create your own company',
   signIn: 'Sign in',
@@ -21,7 +25,7 @@ export const LANDING = {
   buildOwn: 'Build your own',
   buildOwnLine: 'Answer a few questions and Glidepath drafts the IT cost model of any company.',
   /** The hands-on tutorial PDF the web tier serves (UAT-03); opens in a new tab. */
-  tutorial: 'How Glidepath works',
+  tutorial: 'Read the tutorial first',
   tutorialHref: '/docs/glidepath-tutorial.pdf',
   tutorialNote: 'Hands-on tutorial (PDF, opens in a new tab)',
   brewing: 'Brewing',

@@ -91,7 +91,7 @@ describe('ONB-05 landing (/ and /welcome)', () => {
       const start = screen.getByRole('link', { name: 'Click here to create your own company' });
       expect(start.getAttribute('href')).toBe('/start');
       expect(screen.getAllByRole('button', { name: 'Sign in' }).length).toBeGreaterThan(0);
-      expect(screen.getByRole('link', { name: 'How Glidepath works' }).getAttribute('href')).toBe('/docs/glidepath-tutorial.pdf');
+      expect(screen.getByRole('link', { name: 'Read the tutorial first' }).getAttribute('href')).toBe('/docs/glidepath-tutorial.pdf');
       const tiles = screen.getByRole('list', { name: 'Features' });
       expect(within(tiles).getAllByRole('article')).toHaveLength(3);
       expect(screen.getByRole('img', { name: /gliding down to its target/i })).toBeTruthy();
@@ -133,7 +133,7 @@ describe('ONB-05 landing (/ and /welcome)', () => {
     expect(own.getAttribute('href')).toBe('/start');
     expect(own.hasAttribute('data-create')).toBe(true);
     // UAT-03: the tutorial PDF the web tier serves, in a new tab
-    const tutorial = screen.getByRole('link', { name: 'How Glidepath works' });
+    const tutorial = screen.getByRole('link', { name: 'Read the tutorial first' });
     expect(tutorial.getAttribute('href')).toBe('/docs/glidepath-tutorial.pdf');
     expect(tutorial.getAttribute('target')).toBe('_blank');
     expect(tutorial.getAttribute('rel')).toMatch(/noopener/);

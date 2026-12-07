@@ -60,10 +60,15 @@ export const landingCss = [
   `.gp-land-tile h2 { margin: 0; font: 500 var(--type-m-size)/1.2 ${ui}; }`,
   `.gp-land-tile p { margin: 0; font-size: var(--type-s-size); line-height: 1.4; color: var(--ink-2); }`,
   // the tutorial link (UAT-03), signed in and out
-  `.gp-land-tutorial { display: inline-flex; align-items: center; gap: ${rem(8)}; color: var(--ink-2); font: 500 var(--type-s-size)/1 ${ui}; text-decoration: none; border-radius: var(--radius-small); padding: ${rem(4)} 0; }`,
-  `.gp-land-tutorial:hover { color: var(--accent); }`,
+  // the brand: the title with a small "beta" badge and the version beside it
+  `.gp-land-brand { display: flex; align-items: flex-start; gap: ${rem(10)}; }`,
+  `.gp-land-beta { margin-top: .5em; display: inline-flex; align-items: baseline; gap: ${rem(6)}; padding: ${rem(3)} ${rem(10)}; border-radius: var(--radius-pill); border: ${line}; background: var(--glass-2); box-shadow: var(--glass-highlight); color: var(--ink-2); font: 600 var(--type-xs-size)/1.2 ${mono}; letter-spacing: .12em; text-transform: uppercase; }`,
+  `.gp-land-beta small { font: 500 var(--type-xs-size)/1.2 ${mono}; letter-spacing: .04em; text-transform: none; color: var(--ink-3); }`,
+  // the tutorial link: big and bold, the first thing to read
+  `.gp-land-tutorial { display: inline-flex; align-items: center; gap: ${rem(14)}; padding: ${rem(14)} ${rem(26)} ${rem(14)} ${rem(18)}; border-radius: var(--radius-card); border: ${rem(1)} solid color-mix(in srgb, var(--accent) 55%, transparent); background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 24%, var(--glass-2)), var(--glass-2)); box-shadow: var(--glass-highlight), 0 ${rem(14)} ${rem(36)} ${rem(-14)} var(--accent-glow); color: var(--ink); font: 800 clamp(${rem(22)}, 2.2vw, ${rem(32)})/1.1 ${ui}; letter-spacing: -.01em; text-decoration: none; transition: transform var(--motion-value) var(--motion-spring); }`,
+  `.gp-land-tutorial:hover { transform: translateY(${rem(-3)}); color: var(--ink); }`,
   `.gp-land-tutorial:focus-visible { ${focus} }`,
-  `.gp-land-tutorial svg { width: ${rem(18)}; height: ${rem(18)}; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }`,
+  `.gp-land-tutorial svg { flex: none; width: ${rem(32)}; height: ${rem(32)}; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }`,
   // signed in (UAT-03): hero with "Build your own" on the left, "Pick an existing company" list on the right
   `.gp-land-in { grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; }`,
   `.gp-land-in .gp-land-hero { align-self: center; }`,
