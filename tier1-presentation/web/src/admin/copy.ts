@@ -48,7 +48,7 @@ export const PEOPLE = {
 export const USAGE = {
   label: 'Usage',
   title: 'Who used what',
-  hint: 'Page views of signed-in people, by app page, with the time the tab was visible on each. This page is not counted.',
+  hint: 'Page views of signed-in people, by app page, with the time the tab was visible on each. Visits to this page are not recorded.',
   tabs: 'Usage views',
   usersTab: 'People',
   pagesTab: 'Pages',

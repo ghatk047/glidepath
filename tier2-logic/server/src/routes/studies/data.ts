@@ -25,9 +25,12 @@ function splitOf(text: string): unknown {
   }
 }
 
-/** A book or tax value this close to the straight-line figure (relative, and in dollars) was worked out, not typed. */
-const SAME_REL = 1e-4;
-const SAME_ABS = 1;
+/**
+ * A book or tax value this close to the straight-line figure was worked out, not typed. The same tolerance as the upload
+ * delta's for money (a cent, or one part in a million), so a blanked value never reads as a change.
+ */
+const SAME_REL = 1e-6;
+const SAME_ABS = 0.005;
 
 /**
  * Book and tax values that were worked out (the sample's always; an imported blank cell) stay blank in the sheet, so the

@@ -188,6 +188,19 @@ describe('adopting a downloaded sample through the real import job', () => {
       const col = Array.from({ length: again.columnCount }, (_, i) => i + 1).find((i) => again.getCell(1, i).value === 'Net book value')!;
       expect(col).toBeGreaterThan(0);
       expect(again.getCell(2, col).value ?? null).toBeNull();
+
+      // A second round trip: the unedited file changes nothing; one edited count is one change and moves the book value.
+      const second = await download(study);
+      const idle = await upload(study, second.file.fileName, second.bytes);
+      await work(idle.id);
+      const none = (await importOf(study, idle.id)).delta!;
+      expect({ added: none.added, changed: none.changed, removed: none.removed }).toEqual({ added: 0, changed: 0, removed: 0 });
+      const more = await upload(study, second.file.fileName, await edited(second.book, 'Data', column, 2, (v) => Number(v) + add));
+      await work(more.id);
+      const one = (await importOf(study, more.id)).delta!;
+      expect({ added: one.added, changed: one.changed, removed: one.removed }).toEqual({ added: 0, changed: 1, removed: 0 });
+      const book = one.tiles.find((t) => t.id === 'nbv' || t.id === 'book')!;
+      expect(book.after).toBeGreaterThan(book.before);
     }
     await clear(kind);
   });
