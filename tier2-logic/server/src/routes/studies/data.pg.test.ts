@@ -185,9 +185,9 @@ describe('adopting a downloaded sample through the real import job', () => {
     if (kind === 'asset') {
       // Worked-out book values stay blank in the next download too, so another edit still moves them.
       const again = (await download(study)).book.getWorksheet('Data')!;
-      const head = (again.getRow(1).values as unknown[]).indexOf('Net book value');
-      expect(head).toBeGreaterThan(0);
-      expect(again.getRow(2).getCell(head).value ?? null).toBeNull();
+      const col = Array.from({ length: again.columnCount }, (_, i) => i + 1).find((i) => again.getCell(1, i).value === 'Net book value')!;
+      expect(col).toBeGreaterThan(0);
+      expect(again.getCell(2, col).value ?? null).toBeNull();
     }
     await clear(kind);
   });
