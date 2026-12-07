@@ -32,6 +32,7 @@ import { pendingInviteToken } from '../onboarding/storage';
 import { hasPendingDraft } from '../onboarding/store';
 import { BrewingWatch } from '../onboarding/watch';
 import { createSessionClient, type SessionClient } from '../session';
+import { UsageTracker } from '../telemetry';
 import { MODULE_IDS, isModuleId, loadModule, type ModuleId } from './modules';
 import { parseViewSearch } from './search';
 import { viewStore } from './view-store';
@@ -47,6 +48,7 @@ const LazyWizard = lazy(() => import('../onboarding/Wizard'));
 const LazyBrewing = lazy(() => import('../onboarding/Brewing'));
 const LazyInvite = lazy(() => import('../onboarding/Invite'));
 const LazyAdminAccess = lazy(() => import('../admin/Access'));
+const LazyAdminUsage = lazy(() => import('../admin/Usage'));
 const LazyRegister = lazy(() => import('../register'));
 
 const lazyModules = Object.fromEntries(
@@ -133,6 +135,8 @@ function Root() {
   return (
     <DataProvider client={services.client} serverState={services.serverState}>
       <Outlet />
+      {/* UAT usage telemetry: which page the signed-in viewer is on, and for how long (renders nothing). */}
+      <UsageTracker />
       {/* The one shared tooltip (charts and `data-tip` elements drive it; modules never mount it). */}
       <Tooltip />
     </DataProvider>
@@ -227,6 +231,14 @@ function AdminAccessScreen() {
   return (
     <Suspense fallback={publicLoading}>
       <LazyAdminAccess />
+    </Suspense>
+  );
+}
+
+function AdminUsageScreen() {
+  return (
+    <Suspense fallback={publicLoading}>
+      <LazyAdminUsage />
     </Suspense>
   );
 }
@@ -398,6 +410,13 @@ const adminAccessRoute = createRoute({
   component: AdminAccessScreen,
 });
 
+/** Platform administrators: who used which page and for how long (UAT usage telemetry; its own visits are not recorded). */
+const adminUsageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'admin/usage',
+  component: AdminUsageScreen,
+});
+
 /** ONB-07: a tenant whose model data is being brewed. A static segment, so it outranks `$tenant/$scenario`. */
 const brewingRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -412,6 +431,7 @@ const routeTree = rootRoute.addChildren([
   startRoute,
   inviteRoute,
   adminAccessRoute,
+  adminUsageRoute,
   brewingRoute,
   tenantIndexRoute,
   scenarioRoute.addChildren([scenarioIndexRoute, airlinesRoute, moduleRoute]),

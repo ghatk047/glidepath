@@ -449,6 +449,16 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     await p.own('people list (not an administrator, a member of A and the copy)', 'max', 'GET', '/api/admin/users', undefined, [403]);
     await p.call('people list without a session', new Browser(null), 'GET', '/api/admin/users', undefined, { expect: [401] });
   },
+  'POST /api/telemetry/view': async (p) => {
+    const view = { viewId: '6f1c2a4e-3b5d-4c7e-8f90-a1b2c3d4e5f6', sessionId: 'tab-4f9a1c2e7b', route: 'levers', tenant: SLUG.A, startedAt: new Date().toISOString(), seconds: 3 };
+    await p.own('page view with a bad body', 'ana', 'POST', '/api/telemetry/view', json({ ...view, seconds: -1 }), [422]);
+    await p.call('page view without a session', new Browser(null), 'POST', '/api/telemetry/view', json(view), { expect: [401, 403] });
+  },
+  'GET /api/admin/telemetry': async (p) => {
+    await p.own('usage report (not an administrator)', 'ana', 'GET', '/api/admin/telemetry', undefined, [403]);
+    await p.own('usage report (not an administrator, a member of A and the copy)', 'max', 'GET', '/api/admin/telemetry', undefined, [403]);
+    await p.call('usage report without a session', new Browser(null), 'GET', '/api/admin/telemetry', undefined, { expect: [401] });
+  },
   'GET /ws/session': async (p) => {
     // The handshake without an upgrade; the session itself is the WS test below.
     await p.own('session handshake without upgrade', 'ana', 'GET', `/ws/session?tenant=${SLUG.A}&scenario=${A.presetC}`, undefined, [426]);

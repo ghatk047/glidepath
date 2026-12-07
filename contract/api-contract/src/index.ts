@@ -21,6 +21,7 @@ export * from './tenancy';
 export * from './auth';
 export * from './admin';
 export * from './people';
+export * from './telemetry';
 export * from './builder';
 export * from './quant';
 export * from './benchmarks';

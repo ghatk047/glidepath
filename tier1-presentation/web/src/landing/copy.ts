@@ -40,6 +40,8 @@ export const LANDING = {
   createLine: 'Set up another company',
   /** Platform administrators: the access rules page. */
   admin: 'Access',
+  /** Platform administrators: the usage page (UAT telemetry). */
+  adminUsage: 'Usage',
   signInHint: 'Enter your email to sign in.',
   visual: 'A cost line gliding down to its target',
   visualLevers: ['Cloud', 'Vendors', 'Labor', 'Apps'],

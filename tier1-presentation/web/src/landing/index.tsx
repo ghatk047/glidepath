@@ -315,6 +315,11 @@ function SignedInLanding({ admin }: { admin: boolean }) {
               {LANDING.admin}
             </Link>
           ) : null}
+          {admin ? (
+            <Link to="/admin/usage" className="gp-btn" data-variant="ghost" data-admin-link="usage">
+              {LANDING.adminUsage}
+            </Link>
+          ) : null}
         </>
       }
     >

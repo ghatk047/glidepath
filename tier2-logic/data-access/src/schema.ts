@@ -795,6 +795,28 @@ export const access_domain_rule = pgTable(
   ],
 );
 
+// Manual migration manual/0021_page_view.sql (ADR-023); declared in tools/gen-schema manual-overlay.ts.
+export const page_view = pgTable(
+  'page_view',
+  {
+    id: uuid('id').notNull(),
+    user_id: uuid('user_id').notNull(),
+    session_id: text('session_id').notNull(),
+    tenant_slug: text('tenant_slug'),
+    route: text('route').notNull(),
+    started_at: timestamp('started_at', { withTimezone: true, mode: 'date' }).notNull(),
+    seconds: integer('seconds').notNull().default(0),
+    created_at: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updated_at: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'page_view_pkey', columns: [t.id] }),
+    foreignKey({ name: 'page_view_user_id_fkey', columns: [t.user_id], foreignColumns: [app_user.id] }).onDelete('cascade'),
+    index('page_view_user_started_idx').on(t.user_id, t.started_at),
+    index('page_view_started_idx').on(t.started_at),
+  ],
+);
+
 /** Every table by name, in dependency order: schema.json tables, then tables of manual migrations. */
 export const tables = {
   model_version,
@@ -834,4 +856,5 @@ export const tables = {
   ask_job,
   inventory_import,
   access_domain_rule,
+  page_view,
 } as const;

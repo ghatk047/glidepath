@@ -128,6 +128,7 @@ const M17 = 'manual/0017_ask_job.sql';
 const M18 = 'manual/0018_inventory_import.sql';
 const M19 = 'manual/0019_solver_run_problem_idx.sql';
 const M20 = 'manual/0020_tenant_creation_quota.sql';
+const M21 = 'manual/0021_page_view.sql';
 
 /** Composite (tenant_id, column) -> target (tenant_id, id): a tenant row can only reference its own tenant's rows. */
 const sameTenant = (table: string, column: string, refTable: string): OverlayFk => ({
@@ -446,6 +447,28 @@ export const MANUAL_OVERLAY: ManualOverlay = {
       ],
       primaryKey: ['domain', 'tenant_slug'],
       fks: [{ name: 'access_domain_rule_created_by_fkey', columns: ['created_by'], refTable: 'app_user', refColumns: ['id'] }],
+    },
+    {
+      name: 'page_view',
+      source: M21,
+      scope: 'global',
+      columns: [
+        { name: 'id', type: 'uuid', notNull: true },
+        { name: 'user_id', type: 'uuid', notNull: true },
+        { name: 'session_id', type: 'text', notNull: true },
+        { name: 'tenant_slug', type: 'text', notNull: false },
+        { name: 'route', type: 'text', notNull: true },
+        { name: 'started_at', type: 'timestamptz', notNull: true },
+        { name: 'seconds', type: 'integer', notNull: true, default: '0' },
+        { name: 'created_at', type: 'timestamptz', notNull: true, default: 'now()' },
+        { name: 'updated_at', type: 'timestamptz', notNull: true, default: 'now()' },
+      ],
+      primaryKey: ['id'],
+      fks: [{ name: 'page_view_user_id_fkey', columns: ['user_id'], refTable: 'app_user', refColumns: ['id'], onDelete: 'cascade' }],
+      indexes: [
+        { name: 'page_view_user_started_idx', columns: ['user_id', 'started_at'], unique: false },
+        { name: 'page_view_started_idx', columns: ['started_at'], unique: false },
+      ],
     },
   ],
   addedKeys: [

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AdminTelemetry, TelemetryAccepted, TelemetryQuery, TelemetryViewReport } from './telemetry';
 import { DomainAccessKey, DomainAccessResponse, DomainAccessRule } from './admin';
 import { AdminUsersResponse, ProfileRequest } from './people';
 import { MagicLinkAccepted, MagicLinkRequest } from './auth';
@@ -701,6 +702,29 @@ export const peopleRoutes = {
 
 export type PeopleRouteId = keyof typeof peopleRoutes;
 
+/**
+ * UAT usage telemetry: a signed-in user's browser reports the page it is on (CSRF like every mutation; the answer is
+ * 202, and the page ignores any failure), and the platform administrators read the report (403 for anyone else).
+ */
+export const telemetryRoutes = {
+  telemetryView: {
+    method: 'POST',
+    path: '/api/telemetry/view',
+    status: 202,
+    body: TelemetryViewReport,
+    response: TelemetryAccepted,
+  },
+  adminTelemetry: {
+    method: 'GET',
+    path: '/api/admin/telemetry',
+    status: 200,
+    query: TelemetryQuery,
+    response: AdminTelemetry,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type TelemetryRouteId = keyof typeof telemetryRoutes;
+
 /** Scenario builder routes (NXT-02 for SCN-02): preview (no write), save (one changeset), compare 2–4. */
 export const builderRoutes = {
   builderPreview: {
@@ -1038,6 +1062,7 @@ export const apiRoutes = {
   ...authRoutes,
   ...adminRoutes,
   ...peopleRoutes,
+  ...telemetryRoutes,
   ...builderRoutes,
   ...benchmarkRoutes,
   ...qualityRoutes,

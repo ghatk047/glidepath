@@ -13,6 +13,8 @@ import type {
   PeopleRouteId,
   qualityRoutes,
   QualityRouteId,
+  telemetryRoutes,
+  TelemetryRouteId,
   interactionRoutes,
   InteractionRouteId,
   capacityRoutes,
@@ -47,6 +49,9 @@ export type AdminRouteFixtures = {
 };
 export type PeopleRouteFixtures = {
   [Id in PeopleRouteId]: RouteFixture<(typeof peopleRoutes)[Id]>;
+};
+export type TelemetryRouteFixtures = {
+  [Id in TelemetryRouteId]: RouteFixture<(typeof telemetryRoutes)[Id]>;
 };
 export type BuilderRouteFixtures = {
   [Id in BuilderRouteId]: RouteFixture<(typeof builderRoutes)[Id]>;
@@ -393,6 +398,47 @@ export const peopleRouteFixtures = {
     },
   },
 } satisfies PeopleRouteFixtures;
+
+/** UAT usage telemetry: one view report, and the administrators' report. Fictional people only. */
+export const telemetryRouteFixtures = {
+  telemetryView: {
+    body: {
+      viewId: '6f1c2a4e-3b5d-4c7e-8f90-a1b2c3d4e5f6',
+      sessionId: 'tab-4f9a1c2e7b',
+      route: 'levers',
+      tenant,
+      startedAt: at,
+      seconds: 42,
+    },
+    response: { recorded: true },
+  },
+  adminTelemetry: {
+    query: { days: 14 },
+    response: {
+      days: 14,
+      generatedAt: later,
+      nowWindowSeconds: 120,
+      users: [{ email: 'owner@example.com', name: 'Pat Owner', lastSeenAt: later, sessions: 1, views: 2, totalSeconds: 162 }],
+      pages: [
+        { route: 'cockpit', views: 1, users: 1, totalSeconds: 120, avgSeconds: 120 },
+        { route: 'levers', views: 1, users: 1, totalSeconds: 42, avgSeconds: 42 },
+      ],
+      paths: [
+        {
+          email: 'owner@example.com',
+          name: 'Pat Owner',
+          sessionId: 'tab-4f9a1c2e7b',
+          startedAt: at,
+          steps: [
+            { route: 'cockpit', tenant, at, seconds: 120 },
+            { route: 'levers', tenant, at: later, seconds: 42 },
+          ],
+        },
+      ],
+      now: [{ email: 'owner@example.com', name: 'Pat Owner', route: 'levers', tenant, since: later, seconds: 42 }],
+    },
+  },
+} satisfies TelemetryRouteFixtures;
 
 export const builderRouteFixtures = {
   builderPreview: {

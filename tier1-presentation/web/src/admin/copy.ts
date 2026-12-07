@@ -43,3 +43,50 @@ export const PEOPLE = {
   signedOut: 'Sign in to see this page.',
   unreachable: 'Glidepath cannot reach its server. Reload to try again.',
 } as const;
+
+/** Wording of the usage page (UAT telemetry): who looked at which page, and for how long. */
+export const USAGE = {
+  label: 'Usage',
+  title: 'Who used what',
+  hint: 'Page views of signed-in people, by app page, with the time the tab was visible on each. This page is not counted.',
+  tabs: 'Usage views',
+  usersTab: 'People',
+  pagesTab: 'Pages',
+  pathsTab: 'Click paths',
+  window: 'Period',
+  windowChoice: (days: number) => (days === 1 ? 'Last day' : `Last ${days} days`),
+  nowTitle: (n: number | null) => (n === null ? 'On a page now' : `On a page now · ${n}`),
+  nowNobody: 'Nobody has been active in the last couple of minutes.',
+  nowSince: 'since',
+  name: 'Name',
+  email: 'E-mail',
+  lastSeen: 'Last seen (UTC)',
+  sessions: 'Sessions',
+  views: 'Views',
+  users: 'People',
+  total: 'Total time',
+  average: 'Average',
+  page: 'Page',
+  company: 'Company',
+  empty: 'No page views in this period yet.',
+  pathsHint: 'The latest sessions, oldest page first. Each step is a page, the company and the time spent.',
+  session: 'Session',
+  back: 'Back',
+  refreshing: 'Refreshes every 30 seconds.',
+  forbidden: 'Only a platform administrator can see this.',
+  signedOut: 'Sign in to see this page.',
+  unreachable: 'Glidepath cannot reach its server. Reload to try again.',
+} as const;
+
+/** The period choices of the usage page, in days (tier 2 allows 1 to 90). */
+export const USAGE_DAYS = [1, 7, 14, 30, 90] as const;
+/** The usage page asks tier 2 again this often while it is open. */
+export const USAGE_REFRESH_MS = 30_000;
+
+/** `95` → `1m 35s`, `3725` → `1h 2m`, `42` → `42s`. */
+export function duration(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
+  return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+}
