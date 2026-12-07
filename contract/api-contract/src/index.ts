@@ -16,6 +16,7 @@ export * from './capacity';
 export * from './ask';
 export * from './inventory';
 export * from './studies';
+export * from './study-data';
 export * from './onboarding';
 export * from './tenancy';
 export * from './auth';

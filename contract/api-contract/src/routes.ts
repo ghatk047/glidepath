@@ -27,6 +27,20 @@ import {
   InventoryView,
 } from './inventory';
 import { FootprintToday, FootprintTodayRequest, SolverApplyConflict, SolverApplyRequest, SolverApplyResponse, SolverRunApplyParams, StudiesParams, StudiesQuery, StudiesView } from './studies';
+import {
+  StudyDataParams,
+  StudyDataView,
+  StudyDataViewRequest,
+  StudyImport,
+  StudyImportApplyRequest,
+  StudyImportApplyResponse,
+  StudyImportParams,
+  StudyImportRequest,
+  StudyParticipationRequest,
+  StudyParticipationResponse,
+  StudyScenarioQuery,
+  StudyWorkbook,
+} from './study-data';
 import { ChangesetId, TenantSlug } from './ids';
 import {
   ChangesetConflict,
@@ -990,6 +1004,14 @@ export const studiesRoutes = {
     body: FootprintTodayRequest,
     response: FootprintToday,
   },
+  /** UAT-06: the grouped data of one study (a read; POST only to carry the Footprint split). */
+  studyDataView: { method: 'POST', path: '/api/t/:tenant/studies/:study/data/view', status: 200, params: StudyDataParams, body: StudyDataViewRequest, response: StudyDataView },
+  studyWorkbook: { method: 'GET', path: '/api/t/:tenant/studies/:study/data/workbook', status: 200, params: StudyDataParams, query: StudyScenarioQuery, response: StudyWorkbook },
+  studyImportCreate: { method: 'POST', path: '/api/t/:tenant/studies/:study/data/imports', status: 202, params: StudyDataParams, body: StudyImportRequest, response: StudyImport },
+  studyImportGet: { method: 'GET', path: '/api/t/:tenant/studies/:study/data/imports/:id', status: 200, params: StudyImportParams, query: StudyScenarioQuery, response: StudyImport },
+  studyImportApply: { method: 'POST', path: '/api/t/:tenant/studies/:study/data/imports/:id/apply', status: 200, params: StudyImportParams, body: StudyImportApplyRequest, response: StudyImportApplyResponse, errors: { 409: SolverApplyConflict } },
+  studyImportDiscard: { method: 'POST', path: '/api/t/:tenant/studies/:study/data/imports/:id/discard', status: 200, params: StudyImportParams, response: StudyImport },
+  studyParticipation: { method: 'POST', path: '/api/t/:tenant/studies/:study/participation', status: 200, params: StudyDataParams, body: StudyParticipationRequest, response: StudyParticipationResponse, errors: { 409: SolverApplyConflict } },
   solverRunApply: {
     method: 'POST',
     path: '/api/t/:tenant/solver-runs/:id/apply',
