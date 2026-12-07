@@ -175,7 +175,7 @@ function BuildOwn() {
   );
 }
 
-/** "How Glidepath works": the hands-on tutorial PDF the web tier serves, in a new tab (UAT-03). */
+/** "Read the tutorial first": the big, bold link to the hands-on tutorial PDF the web tier serves, in a new tab. */
 function TutorialLink() {
   return (
     <a
@@ -199,7 +199,7 @@ function TutorialLink() {
  * `/` and `/welcome` (ONB-05): the landing. Hero (product name, one line, Start → /start, Sign in), the animated
  * glass visual and three feature tiles. A signed-in viewer gets their companies as a list (tier 2's tenant list, each
  * opening `/:tenant`) beside a separate "Build your own" option; with exactly one ready company the primary button
- * opens it. Both show "How Glidepath works" (the tutorial PDF). Industry-neutral: no airline names, logos or colours.
+ * opens it. Both show "Read the tutorial first" (the tutorial PDF) under the pitch, and the title carries the beta badge. Industry-neutral: no airline names, logos or colours.
  */
 export default function Landing({ signIn }: LandingProps) {
   const me = useMe();
@@ -216,10 +216,17 @@ export default function Landing({ signIn }: LandingProps) {
       </style>
       <section className="gp-land-hero" aria-labelledby="gp-land-title">
         <p className="gp-eyebrow-x">{LANDING.eyebrow}</p>
-        <h1 id="gp-land-title" className="gp-land-title">
-          {LANDING.title}
-        </h1>
+        <div className="gp-land-brand">
+          <h1 id="gp-land-title" className="gp-land-title">
+            {LANDING.title}
+          </h1>
+          <span className="gp-land-beta" data-beta="" role="img" aria-label={LANDING.betaLabel}>
+            <span>{LANDING.beta}</span>
+            <small>{LANDING.version}</small>
+          </span>
+        </div>
         <p className="gp-land-pitch">{LANDING.pitch}</p>
+        <TutorialLink />
         {signingIn ? (
           <GlassPanel level={1} as="div" className="gp-land-signin">
             <SignIn
@@ -259,7 +266,6 @@ export default function Landing({ signIn }: LandingProps) {
             </button>
           </div>
         )}
-        <TutorialLink />
       </section>
       <div className="gp-land-visual">
         <GlideVisual />
@@ -324,10 +330,17 @@ function SignedInLanding({ admin }: { admin: boolean }) {
       </style>
       <section className="gp-land-hero" aria-labelledby="gp-land-title">
         <p className="gp-eyebrow-x">{LANDING.eyebrow}</p>
-        <h1 id="gp-land-title" className="gp-land-title">
-          {LANDING.title}
-        </h1>
+        <div className="gp-land-brand">
+          <h1 id="gp-land-title" className="gp-land-title">
+            {LANDING.title}
+          </h1>
+          <span className="gp-land-beta" data-beta="" role="img" aria-label={LANDING.betaLabel}>
+            <span>{LANDING.beta}</span>
+            <small>{LANDING.version}</small>
+          </span>
+        </div>
         <p className="gp-land-pitch">{LANDING.pitch}</p>
+        <TutorialLink />
         {only ? (
           <div className="gp-land-ctas">
             <Link
@@ -344,7 +357,6 @@ function SignedInLanding({ admin }: { admin: boolean }) {
           </div>
         ) : null}
         <BuildOwn />
-        <TutorialLink />
       </section>
       <Companies tenants={rows} />
     </PublicFrame>
