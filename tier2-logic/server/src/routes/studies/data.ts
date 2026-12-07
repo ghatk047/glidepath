@@ -4,6 +4,7 @@
  */
 import { StudyDataParams, LocationPlanParams, StudyDataViewQuery, StudyScenarioQuery, StudyWorkbook } from '@glidepath/api-contract';
 import { buildStudyWorkbook, studyDataRows, writeWorkbook } from '@glidepath/excel';
+import { ASSET_CLASSES } from '@glidepath/domain';
 import { effectiveMembers } from '@glidepath/solvers';
 import type { Hono } from 'hono';
 import { ApiError } from '../../app/problem';
@@ -24,13 +25,33 @@ function splitOf(text: string): unknown {
   }
 }
 
+/** A book or tax value this close to the straight-line figure (relative, and in dollars) was worked out, not typed. */
+const SAME_REL = 1e-4;
+const SAME_ABS = 1;
+
 /**
- * The sample's book and tax values are worked out, not facts: they stay blank in the sheet, so the importer works them
- * out again from the count and price the person edited. A tenant's own figures are written as they are.
+ * Book and tax values that were worked out (the sample's always; an imported blank cell) stay blank in the sheet, so the
+ * importer works them out again from the count and price the person edited. A tenant's own figures are written as they are.
  */
-function blankBookValues(members: Members): Members {
+function bookValuesToType(members: Members, sample: boolean, planYear: number): Members {
   if (members.asset === undefined) return members;
-  return { ...members, asset: members.asset.map((m) => ({ ...m, attrs: Object.fromEntries(Object.entries(m.attrs).filter(([k]) => k !== 'nbv' && k !== 'tax_wdv')) })) };
+  const classes = new Map(ASSET_CLASSES.map((c) => [c.id, c]));
+  return {
+    ...members,
+    asset: members.asset.map((m) => {
+      const { class: cls, year, count, unit_cost: price } = m.attrs;
+      const lives = classes.get(String(cls));
+      const workedOut = (key: string): boolean => {
+        if (sample) return true;
+        const value = m.attrs[key];
+        if (typeof value !== 'number' || lives === undefined || typeof year !== 'number' || typeof count !== 'number' || typeof price !== 'number') return false;
+        const life = key === 'nbv' ? lives.book_life : lives.tax_life;
+        const straight = count * price * Math.max(0, 1 - Math.max(0, planYear - year) / life);
+        return Math.abs(value - straight) <= Math.max(SAME_ABS, SAME_REL * straight);
+      };
+      return { ...m, attrs: Object.fromEntries(Object.entries(m.attrs).filter(([k]) => (k !== 'nbv' && k !== 'tax_wdv') || !workedOut(k))) };
+    }),
+  };
 }
 
 export function registerStudyDataRoutes(app: Hono<AppEnv>, deps: { cells: CellsSource; now?: () => Date }): void {
@@ -55,7 +76,7 @@ export function registerStudyDataRoutes(app: Hono<AppEnv>, deps: { cells: CellsS
     const input = await studyInput(tx, study, cells, { now });
     const view = await viewOf(tx, input);
     const effective = effectiveMembers(input);
-    const data = studyDataRows(study, effective.source === 'sample' ? blankBookValues(effective.members) : effective.members);
+    const data = studyDataRows(study, bookValuesToType(effective.members, effective.source === 'sample', now().getUTCFullYear()));
     const at = now().toISOString();
     const workbook = buildStudyWorkbook(view, { ...data, meta: { ...data.meta, scenarioId, exportedAt: at } });
     const body = { fileName: `${tenant}-${study}-${at.slice(0, 10)}.xlsx`, contentBase64: Buffer.from(await writeWorkbook(workbook)).toString('base64') };

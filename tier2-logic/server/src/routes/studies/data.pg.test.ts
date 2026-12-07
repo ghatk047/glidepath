@@ -182,6 +182,13 @@ describe('adopting a downloaded sample through the real import job', () => {
     expect(sample.source).toBe('sample');
     expect((await importOf(study, next.id)).status).toBe('applied');
     expect((await post(P('studyImportApply', study, next.id), { scenarioId: C, clientRequestId: `again-${study}` })).status).toBe(422);
+    if (kind === 'asset') {
+      // Worked-out book values stay blank in the next download too, so another edit still moves them.
+      const again = (await download(study)).book.getWorksheet('Data')!;
+      const head = (again.getRow(1).values as unknown[]).indexOf('Net book value');
+      expect(head).toBeGreaterThan(0);
+      expect(again.getRow(2).getCell(head).value ?? null).toBeNull();
+    }
     await clear(kind);
   });
 
