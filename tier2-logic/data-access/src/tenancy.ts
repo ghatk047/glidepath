@@ -386,6 +386,19 @@ export async function createTenant(tx: UserTx, input: NewTenant): Promise<Tenant
   };
 }
 
+/**
+ * How many tenants the user of `withUser` created, in any lifecycle (a brewing or failed one burned a brew too),
+ * through `count_tenants_created_by` (manual migration 0020: the one cross-tenant read, which also takes a
+ * transaction-scoped advisory lock per user). Call it in the same transaction as `createTenant` so that two parallel
+ * creations by one user are serialised and the second sees the first.
+ */
+export async function countTenantsCreatedBy(tx: UserTx): Promise<number> {
+  const { userId } = userScope(tx, 'countTenantsCreatedBy');
+  if (!isUuid(userId)) return 0;
+  const r = await tx.execute<{ n: number }>(sql`select count_tenants_created_by(${userId}::uuid) as n`);
+  return Number(r.rows[0]?.n ?? 0);
+}
+
 /** A tenant's lifecycle, client type and industry as `/api/tenants` and the tenant guard need them (not on `TenantRow`). */
 export interface TenantLifecycleInfo {
   readonly lifecycle: TenantLifecycle;

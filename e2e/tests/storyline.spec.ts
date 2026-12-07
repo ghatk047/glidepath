@@ -679,7 +679,7 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
   // yet), reachable from the rail, and the data sheet opens and closes. Nothing is written.
   test('q_studies_home_shows_five_tiles_and_the_data_sheet_opens', async () => {
     await open(page, presetC, 'studies');
-    const main = page.getByRole('main', { name: 'Studies' });
+    const main = page.getByRole('main', { name: 'Infra modeling studies' });
     await expect(main.locator('[data-study]')).toHaveCount(5);
     await expect(main.getByRole('button', { name: /^Open/ }).first()).toBeVisible();
     await main.getByRole('button', { name: /^Add data/ }).first().click();
@@ -693,8 +693,9 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
   // quick solver run (nothing is added to the plan here; Update plan is covered by the route and screen tests).
   test('q_devices_study_use_sample_run_shows_one_saving', async () => {
     await open(page, presetC, 'studies');
-    const main = page.getByRole('main', { name: 'Studies' });
+    const main = page.getByRole('main', { name: 'Infra modeling studies' });
     await main.getByRole('button', { name: /^Open Devices/ }).click();
+    await main.locator('summary[aria-label="More"]').click();
     await main.getByRole('button', { name: 'Use sample' }).click();
     await main.locator('[data-part="run"]').click();
     await expect(main.locator('[data-part="hero"]')).toContainText(/^Save \$/);
@@ -706,8 +707,9 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
   // spend. A run is a quick solver run (nothing is added to the plan here; Update plan is covered by the route and screen tests).
   test('q_licences_study_use_sample_run_shows_one_saving', async () => {
     await open(page, presetC, 'studies');
-    const main = page.getByRole('main', { name: 'Studies' });
+    const main = page.getByRole('main', { name: 'Infra modeling studies' });
     await main.getByRole('button', { name: /^Open Licences/ }).click();
+    await main.locator('summary[aria-label="More"]').click();
     await main.getByRole('button', { name: 'Use sample' }).click();
     await main.locator('[data-part="run"]').click();
     await expect(main.locator('[data-part="hero"]')).toContainText(/^Save \$/);
@@ -719,8 +721,9 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
   // tenant's network spend. A run is a quick solver run (Update plan is covered by the route and screen tests).
   test('q_network_study_use_sample_run_shows_designed_cost_and_map', async () => {
     await open(page, presetC, 'studies');
-    const main = page.getByRole('main', { name: 'Studies' });
+    const main = page.getByRole('main', { name: 'Infra modeling studies' });
     await main.getByRole('button', { name: /^Open Network/ }).click();
+    await main.locator('summary[aria-label="More"]').click();
     await main.getByRole('button', { name: 'Use sample' }).click();
     await main.locator('[data-part="run"]').click();
     await expect(main.locator('[data-part="hero"]')).toContainText(/^Save \$.*\/yr$/);
@@ -733,8 +736,9 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
   // plans side by side on the sample scaled to the tenant's own spend. Cash goes to corp.slb (Update plan: route and screen tests).
   test('q_leaseback_study_use_sample_run_shows_cash_now_and_headroom', async () => {
     await open(page, presetC, 'studies');
-    const main = page.getByRole('main', { name: 'Studies' });
+    const main = page.getByRole('main', { name: 'Infra modeling studies' });
     await main.getByRole('button', { name: /^Open Leaseback/ }).click();
+    await main.locator('summary[aria-label="More"]').click();
     await main.getByRole('button', { name: 'Use sample' }).click();
     await main.locator('[data-part="run"]').click();
     await expect(main.locator('[data-part="hero"]')).toContainText(/^Cash \$/);
@@ -748,7 +752,7 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
   // staffing waits for Update plan (the write and the hand-off to the wave plan are covered by the route and screen tests).
   test('q_footprint_study_run_shows_saving_bars_and_gcc_path', async () => {
     await open(page, presetC, 'studies');
-    const main = page.getByRole('main', { name: 'Studies' });
+    const main = page.getByRole('main', { name: 'Infra modeling studies' });
     await main.getByRole('button', { name: /^Open Footprint/ }).click();
     await expect(main.locator('[data-part="today"] .gp-fp-stack').first()).toBeVisible();
     await main.getByRole('button', { name: 'Settings' }).click();
@@ -759,6 +763,27 @@ test.describe('Demo storyline: ready for questions (QA-05, G10)', () => {
     await expect(main.locator('[data-part="gcc-path"]')).toBeVisible();
     await main.getByRole('button', { name: 'Plan' }).first().click();
     await expect(main.locator('[data-part="check-staffing"]')).toHaveCount(0);
+  });
+
+  // UAT-10: the Devices data comes grouped, and the "In plan" switch on then off leaves res.net where it started.
+  test('q_devices_data_is_grouped_and_the_plan_switch_round_trips_net', async () => {
+    await open(page, presetC, 'studies');
+    const main = page.getByRole('main', { name: 'Infra modeling studies' });
+    await main.getByRole('button', { name: /^Open Devices/ }).click();
+    await main.getByRole('button', { name: 'Data' }).first().click();
+    await expect(main.locator('[data-part="groups"] [data-group]').first()).toBeVisible();
+    await expect(main.locator('[data-part="tie"]')).toBeVisible();
+    await main.getByRole('button', { name: 'Back' }).first().click();
+    const toggle = main.getByRole('switch', { name: 'Devices in plan' });
+    const flip = async (): Promise<{ net: { from: number; to: number } }> => {
+      const [res] = await Promise.all([page.waitForResponse((r) => r.url().endsWith('/studies/dev/participation')), toggle.click()]);
+      return (await res.json()) as { net: { from: number; to: number } };
+    };
+    const on = await flip();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    const off = await flip();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(off.net.to).toBeCloseTo(on.net.from, 6);
   });
 
   // ASK-01 "Ask the model": a plain-English what-if answered from the recorded reply (a stack started with

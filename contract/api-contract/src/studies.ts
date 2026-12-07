@@ -53,6 +53,21 @@ export const StudyRunFact = z.object({
   stale: z.boolean(),
 });
 
+/** Where a card's data comes from: the tenant's rows, the labelled sample, or the model's own cells (Footprint). */
+export const StudyDataSource = z.enum(['tenant', 'sample', 'model']);
+export type StudyDataSource = z.infer<typeof StudyDataSource>;
+
+/** The "In plan" toggle as tier 2 derives it (docs/architecture/13_study_data.md section 5). */
+export const StudyParticipation = z.object({
+  on: z.boolean(),
+  state: z.enum(['off', 'on', 'out_of_date', 'running', 'moved']),
+  /** Run whose write is in place. */
+  appliedRunId: JobId.nullable(),
+  /** Queued or running run of this study on the scenario, newer than the applied one. */
+  runId: JobId.nullable(),
+});
+export type StudyParticipation = z.infer<typeof StudyParticipation>;
+
 export const StudyTile = z.object({
   study: StudyId,
   problem: z.string(),
@@ -64,6 +79,9 @@ export const StudyTile = z.object({
   ready: z.boolean(),
   run: StudyRunFact.nullable(),
   inPlan: z.boolean(),
+  /** Optional so web fixtures keep type-checking; the server always fills both. */
+  source: StudyDataSource.optional(),
+  participation: StudyParticipation.optional(),
 });
 export type StudyTile = z.infer<typeof StudyTile>;
 

@@ -59,7 +59,7 @@ export function NetworkSettings({ tile, scenarioId, go, canWrite }: StudyStepPro
     setBusy(true);
     setError(null);
     try {
-      await api.solverRunQuick({ params: { tenant }, body: { scenarioId: scenarioId as never, spec: { problem: 'network_design', params: networkParams(s, tile.ready) } } });
+      await api.solverRunQuick({ params: { tenant }, body: { scenarioId: scenarioId as never, spec: { problem: 'network_design', params: networkParams(s, tile) } } });
       await serverState.invalidate(dataKeys.studies(tenant, scenarioId as never));
       go('result');
     } catch (e) {

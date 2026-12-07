@@ -277,6 +277,8 @@ export * from './capacity';
 // INV-01 / STU-01: the shared inventory importer and the Studies shell (catalogs, view, hand-off maps).
 export * from './inventory';
 export * from './studies';
+// UAT-09: `restoreChanges` above is the journal's; the study toggle's restore of the same name goes by its own.
+export { restoreChanges as restoreStudyChanges } from './studies/participation';
 // TEN-03: the tenant bundle (export, check, import plan and apply).
 export * from './bundle';
 

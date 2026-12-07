@@ -1,4 +1,4 @@
-import { DomainAccessKey, DomainAccessRule } from '@glidepath/api-contract';
+import { DomainAccessKey, DomainAccessRule, TelemetryQuery } from '@glidepath/api-contract';
 import type { DomainAccessResponse } from '@glidepath/api-contract';
 import type { Db } from '@glidepath/data-access';
 import type { Context } from 'hono';
@@ -7,6 +7,7 @@ import { ApiError } from '../app/problem';
 import type { AppEnv } from '../app/tenant';
 import type { AuthCore } from './service';
 import type { AuthSettings } from './settings';
+import { adminTelemetry } from '../telemetry/telemetry';
 import { listPeople } from './people';
 import { deleteDomainRule, findUserById, listDomainRules, putDomainRule } from './store';
 
@@ -17,6 +18,7 @@ import { deleteDomainRule, findUserById, listDomainRules, putDomainRule } from '
  * SECURITY DEFINER functions (the app role cannot write the table) and the CSRF guard like every other mutation.
  * Removing a rule does not remove memberships it already granted. `GET /api/admin/users` (NXT-05) lists everyone who
  * has an account: name, address, registered, last seen, number of companies (manual migration 0011).
+ * `GET /api/admin/telemetry` is the UAT usage report (manual migration 0021, telemetry/telemetry.ts).
  */
 
 /** True when `email` is one of the platform administrators (case-insensitive). */
@@ -68,6 +70,11 @@ export function platformAdminRoutes(core: AuthCore, db: Db): Hono<AppEnv> {
   r.get('/api/admin/users', async (c) => {
     await admin(c);
     return c.json(await listPeople(db));
+  });
+
+  r.get('/api/admin/telemetry', async (c) => {
+    await admin(c);
+    return c.json(await adminTelemetry(db, TelemetryQuery.parse({ days: c.req.query('days') }), core.now()));
   });
 
   return r;

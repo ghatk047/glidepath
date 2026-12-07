@@ -116,6 +116,8 @@ export const COPY = {
   skip: 'Skip',
   create: 'Create',
   creating: 'Creating…',
+  contactAdmin: 'Contact admin',
+  contactSubject: 'Glidepath: request for more companies',
   enterHint: 'Enter ↵',
   companyName: 'Company name',
   industry: 'Industry',

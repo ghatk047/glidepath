@@ -9,6 +9,7 @@ import type { AppEnv } from '../app/tenant';
 import { clientAddress, createRateLimiter } from '../routes/onboarding/rate-limit';
 import { isPlatformAdmin, platformAdminRoutes } from './admin';
 import { loadMe, loadTenants } from './memberships';
+import { createReportLimiter, parseReportBody, reportView } from '../telemetry/telemetry';
 import { createToucher, meExtras, saveProfile } from './people';
 import { MAX_PASSKEY_LABEL, createPasskeyService } from './passkey';
 import type { AuthCore } from './service';
@@ -208,6 +209,17 @@ export function authRoutes(core: AuthCore, db: Db, linkLimit?: { max: number; wi
     if (!s) throw ApiError.unauthenticated();
     c.header('cache-control', 'private, no-store');
     return c.json(await loadTenants(db, s.userId));
+  });
+
+  // UAT usage telemetry: the signed-in user's page view (CSRF and same-origin like every mutation). Never an error for
+  // the page: a cap or a database failure answers `recorded: false`.
+  const reports = createReportLimiter(() => core.now().getTime());
+  r.post('/api/telemetry/view', async (c) => {
+    const s = await core.session(c);
+    if (!s) throw ApiError.unauthenticated();
+    c.header('cache-control', 'private, no-store');
+    const body = parseReportBody(await c.req.text());
+    return c.json(await reportView(db, s.userId, body, reports.take(s.userId) > 0, core.now(), c.get('log')), 202);
   });
 
   // Platform administrators: the e-mail domain -> tenant access rules.

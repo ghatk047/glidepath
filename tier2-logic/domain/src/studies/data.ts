@@ -3,6 +3,7 @@
  * tenant's transaction) and passes them in; this maps them to rows and says whether a run's pinned data is still current.
  */
 import { inventoryHash } from '../inventory/hash';
+import modelsFile from './assets/models.json';
 import type { InvMember } from '../inventory/types';
 
 /** One cohort of the asset register (`inv_asset`): what the device study reads. */
@@ -49,6 +50,32 @@ export function assetRowsOf(members: readonly InvMember[]): StudyAssetRow[] {
   }
   return rows;
 }
+
+/** An asset cohort with its member key and, when the register names them, its make and model: what the data view shows. */
+export interface StudyAssetLine extends StudyAssetRow {
+  readonly key: string;
+  readonly make?: string;
+  readonly model?: string;
+}
+
+/** The asset members as view lines. The same rows as `assetRowsOf` (solvers never read make or model). */
+export function assetLinesOf(members: readonly InvMember[]): StudyAssetLine[] {
+  return members.flatMap((m) => {
+    const make = text(m.attrs.make);
+    const model = text(m.attrs.model);
+    return assetRowsOf([m]).map((r) => ({ ...r, key: m.key, ...(make === undefined ? {} : { make }), ...(model === undefined ? {} : { model }) }));
+  });
+}
+
+/** One illustrative make/model of a class with its share of a sample cohort (`assets/models.json`). */
+export interface AssetModelShare {
+  readonly make: string;
+  readonly model: string;
+  readonly share: number;
+}
+
+/** Make/model names of the labelled Sample by asset class. The data view reads them from `catalog.models`; no solver does. */
+export const ASSET_MODELS: Readonly<Record<string, readonly AssetModelShare[]>> = modelsFile.models;
 
 /** True when the members no longer hash to what the run pinned (the inventory changed after the run was started). */
 export const isStale = (pinned: string | undefined, members: readonly InvMember[]): boolean => pinned !== inventoryHash(members);

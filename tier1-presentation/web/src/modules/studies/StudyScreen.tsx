@@ -1,14 +1,18 @@
 import { useState } from 'react';
-import type { StudyTile, TenantSlug } from '@glidepath/api-contract';
+import type { ScenarioId, StudyTile, TenantSlug } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
 import { StepFlow, type FlowStep } from '@glidepath/ui/flow';
-import { useAddToPlan } from '../../commit';
+import { useStudyData } from '../../data';
 import { setDeviceSource } from './devices/params';
 import { hasLicences, hasUsage, setLicenceSource } from './licences/params';
 import { setLeasebackSource } from './leaseback/params';
 import { setNetworkSource } from './network/params';
 import { Icon } from '../../global/shell/modules';
-import { COPY, KIND_LABEL, STATE_LABEL } from './copy';
+import { COPY, STATE_LABEL } from './copy';
+import { PLAN, sourceText } from './data/copy';
+import { DataStep } from './data/DataStep';
+import type { Participation } from './data/useParticipation';
+import { useFootprintSettings } from './footprint/params';
 import { headlineText } from './format';
 import { PlanStep } from './PlanStep';
 import { studyKind } from './registry';
@@ -24,8 +28,11 @@ export interface StudyScreenProps {
   scenarioId: string;
   tile: StudyTile;
   canWrite: boolean;
+  participation: Participation;
   onBack: () => void;
   onAddData: () => void;
+  /** Opens the upload wizard; `inPlan` decides how it re-runs after Apply. */
+  onUpload: (inPlan: boolean) => void;
   /** A deep link's step (`?study=lic&step=result`); absent: Result when there is a run, else Data. */
   initialStep?: StepId | undefined;
 }
@@ -33,14 +40,14 @@ export interface StudyScreenProps {
 /**
  * One study as the shared four steps: Data, Settings, Result, Plan. What a step shows for a study is its registry
  * entry's (`Settings`, `Result`); a study whose solver is not in this build shows the designed empty step and keeps
- * Result and Add to plan locked. Nothing is computed here: the headline, the stale mark and the write are tier 2's.
+ * Result and Plan locked. Nothing is computed here: the headline, the stale mark and the write are tier 2's.
  */
-export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddData, initialStep }: StudyScreenProps) {
+export function StudyScreen({ tenant, scenarioId, tile, canWrite, participation, onBack, onAddData, onUpload, initialStep }: StudyScreenProps) {
   const kind = studyKind(tile.study);
   const [step, setStep] = useState<StepId>(initialStep ?? (tile.available && tile.run?.status === 'done' ? 'result' : 'data'));
-  const plan = useAddToPlan(tenant);
   const [added, setAdded] = useState<{ net: { from: number; to: number } | null; scenarioId: string } | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [footprint] = useFootprintSettings();
+  const data = useStudyData(tenant, scenarioId as ScenarioId, tile.study, tile.study === 'loc' ? footprint.split : undefined).data;
   const run = tile.run;
   const hasResult = tile.available && run?.status === 'done';
   const locked: Readonly<Record<StepId, boolean>> = { data: false, settings: !tile.available, result: !hasResult, plan: !hasResult };
@@ -48,13 +55,17 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
   const at = ORDER.indexOf(step);
   const next = ORDER.slice(at + 1).find((id) => !locked[id]);
   const state = added !== null ? 'plan' : tileState(tile);
+  const inPlan = added !== null || (tile.participation?.on ?? false);
+  const pending = participation.pending[tile.study];
+  const problem = participation.problem[tile.study];
+  const source = data?.source ?? tile.source;
+  const savedAt = data?.kinds.find((k) => k.editable)?.at;
 
-  const add = async () => {
-    if (!run) return;
-    setProblem(null);
-    const out = await plan.add(run.runId);
-    if (out.ok) setAdded({ net: out.response.net.from !== null && out.response.net.to !== null ? { from: out.response.net.from, to: out.response.net.to } : null, scenarioId: out.response.scenarioId });
-    else setProblem(out.conflict ? COPY.moved : out.detail);
+  const include = async (on: boolean) => {
+    const out = await participation.set(tile.study, on);
+    if (!out.ok) return;
+    const { net, state: now, scenarioId: written } = out.response;
+    setAdded(on && now === 'on' ? { net: net.from !== null && net.to !== null ? { from: net.from, to: net.to } : null, scenarioId: written } : null);
   };
 
   const Body = step === 'settings' ? kind.Settings : step === 'result' ? kind.Result : undefined;
@@ -80,10 +91,20 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
           <Icon paths={kind.icon} />
         </span>
         <h2>{tile.title}</h2>
-        {STATE_LABEL[state] !== '' && (
+        {source !== undefined && (
+          <span className="gp-st-chip" data-part="data-source">
+            {sourceText(source, savedAt)}
+          </span>
+        )}
+        {STATE_LABEL[state] !== '' && !(state === 'sample' && source !== undefined) && (
           <span className="gp-st-chip" data-tone={state === 'plan' ? 'pos' : state === 'stale' ? 'warn' : undefined} data-part="state">
             {STATE_LABEL[state]}
           </span>
+        )}
+        {tile.participation?.state === 'out_of_date' && (
+          <button type="button" className="gp-st-btn" data-part="refresh" disabled={!canWrite || pending !== undefined} onClick={() => void include(true)}>
+            ↻ {PLAN.refresh}
+          </button>
         )}
       </header>
       <StepFlow
@@ -98,21 +119,22 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
                 {COPY.back}
               </button>
             )}
-            {step === 'plan' && added === null && (
+            {step === 'plan' && !inPlan && (
               <button type="button" className="gp-st-btn" data-part="not-now" onClick={onBack}>
                 {COPY.notNow}
               </button>
             )}
-            {step === 'plan' && added === null && (
-              <button type="button" className="gp-st-btn" data-primary data-part="update" disabled={!canWrite || !hasResult || plan.busy || run?.stale === true} onClick={() => void add()}>
-                {COPY.update}
+            {step === 'plan' && !inPlan && (
+              <button type="button" className="gp-st-btn" data-primary data-part="update" disabled={!canWrite || !hasResult || pending !== undefined} onClick={() => void include(true)}>
+                {pending === 'running' ? PLAN.running : PLAN.include}
               </button>
             )}
-            {step === 'plan' && added !== null && (kind.AfterPlan !== undefined ? <kind.AfterPlan {...stepProps} /> : (
-              <button type="button" className="gp-st-btn" data-primary disabled>
-                {COPY.inPlan}
+            {step === 'plan' && inPlan && (
+              <button type="button" className="gp-st-btn" data-part="remove" data-primary={added === null || kind.AfterPlan === undefined || undefined} disabled={!canWrite || pending !== undefined} onClick={() => void include(false)}>
+                {PLAN.exclude}
               </button>
-            ))}
+            )}
+            {step === 'plan' && added !== null && kind.AfterPlan !== undefined && <kind.AfterPlan {...stepProps} />}
             {step !== 'plan' && !(step === 'settings' && kind.Settings !== undefined) && !(step === 'result' && !hasResult) && (
               <button type="button" className="gp-st-btn" data-primary disabled={next === undefined} onClick={() => next && setStep(next)}>
                 {COPY.next}
@@ -122,25 +144,8 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
         }
       >
         <div className="gp-st-step" data-part={step}>
-          {step === 'data' && tile.data.length > 0 && (
-            <ul className="gp-st-data" aria-label={COPY.stepData}>
-              {tile.data.map((d) => (
-                <li key={d.kind} data-kind={d.kind} data-empty={d.rows === 0 || undefined}>
-                  <span>{KIND_LABEL[d.kind]}</span>
-                  <strong>{d.rows === 0 ? (tile.study === 'tel' && d.kind === 'offer' ? COPY.samplePrices : COPY.none) : COPY.rows(fmt.fte(d.rows))}</strong>
-                </li>
-              ))}
-              <li className="gp-st-data-add">
-                <button type="button" className="gp-st-btn" disabled={!canWrite} onClick={onAddData}>
-                  <Icon paths='<path d="M12 5v14M5 12h14"/>' /> {COPY.addData}
-                </button>
-                {sampleOnly && (
-                  <button type="button" className="gp-st-btn" data-part="use-sample" onClick={useSample}>
-                    <Icon paths='<path d="M5 12l4 4 10-10"/>' /> {usageOnly ? COPY.useSampleUsage : COPY.useSample}
-                  </button>
-                )}
-              </li>
-            </ul>
+          {step === 'data' && (
+            <DataStep tenant={tenant} scenarioId={scenarioId} tile={tile} canWrite={canWrite} onUpload={() => onUpload(inPlan)} onAddData={onAddData} onUseSample={sampleOnly ? useSample : undefined} useSampleLabel={usageOnly ? COPY.useSampleUsage : COPY.useSample} />
           )}
           {step === 'data' && kind.Data !== undefined && <kind.Data {...stepProps} />}
           {Body !== undefined && <Body {...stepProps} />}
@@ -162,7 +167,7 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, onBack, onAddD
               <Icon paths='<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' /> {COPY.soon}
             </p>
           )}
-          {problem && (
+          {problem !== undefined && (
             <p className="gp-st-problem" role="alert">
               {problem}
             </p>

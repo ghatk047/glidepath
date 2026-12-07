@@ -279,6 +279,8 @@ const CASES: Record<string, Entry> = {
   // STU-01: the latest run of each study problem, and the study changesets, of the caller's scenario only
   latestRunsByProblem: tenant(read([GC_A, ['goal_seek']], [[GC_B, ['goal_seek']]], { ownMayBeEmpty: true })),
   listStudyChangesets: tenant(read([GC_A], [[GC_B]], { ownMayBeEmpty: true })),
+  // UAT-09: the study and study-off changesets of the caller's scenario, with old and new values
+  listStudyChangeRows: tenant(read([GC_A, 'dev'], [[GC_B, 'dev']], { ownMayBeEmpty: true })),
   lastEditAt: tenant(read([GC_A, ANA], [[GC_B, BOB]], { ownMayBeEmpty: true })),
   loadCellAuthors: tenant(read([GC_A, null], [[GC_B, null]], { ownMayBeEmpty: true })),
   loadVariableChanges: tenant(read([], [], { ownMayBeEmpty: true })),
@@ -324,6 +326,8 @@ const CASES: Record<string, Entry> = {
   getTenantLifecycle: tenant(read([])),
   // ONB-03: the lifecycles of the caller's tenants, before a tenant is chosen (DORA: tenant A only)
   listMyTenantLifecycles: { via: 'user', case: read([], [[SLUG_B]]) },
+  // UAT-04: the caller's own count only (it takes no argument that could name another user)
+  countTenantsCreatedBy: { via: 'user', case: read([], [], { ownMayBeEmpty: true }) },
   setTenantLifecycle: tenant(write([{ status: 'brewing', steps: [{ key: 'profile', label: 'Profile' }], step: { key: 'profile', state: 'running' } }])),
   createInvite: tenant(write([{ email: 'leak-invitee@example.test', role: 'viewer', expiresAt: FUTURE }])),
   listInvites: tenant(read([])),

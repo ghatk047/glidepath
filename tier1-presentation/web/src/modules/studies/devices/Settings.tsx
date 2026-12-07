@@ -66,7 +66,6 @@ export function DevicesSettings({ tile, scenarioId, go, canWrite }: StudyStepPro
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const last = useRunDetail(tenant, tile.run?.runId);
-  const hasData = tile.ready;
   const options = s.options ?? [...OPTIONS];
   const share = s.share ?? SHOWN_DEFAULTS.share;
 
@@ -78,7 +77,7 @@ export function DevicesSettings({ tile, scenarioId, go, canWrite }: StudyStepPro
     setBusy(true);
     setError(null);
     try {
-      await api.solverRunQuick({ params: { tenant }, body: { scenarioId: scenarioId as never, spec: { problem: 'device_lifecycle', params: deviceParams(s, hasData) } } });
+      await api.solverRunQuick({ params: { tenant }, body: { scenarioId: scenarioId as never, spec: { problem: 'device_lifecycle', params: deviceParams(s, tile) } } });
       await serverState.invalidate(dataKeys.studies(tenant, scenarioId as never));
       go('result');
     } catch (e) {

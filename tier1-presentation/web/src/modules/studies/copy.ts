@@ -2,7 +2,7 @@ import type { InventoryKind } from '@glidepath/api-contract';
 
 /** Studies screen wording (UX copy only; every number is tier 2's). Short on purpose: icons and actions carry the screen. */
 export const COPY = {
-  screen: 'Studies',
+  screen: 'Infra modeling studies',
   backed: 'Backed by studies',
   studyBacked: 'Study-backed',
   backedOf: (of: string) => `of ${of} run-rate`,
@@ -16,7 +16,6 @@ export const COPY = {
   stepSettings: 'Settings',
   stepResult: 'Result',
   stepPlan: 'Plan',
-  update: 'Update plan',
   notNow: 'Not now',
   inPlan: 'In plan',
   planDelta: (v: string) => `Plan ${v}`,
@@ -31,7 +30,6 @@ export const COPY = {
   assumes: (v: string) => `Plan assumes ${v}`,
   moreLines: (n: number) => `+${n}`,
   notRun: 'Not run',
-  moved: 'The plan moved since this run. Run it again.',
   soon: 'Arrives soon',
   soonHint: 'This study is not in this build yet. Add your data now and it will be ready.',
   sample: 'Sample',

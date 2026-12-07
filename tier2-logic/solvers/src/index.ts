@@ -184,13 +184,16 @@ export type {
 
 // STU-01: the shared study hand-off (a study's figures onto the lever inputs they replace).
 export { buildHandoff, type Current, type Figure, type Handoff, type HandoffRow, type HandoffTarget } from './studies/handoff';
-export { deviceLifecycleProblem, eacBuy, eacLease, eacDaas, bestOf, candidates, sparesFor, simulate, triangle } from './studies/devices';
+export { deviceLifecycleProblem, deviceSampleRows, eacBuy, eacLease, eacDaas, bestOf, candidates, sparesFor, simulate, triangle } from './studies/devices';
 export type { AssetRow, DeviceCatalog, DeviceClass } from './studies/devices';
 export { analyseLicences, licenceMixProblem, sampleEstate } from './studies/licences';
 export type { Analysis as LicenceAnalysis, LicenceCatalog, LicenceRow, UsageRow } from './studies/licences';
 export { designNetwork, networkDesignProblem, sampleNetwork, setCount, expandBook, MAX_CARRIER_POOL, MAX_SETS } from './studies/network';
 export type { NetworkCatalog, NetworkOffer, NetworkSite, NetworkDesign } from './studies/network';
-export { leasebackProblem, optionFlows, solveChoice, irr, bandOf } from './studies/leaseback';
+export { leasebackProblem, leasebackSampleRows, optionFlows, solveChoice, irr, bandOf } from './studies/leaseback';
 export type { LeasebackCatalog, Cohort as LeasebackCohort, Flows as LeasebackFlows, Finance as LeasebackFinance } from './studies/leaseback';
 export { locationPlanProblem, planFootprint, todayHeads, overlapHours } from './studies/location';
 export type { FootprintInput, FootprintPlan, LocationCatalog } from './studies/location';
+// UAT-07: the study data view (effective dataset, grouped totals, the tie to the model, the upload delta).
+export { effectiveMembers, footprintDelta, studyDataDelta, studyDataView } from './studies/data';
+export type { AssetViewCatalog, SampleModels, StudyDataInput, StudyDataView, StudyDelta } from './studies/data';

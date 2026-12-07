@@ -142,3 +142,8 @@ export {
   tabularFormatOf,
 } from './summary';
 export type { ReadTabularOptions, SummaryLimits, TabularContent, TabularFormat, TabularSheet, TabularSheetSummary, TabularSummary } from './summary';
+
+// UAT-08: study data workbooks (download, and the Footprint upload).
+export { CHANNEL_HEADERS, FOOTPRINT_INPUTS, buildStudyWorkbook, studyDataRows } from './study-workbook';
+export type { StudyViewLike, StudyWorkbookData } from './study-workbook';
+export { parseFootprintChannels } from './study-parse';

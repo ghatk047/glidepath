@@ -15,6 +15,8 @@ export const problemTypes = {
   internal: '/problems/internal',
   /** NXT-02 (ONB-03): 409 from every tenant route but `status` while the tenant is still `brewing`. */
   tenantBrewing: '/problems/tenant-brewing',
+  /** One login may create only so many companies (ONBOARDING_MAX_TENANTS_PER_USER): 403 from `POST /api/onboarding`; carries `limit` and `contactEmail`. */
+  tenantLimit: '/problems/tenant-limit',
 } as const;
 
 /** Validation rule ids, verbatim from `docs/spec/schema.json` `validation_rules`. */
@@ -58,5 +60,8 @@ export const Problem = z.object({
   detail: OneLine,
   instance: z.string().min(1).optional(),
   violations: z.array(Violation).optional(),
+  /** `tenantLimit` problems: the cap the server applies, and where to ask for more (null: none configured). */
+  limit: z.number().int().min(0).optional(),
+  contactEmail: z.string().nullable().optional(),
 });
 export type Problem = z.infer<typeof Problem>;

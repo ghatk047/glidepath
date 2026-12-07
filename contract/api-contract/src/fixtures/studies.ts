@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type { InventoryImport } from '../inventory';
+import type { StudyDataView, StudyImport, StudyReconcile } from '../study-data';
 import type { InventoryRouteId, StudiesRouteId, inventoryRoutes, studiesRoutes } from '../routes';
 import type { RouteFixture } from './core';
 
@@ -65,6 +66,65 @@ export const inventoryRouteFixtures = {
   inventoryImportDiscard: { params: { tenant, id: 'inv-1' }, response: { ...inventoryReady, status: 'discarded' } },
 } satisfies InventoryRouteFixtures;
 
+/** UAT-06: a Devices data view with one group, and a ready upload of it. */
+export const studyReconcileFixture: z.input<typeof StudyReconcile> = {
+  measure: { id: 'annual', label: 'Annual cost', unit: 'usd_m' },
+  itemised: 21.6,
+  model: { ids: ['lv.euc'], label: 'End-user', value: 21.6 },
+  remainder: 0,
+  covered: 1,
+  internal: { groups: 21.6, total: 21.6, ok: true },
+  sharedTie: null,
+  note: 'Book value is not in the model',
+};
+
+const deviceValues = { units: 4594, nbv: 3.3, annual: 21.6 };
+
+export const studyDataViewFixture: z.input<typeof StudyDataView> = {
+  study: 'dev',
+  source: 'sample',
+  kinds: [{ kind: 'asset', rows: 0, at: null, editable: true }],
+  shared: ['slb'],
+  columns: [
+    { id: 'units', label: 'Units', unit: 'count', total: true },
+    { id: 'nbv', label: 'Book value', unit: 'usd_m', total: true },
+    { id: 'annual', label: 'Annual cost', unit: 'usd_m', total: true },
+  ],
+  groups: [{ id: 'laptop', label: 'Laptop', values: deviceValues, lines: [{ id: 'laptop|Dell|Latitude 5440', label: 'Dell Latitude 5440', values: deviceValues }], moreLines: 0 }],
+  totals: deviceValues,
+  tiles: [
+    { id: 'units', label: 'Units', value: 4594, unit: 'count', ties: false },
+    { id: 'nbv', label: 'Book value', value: 3.3, unit: 'usd_m', ties: false },
+    { id: 'annual', label: 'Annual cost', value: 21.6, unit: 'usd_m', ties: true },
+  ],
+  reconcile: studyReconcileFixture,
+  asOf: 2026,
+  members: 1,
+  warnings: [],
+};
+
+export const studyImportReady: z.input<typeof StudyImport> = {
+  id: 'inv-2',
+  study: 'dev',
+  status: 'ready',
+  fileName: 'devices.xlsx',
+  missing: [],
+  error: null,
+  delta: {
+    from: 'sample',
+    added: 1,
+    changed: 1,
+    removed: 0,
+    unchanged: 0,
+    lines: [{ group: 'Laptop', label: 'Dell Latitude 5440', status: 'changed', before: 4594, after: 4700 }],
+    moreLines: 0,
+    tiles: [{ id: 'units', label: 'Units', unit: 'count', before: 4594, after: 4700 }],
+    reconcile: { before: studyReconcileFixture, after: { ...studyReconcileFixture, itemised: 21.9, remainder: -0.3 } },
+    rejected: { count: 0, first: [] },
+    alsoChanges: ['slb'],
+  },
+};
+
 export const studiesRouteFixtures = {
   studiesView: {
     params: { tenant },
@@ -100,6 +160,21 @@ export const studiesRouteFixtures = {
       total: 1215,
       warnings: [],
     },
+  },
+  studyDataView: { params: { tenant, study: 'dev' }, query: { scenarioId: 'sc-preset-c' }, response: studyDataViewFixture },
+  studyWorkbook: { params: { tenant, study: 'dev' }, query: { scenarioId: 'sc-preset-c' }, response: { fileName: 'zz-dev-2026-12-04.xlsx', contentBase64: 'UEsDBA==' } },
+  studyImportCreate: {
+    params: { tenant, study: 'dev' },
+    body: { scenarioId: 'sc-preset-c', name: 'devices.xlsx', contentBase64: 'UEsDBA==' },
+    response: { ...studyImportReady, status: 'checking', delta: null },
+  },
+  studyImportGet: { params: { tenant, study: 'dev', id: 'inv-2' }, query: { scenarioId: 'sc-preset-c' }, response: studyImportReady },
+  studyImportApply: { params: { tenant, study: 'dev', id: 'inv-2' }, body: { scenarioId: 'sc-preset-c', clientRequestId: 'req-sdi-1' }, response: { changesetIds: ['cs-inv-2'], scenarioId: 'sc-preset-c' } },
+  studyImportDiscard: { params: { tenant, study: 'dev', id: 'inv-2' }, response: { ...studyImportReady, status: 'discarded', delta: null } },
+  studyParticipation: {
+    params: { tenant, study: 'dev' },
+    body: { scenarioId: 'sc-preset-c', on: true, clientRequestId: 'req-part-1' },
+    response: { state: 'on', scenarioId: 'sc-custom-c', forkedFrom: 'sc-preset-c', runId: 'run-dev-1', changesetId: 'cs-study-2', net: { from: 119.3, to: 119.9 } },
   },
   solverRunApply: {
     params: { tenant, id: 'run-dev-1' },

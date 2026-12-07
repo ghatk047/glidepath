@@ -77,6 +77,7 @@ export type {
 export {
   TenancyError,
   acceptInvite,
+  countTenantsCreatedBy,
   createInvite,
   createTenant,
   generateRunActuals,
@@ -145,7 +146,7 @@ export type { InventoryImportPatch, InventoryImportRecord, InventoryKindValue, I
 export { countInventoryMembers, loadInventoryHashes, loadInventoryMembers, loadInventorySummary, replaceInventory } from './inventory';
 export type { InventoryKindSummary, ReplaceInventoryInput } from './inventory';
 // STU-01: the Studies home's reads (latest run per study problem, study changesets); inside withTenant.
-export { latestRunsByProblem, listStudyChangesets } from './studies';
+export { latestRunsByProblem, listStudyChangeRows, listStudyChangesets } from './studies';
 export type { StudyChangesetRow } from './studies';
 // CAP-01: a tenant's change-capacity calendar and lever demand (data-only dimensions `capacity_role`, `lever_demand`); inside withTenant.
 export { loadCapacityRoles, loadLeverDemand, setCapacityRole, setLeverDemand } from './capacity';

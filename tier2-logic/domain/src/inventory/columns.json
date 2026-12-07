@@ -25,10 +25,12 @@
       "label": "Assets",
       "fields": [
         { "id": "class", "label": "Asset class", "type": "enum", "required": true, "synonyms": ["asset class", "device type", "category", "model type", "class", "type"], "example": ["laptop", "mobile"] },
+        { "id": "make", "label": "Make", "type": "text", "required": false, "synonyms": ["make", "manufacturer", "brand", "oem"], "example": ["Dell", "Apple"] },
+        { "id": "model", "label": "Model", "type": "text", "required": false, "synonyms": ["model", "model name", "product model"], "example": ["Latitude 5440", "iPhone 14"] },
         { "id": "year", "label": "Purchase year", "type": "date", "required": true, "synonyms": ["purchase year", "year", "purchased", "purchase date", "acquired", "bought", "in service"], "example": ["2023", "2024"] },
         { "id": "unit_cost", "label": "Unit cost", "type": "number", "required": true, "synonyms": ["unit cost", "cost", "price", "purchase price", "unit price", "cost each"], "example": ["1100", "700"] },
         { "id": "count", "label": "Count", "type": "number", "required": false, "synonyms": ["count", "quantity", "qty", "units", "number of devices"], "example": ["300", "150"] },
-        { "id": "ownership", "label": "Ownership", "type": "enum", "required": false, "enum": ["own", "lease", "daas"], "synonyms": ["ownership", "owned or leased", "acquisition", "financing", "model"], "example": ["own", "lease"] },
+        { "id": "ownership", "label": "Ownership", "type": "enum", "required": false, "enum": ["own", "lease", "daas"], "synonyms": ["ownership", "owned or leased", "acquisition", "financing", "acquisition model"], "example": ["own", "lease"] },
         { "id": "monthly", "label": "Monthly fee", "type": "number", "required": false, "synonyms": ["monthly fee", "monthly", "lease payment", "monthly payment", "rental"] },
         { "id": "nbv", "label": "Net book value", "type": "number", "required": false, "synonyms": ["net book value", "nbv", "book value"] },
         { "id": "tax_wdv", "label": "Tax value", "type": "number", "required": false, "synonyms": ["tax value", "tax wdv", "written down value", "wdv"] },

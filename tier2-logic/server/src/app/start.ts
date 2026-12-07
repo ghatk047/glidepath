@@ -129,6 +129,12 @@ export async function startServer(
       actuals: (provider, limit) => generateRunActuals(db.db, provider, limit),
       log: (msg, fields) => logger.warn(msg, fields),
     }),
+    // one company per login (ONBOARDING_MAX_TENANTS_PER_USER); the platform administrators are exempt
+    tenantLimit: {
+      maxPerUser: config.ONBOARDING_MAX_TENANTS_PER_USER,
+      contactEmail: config.ONBOARDING_CONTACT_EMAIL,
+      exemptEmails: auth.settings.adminEmails,
+    },
     createLimit: { max: config.ONBOARDING_CREATE_MAX, windowMs: config.ONBOARDING_CREATE_WINDOW_MIN * MS_PER_MIN },
   };
   // Job progress reaches the open sessions as WS `job` messages, by polling solver_run (ADR-024).

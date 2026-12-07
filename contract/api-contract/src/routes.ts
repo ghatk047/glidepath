@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AdminTelemetry, TelemetryAccepted, TelemetryQuery, TelemetryViewReport } from './telemetry';
 import { DomainAccessKey, DomainAccessResponse, DomainAccessRule } from './admin';
 import { AdminUsersResponse, ProfileRequest } from './people';
 import { MagicLinkAccepted, MagicLinkRequest } from './auth';
@@ -26,6 +27,20 @@ import {
   InventoryView,
 } from './inventory';
 import { FootprintToday, FootprintTodayRequest, SolverApplyConflict, SolverApplyRequest, SolverApplyResponse, SolverRunApplyParams, StudiesParams, StudiesQuery, StudiesView } from './studies';
+import {
+  StudyDataParams,
+  StudyDataView,
+  StudyDataViewQuery,
+  StudyImport,
+  StudyImportApplyRequest,
+  StudyImportApplyResponse,
+  StudyImportParams,
+  StudyImportRequest,
+  StudyParticipationRequest,
+  StudyParticipationResponse,
+  StudyScenarioQuery,
+  StudyWorkbook,
+} from './study-data';
 import { ChangesetId, TenantSlug } from './ids';
 import {
   ChangesetConflict,
@@ -701,6 +716,29 @@ export const peopleRoutes = {
 
 export type PeopleRouteId = keyof typeof peopleRoutes;
 
+/**
+ * UAT usage telemetry: a signed-in user's browser reports the page it is on (CSRF like every mutation; the answer is
+ * 202, and the page ignores any failure), and the platform administrators read the report (403 for anyone else).
+ */
+export const telemetryRoutes = {
+  telemetryView: {
+    method: 'POST',
+    path: '/api/telemetry/view',
+    status: 202,
+    body: TelemetryViewReport,
+    response: TelemetryAccepted,
+  },
+  adminTelemetry: {
+    method: 'GET',
+    path: '/api/admin/telemetry',
+    status: 200,
+    query: TelemetryQuery,
+    response: AdminTelemetry,
+  },
+} as const satisfies Record<string, RouteDef>;
+
+export type TelemetryRouteId = keyof typeof telemetryRoutes;
+
 /** Scenario builder routes (NXT-02 for SCN-02): preview (no write), save (one changeset), compare 2–4. */
 export const builderRoutes = {
   builderPreview: {
@@ -966,6 +1004,14 @@ export const studiesRoutes = {
     body: FootprintTodayRequest,
     response: FootprintToday,
   },
+  /** UAT-06: the grouped data of one study (a GET, so a viewer may read it). */
+  studyDataView: { method: 'GET', path: '/api/t/:tenant/studies/:study/data/view', status: 200, params: StudyDataParams, query: StudyDataViewQuery, response: StudyDataView },
+  studyWorkbook: { method: 'GET', path: '/api/t/:tenant/studies/:study/data/workbook', status: 200, params: StudyDataParams, query: StudyScenarioQuery, response: StudyWorkbook },
+  studyImportCreate: { method: 'POST', path: '/api/t/:tenant/studies/:study/data/imports', status: 202, params: StudyDataParams, body: StudyImportRequest, response: StudyImport },
+  studyImportGet: { method: 'GET', path: '/api/t/:tenant/studies/:study/data/imports/:id', status: 200, params: StudyImportParams, query: StudyScenarioQuery, response: StudyImport },
+  studyImportApply: { method: 'POST', path: '/api/t/:tenant/studies/:study/data/imports/:id/apply', status: 200, params: StudyImportParams, body: StudyImportApplyRequest, response: StudyImportApplyResponse, errors: { 409: SolverApplyConflict } },
+  studyImportDiscard: { method: 'POST', path: '/api/t/:tenant/studies/:study/data/imports/:id/discard', status: 200, params: StudyImportParams, response: StudyImport },
+  studyParticipation: { method: 'POST', path: '/api/t/:tenant/studies/:study/participation', status: 200, params: StudyDataParams, body: StudyParticipationRequest, response: StudyParticipationResponse, errors: { 409: SolverApplyConflict } },
   solverRunApply: {
     method: 'POST',
     path: '/api/t/:tenant/solver-runs/:id/apply',
@@ -1038,6 +1084,7 @@ export const apiRoutes = {
   ...authRoutes,
   ...adminRoutes,
   ...peopleRoutes,
+  ...telemetryRoutes,
   ...builderRoutes,
   ...benchmarkRoutes,
   ...qualityRoutes,

@@ -61,6 +61,15 @@ describe('UI-05 Rail (#1)', () => {
     expect(nav.firstElementChild!.textContent).toBe('UA');
   });
 
+  it('rail: a wrap item keeps its full name, centred over lines; others are left alone', () => {
+    render(<Rail items={[...items, { id: 'studies', label: 'Infra modeling studies', icon: icon('studies'), wrap: true }]} current="cockpit" tenantCode="UA" />);
+    const label = screen.getByRole('link', { name: 'Infra modeling studies' }).lastElementChild as HTMLElement;
+    expect(label.textContent).toBe('Infra modeling studies');
+    expect(label.style.whiteSpace).toBe('normal');
+    expect(label.style.textAlign).toBe('center');
+    expect(screen.getByRole('link', { name: 'Levers' }).lastElementChild!.getAttribute('style')).toBeNull();
+  });
+
   it('rail: aria-current marks only the current item', () => {
     renderRail('levers');
     const current = screen.getAllByRole('link').filter((a) => a.hasAttribute('aria-current'));

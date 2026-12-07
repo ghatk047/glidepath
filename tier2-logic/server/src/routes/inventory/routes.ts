@@ -31,8 +31,10 @@ import { safeFileName } from '../excel/routes';
 import { BundleError } from '../read/bundle';
 import { checked } from '../read/mappers';
 import type { SpecBundleSource } from '../read/spec-source';
+import { registerStudyImportRoutes } from '../studies/imports';
 import { guarded } from '../write/errors';
 import { afterCommit } from '../write/hub';
+import type { SessionHub } from '../write/hub';
 import { pinnedModel } from '../write/support';
 
 /** The worker's queue of the import job (`QUEUE_INVENTORY`). */
@@ -50,6 +52,10 @@ export interface InventoryRoutesDeps {
   /** Largest file, bytes (IMPORT_MAX_BYTES); default the Excel upload cap. */
   maxUploadBytes?: number;
   newId?: () => string;
+  /** UAT-09: told when a Footprint upload changed the caller's draft. */
+  hub?: SessionHub;
+  /** The clock of the study data's plan year (tests). */
+  now?: () => Date;
 }
 
 const NO_IMPORT = 'No such import in this tenant. Drop the file again.';
@@ -101,6 +107,106 @@ export function toImport(row: InventoryImportRecord): InventoryImport {
 const tooLarge = (name: string, max: number): ApiError =>
   new ApiError({ status: 413, title: 'Payload too large', detail: `${name} is larger than the ${max} byte limit. Upload a smaller file or one sheet at a time.` });
 
+/** An uploaded file, checked: an accepted type, within the cap, and readable as what its name says. */
+export function decodeUpload(name: string, contentBase64: string, maxBytes: number): { bytes: Uint8Array; format: 'xlsx' | 'csv' } {
+  if (tabularFormatOf(name) === null) throw new ApiError({ status: 415, title: 'Unsupported media type', detail: `${name}: only .xlsx and .csv files are accepted.` });
+  if (Math.floor((contentBase64.length * 3) / 4) - 2 > maxBytes) throw tooLarge(name, maxBytes);
+  const bytes = new Uint8Array(Buffer.from(contentBase64, 'base64'));
+  if (bytes.byteLength > maxBytes) throw tooLarge(name, maxBytes);
+  try {
+    return { bytes, format: checkTabular(name, bytes) };
+  } catch (err) {
+    if (err instanceof TabularFormatError) throw new ApiError({ status: 422, title: 'Unprocessable file', detail: `${name}: ${err.reason}` });
+    throw err;
+  }
+}
+
+const who = (c: Context<AppEnv>) => ({ tenantId: c.get('tenant').tenantId as string, userId: c.get('tenant').userId as string });
+
+const queue = (c: Context<AppEnv>, deps: InventoryRoutesDeps, importId: string): void =>
+  afterCommit(c, async () => {
+    const w = who(c);
+    const id = await deps.enqueue(INVENTORY_QUEUE, { ...w, importId });
+    if (id === null) {
+      // the queue refused: end the row failed so nothing waits for ever
+      c.get('log').warn('inventory import was not accepted by the queue', { importId });
+    }
+  });
+
+/** The raw file and the checked members are removed from the bucket (a save or a discard). */
+async function dropFiles(c: Context<AppEnv>, deps: InventoryRoutesDeps, row: InventoryImportRecord): Promise<void> {
+  const store = deps.objects(who(c));
+  if (row.object_key !== null) await store.delete('imports', row.object_key);
+  await store.delete('imports', `inventory/${row.id}/members.json`);
+}
+
+/** Stores the file, creates the queued row and queues the check once the transaction commits. */
+export async function startInventoryImport(
+  c: Context<AppEnv>,
+  deps: InventoryRoutesDeps,
+  input: { name: string; contentBase64: string; kind?: InventoryKind | undefined },
+): Promise<InventoryImportRecord> {
+  const { bytes, format } = decodeUpload(input.name, input.contentBase64, deps.maxUploadBytes ?? importMaxBytes());
+  const id = (deps.newId ?? randomUUID)();
+  const key = `inventory/${id}/${safeFileName(input.name)}`;
+  await deps.objects(who(c)).put('imports', key, bytes, { contentType: CONTENT_TYPE[format] });
+  const row = await createInventoryImport(c.get('tenant').tx, { id, file_name: input.name.slice(0, 200), object_key: key, ...(input.kind === undefined ? {} : { kind: input.kind }) });
+  queue(c, deps, id);
+  return row;
+}
+
+/** The members the check left for a ready import; 422 when the import cannot be saved. */
+export async function checkedMembers(c: Context<AppEnv>, deps: InventoryRoutesDeps, row: InventoryImportRecord): Promise<{ kind: InventoryKind; members: InvMember[] }> {
+  const p = obj(row.preview);
+  if (row.status !== 'ready' || row.kind === null || arr(p.missing).length > 0 || typeof p.members !== 'number') throw cannot(row);
+  const stored = await deps.objects(who(c)).get('imports', `inventory/${row.id}/members.json`);
+  if (stored === null) throw new ApiError({ status: 422, title: 'Validation failed', detail: 'The checked data is gone. Drop the file again.', type: problemTypes.validation });
+  const doc = JSON.parse(new TextDecoder().decode(stored.bytes)) as { kind: InventoryKind; members: InvMember[] };
+  if (doc.kind !== row.kind) throw cannot(row);
+  return doc;
+}
+
+/**
+ * Saves a checked import: the kind's members are replaced as one changeset (`replaceInventory` → `applyChangeset`) and the
+ * files are deleted. `requireChange`: an upload that changes nothing is a 422 and is left as it was.
+ */
+export async function applyInventoryImport(
+  c: Context<AppEnv>,
+  deps: InventoryRoutesDeps,
+  row: InventoryImportRecord,
+  clientRequestId: string,
+  options: { requireChange?: boolean } = {},
+): Promise<{ changesetId: string | null; kind: InventoryKind; rows: number }> {
+  const doc = await checkedMembers(c, deps, row);
+  const kind = row.kind as InventoryKind;
+  const t = c.get('tenant');
+  const pin = await pinnedModel(t.tx, t.tenantId);
+  const bundle = await deps.specBundle(pin.semver);
+  if (!bundle) throw new BundleError(`no spec bundle for model version ${pin.semver}`);
+  const res = await replaceInventory(t.tx, {
+    kind,
+    members: doc.members,
+    fileName: row.file_name,
+    actor: t.userId as string as UserId,
+    bundle,
+    clientRequestId,
+  });
+  if (options.requireChange === true && res.changesetId === null) {
+    throw new ApiError({ status: 422, title: 'Validation failed', detail: 'This file matches the data held now: nothing to save.', type: problemTypes.validation });
+  }
+  await updateInventoryImport(t.tx, row.id, { status: 'applied', changeset_id: res.changesetId, object_key: null });
+  await dropFiles(c, deps, row);
+  return { changesetId: res.changesetId, kind, rows: doc.members.length };
+}
+
+/** Drops an import that was never saved: the row ends `discarded` and its files go. */
+export async function discardInventoryImport(c: Context<AppEnv>, deps: InventoryRoutesDeps, row: InventoryImportRecord): Promise<InventoryImportRecord> {
+  if (row.status === 'applied' || row.status === 'discarded') throw cannot(row);
+  const next = await updateInventoryImport(c.get('tenant').tx, row.id, { status: 'discarded', object_key: null });
+  await dropFiles(c, deps, row);
+  return next ?? row;
+}
+
 /**
  * `/api/t/:tenant/inventory` (INV-01, contract `inventoryRoutes`): the shared data upload. A dropped file is stored in the
  * tenant's `imports` bucket and checked by the worker (`excel.inventory`); these routes start it, read it, re-check it
@@ -108,33 +214,13 @@ const tooLarge = (name: string, max: number): ApiError =>
  * applyChangeset (tenant data, no scenario) and deletes the raw file. Editors write; every member reads.
  */
 export function registerInventoryRoutes(app: Hono<AppEnv>, deps: InventoryRoutesDeps): void {
-  const maxBytes = deps.maxUploadBytes ?? importMaxBytes();
-  const newId = deps.newId ?? randomUUID;
   const send = (c: Context<AppEnv>, body: unknown, status: 200 | 202 = 200): Response => c.json(body as never, status, PRIVATE);
-  const who = (c: Context<AppEnv>) => ({ tenantId: c.get('tenant').tenantId as string, userId: c.get('tenant').userId as string });
 
   async function rowOf(c: Context<AppEnv>): Promise<InventoryImportRecord> {
     const { id } = InventoryImportParams.parse(c.req.param());
     const row = await getInventoryImport(c.get('tenant').tx, id);
     if (row === null) throw ApiError.notFound(NO_IMPORT);
     return row;
-  }
-
-  const queue = (c: Context<AppEnv>, importId: string): void =>
-    afterCommit(c, async () => {
-      const w = who(c);
-      const id = await deps.enqueue(INVENTORY_QUEUE, { ...w, importId });
-      if (id === null) {
-        // the queue refused: end the row failed so nothing waits for ever
-        c.get('log').warn('inventory import was not accepted by the queue', { importId });
-      }
-    });
-
-  /** The raw file and the checked members are removed from the bucket (a save or a discard). */
-  async function dropFiles(c: Context<AppEnv>, row: InventoryImportRecord): Promise<void> {
-    const store = deps.objects(who(c));
-    if (row.object_key !== null) await store.delete('imports', row.object_key);
-    await store.delete('imports', `inventory/${row.id}/members.json`);
   }
 
   app.get('/api/t/:tenant/inventory', async (c) => {
@@ -151,23 +237,7 @@ export function registerInventoryRoutes(app: Hono<AppEnv>, deps: InventoryRoutes
     guarded(c, async () => {
       InventoryParams.parse(c.req.param());
       const req = InventoryImportRequest.parse(await c.req.json());
-      if (tabularFormatOf(req.name) === null) throw new ApiError({ status: 415, title: 'Unsupported media type', detail: `${req.name}: only .xlsx and .csv files are accepted.` });
-      if (Math.floor((req.contentBase64.length * 3) / 4) - 2 > maxBytes) throw tooLarge(req.name, maxBytes);
-      const bytes = new Uint8Array(Buffer.from(req.contentBase64, 'base64'));
-      if (bytes.byteLength > maxBytes) throw tooLarge(req.name, maxBytes);
-      let format: 'xlsx' | 'csv';
-      try {
-        format = checkTabular(req.name, bytes);
-      } catch (err) {
-        if (err instanceof TabularFormatError) throw new ApiError({ status: 422, title: 'Unprocessable file', detail: `${req.name}: ${err.reason}` });
-        throw err;
-      }
-      const id = newId();
-      const key = `inventory/${id}/${safeFileName(req.name)}`;
-      await deps.objects(who(c)).put('imports', key, bytes, { contentType: CONTENT_TYPE[format] });
-      const row = await createInventoryImport(c.get('tenant').tx, { id, file_name: req.name.slice(0, 200), object_key: key, ...(req.kind === undefined ? {} : { kind: req.kind }) });
-      queue(c, id);
-      return send(c, toImport(row), 202);
+      return send(c, toImport(await startInventoryImport(c, deps, req)), 202);
     }),
   );
 
@@ -188,7 +258,7 @@ export function registerInventoryRoutes(app: Hono<AppEnv>, deps: InventoryRoutes
         mapping: req.mapping as JsonObject,
         error: null,
       });
-      queue(c, row.id);
+      queue(c, deps, row.id);
       return send(c, toImport(next ?? row));
     }),
   );
@@ -197,41 +267,18 @@ export function registerInventoryRoutes(app: Hono<AppEnv>, deps: InventoryRoutes
     guarded(c, async () => {
       const row = await rowOf(c);
       const { clientRequestId } = InventoryApplyRequest.parse(await c.req.json());
-      const t = c.get('tenant');
-      const p = obj(row.preview);
-      if (row.status !== 'ready' || row.kind === null || arr(p.missing).length > 0 || typeof p.members !== 'number') throw cannot(row);
-      const store = deps.objects(who(c));
-      const stored = await store.get('imports', `inventory/${row.id}/members.json`);
-      if (stored === null) throw new ApiError({ status: 422, title: 'Validation failed', detail: 'The checked data is gone. Drop the file again.', type: problemTypes.validation });
-      const doc = JSON.parse(new TextDecoder().decode(stored.bytes)) as { kind: InventoryKind; members: InvMember[] };
-      if (doc.kind !== row.kind) throw cannot(row);
-      const pin = await pinnedModel(t.tx, t.tenantId);
-      const bundle = await deps.specBundle(pin.semver);
-      if (!bundle) throw new BundleError(`no spec bundle for model version ${pin.semver}`);
-      const res = await replaceInventory(t.tx, {
-        kind: row.kind,
-        members: doc.members,
-        fileName: row.file_name,
-        actor: t.userId as string as UserId,
-        bundle,
-        clientRequestId,
-      });
-      await updateInventoryImport(t.tx, row.id, { status: 'applied', changeset_id: res.changesetId, object_key: null });
-      await dropFiles(c, row);
-      const body: InventoryApplyResponse = { changesetId: res.changesetId as never, kind: row.kind, rows: doc.members.length };
+      const res = await applyInventoryImport(c, deps, row, clientRequestId);
+      const body: InventoryApplyResponse = { changesetId: res.changesetId as never, kind: res.kind, rows: res.rows };
       return send(c, body);
     }),
   );
 
   app.post('/api/t/:tenant/inventory/imports/:id/discard', (c) =>
-    guarded(c, async () => {
-      const row = await rowOf(c);
-      if (row.status === 'applied' || row.status === 'discarded') throw cannot(row);
-      const next = await updateInventoryImport(c.get('tenant').tx, row.id, { status: 'discarded', object_key: null });
-      await dropFiles(c, row);
-      return send(c, toImport(next ?? row));
-    }),
+    guarded(c, async () => send(c, toImport(await discardInventoryImport(c, deps, await rowOf(c))))),
   );
+
+  // UAT-09: the study cards' upload reuses this import (same job, same save).
+  registerStudyImportRoutes(app, deps);
 }
 
 const cannot = (row: InventoryImportRecord): ApiError =>
