@@ -44,7 +44,8 @@ export const studyDataCss = [
   `.gp-sd-table .gp-sd-line th { padding-left: ${rem(32)}; color: var(--ink-2); } .gp-sd-table .gp-sd-line small { color: var(--ink-3); } .gp-sd-table tfoot th, .gp-sd-table tfoot td { font-weight: 600; }`,
   `@media ${NARROW} { .gp-sd-table [data-col="cost"] { display: none; } }`,
   // the upload sheet
-  `.gp-sd-sheet { width: min(${rem(600)}, 92vw); }`,
+  // Solid under the glass: the table behind must not show through the figures being checked.
+  `.gp-sd-sheet { width: min(${rem(600)}, 92vw); background: linear-gradient(var(--glass-3, var(--glass-2)), var(--glass-3, var(--glass-2))), var(--ground); }`,
   `.gp-sd-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: ${rem(16)}; color: var(--ink-3); font-size: var(--type-s-size); } .gp-sd-steps [aria-current] { color: var(--accent); font-weight: 600; }`,
   `.gp-sd-delta { display: flex; flex-direction: column; gap: ${rem(8)}; } .gp-st-chip[data-tone="neg"] { color: var(--neg); }`,
   `.gp-sd-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: ${rem(4)}; font-size: var(--type-s-size); } .gp-sd-rows li { display: flex; gap: ${rem(10)}; } .gp-sd-rows li > span { flex: 1; min-width: 0; color: var(--ink-2); } .gp-sd-rows strong { font-family: ${num}; font-weight: 400; font-variant-numeric: tabular-nums; text-align: right; } .gp-sd-rows i { font-style: normal; width: ${rem(14)}; flex: none; }`,
