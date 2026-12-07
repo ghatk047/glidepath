@@ -43,7 +43,7 @@ OpenRouter (`AI_PROVIDER=openrouter`) and the Anthropic API (`AI_PROVIDER=anthro
 
 ## Public deployment
 
-The live site runs the Compose stack on a Mac. It is exposed through a Cloudflare Tunnel (a `cloudflared` container on the `edge` network) behind a Cloudflare Access application. Tier 2 verifies the Access JWT (`CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`) and opens a session for that email. See `ops/README.md` for "Public demo (Cloudflare)", backups (`ops/backup.sh`) and the separate local review stack (`ops/next.sh`, https://localhost:8443).
+The live site runs the Compose stack on a Mac. It is exposed through a Cloudflare Tunnel (a `cloudflared` container on the `edge` network) behind a Cloudflare Access application. Tier 2 verifies the Access JWT (`CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`) and opens a session for that email. See `ops/README.md` for "Public demo (Cloudflare)" and backups (`ops/backup.sh`).
 
 ## Running locally
 
