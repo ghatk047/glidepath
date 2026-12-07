@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import type { DeviceLifecycleParams, DeviceOption } from '@glidepath/api-contract';
+import type { DeviceLifecycleParams, DeviceOption, StudyTile } from '@glidepath/api-contract';
+import { sourceFor } from '../state';
 
 /** What the person chose on the device study's Settings step. Fields stay absent until changed: tier 2 fills the defaults. */
 export interface DeviceSettings {
@@ -42,8 +43,8 @@ export const setDeviceSource = (source: 'sample' | 'tenant'): void => {
 };
 
 /** The params of a run: only what the person chose, plus where the fleet comes from. */
-export function deviceParams(s: DeviceSettings, hasData: boolean): DeviceLifecycleParams {
-  const source = s.source ?? (hasData ? 'tenant' : 'sample');
+export function deviceParams(s: DeviceSettings, tile: StudyTile): DeviceLifecycleParams {
+  const source = sourceFor(tile, s.source);
   return {
     data: { source },
     ...(s.horizon === undefined ? {} : { horizon: s.horizon }),

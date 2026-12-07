@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import type { NetworkDesignParams, NetworkTier } from '@glidepath/api-contract';
+import type { NetworkDesignParams, NetworkTier, StudyTile } from '@glidepath/api-contract';
+import { sourceFor } from '../state';
 
 /** What the person chose on the network study's Settings step. Fields stay absent until changed: tier 2 fills the defaults. */
 export interface NetworkSettings {
@@ -40,8 +41,8 @@ export const setNetworkSource = (source: 'sample' | 'tenant'): void => {
 };
 
 /** The params of a run: only what the person chose, plus where the sites come from. */
-export function networkParams(s: NetworkSettings, hasData: boolean): NetworkDesignParams {
-  const source = s.source ?? (hasData ? 'tenant' : 'sample');
+export function networkParams(s: NetworkSettings, tile: StudyTile): NetworkDesignParams {
+  const source = sourceFor(tile, s.source);
   const some = (r: Record<string, unknown> | undefined): boolean => r !== undefined && Object.keys(r).length > 0;
   return {
     data: { source },

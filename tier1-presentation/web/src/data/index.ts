@@ -26,6 +26,7 @@ export {
   type HistoryData,
   type HistoryResult,
 } from './hooks';
+export { useStudyData } from './study-data';
 export {
   bindChangesetInvalidation,
   invalidateForChangeset,

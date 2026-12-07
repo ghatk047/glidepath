@@ -9,6 +9,8 @@ export interface RailItem {
   icon: ReactNode;
   /** Link target. Default `#<id>` (hash routing). */
   href?: string;
+  /** A long label wraps onto centred lines instead of being cut or abbreviated. */
+  wrap?: boolean;
   /** Items with a different group get a divider between them (modules, then design pack). */
   group?: string;
 }
@@ -73,6 +75,8 @@ export function Rail({
   );
 }
 
+const WRAP = { alignSelf: 'stretch', textAlign: 'center', whiteSpace: 'normal', lineHeight: 1.15 } as const;
+
 function RailEntry({
   item,
   divider,
@@ -97,7 +101,7 @@ function RailEntry({
         <span className="gp-rail-icon" aria-hidden="true">
           {item.icon}
         </span>
-        <span>{item.label}</span>
+        <span style={item.wrap ? WRAP : undefined}>{item.label}</span>
       </a>
     </>
   );

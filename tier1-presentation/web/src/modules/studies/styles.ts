@@ -4,6 +4,7 @@ import { footprintCss } from './footprint/styles';
 import { leasebackCss } from './leaseback/styles';
 import { licencesCss } from './licences/styles';
 import { networkCss } from './network/styles';
+import { studyDataCss } from './data/styles';
 
 /**
  * Studies module CSS, token CSS vars only; metrics with no token are rem. The tile grid and each step fit the desktop
@@ -71,4 +72,5 @@ export const studiesCss = [
   networkCss,
   leasebackCss,
   footprintCss,
+  studyDataCss,
 ].join('\n');

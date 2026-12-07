@@ -10,6 +10,8 @@ interface ModuleCopy {
   label: string;
   /** Screen title in the top bar. */
   title: string;
+  /** The rail label runs over several centred lines (a name the product owner wants in full). */
+  wrap?: boolean;
   /** Stroke paths of the 24-unit icon (prototype `ICONS`). */
   icon: string;
 }
@@ -94,8 +96,9 @@ export const MODULE_COPY: Readonly<Record<ModuleId, ModuleCopy>> = {
   },
   // STU-01: the evidence studies (network, devices, licences, leaseback, footprint).
   studies: {
-    label: 'Studies',
-    title: 'Studies',
+    label: 'Infra modeling studies',
+    title: 'Infra modeling studies',
+    wrap: true,
     icon: '<path d="M9 3h6M10 3v5.5L5 19a1.5 1.5 0 0 0 1.4 2h11.2a1.5 1.5 0 0 0 1.4-2l-5-10.5V3"/><path d="M8 15h8"/>',
   },
 };
@@ -147,6 +150,7 @@ export function railItems(tenant: string, scenario: string): RailItem[] {
     group: band,
     id,
     label: MODULE_COPY[id].label,
+    ...(MODULE_COPY[id].wrap ? { wrap: true } : {}),
     icon: <Icon paths={MODULE_COPY[id].icon} />,
     href: modulePath(tenant, scenario, id),
   }));

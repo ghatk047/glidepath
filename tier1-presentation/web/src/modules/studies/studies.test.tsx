@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { Outlet, RouterProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
+import { Outlet, RouterProvider, createMemoryHistory, createRootRoute, createRoute, createRouter, useParams } from '@tanstack/react-router';
 import axe from 'axe-core';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { ScenarioId, TenantSlug, apiRoutes, type MembershipRole } from '@glidepath/api-contract';
+import { ScenarioId, TenantSlug, apiRoutes, type MembershipRole, type StudyReconcile } from '@glidepath/api-contract';
 import {
   coreRouteFixtures,
   createMockSession,
@@ -20,6 +20,8 @@ import { DataProvider, createDataClient, createServerState } from '../../data';
 import { GlobalLayout } from '../../global/shell';
 import { createSessionClient } from '../../session';
 import Studies from './index';
+import { tieState } from './data/TieStrip';
+import { resetDeviceSettings, setDeviceSource } from './devices/params';
 import { resetLicenceSettings } from './licences/params';
 import { resetFootprintSettings } from './footprint/params';
 import { resetLeasebackSettings } from './leaseback/params';
@@ -44,6 +46,10 @@ const slbRun = (id?: string) => {
   return run;
 };
 const ROW = fx.tenants.response.tenants[0]!;
+const DATA_VIEW = studiesRouteFixtures.studyDataView.response;
+let IMPORT: Record<string, unknown> = studiesRouteFixtures.studyImportGet.response;
+/** When set, the first participation call answers "queued" with this HTTP status. */
+let QUEUE_FIRST: 200 | 202 | null = null;
 
 const server = setupServer();
 beforeAll(() => {
@@ -52,6 +58,9 @@ beforeAll(() => {
 });
 afterEach(() => {
   VIEW = studiesRouteFixtures.studiesView.response;
+  IMPORT = studiesRouteFixtures.studyImportGet.response;
+  QUEUE_FIRST = null;
+  resetDeviceSettings();
   resetLicenceSettings();
   resetNetworkSettings();
   resetLeasebackSettings();
@@ -70,11 +79,59 @@ interface Served {
   applies: { id: string; body: unknown }[];
   uploads: { name: string; kind?: string }[];
   saves: number;
+  participation: { study: string; scenarioId: string; on: boolean; clientRequestId: string }[];
+  views: { study: string; body: unknown }[];
+  workbooks: string[];
+  studyUploads: { study: string; name: string }[];
+  studyApplies: { study: string; id: string }[];
+  discards: number;
 }
 
 function serve(role: MembershipRole = 'owner', applyStatus = 200): Served {
-  const served: Served = { quick: [], starts: [], applies: [], uploads: [], saves: 0 };
+  const served: Served = { quick: [], starts: [], applies: [], uploads: [], saves: 0, participation: [], views: [], workbooks: [], studyUploads: [], studyApplies: [], discards: 0 };
   server.use(
+    http.post(`${BASE}/api/t/:tenant/studies/:study/data/view`, async ({ params, request }) => {
+      served.views.push({ study: String(params['study']), body: await request.json() });
+      return HttpResponse.json({ ...DATA_VIEW, study: params['study'] });
+    }),
+    http.get(`${BASE}/api/t/:tenant/studies/:study/data/workbook`, ({ params }) => {
+      served.workbooks.push(String(params['study']));
+      return HttpResponse.json(studiesRouteFixtures.studyWorkbook.response);
+    }),
+    http.post(`${BASE}/api/t/:tenant/studies/:study/data/imports`, async ({ params, request }) => {
+      served.studyUploads.push({ study: String(params['study']), name: ((await request.json()) as { name: string }).name });
+      return HttpResponse.json(studiesRouteFixtures.studyImportCreate.response, { status: 202 });
+    }),
+    http.get(`${BASE}/api/t/:tenant/studies/:study/data/imports/:id`, () => HttpResponse.json(IMPORT)),
+    http.post(`${BASE}/api/t/:tenant/studies/:study/data/imports/:id/apply`, ({ params }) => {
+      served.studyApplies.push({ study: String(params['study']), id: String(params['id']) });
+      return HttpResponse.json(studiesRouteFixtures.studyImportApply.response);
+    }),
+    http.post(`${BASE}/api/t/:tenant/studies/:study/data/imports/:id/discard`, () => {
+      served.discards += 1;
+      return HttpResponse.json(studiesRouteFixtures.studyImportDiscard.response);
+    }),
+    http.post(`${BASE}/api/t/:tenant/studies/:study/participation`, async ({ params, request }) => {
+      const study = String(params['study']);
+      const body = (await request.json()) as { scenarioId: string; on: boolean; clientRequestId: string };
+      served.participation.push({ study, ...body });
+      if (applyStatus === 409) {
+        return HttpResponse.json(
+          { type: 'about:blank', title: 'Conflict', status: 409, detail: 'Stale.', conflict: true, serverVersion: 3 },
+          { status: 409, headers: { 'content-type': 'application/problem+json' } },
+        );
+      }
+      const queued = QUEUE_FIRST !== null && served.participation.length === 1;
+      const answer = {
+        state: queued ? 'running' : body.on ? 'on' : 'off',
+        scenarioId: queued ? body.scenarioId : 'sc-custom-c',
+        ...(queued ? {} : { forkedFrom: 'sc-preset-c' }),
+        runId: 'run-dev-1',
+        changesetId: queued ? null : 'cs-study-2',
+        net: study === 'slb' ? { from: null, to: null } : studiesRouteFixtures.solverRunApply.response.net,
+      };
+      return HttpResponse.json(answer, { status: queued ? QUEUE_FIRST! : 200 });
+    }),
     http.get(`${BASE}${apiRoutes.me.path}`, () => HttpResponse.json(fx.me.response)),
     http.get(`${BASE}${apiRoutes.tenants.path}`, () => HttpResponse.json({ tenants: [{ ...ROW, slug: tenant, role }] })),
     http.get(`${BASE}${apiRoutes.bundle.path}`, () => HttpResponse.json(specFixtures.bundle)),
@@ -132,14 +189,17 @@ function serve(role: MembershipRole = 'owner', applyStatus = 200): Served {
   return served;
 }
 
-async function mount(role: MembershipRole = 'owner', applyStatus = 200) {
+/** `routed`: the screen's scenario follows the URL, as in the app (so a fork tier 2 makes is picked up). */
+async function mount(role: MembershipRole = 'owner', applyStatus = 200, routed = false) {
   const served = serve(role, applyStatus);
   const mock = createMockSession({ views: [] });
   const frames: (() => void)[] = [];
   const session = createSessionClient({ tenant, scenario: PRESET_C, origin: 'ws://localhost:8080', connect: mock.connect, requestFrame: (cb) => void frames.push(cb), random: () => 0 });
   function Screen() {
+    const params = useParams({ strict: false }) as { scenario?: string };
+    const scenarioId = routed ? ScenarioId.parse(params.scenario) : PRESET_C;
     return (
-      <GlobalLayout tenant={tenant} scenarioId={PRESET_C} module="studies" session={session} glass={{ frameSampling: false }}>
+      <GlobalLayout tenant={tenant} scenarioId={scenarioId} module="studies" session={session} glass={{ frameSampling: false }}>
         <Studies />
       </GlobalLayout>
     );
@@ -173,8 +233,8 @@ async function mount(role: MembershipRole = 'owner', applyStatus = 200) {
       }
     }
   };
-  const main = () => screen.getByRole('main', { name: 'Studies' });
-  return { served, until, main };
+  const main = () => screen.getByRole('main', { name: 'Infra modeling studies' });
+  return { served, until, main, router };
 }
 type Mounted = Awaited<ReturnType<typeof mount>>;
 const tiles = (t: Mounted) => t.until(() => expect(t.main().querySelectorAll('[data-study]').length).toBe(5));
@@ -209,7 +269,7 @@ describe('STU-01: Studies home', () => {
     expect(hero.textContent).toContain('of $143.0M run-rate');
   });
 
-  it('opens a study as four steps: later steps are locked until there is a result, and Update plan writes the run', async () => {
+  it('opens a study as four steps: later steps are locked until there is a result, and Include in plan switches the study on', async () => {
     const t = await mount();
     await tiles(t);
     fireEvent.click(within(tile(t, 'dev')).getByRole('button', { name: /^Open/ }));
@@ -219,11 +279,17 @@ describe('STU-01: Studies home', () => {
     await t.until(() => expect(t.main().querySelector('[data-part="plan"]')).toBeTruthy());
     expect(t.served.applies).toHaveLength(0);
     fireEvent.click(update(t));
-    await waitFor(() => expect(t.served.applies).toHaveLength(1));
-    expect(t.served.applies[0]!.id).toBe('run-dev-1');
-    expect((t.served.applies[0]!.body as { clientRequestId: string }).clientRequestId).toMatch(/\S/);
-    await t.until(() => expect(footerAction(t).textContent).toBe('In plan'));
-    expect(footerAction(t).disabled).toBe(true);
+    await waitFor(() => expect(t.served.participation).toHaveLength(1));
+    expect(t.served.participation[0]).toMatchObject({ study: 'dev', on: true, scenarioId: PRESET_C });
+    expect(t.served.participation[0]!.clientRequestId).toMatch(/\S/);
+    await t.until(() => expect(footerAction(t).textContent).toBe('Remove from plan'));
+    expect(t.main().querySelector('.gp-st-bar [data-part="state"]')!.textContent).toBe('In plan');
+    // and out again
+    fireEvent.click(footerAction(t));
+    await waitFor(() => expect(t.served.participation).toHaveLength(2));
+    expect(t.served.participation[1]).toMatchObject({ study: 'dev', on: false });
+    await t.until(() => expect(footerAction(t).textContent).toBe('Include in plan'));
+    expect(t.served.applies).toHaveLength(0);
   });
 
   it('Not now returns to the tiles and writes nothing', async () => {
@@ -237,6 +303,7 @@ describe('STU-01: Studies home', () => {
     await tiles(t);
     expect(t.main().querySelector('[data-part="tiles"]')).toBeTruthy();
     expect(t.served.applies).toHaveLength(0);
+    expect(t.served.participation).toHaveLength(0);
   });
 
   it('every step has one primary action: Settings has the Run in its body and only Back in the footer', async () => {
@@ -383,7 +450,7 @@ describe('DEV-17: the device study', () => {
     await t.until(() => expect(t.main().querySelector('[data-part="settings"]')).toBeTruthy());
   });
 
-  it('Plan shows what Update plan does in dollars first: the change in net, the rate and the run-rate of the lever', async () => {
+  it('Plan shows what Include in plan does in dollars first: the change in net, the rate and the run-rate of the lever', async () => {
     const t = await mount();
     const steps = await openDev(t);
     fireEvent.click(stepBtn(steps, 'Plan'));
@@ -479,7 +546,7 @@ describe('LIC-20: the licence study', () => {
     expect((t.served.quick[0] as { spec: { params: unknown } }).spec.params).toEqual({ data: { source: 'tenant' }, sampleUsage: true });
   });
 
-  it('Plan shows the cap before the click: 10% to 15% of spend, $33.5M to $38.6M, Capped at 15%, and writes once on Update plan', async () => {
+  it('Plan shows the cap before the click: 10% to 15% of spend, $33.5M to $38.6M, Capped at 15%, and writes once on Include in plan', async () => {
     const t = await mount();
     const steps = await openLic(t);
     fireEvent.click(stepBtn(steps, 'Plan'));
@@ -490,10 +557,10 @@ describe('LIC-20: the licence study', () => {
     expect(row.textContent).toContain('$33.5M → $38.6M');
     expect(row.querySelector('[data-part="capped"]')!.textContent).toBe('Capped at 15%');
     fireEvent.click(update(t));
-    await waitFor(() => expect(t.served.applies).toHaveLength(1));
-    expect(t.served.applies[0]!.id).toBe('run-lic-1');
+    await waitFor(() => expect(t.served.participation).toHaveLength(1));
+    expect(t.served.participation[0]).toMatchObject({ study: 'lic', on: true });
     await t.until(() => expect(t.main().querySelector('[data-part="net"]')!.textContent).toBe('Plan updated · Net $122.4M (+$3.1M)'));
-    expect(t.served.applies).toHaveLength(1);
+    expect(t.served.participation).toHaveLength(1);
   });
 });
 
@@ -576,8 +643,8 @@ describe('TEL-16: the network study', () => {
     expect(row.textContent).toContain('22% → 7% of spend');
     expect(row.textContent).toContain('$8.3M → $2.3M');
     fireEvent.click(update(t));
-    await waitFor(() => expect(t.served.applies).toHaveLength(1));
-    expect(t.served.applies[0]!.id).toBe('run-tel-1');
+    await waitFor(() => expect(t.served.participation).toHaveLength(1));
+    expect(t.served.participation[0]).toMatchObject({ study: 'tel', on: true });
   });
 
   it('with no sites the data step says Sample prices and offers Use sample, which runs on the sample', async () => {
@@ -709,7 +776,7 @@ describe('SLB-15: the leaseback study', () => {
     expect((t.served.quick[0] as { spec: { params: unknown } }).spec.params).toEqual({ data: { source: 'sample' }, covenant: { ebitdar: 4100 } });
   });
 
-  it('Plan shows the cash row, the leverage line and the lease payments not in the plan; Update plan writes it and says nothing of net', async () => {
+  it('Plan shows the cash row, the leverage line and the lease payments not in the plan; Include in plan writes it and says nothing of net', async () => {
     withRun();
     const t = await mount();
     const steps = await openSlb(t);
@@ -723,9 +790,9 @@ describe('SLB-15: the leaseback study', () => {
     expect(t.main().querySelector('[data-part="lease-warn"]')!.textContent).toBe('Lease payments $3.1M/yr · not in the plan');
     expect(t.main().querySelector('[data-part="net-line"]')).toBeNull();
     fireEvent.click(update(t));
-    await waitFor(() => expect(t.served.applies).toHaveLength(1));
-    expect(t.served.applies[0]!.id).toBe('run-slb-1');
-    await t.until(() => expect(footerAction(t).textContent).toBe('In plan'));
+    await waitFor(() => expect(t.served.participation).toHaveLength(1));
+    expect(t.served.participation[0]).toMatchObject({ study: 'slb', on: true });
+    await t.until(() => expect(footerAction(t).textContent).toBe('Remove from plan'));
     expect(t.main().querySelector('[data-part="net"]')).toBeNull();
   });
 
@@ -832,7 +899,7 @@ describe('LOC-24: the footprint study', () => {
     // hidden until the plan is updated, then it becomes the footer primary
     expect(check()).toBeNull();
     fireEvent.click(update(t));
-    await waitFor(() => expect(t.served.applies).toHaveLength(1));
+    await waitFor(() => expect(t.served.participation).toHaveLength(1));
     await t.until(() => expect(check()).toBeTruthy());
     expect(check().disabled).toBe(false);
     fireEvent.click(check());
@@ -857,5 +924,201 @@ describe('LOC-24: the footprint study', () => {
     fireEvent.click(stepBtn(steps, 'Plan'));
     await t.until(() => expect(t.main().querySelector('[data-part="handoff"]')).toBeTruthy());
     expect(await bad()).toEqual([]);
+  });
+});
+
+describe('UAT-10: data step, plan switch and upload', () => {
+  const part = (state: 'off' | 'on' | 'out_of_date' | 'moved', on = state === 'on' || state === 'out_of_date') => ({ on, state, appliedRunId: on ? 'run-dev-1' : null, runId: null });
+  const withDev = (extra: Record<string, unknown>) => {
+    const base = studiesRouteFixtures.studiesView.response;
+    VIEW = { ...base, tiles: base.tiles.map((x) => (x.study === 'dev' ? { ...x, ...extra } : x)) };
+  };
+  const toggle = (t: Mounted, name = 'Devices') => within(t.main()).getByRole('switch', { name: `${name} in plan` }) as HTMLButtonElement;
+  const openData = async (t: Mounted) => {
+    await tiles(t);
+    fireEvent.click(within(tile(t, 'dev')).getByRole('button', { name: /^Open/ }));
+    const steps = await within(t.main()).findByRole('list', { name: 'Study steps' });
+    fireEvent.click(within(steps).getByRole('button', { name: 'Data' }));
+    await t.until(() => expect(t.main().querySelector('[data-part="groups"]')).toBeTruthy());
+  };
+  const upload = async (t: Mounted) => {
+    fireEvent.click(t.main().querySelector<HTMLButtonElement>('[data-part="upload"]')!);
+    const sheet = await screen.findByRole('dialog', { name: 'Upload Excel' });
+    fireEvent.change(within(sheet).getByLabelText('Choose file', { selector: 'input' }), { target: { files: [new File(['x'], 'devices.xlsx')] } });
+    await waitFor(() => expect(sheet.querySelector('[data-part="delta"]')).toBeTruthy(), { timeout: 4000 });
+    return sheet;
+  };
+
+  it('each card shows its units and tie, and a switch that is off unless tier 2 says on', async () => {
+    const t = await mount();
+    await tiles(t);
+    await t.until(() => expect(tile(t, 'dev').querySelector('[data-part="units"]')!.textContent).toBe('4,594 Units'));
+    expect(tile(t, 'dev').querySelector('[data-part="tie-mark"]')!.getAttribute('data-tie')).toBe('ties');
+    expect(within(t.main()).getAllByRole('switch')).toHaveLength(5);
+    expect(toggle(t).getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('the switch asks tier 2 to put the study in, and to take it out', async () => {
+    withDev({ participation: part('on') });
+    const t = await mount();
+    await tiles(t);
+    expect(toggle(t).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(toggle(t));
+    await waitFor(() => expect(t.served.participation).toHaveLength(1));
+    expect(t.served.participation[0]).toMatchObject({ study: 'dev', on: false, scenarioId: PRESET_C });
+    fireEvent.click(toggle(t, 'Network'));
+    await waitFor(() => expect(t.served.participation).toHaveLength(2));
+    expect(t.served.participation[1]).toMatchObject({ study: 'tel', on: true });
+  });
+
+  for (const status of [200, 202] as const) {
+    it(`a queued run (HTTP ${status}) spins, waits for the run and asks again`, async () => {
+      QUEUE_FIRST = status;
+      withDev({ participation: { ...part('off'), runId: 'run-dev-queued' }, run: null });
+      const t = await mount();
+      await tiles(t);
+      fireEvent.click(toggle(t));
+      await t.until(() => expect(tile(t, 'dev').querySelector('.gp-sd-spin')).toBeTruthy());
+      expect(toggle(t).disabled).toBe(true);
+      await t.until(() => expect(t.served.participation).toHaveLength(2), 4000);
+      expect(t.served.participation[1]).toMatchObject({ study: 'dev', on: true });
+      await t.until(() => expect(toggle(t).disabled).toBe(false));
+    });
+  }
+
+  it('including on a locked preset follows the draft tier 2 forked: the study stays open and the next call is on the draft', async () => {
+    const t = await mount('owner', 200, true);
+    await tiles(t);
+    fireEvent.click(within(tile(t, 'dev')).getByRole('button', { name: /^Open/ }));
+    const steps = await within(t.main()).findByRole('list', { name: 'Study steps' });
+    fireEvent.click(planBtn(steps));
+    await t.until(() => expect(update(t)).toBeTruthy());
+    withDev({ participation: part('on') });
+    fireEvent.click(update(t));
+    await t.until(() => expect(t.router.state.location.pathname).toContain('sc-custom-c'));
+    await t.until(() => expect(footerAction(t).textContent).toBe('Remove from plan'));
+    expect(t.main().querySelector('.gp-st-screen')!.getAttribute('data-step')).toBe('plan');
+    fireEvent.click(footerAction(t));
+    await waitFor(() => expect(t.served.participation).toHaveLength(2));
+    expect(t.served.participation[1]).toMatchObject({ on: false, scenarioId: 'sc-custom-c' });
+  });
+
+  it('ties within 0.05% of the model, not further', () => {
+    const base = DATA_VIEW.reconcile as StudyReconcile;
+    expect(tieState({ ...base, covered: 0.9996, remainder: 0.01 })).toBe('ties');
+    expect(tieState({ ...base, covered: 0.999, remainder: 0.04 })).toBe('partial');
+    expect(tieState({ ...base, covered: 1.002, remainder: -0.04 })).toBe('over');
+    expect(tieState({ ...base, model: null, remainder: null, covered: null })).toBe('none');
+    expect(tieState({ ...base, internal: { groups: 1, total: 2, ok: false } })).toBe('broken');
+  });
+
+  it('a 409 on the switch is one line on the card', async () => {
+    const t = await mount('owner', 409);
+    await tiles(t);
+    fireEvent.click(toggle(t));
+    await t.until(() => expect(within(tile(t, 'dev')).getByRole('alert').textContent).toContain('plan moved'));
+  });
+
+  it('out of date offers Refresh; changed by hand offers Remove study values; a viewer cannot switch', async () => {
+    withDev({ participation: part('out_of_date') });
+    const t = await mount();
+    await tiles(t);
+    fireEvent.click(within(tile(t, 'dev')).getByRole('button', { name: 'Refresh Devices' }));
+    await waitFor(() => expect(t.served.participation[0]).toMatchObject({ on: true }));
+    cleanup();
+    withDev({ participation: part('moved') });
+    const m = await mount();
+    await tiles(m);
+    expect(tile(m, 'dev').querySelector('[data-part="by-hand"]')!.textContent).toContain('Changed by hand');
+    fireEvent.click(tile(m, 'dev').querySelector<HTMLButtonElement>('[data-part="remove-values"]')!);
+    await waitFor(() => expect(m.served.participation[0]).toMatchObject({ on: false }));
+    cleanup();
+    const v = await mount('viewer');
+    await tiles(v);
+    await v.until(() => expect(toggle(v).disabled).toBe(true));
+    expect(toggle(v).title).toBe('Editors can change this');
+  });
+
+  it('shows the totals, the tie with its spec id and the groups tier 2 sent, and downloads the Excel', async () => {
+    const create = vi.fn(() => 'blob:x');
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const t = await mount('viewer');
+    await openData(t);
+    expect([...t.main().querySelectorAll('[data-tile]')].map((e) => e.querySelector('strong')!.textContent)).toEqual(['4,594', '$3.3M', '$21.6M']);
+    const tie = t.main().querySelector('[data-part="tie"]')!;
+    expect(tie.getAttribute('data-tie')).toBe('ties');
+    expect(tie.textContent).toContain('Ties to End-user');
+    expect(tie.querySelector('code')!.textContent).toBe('lv.euc');
+    expect(t.main().querySelector('[data-group="laptop"]')!.textContent).toContain('Dell Latitude 5440');
+    expect(t.main().querySelector('.gp-st-bar [data-part="data-source"]')!.textContent).toBe('Sample');
+    expect(t.main().querySelector('[data-part="shared"]')!.textContent).toContain('Shared with Leaseback');
+    fireEvent.click(within(t.main().querySelector<HTMLElement>('[data-group="laptop"]')!).getByRole('button', { name: /Laptop/ }));
+    expect(t.main().querySelector('[data-group="laptop"]')!.textContent).not.toContain('Dell Latitude 5440');
+    expect(t.main().querySelector<HTMLButtonElement>('[data-part="upload"]')!.disabled).toBe(true);
+    fireEvent.click(t.main().querySelector<HTMLButtonElement>('[data-part="excel"]')!);
+    await t.until(() => expect(create).toHaveBeenCalled());
+    expect(t.served.workbooks).toEqual(['dev']);
+    const r = await axe.run(t.main(), { rules: { 'color-contrast': { enabled: false } } });
+    expect(r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => `${x.id}: ${x.help}`)).toEqual([]);
+  });
+
+  it('upload shows the delta; Apply and re-run runs a study that is off and leaves the plan alone', async () => {
+    const ready = studiesRouteFixtures.studyImportGet.response;
+    IMPORT = { ...ready, delta: { ...ready.delta, reconcile: { ...ready.delta!.reconcile, after: { ...ready.delta!.reconcile.after, covered: 1.014 } } } };
+    const t = await mount();
+    await openData(t);
+    const sheet = await upload(t);
+    expect(sheet.querySelector('[data-field="added"]')!.textContent).toBe('+ 1 added');
+    expect(sheet.querySelector('[data-part="delta-tiles"]')!.textContent).toContain('4,594 → 4,700');
+    expect(sheet.querySelector('[data-part="delta-tie"]')!.getAttribute('data-tie')).toBe('over');
+    expect(sheet.querySelector('[data-part="also"]')!.textContent).toContain('Also changes Leaseback');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Apply and re-run' }));
+    await t.until(() => expect(sheet.querySelector('[data-part="done"]')?.getAttribute('data-rerun')).toBe('done'));
+    expect(t.served.studyApplies).toEqual([{ study: 'dev', id: 'inv-2' }]);
+    expect(t.served.quick).toHaveLength(1);
+    expect((t.served.quick[0] as { spec: unknown }).spec).toEqual({ problem: 'device_lifecycle', params: { data: { source: 'tenant' } } });
+    expect(t.served.participation).toHaveLength(0);
+    expect(t.served.discards).toBe(0);
+  });
+
+  it('Apply and re-run on a study in the plan re-applies it through the switch call', async () => {
+    withDev({ participation: part('on') });
+    const t = await mount();
+    await openData(t);
+    const sheet = await upload(t);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Apply and re-run' }));
+    await t.until(() => expect(sheet.querySelector('[data-part="done"]')?.getAttribute('data-rerun')).toBe('planned'));
+    expect(t.served.participation).toEqual([expect.objectContaining({ study: 'dev', on: true })]);
+    expect(t.served.quick).toHaveLength(0);
+  });
+
+  it('a file that cannot be used says which columns are missing; closing discards it', async () => {
+    IMPORT = { ...studiesRouteFixtures.studyImportGet.response, status: 'failed', delta: null, missing: ['Class'], error: { title: 'Columns missing', detail: 'Use the downloaded sheet' } };
+    const t = await mount();
+    await openData(t);
+    fireEvent.click(t.main().querySelector<HTMLButtonElement>('[data-part="upload"]')!);
+    const sheet = await screen.findByRole('dialog', { name: 'Upload Excel' });
+    fireEvent.change(within(sheet).getByLabelText('Choose file', { selector: 'input' }), { target: { files: [new File(['x'], 'bad.xlsx')] } });
+    await waitFor(() => expect(sheet.querySelector('[data-part="failed"]')).toBeTruthy(), { timeout: 4000 });
+    expect(sheet.textContent).toContain('Missing: Class');
+    expect(within(sheet).getByRole('button', { name: 'Apply and re-run' })).toHaveProperty('disabled', true);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Upload Excel' })).toBeNull());
+    await t.until(() => expect(t.served.discards).toBe(1));
+  });
+
+  it('a run takes its source from tier 2, not from an earlier "Use sample"', async () => {
+    setDeviceSource('sample');
+    withDev({ source: 'tenant' });
+    const t = await mount();
+    await tiles(t);
+    fireEvent.click(within(tile(t, 'dev')).getByRole('button', { name: /^Open/ }));
+    const steps = await within(t.main()).findByRole('list', { name: 'Study steps' });
+    fireEvent.click(within(steps).getByRole('button', { name: 'Settings' }));
+    await t.until(() => expect(t.main().querySelector('[data-part="run"]')).toBeTruthy());
+    fireEvent.click(t.main().querySelector<HTMLButtonElement>('[data-part="run"]')!);
+    await waitFor(() => expect(t.served.quick).toHaveLength(1));
+    expect((t.served.quick[0] as { spec: { params: unknown } }).spec.params).toEqual({ data: { source: 'tenant' } });
   });
 });

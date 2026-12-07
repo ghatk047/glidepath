@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { LeasebackEnd, LeasebackParams, StudyTile } from '@glidepath/api-contract';
+import { sourceFor } from '../state';
 
 /** What the person chose on the leaseback study's Settings step. Fields stay absent until changed: tier 2 fills the defaults. */
 export interface LeasebackSettings {
@@ -51,7 +52,7 @@ export const setLeasebackSource = (source: 'sample' | 'tenant'): void => {
 
 /** The params of a run: only what the person chose, plus where the assets come from. */
 export function leasebackParams(s: LeasebackSettings, tile: StudyTile): LeasebackParams {
-  const source = s.source ?? (tile.ready ? 'tenant' : 'sample');
+  const source = sourceFor(tile, s.source);
   const covenant = {
     ...(s.cap === undefined || s.cap === null ? {} : { cap: s.cap }),
     ...(s.leaseDebt === undefined ? {} : { leaseIsDebt: s.leaseDebt }),
