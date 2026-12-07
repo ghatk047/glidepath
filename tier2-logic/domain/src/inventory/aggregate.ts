@@ -209,7 +209,7 @@ function sites(rows: readonly Row[], reject: Reporter) {
 
 // ---------------------------------------------------------------------------------- assets
 
-interface AssetAcc { cls: AssetClass; year: number; own: string; count: number; cost: number; monthly: number; tickets: number; nbv: number; tax: number; nbvGiven: boolean; taxGiven: boolean }
+interface AssetAcc { cls: AssetClass; year: number; own: string; make: string; model: string; count: number; cost: number; monthly: number; tickets: number; nbv: number; tax: number; nbvGiven: boolean; taxGiven: boolean }
 
 function assets(rows: readonly Row[], reject: Reporter, planYear: number) {
   const by = new Map<string, AssetAcc>();
@@ -227,8 +227,13 @@ function assets(rows: readonly Row[], reject: Reporter, planYear: number) {
     const tickets = r.num('tickets', 'Tickets', { min: 0 });
     const nbv = r.num('nbv', 'Net book value', { min: 0 });
     const tax = r.num('tax_wdv', 'Tax value', { min: 0 });
-    const key = `${cls.id}|${year}|${own}`;
-    const a = by.get(key) ?? { cls, year, own, count: 0, cost: 0, monthly: 0, tickets: 0, nbv: 0, tax: 0, nbvGiven: false, taxGiven: false };
+    const make = r.text('make');
+    const model = r.text('model');
+    if (make.includes('|') || model.includes('|')) throw new Reject('Make and model cannot contain |');
+    // Blank make and model keep the key as it was, so existing members, hashes and runs do not go stale.
+    const base = `${cls.id}|${year}|${own}`;
+    const key = make === '' && model === '' ? base : `${base}|${make}|${model}`;
+    const a = by.get(key) ?? { cls, year, own, make, model, count: 0, cost: 0, monthly: 0, tickets: 0, nbv: 0, tax: 0, nbvGiven: false, taxGiven: false };
     a.count += count;
     a.cost += count * cost;
     a.monthly += count * (monthly ?? 0);
@@ -242,9 +247,11 @@ function assets(rows: readonly Row[], reject: Reporter, planYear: number) {
   });
   const members: InvMember[] = [...by].map(([key, a]) => ({
     key,
-    label: `${a.cls.label} ${a.year}`,
+    label: `${[a.make, a.model].filter((x) => x !== '').join(' ') || a.cls.label} ${a.year}`,
     attrs: attrsOf({
       class: a.cls.id,
+      make: a.make || undefined,
+      model: a.model || undefined,
       year: a.year,
       count: a.count,
       unit_cost: a.count === 0 ? 0 : round(a.cost / a.count),

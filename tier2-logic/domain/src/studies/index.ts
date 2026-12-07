@@ -4,5 +4,8 @@ export { STUDY_IDS, STUDY_KINDS, parseStudyNote, runNote, studyOf, studyOfProble
 export type { CashEntry, HandoffEntry, StudyId, StudyKind } from './registry';
 export { buildStudiesView, writeHolds } from './view';
 export type { BackedView, Headline, RunFact, StudiesViewData, StudiesViewInput, StudyTileView, StudyWrite } from './view';
-export { assetRowsOf, isStale, licenceRowsOf, offerRowsOf, siteRowsOf, usageRowsOf } from './data';
-export type { StudyAssetRow, StudyLicenceRow, StudyOfferRow, StudySiteRow, StudyUsageRow } from './data';
+export { ASSET_MODELS, assetLinesOf, assetRowsOf, isStale, licenceRowsOf, offerRowsOf, siteRowsOf, usageRowsOf } from './data';
+export type { AssetModelShare, StudyAssetLine, StudyAssetRow, StudyLicenceRow, StudyOfferRow, StudySiteRow, StudyUsageRow } from './data';
+// UAT-07: the participation toggle, derived from the scenario's study changesets.
+export { offNote, participationOf, restoreChanges, writesSinceOff } from './participation';
+export type { ParticipationView, StudyChangeRow } from './participation';

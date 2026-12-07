@@ -271,7 +271,7 @@ export function fleetsFrom(rows: readonly AssetRow[], classes: ReadonlyMap<strin
   return out;
 }
 
-const curveOf = (f: ClassFleet, scale = { k: 1, lambda: 1, ticket: 1 }): Curve => ({
+export const curveOf = (f: ClassFleet, scale = { k: 1, lambda: 1, ticket: 1 }): Curve => ({
   cls: f.cls,
   price: f.price,
   k: f.cls.weibull.k * scale.k,
@@ -290,6 +290,25 @@ export function todayOf(f: ClassFleet, c: Curve, e: Econ, cycle: number): { opti
   const n = sum(parts.map((p) => p.n));
   const major = parts.reduce((m, p) => (p.n > m.n ? p : m), parts[0]!);
   return { option: major.option, cycle: major.cycle, eac: sum(parts.map((p) => p.eac * p.n)) / n };
+}
+
+// ------------------------------------------------------------------------------------------------ the labelled sample
+
+/** The catalog's sample mix per unit, and the factor that makes its end-user cost today equal the basis node. */
+function unscaledSample(catalog: DeviceCatalog, classes: ReadonlyMap<string, DeviceClass>, basisValue: number | null, econ: Econ, cycles?: Record<string, number>): { rows: AssetRow[]; fleets: ClassFleet[]; factor: number } {
+  const rows: AssetRow[] = catalog.sample.classes.flatMap((s) =>
+    s.ages.map((share_, age) => ({ class: s.class, year: -age, count: (s.count * share_) / catalog.sample.per, unit_cost: 0, ownership: 'own' as const })),
+  );
+  const fleets = fleetsFrom(rows, classes);
+  const cost1 = sum(fleets.filter((f) => f.cls.family === 'end_user').map((f) => f.count * todayOf(f, curveOf(f), econ, cycles?.[f.cls.id] ?? f.cls.current_cycle).eac));
+  const factor = basisValue !== null && basisValue > 0 && cost1 > 0 ? (basisValue * USD_PER_M) / cost1 : 1;
+  return { rows, fleets, factor };
+}
+
+/** The sample register a sample run solves, as rows: `year` is minus the age, `unit_cost` 0 means the catalog's price. */
+export function deviceSampleRows(catalog: DeviceCatalog, basisValue: number | null, econ: Econ, cycles?: Record<string, number>): AssetRow[] {
+  const s = unscaledSample(catalog, new Map(catalog.classes.map((c) => [c.id, c])), basisValue, econ, cycles);
+  return s.rows.map((r) => ({ ...r, count: r.count * s.factor }));
 }
 
 // ------------------------------------------------------------------------------------------------ simulation
@@ -390,13 +409,8 @@ export async function deviceLifecycleProblem(run: SolverRun<'device_lifecycle'>,
   const sample = params.data.source === 'sample';
   let fleets: ClassFleet[];
   if (sample) {
-    const rows: AssetRow[] = catalog.sample.classes.flatMap((s) =>
-      s.ages.map((share_, age) => ({ class: s.class, year: -age, count: (s.count * share_) / catalog.sample.per, unit_cost: 0, ownership: 'own' as const })),
-    );
-    fleets = fleetsFrom(rows, classes);
-    const cost1 = sum(fleets.filter((f) => f.cls.family === 'end_user').map((f) => f.count * todayOf(f, curveOf(f), econ, params.cycles?.[f.cls.id] ?? f.cls.current_cycle).eac));
-    const factor = basisValue !== null && basisValue > 0 && cost1 > 0 ? (basisValue * USD_PER_M) / cost1 : 1;
-    fleets = fleets.map((f) => ({ ...f, owned: new Map([...f.owned].map(([a, n]) => [a, n * factor])), nOwn: f.nOwn * factor, count: f.count * factor }));
+    const s = unscaledSample(catalog, classes, basisValue, econ, params.cycles);
+    fleets = s.fleets.map((f) => ({ ...f, owned: new Map([...f.owned].map(([a, n]) => [a, n * s.factor])), nOwn: f.nOwn * s.factor, count: f.count * s.factor }));
   } else {
     const rows = run.model.studyData?.assets;
     if (rows === undefined || rows.length === 0) throw bad('no asset register. Upload one, or use the sample');

@@ -1,0 +1,23 @@
+{
+  "$comment": "Illustrative make/model names per asset class for the labelled Sample only. Shares split a sample cohort; per class they add up to 1. Not a tenant's figures; never used by a solver. Replace or blank the names here only.",
+  "models": {
+    "laptop": [{ "make": "Dell", "model": "Latitude 5440", "share": 0.5 }, { "make": "Lenovo", "model": "ThinkPad T14", "share": 0.3 }, { "make": "HP", "model": "EliteBook 840", "share": 0.2 }],
+    "desktop": [{ "make": "Dell", "model": "OptiPlex 7010", "share": 0.6 }, { "make": "HP", "model": "ProDesk 600", "share": 0.4 }],
+    "thin_client": [{ "make": "HP", "model": "t640", "share": 0.6 }, { "make": "Dell", "model": "OptiPlex 3000 Thin Client", "share": 0.4 }],
+    "mobile": [{ "make": "Apple", "model": "iPhone 14", "share": 0.6 }, { "make": "Samsung", "model": "Galaxy S23", "share": 0.4 }],
+    "tablet": [{ "make": "Apple", "model": "iPad 10th gen", "share": 0.7 }, { "make": "Samsung", "model": "Galaxy Tab S9", "share": 0.3 }],
+    "rugged_handheld": [{ "make": "Zebra", "model": "TC58", "share": 0.6 }, { "make": "Honeywell", "model": "CT45", "share": 0.4 }],
+    "printer": [{ "make": "HP", "model": "LaserJet Enterprise M507", "share": 0.6 }, { "make": "Canon", "model": "imageRUNNER 1643", "share": 0.4 }],
+    "kiosk": [{ "make": "NCR", "model": "SelfServ 90", "share": 0.5 }, { "make": "Elo", "model": "Wallaby Kiosk", "share": 0.5 }],
+    "server_x86": [{ "make": "Dell", "model": "PowerEdge R650", "share": 0.6 }, { "make": "HPE", "model": "ProLiant DL360", "share": 0.4 }],
+    "server_hci": [{ "make": "Dell", "model": "VxRail E660", "share": 0.5 }, { "make": "Nutanix", "model": "NX-3060", "share": 0.5 }],
+    "storage_array": [{ "make": "NetApp", "model": "AFF A400", "share": 0.5 }, { "make": "Pure Storage", "model": "FlashArray X20", "share": 0.5 }],
+    "backup_appliance": [{ "make": "Dell", "model": "PowerProtect DD6900", "share": 0.6 }, { "make": "Veritas", "model": "NetBackup 5260", "share": 0.4 }],
+    "mainframe": [{ "make": "IBM", "model": "z16", "share": 0.7 }, { "make": "IBM", "model": "z15", "share": 0.3 }],
+    "switch_router": [{ "make": "Cisco", "model": "Catalyst 9300", "share": 0.6 }, { "make": "Juniper", "model": "EX4400", "share": 0.4 }],
+    "wan_appliance": [{ "make": "Cisco", "model": "Catalyst 8300", "share": 0.5 }, { "make": "Fortinet", "model": "FortiGate 100F", "share": 0.5 }],
+    "wifi_ap": [{ "make": "Cisco", "model": "Catalyst 9120", "share": 0.6 }, { "make": "Aruba", "model": "AP-515", "share": 0.4 }],
+    "ups_power": [{ "make": "APC", "model": "Smart-UPS SRT 5000", "share": 0.6 }, { "make": "Eaton", "model": "9PX 6000", "share": 0.4 }],
+    "cooling": [{ "make": "Vertiv", "model": "Liebert PDX", "share": 0.6 }, { "make": "Schneider Electric", "model": "Uniflair InRow", "share": 0.4 }]
+  }
+}

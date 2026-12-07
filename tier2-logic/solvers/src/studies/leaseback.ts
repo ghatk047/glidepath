@@ -528,9 +528,8 @@ const labelOf = (run: SolverRun<'leaseback'>, variable: string): { label: string
 };
 
 /** The labelled sample: the device study's end-user fleet and a data-centre estate, scaled to the tenant's own nodes. */
-function sampleRows(run: SolverRun<'leaseback'>, cat: LeasebackCatalog, classes: ReadonlyMap<string, LeasebackClass>): AssetRow[] {
-  const base = run.model.base;
-  const nodeValue = (node: string): number | null => (base.has(node as CellKey) ? base.get(node as CellKey) : null);
+export function leasebackSampleRows(cat: LeasebackCatalog, nodeValue: (id: string) => number | null): AssetRow[] {
+  const classes = new Map(cat.classes.map((c) => [c.id, c]));
   const toRows = (src: readonly { readonly class: string; readonly count: number; readonly ages: readonly number[] }[], per: number): AssetRow[] =>
     src.flatMap((s) => s.ages.map((share, age) => ({ class: s.class, year: -age, count: (s.count * share) / per, unit_cost: 0, ownership: 'own' as const })));
   // End-user: the device study's sample, scaled so its yearly cost equals the end-user node (as DEV-17 does).
@@ -560,7 +559,7 @@ export async function leasebackProblem(run: SolverRun<'leaseback'>, params: Leas
   // Rows: the tenant's register, or the labelled sample.
   const sample = params.data.source === 'sample';
   let rows: readonly (AssetRow & { readonly nbv?: number; readonly tax_wdv?: number })[];
-  if (sample) rows = sampleRows(run, cat, classes);
+  if (sample) rows = leasebackSampleRows(cat, (node) => (run.model.base.has(node as CellKey) ? run.model.base.get(node as CellKey) : null));
   else {
     const reg = run.model.studyData?.assets;
     if (reg === undefined || reg.length === 0) throw bad('no asset register. Upload one, or use the sample');
