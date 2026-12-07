@@ -127,6 +127,7 @@ const M16 = 'manual/0016_scenario_run.sql';
 const M17 = 'manual/0017_ask_job.sql';
 const M18 = 'manual/0018_inventory_import.sql';
 const M19 = 'manual/0019_solver_run_problem_idx.sql';
+const M20 = 'manual/0020_tenant_creation_quota.sql';
 
 /** Composite (tenant_id, column) -> target (tenant_id, id): a tenant row can only reference its own tenant's rows. */
 const sameTenant = (table: string, column: string, refTable: string): OverlayFk => ({
@@ -489,6 +490,8 @@ export const MANUAL_OVERLAY: ManualOverlay = {
     // UAT-03: create_tenant and upgrade_tenants_model_version (functions and an owner-only policy; no table, column or key)
     // STU-01: an expression index on solver_run (no table, column or key; the catalog diff leaves expression indexes out)
     { source: M19, routines: [] },
+    // Per-login company cap: count_tenants_created_by and an owner-only policy on tenant (no table, column or key)
+    { source: M20, routines: ['count_tenants_created_by(uuid)'] },
     { source: M14, routines: ['create_tenant(text, text, text, text, uuid)', 'upgrade_tenants_model_version(text)'] },
   ],
 };

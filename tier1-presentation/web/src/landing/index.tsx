@@ -257,15 +257,6 @@ export default function Landing({ signIn }: LandingProps) {
               {LANDING.signIn}
               {arrow}
             </button>
-            <Link
-              to="/start"
-              className="gp-btn"
-              data-variant="ghost"
-              data-size="l"
-              data-landing-start=""
-            >
-              {LANDING.start}
-            </Link>
           </div>
         )}
       </section>

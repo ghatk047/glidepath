@@ -503,7 +503,7 @@ describe('G7 row-level security catalog check (pg-local, fully migrated)', () =>
       // the definers' own read policies show the app nothing, whatever it sets
       await q('begin');
       await q(`select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)`, [TENANT_A, ANA]);
-      for (const flag of ['create_tenant', 'accept_invite', 'access_domain_sync', 'list_users_for_admin', 'generate_run_actuals']) {
+      for (const flag of ['create_tenant', 'accept_invite', 'access_domain_sync', 'list_users_for_admin', 'generate_run_actuals', 'count_tenants_created_by']) {
         await q(`select set_config('glidepath.definer', $1, true)`, [flag]);
         expect((await q(`select count(*)::int as n from tenant where id <> $1`, [TENANT_A])).rows, flag).toEqual([{ n: 0 }]);
         expect((await q(`select count(*)::int as n from tenant_invite where tenant_id <> $1`, [TENANT_A])).rows, flag).toEqual([{ n: 0 }]);

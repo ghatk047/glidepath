@@ -77,6 +77,7 @@ export type {
 export {
   TenancyError,
   acceptInvite,
+  countTenantsCreatedBy,
   createInvite,
   createTenant,
   generateRunActuals,

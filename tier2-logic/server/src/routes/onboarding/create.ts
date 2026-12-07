@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { generateStepPlan } from '@glidepath/ai';
 import { IndustryDetectRequest, OnboardingRequest, OnboardingResult } from '@glidepath/api-contract';
 import type { TenantId } from '@glidepath/api-contract';
-import { PostgresObjectStore, TenancyError, createInvite, createTenant, getTenantLifecycle, setTenantLifecycle, withUser } from '@glidepath/data-access';
+import { PostgresObjectStore, TenancyError, countTenantsCreatedBy, createInvite, createTenant, getTenantLifecycle, setTenantLifecycle, withUser } from '@glidepath/data-access';
 import type { CreatedInvite, TenantSummaryRecord } from '@glidepath/data-access';
 import type { Hono } from 'hono';
 import { provisionAccessUser } from '../../auth/store';
@@ -10,7 +10,7 @@ import type { InviteMail } from '../../auth/mailer';
 import { DEFAULT_GENERATE_ETA_MIN, DEFAULT_ONBOARDING_CREATE_MAX, DEFAULT_ONBOARDING_CREATE_WINDOW_MIN } from '../../app/config';
 import { ApiError, problemResponse } from '../../app/problem';
 import type { AppEnv } from '../../app/tenant';
-import { GENERATE_REQUEST_KEY, MS_PER_DAY, MS_PER_MIN, currentUser, dedupeEmails, mailNotConfigured, requireUser, tenancyProblem } from './context';
+import { GENERATE_REQUEST_KEY, MS_PER_DAY, MS_PER_MIN, currentUser, dedupeEmails, mailNotConfigured, requireUser, tenancyProblem, tenantLimitProblem } from './context';
 import type { OnboardingRoutesDeps } from './context';
 import { detectFromKeywords } from './detect';
 import { DEFAULT_INVITE_ROLE, inviteLink } from './invites';
@@ -100,7 +100,15 @@ export function registerCreateRoutes(app: Hono<AppEnv>, deps: OnboardingRoutesDe
     // The custodian is the owner already: inviting oneself would only send a mail to a person who is in.
     const emails = dedupeEmails(body.invites, me.email);
     const mailer = deps.mailer;
+    // Each login may create `maxPerUser` companies in all; the platform administrators are exempt. The count runs in the
+    // creating transaction (below), so parallel requests of one user are serialised by count_tenants_created_by's lock.
+    const limit = deps.tenantLimit;
+    const capped = limit !== undefined && !limit.exemptEmails.includes(me.email.trim().toLowerCase());
     if (emails.length > 0 && !mailer) throw mailNotConfigured();
+    // refused early, before invited addresses become users; the creating transaction below counts again under the lock
+    if (capped && (await withUser(deps.db, userId, (tx) => countTenantsCreatedBy(tx))) >= limit.maxPerUser) {
+      throw tenantLimitProblem(limit.maxPerUser, limit.contactEmail);
+    }
     const at = now();
 
     // Invited addresses become users, so a magic link can sign them in to accept (before anything is created).
@@ -111,13 +119,14 @@ export function registerCreateRoutes(app: Hono<AppEnv>, deps: OnboardingRoutesDe
     let attempts = 0;
     for (const slug of body.slug !== undefined ? [body.slug as string] : slugCandidates(slugBase(body.companyName), randomSuffix)) {
       try {
-        tenant = await withUser(deps.db, userId, (tx) =>
-          createTenant(tx, { slug, name: body.companyName, clientType: body.clientType, industry: body.industry }),
-        );
+        tenant = await withUser(deps.db, userId, async (tx) => {
+          if (capped && (await countTenantsCreatedBy(tx)) >= limit.maxPerUser) throw tenantLimitProblem(limit.maxPerUser, limit.contactEmail);
+          return createTenant(tx, { slug, name: body.companyName, clientType: body.clientType, industry: body.industry });
+        });
         break;
       } catch (err) {
         if (err instanceof TenancyError && err.reason === 'slug_taken' && body.slug === undefined && ++attempts < MAX_SLUG_ATTEMPTS) continue;
-        throw tenancyProblem(err);
+        throw err instanceof ApiError ? err : tenancyProblem(err);
       }
     }
     if (!tenant) throw new ApiError({ status: 409, title: 'Conflict', detail: `No free tenant address of at most ${SLUG_MAX} characters was found for this name. Pick one yourself.` });

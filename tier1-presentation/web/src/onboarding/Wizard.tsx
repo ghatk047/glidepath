@@ -8,7 +8,7 @@ import {
   type FormEvent,
 } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { ApiError } from '@glidepath/api-contract';
+import { ApiError, problemTypes } from '@glidepath/api-contract';
 import { GlassPanel } from '@glidepath/ui/glass';
 import { dataKeys, useApiClient, useServerState } from '../data';
 import { isSignedOut, signedIn, type SignInService } from './auth';
@@ -122,6 +122,8 @@ export default function Wizard({
   const [badEmails, setBadEmails] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // the address tier 2 names when this login may create no more companies (its tenantLimit problem)
+  const [contact, setContact] = useState<string | null>(null);
   const [needSignIn, setNeedSignIn] = useState(false);
 
   // A draft that waited for a sign-in: back on the review step, signed in or asking again.
@@ -160,6 +162,7 @@ export default function Wizard({
     if (busy) return;
     setBusy(true);
     setError(null);
+    setContact(null);
     // UAT-03: the picked files go with the request (base64); tier 2 checks size and type
     uploadsOf(store.getState().files)
       .then((uploads) =>
@@ -176,7 +179,10 @@ export default function Wizard({
       .catch((e: unknown) => {
         setBusy(false);
         if (isSignedOut(e)) setNeedSignIn(true);
-        else setError(detailOf(e));
+        else {
+          setError(detailOf(e));
+          if (e instanceof ApiError && e.problem.type === problemTypes.tenantLimit) setContact(e.problem.contactEmail ?? null);
+        }
       });
   };
 
@@ -301,6 +307,14 @@ export default function Wizard({
             {error ? (
               <p className="gp-alert-x" role="alert">
                 {error}
+                {contact ? (
+                  <>
+                    {' '}
+                    <a data-contact-admin="" href={`mailto:${contact}?subject=${encodeURIComponent(COPY.contactSubject)}`}>
+                      {COPY.contactAdmin}
+                    </a>
+                  </>
+                ) : null}
               </p>
             ) : null}
             <div className="gp-onb-foot">

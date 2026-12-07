@@ -16,6 +16,9 @@ export interface ProblemInit {
   detail: string;
   type?: string;
   violations?: Violation[];
+  /** `problemTypes.tenantLimit` only: the cap and where to ask for more. */
+  limit?: number;
+  contactEmail?: string | null;
 }
 
 /** Throw from any handler or middleware to answer with a problem. */
@@ -24,6 +27,8 @@ export class ApiError extends Error {
   readonly title: string;
   readonly type: string;
   readonly violations: Violation[] | undefined;
+  readonly limit: number | undefined;
+  readonly contactEmail: string | null | undefined;
 
   constructor(init: ProblemInit) {
     super(init.detail);
@@ -32,6 +37,8 @@ export class ApiError extends Error {
     this.title = init.title;
     this.type = init.type ?? 'about:blank';
     this.violations = init.violations;
+    this.limit = init.limit;
+    this.contactEmail = init.contactEmail;
   }
 
   static notFound(detail = 'Nothing exists at this address. Check the URL.'): ApiError {
@@ -83,6 +90,8 @@ export function toProblem(init: ProblemInit, instance?: string): Problem {
     detail: oneLine(init.detail) || 'Something went wrong. Try again.',
     ...(instance ? { instance } : {}),
     ...(init.violations ? { violations: init.violations } : {}),
+    ...(init.limit !== undefined ? { limit: init.limit } : {}),
+    ...(init.contactEmail !== undefined ? { contactEmail: init.contactEmail } : {}),
   };
   const parsed = Problem.safeParse(candidate);
   if (parsed.success) return parsed.data;
@@ -119,6 +128,8 @@ export function errorToProblem(err: unknown): ProblemInit {
       detail: err.message,
       type: err.type,
       ...(err.violations ? { violations: err.violations } : {}),
+      ...(err.limit !== undefined ? { limit: err.limit } : {}),
+      ...(err.contactEmail !== undefined ? { contactEmail: err.contactEmail } : {}),
     };
   }
   if (err instanceof ZodError) {

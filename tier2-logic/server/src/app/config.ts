@@ -50,6 +50,8 @@ export const MAX_AUTH_LINK_TTL_MIN = 24 * 60;
  */
 export const DEFAULT_ONBOARDING_CREATE_MAX = 20;
 export const DEFAULT_ONBOARDING_CREATE_WINDOW_MIN = 24 * 60;
+/** Companies one login may create over its lifetime (platform administrators are exempt). */
+export const DEFAULT_ONBOARDING_MAX_TENANTS_PER_USER = 1;
 export const DEFAULT_AUTH_LINK_MAX_PER_IP = 30;
 export const DEFAULT_AUTH_LINK_WINDOW_MIN = 10;
 
@@ -192,6 +194,16 @@ export const ConfigSchema = z.object({
   /** Tenant creations (`POST /api/onboarding`) one user may attempt per ONBOARDING_CREATE_WINDOW_MIN; then 429. */
   ONBOARDING_CREATE_MAX: intFromEnv('ONBOARDING_CREATE_MAX', DEFAULT_ONBOARDING_CREATE_MAX),
   ONBOARDING_CREATE_WINDOW_MIN: intFromEnv('ONBOARDING_CREATE_WINDOW_MIN', DEFAULT_ONBOARDING_CREATE_WINDOW_MIN),
+  /**
+   * Companies one login may create in all (any lifecycle; `POST /api/onboarding` answers 403 `tenantLimit` beyond it).
+   * Platform administrators (PLATFORM_ADMIN_EMAILS) are exempt.
+   */
+  ONBOARDING_MAX_TENANTS_PER_USER: intFromEnv('ONBOARDING_MAX_TENANTS_PER_USER', DEFAULT_ONBOARDING_MAX_TENANTS_PER_USER),
+  /** Where the limit message tells a person to ask for more companies (mailto link in the SPA). Empty: no address shown. */
+  ONBOARDING_CONTACT_EMAIL: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() : v),
+    z.union([z.literal(''), z.string().regex(EMAIL_ADDRESS, 'ONBOARDING_CONTACT_EMAIL must be one e-mail address')]),
+  ).default(''),
   /** Sign-in links (`POST /api/auth/magic-link`) one client address may request per AUTH_LINK_WINDOW_MIN; then 429. */
   AUTH_LINK_MAX_PER_IP: intFromEnv('AUTH_LINK_MAX_PER_IP', DEFAULT_AUTH_LINK_MAX_PER_IP),
   AUTH_LINK_WINDOW_MIN: intFromEnv('AUTH_LINK_WINDOW_MIN', DEFAULT_AUTH_LINK_WINDOW_MIN),

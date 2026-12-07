@@ -8,7 +8,7 @@ import axe from 'axe-core';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CLIENT_TYPES, apiRoutes, type OnboardingRequest } from '@glidepath/api-contract';
+import { CLIENT_TYPES, apiRoutes, problemTypes, type OnboardingRequest } from '@glidepath/api-contract';
 import { coreRouteFixtures, onboardingRouteFixtures as ofx } from '@glidepath/api-contract/testing';
 import { createAppRouter } from '../app/router';
 import { createDataClient, createServerState } from '../data';
@@ -88,9 +88,9 @@ describe('ONB-05 landing (/ and /welcome)', () => {
       expect(await screen.findByRole('heading', { level: 1, name: 'Glidepath' })).toBeTruthy();
       expect(router.state.location.pathname).toBe('/');
       expect(document.querySelector('[data-companies]')).toBeNull();
-      const start = screen.getByRole('link', { name: 'Click here to create your own company' });
-      expect(start.getAttribute('href')).toBe('/start');
-      expect(screen.getAllByRole('button', { name: 'Sign in' }).length).toBeGreaterThan(0);
+      // The signed-out landing offers sign-in only; creating a company comes after sign-in.
+      expect(screen.queryByRole('link', { name: /create your own company/i })).toBeNull();
+      expect(screen.getAllByRole('button', { name: 'Sign in with your email' }).length).toBeGreaterThan(0);
       expect(screen.getByRole('link', { name: 'Read the tutorial first' }).getAttribute('href')).toBe('/docs/glidepath-tutorial.pdf');
       const tiles = screen.getByRole('list', { name: 'Features' });
       expect(within(tiles).getAllByRole('article')).toHaveLength(3);
@@ -104,7 +104,7 @@ describe('ONB-05 landing (/ and /welcome)', () => {
   it('Sign in sends a magic link and says to check the mail', async () => {
     server.use(signedOut());
     mount('/welcome');
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Sign in' }))[0]!);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Sign in with your email' }))[0]!);
     const field = await screen.findByLabelText('Work e-mail');
     fireEvent.change(field, { target: { value: 'not-an-address' } });
     fireEvent.submit(field.closest('form')!);
@@ -548,6 +548,39 @@ describe('ONB-06 wizard (/start)', () => {
     expect((screen.getByLabelText(/^Industry/) as HTMLInputElement).value).toBe('');
     expect((screen.getByRole('button', { name: /^Next/ }) as HTMLButtonElement).disabled).toBe(
       true,
+    );
+  });
+
+  it('company limit at Create: the message and a Contact admin mailto link, not a generic error', async () => {
+    wizardHandlers(() =>
+      HttpResponse.json(
+        {
+          type: problemTypes.tenantLimit,
+          title: 'Company limit reached',
+          status: 403,
+          detail: 'You can create at most 1 company. If you need more, please contact the admin.',
+          limit: 1,
+          contactEmail: 'admin@example.com',
+        },
+        { status: 403, headers: { 'content-type': 'application/problem+json' } },
+      ),
+    );
+    mount('/start');
+    await throughCompany();
+    enter();
+    await waitFor(() => expect(question()).toBe('Which industry is it in?'));
+    next();
+    await waitFor(() => expect(question()).toBe('How big is its IT footprint?'));
+    next();
+    await waitFor(() => expect(question()).toBe('Answer a few more, or start building?'));
+    fireEvent.click(screen.getByRole('button', { name: /Start building now/ }));
+    await waitFor(() => expect(question()).toBe('Ready to brew'));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('You can create at most 1 company.');
+    const link = screen.getByRole('link', { name: 'Contact admin' }) as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe(
+      'mailto:admin@example.com?subject=Glidepath%3A%20request%20for%20more%20companies',
     );
   });
 

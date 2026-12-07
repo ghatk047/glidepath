@@ -1,3 +1,4 @@
+import { problemTypes } from '@glidepath/api-contract';
 import { TenancyError, withUser, getCurrentUser } from '@glidepath/data-access';
 import type { Db } from '@glidepath/data-access';
 import type { TenantJobs } from '../../compose/tenant-jobs';
@@ -38,6 +39,12 @@ export interface OnboardingDeps {
    * Retry-After. Default ONBOARDING_CREATE_MAX per ONBOARDING_CREATE_WINDOW_MIN's defaults (20 a day).
    */
   createLimit?: { max: number; windowMs: number };
+  /**
+   * How many companies one login may create in all, any lifecycle (ONBOARDING_MAX_TENANTS_PER_USER); beyond it 403
+   * `tenantLimit`, whose detail names `contactEmail` (ONBOARDING_CONTACT_EMAIL, may be empty). `exemptEmails` are the
+   * platform administrators (PLATFORM_ADMIN_EMAILS, lower case). Absent: no limit (tests); the server always sets it.
+   */
+  tenantLimit?: { maxPerUser: number; contactEmail: string; exemptEmails: readonly string[] };
   /** UAT-03: the wizard's spreadsheet uploads (size cap IMPORT_MAX_BYTES, summarizer). Default: the Excel cap's default, `summarizeTabular`. */
   uploads?: OnboardingUploadDeps;
   /** The clock (tests). */
@@ -116,4 +123,17 @@ export function tenancyProblem(err: unknown): unknown {
     default:
       return err;
   }
+}
+
+/** The 403 problem for a login that already created its share of companies. */
+export function tenantLimitProblem(maxPerUser: number, contactEmail: string): ApiError {
+  const noun = maxPerUser === 1 ? 'company' : 'companies';
+  return new ApiError({
+    status: 403,
+    title: 'Company limit reached',
+    detail: `You can create at most ${maxPerUser} ${noun}. If you need more, please contact the admin.`,
+    type: problemTypes.tenantLimit,
+    limit: maxPerUser,
+    contactEmail: contactEmail === '' ? null : contactEmail,
+  });
 }
