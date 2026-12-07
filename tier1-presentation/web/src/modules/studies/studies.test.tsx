@@ -90,8 +90,8 @@ interface Served {
 function serve(role: MembershipRole = 'owner', applyStatus = 200): Served {
   const served: Served = { quick: [], starts: [], applies: [], uploads: [], saves: 0, participation: [], views: [], workbooks: [], studyUploads: [], studyApplies: [], discards: 0 };
   server.use(
-    http.post(`${BASE}/api/t/:tenant/studies/:study/data/view`, async ({ params, request }) => {
-      served.views.push({ study: String(params['study']), body: await request.json() });
+    http.get(`${BASE}/api/t/:tenant/studies/:study/data/view`, ({ params, request }) => {
+      served.views.push({ study: String(params['study']), body: Object.fromEntries(new URL(request.url).searchParams) });
       return HttpResponse.json({ ...DATA_VIEW, study: params['study'] });
     }),
     http.get(`${BASE}/api/t/:tenant/studies/:study/data/workbook`, ({ params }) => {

@@ -104,6 +104,7 @@ const A = {
   exportId: '',
   importId: '',
   invImportId: '',
+  studyImportId: '',
   aiJob: '',
   askId: '',
   askReadyId: '',
@@ -1034,6 +1035,55 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     await p.own('footprint today by a member of the copy too', 'max', 'POST', own('/studies/footprint'), json({ scenarioId: A.presetC }));
     for (const t of OTHERS) for (const id of [other[t].fork, other[t].presetC]) await p.aimed('footprint today on their scenario', 'POST', (s) => at(s, '/studies/footprint'), json({ scenarioId: id }), t, [id]);
     await p.foreign('footprint today', 'POST', (s) => at(s, '/studies/footprint'), json({ scenarioId: A.fork }));
+  },
+  // ----- study data and the "In plan" toggle (UAT-09)
+  'GET /api/t/:tenant/studies/:study/data/view': async (p) => {
+    // "Annual cost" is a column heading of the view (product text, the same for every tenant) and also, by chance, the
+    // `driver_text` of some of zz's seed line items: it is set aside for these two answers only.
+    const view = (label: string, user: 'ana' | 'max', study: string, scenarioId: string) => {
+      const path = own(`/studies/${study}/data/view?scenarioId=${scenarioId}`);
+      return p.call(`${label} (own)`, user, 'GET', path, undefined, { expect: [200], echoes: new Set([...requestTokens(path, undefined), 'Annual cost']) });
+    };
+    await view('study data', 'ana', 'dev', A.fork);
+    await view('study data by a member of the copy too', 'max', 'loc', A.presetC);
+    for (const t of OTHERS) for (const id of [other[t].fork, other[t].presetC]) await p.aimed('study data on their scenario', 'GET', (s) => at(s, `/studies/dev/data/view?scenarioId=${id}`), undefined, t, [id]);
+    await p.foreign('study data', 'GET', (s) => at(s, `/studies/dev/data/view?scenarioId=${A.fork}`), undefined);
+  },
+  'GET /api/t/:tenant/studies/:study/data/workbook': async (p) => {
+    await p.own('study workbook (every cell is looked through)', 'ana', 'GET', own(`/studies/tel/data/workbook?scenarioId=${A.fork}`), undefined, [200], async (c) =>
+      cellValues(await loadBook(new Uint8Array(Buffer.from((c.json as { contentBase64: string }).contentBase64, 'base64')))),
+    );
+    for (const t of OTHERS) for (const id of [other[t].fork, other[t].presetC]) await p.aimed('study workbook of their scenario', 'GET', (s) => at(s, `/studies/tel/data/workbook?scenarioId=${id}`), undefined, t, [id]);
+    await p.foreign('study workbook', 'GET', (s) => at(s, `/studies/tel/data/workbook?scenarioId=${A.fork}`));
+  },
+  'POST /api/t/:tenant/studies/:study/data/imports': async (p) => {
+    const file = { name: 'assets.csv', contentBase64: Buffer.from('Asset class,Purchase year,Unit cost\nlaptop,2024,900\n').toString('base64') };
+    const r = await p.own('study upload', 'ana', 'POST', own('/studies/dev/data/imports'), json({ scenarioId: A.fork, ...file }), [202]);
+    A.studyImportId = (r.json as { id: string }).id;
+    for (const t of OTHERS) await p.aimed('study upload on their scenario', 'POST', (s) => at(s, '/studies/dev/data/imports'), json({ scenarioId: other[t].fork, ...file }), t, [other[t].fork]);
+    await p.foreign('study upload', 'POST', (s) => at(s, '/studies/dev/data/imports'), json({ scenarioId: A.fork, ...file }));
+  },
+  'GET /api/t/:tenant/studies/:study/data/imports/:id': async (p) => {
+    await p.own('study import', 'ana', 'GET', own(`/studies/dev/data/imports/${A.studyImportId}?scenarioId=${A.fork}`));
+    for (const t of OTHERS) await p.aimed('their import on a study card', 'GET', (s) => at(s, `/studies/dev/data/imports/${other[t].invImportId}?scenarioId=${A.fork}`), undefined, t, [other[t].invImportId]);
+  },
+  'POST /api/t/:tenant/studies/:study/data/imports/:id/apply': async (p) => {
+    // still queued (the leak stack records the job, it never runs it): its own tenant gets 422
+    const body = json({ scenarioId: A.fork, clientRequestId: 'rq-leak-study-apply' });
+    await p.own('study import apply', 'ana', 'POST', own(`/studies/dev/data/imports/${A.studyImportId}/apply`), body, [422]);
+    for (const t of OTHERS) await p.aimed('apply of their import on a study card', 'POST', (s) => at(s, `/studies/dev/data/imports/${other[t].invImportId}/apply`), body, t, [other[t].invImportId]);
+  },
+  'POST /api/t/:tenant/studies/:study/data/imports/:id/discard': async (p) => {
+    for (const t of OTHERS) await p.aimed('discard of their import on a study card', 'POST', (s) => at(s, `/studies/dev/data/imports/${other[t].invImportId}/discard`), json({}), t, [other[t].invImportId]);
+    await p.own('study import discard', 'ana', 'POST', own(`/studies/dev/data/imports/${A.studyImportId}/discard`), json({}));
+  },
+  'POST /api/t/:tenant/studies/:study/participation': async (p) => {
+    // off on a plan with no study write: nothing is written, so later cases keep their versions
+    await p.own('study toggle off', 'ana', 'POST', own('/studies/dev/participation'), json({ scenarioId: A.fork, on: false, clientRequestId: 'rq-leak-toggle' }));
+    for (const t of OTHERS)
+      for (const id of [other[t].fork, other[t].presetC])
+        await p.aimed('study toggle on their scenario', 'POST', (s) => at(s, '/studies/dev/participation'), json({ scenarioId: id, on: true, clientRequestId: 'rq-leak-toggle' }), t, [id]);
+    await p.foreign('study toggle', 'POST', (s) => at(s, '/studies/dev/participation'), json({ scenarioId: A.fork, on: true, clientRequestId: 'rq-leak-toggle' }));
   },
   'POST /api/t/:tenant/solver-runs/:id/apply': async (p) => {
     // a quick sensitivity run has no move to add: 422 from its own tenant proves the run was read

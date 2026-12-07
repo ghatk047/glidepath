@@ -115,6 +115,8 @@ describe('inventory dimensions (INV-01)', () => {
     expect(noUsers.map((e) => e.rule)).toEqual(['VR04']);
     const neg = dataRowEntries('inv_asset', 'laptop|2023|own', { label: 'x', attrs: { class: 'laptop', year: 2023, count: -1, unit_cost: 1, ownership: 'own' }, sort: 0, active: true });
     expect(neg.map((e) => e.rule)).toEqual(['VR04']);
+    const unkeyed = dataRowEntries('inv_asset', 'laptop|2023|own', { label: 'x', attrs: { class: 'laptop', year: 2023, count: 1, unit_cost: 1, ownership: 'own', make: 'Dell' }, sort: 0, active: true });
+    expect(unkeyed[0]?.message).toContain('the key must be');
     const person = dataRowEntries('inv_usage', 'P|Suite:S3', { label: 'x', attrs: { publisher: 'P', needs: [{ product: 'Suite', edition: 'S3' }], active: 1, inactive: 0, user: 'u1' }, sort: 0, active: true });
     expect(person[0]?.message).toContain('no person-level');
   });
@@ -122,6 +124,8 @@ describe('inventory dimensions (INV-01)', () => {
     const cases: [InventoryKind, string[], string[][]][] = [
       ['site', ['Site ID', 'Site name', 'Type', 'Region', 'Users'], [['A', 'a', 'hq', 'eu', '5']]],
       ['asset', ['Asset class', 'Year', 'Unit cost'], [['laptop', '2024', '9']]],
+      ['asset', ['Asset class', 'Make', 'Model', 'Year', 'Unit cost'], [['laptop', 'Dell', 'Latitude 5440', '2024', '9']]],
+      ['asset', ['Asset class', 'Model', 'Year', 'Unit cost'], [['laptop', 'Latitude 5440', '2024', '9']]],
       ['licence', ['Publisher', 'Product', 'Edition', 'Metric', 'Owned', 'Unit price per year'], [['P', 'S', 'E', 'user', '1', '2']]],
       ['usage', ['Publisher', 'Product', 'Assigned edition', 'User', 'Last active'], [['P', 'S', 'E', 'u', '2026-01-01']]],
       ['offer', ['Carrier', 'Circuit type', 'Region', 'Mbps', 'Monthly price'], [['C', 'dia', 'eu', '1', '2']]],

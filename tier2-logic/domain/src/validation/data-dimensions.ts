@@ -190,7 +190,7 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
  * The problems of one inventory row (INV-01) as it will be stored, as VR04 errors. `inv_site`: label, kind (a site kind
  * id), region, users ≥ 0 required; lat/lon/utc_offset/mbps numbers; tier a tier; circuits at most 10 of
  * `{ carrier, tech, mbps, monthly, term_end? }`. `inv_asset`: class (a class id), year, count ≥ 0, unit_cost ≥ 0,
- * ownership required. `inv_licence`: publisher, product, edition, metric, owned ≥ 0, unit_price ≥ 0 required.
+ * ownership required, make and model optional. `inv_licence`: publisher, product, edition, metric, owned ≥ 0, unit_price ≥ 0 required.
  * `inv_usage`: publisher, a needs list, active and inactive counts ≥ 0. `inv_offer`: carrier, tech, region, mbps,
  * monthly required. Empty for a valid row or another dimension.
  */
@@ -243,7 +243,13 @@ export function inventoryRowEntries(dim: string, memberKey: string, row: JsonObj
     num('unit_cost');
     oneOf('ownership', OWNERSHIPS);
     for (const k of ['monthly', 'nbv', 'tax_wdv', 'tickets']) num(k, 0, false);
-    if (attrs.class !== undefined && attrs.year !== undefined && attrs.ownership !== undefined && memberKey !== `${String(attrs.class)}|${String(attrs.year)}|${String(attrs.ownership)}`) p.push('the key must be class|year|ownership');
+    // UAT-07: make and model are optional and join the key only when given (as the importer builds it).
+    const names = ['make', 'model'].map((k) => attrs[k]);
+    if (names.some((v) => v !== undefined && !(isText(v) && !v.includes('|')))) p.push('make and model must be text without |');
+    const [make, model] = names.map((v) => (typeof v === 'string' ? v : ''));
+    const named = make === '' && model === '' ? '' : `|${make}|${model}`;
+    if (attrs.class !== undefined && attrs.year !== undefined && attrs.ownership !== undefined && memberKey !== `${String(attrs.class)}|${String(attrs.year)}|${String(attrs.ownership)}${named}`)
+      p.push('the key must be class|year|ownership, with |make|model when either is given');
   } else if (dim === INV_LICENCE_DIM) {
     text('publisher');
     text('product');

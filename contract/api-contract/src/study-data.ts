@@ -71,12 +71,12 @@ export const StudyReconcile = z.object({
 });
 export type StudyReconcile = z.infer<typeof StudyReconcile>;
 
-export const StudyDataViewRequest = z.object({
+export const StudyDataViewQuery = z.object({
   scenarioId: ScenarioId,
-  /** Footprint only: the run's family split (as `FootprintTodayRequest`). */
-  split: LocationPlanParams.shape.split,
+  /** Footprint only: the run's family split, as JSON text (the shape of `FootprintTodayRequest.split`). */
+  split: z.string().max(20_000).optional(),
 });
-export type StudyDataViewRequest = z.infer<typeof StudyDataViewRequest>;
+export type StudyDataViewQuery = z.infer<typeof StudyDataViewQuery>;
 
 export const StudyDataView = z.object({
   study: StudyId,

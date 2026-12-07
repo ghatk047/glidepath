@@ -197,7 +197,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   // ASK-01: ask the model in plain English; the worker answers, the person applies the preview to their own draft.
   if (deps.ask) registerAskRoutes(app, { ...deps.ask, specBundle, withTenant: deps.withTenant ?? bindWithTenant(db.db), ...(hub ? { hub } : {}) });
   // INV-01: the shared data upload (sites, assets, licences, usage, price quotes); STU-01: the Studies home.
-  if (deps.inventory) registerInventoryRoutes(app, { ...deps.inventory, specBundle });
+  if (deps.inventory) registerInventoryRoutes(app, { ...deps.inventory, specBundle, ...(hub ? { hub } : {}) });
   registerStudiesRoutes(app, { specBundle });
   // TEN-03: the tenant bundle, owners only.
   registerTenancyRoutes(app, { specBundle, ...deps.tenancy });

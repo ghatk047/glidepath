@@ -30,7 +30,7 @@ import { FootprintToday, FootprintTodayRequest, SolverApplyConflict, SolverApply
 import {
   StudyDataParams,
   StudyDataView,
-  StudyDataViewRequest,
+  StudyDataViewQuery,
   StudyImport,
   StudyImportApplyRequest,
   StudyImportApplyResponse,
@@ -1004,8 +1004,8 @@ export const studiesRoutes = {
     body: FootprintTodayRequest,
     response: FootprintToday,
   },
-  /** UAT-06: the grouped data of one study (a read; POST only to carry the Footprint split). */
-  studyDataView: { method: 'POST', path: '/api/t/:tenant/studies/:study/data/view', status: 200, params: StudyDataParams, body: StudyDataViewRequest, response: StudyDataView },
+  /** UAT-06: the grouped data of one study (a GET, so a viewer may read it). */
+  studyDataView: { method: 'GET', path: '/api/t/:tenant/studies/:study/data/view', status: 200, params: StudyDataParams, query: StudyDataViewQuery, response: StudyDataView },
   studyWorkbook: { method: 'GET', path: '/api/t/:tenant/studies/:study/data/workbook', status: 200, params: StudyDataParams, query: StudyScenarioQuery, response: StudyWorkbook },
   studyImportCreate: { method: 'POST', path: '/api/t/:tenant/studies/:study/data/imports', status: 202, params: StudyDataParams, body: StudyImportRequest, response: StudyImport },
   studyImportGet: { method: 'GET', path: '/api/t/:tenant/studies/:study/data/imports/:id', status: 200, params: StudyImportParams, query: StudyScenarioQuery, response: StudyImport },

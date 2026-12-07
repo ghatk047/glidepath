@@ -14,7 +14,7 @@ export const useStudyData = (
   const client = useApiClient();
   return useServerQuery(
     dataKeys.studyData(tenant, scenarioId, study, split),
-    () => client.studyDataView({ params: { tenant, study }, body: { scenarioId, ...(split === undefined ? {} : { split }) } }),
+    () => client.studyDataView({ params: { tenant, study }, query: { scenarioId, ...(split === undefined ? {} : { split: JSON.stringify(split) }) } }),
     STALE_TIME_MS.studies,
   );
 };

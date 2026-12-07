@@ -161,7 +161,7 @@ export const studiesRouteFixtures = {
       warnings: [],
     },
   },
-  studyDataView: { params: { tenant, study: 'dev' }, body: { scenarioId: 'sc-preset-c' }, response: studyDataViewFixture },
+  studyDataView: { params: { tenant, study: 'dev' }, query: { scenarioId: 'sc-preset-c' }, response: studyDataViewFixture },
   studyWorkbook: { params: { tenant, study: 'dev' }, query: { scenarioId: 'sc-preset-c' }, response: { fileName: 'zz-dev-2026-12-04.xlsx', contentBase64: 'UEsDBA==' } },
   studyImportCreate: {
     params: { tenant, study: 'dev' },

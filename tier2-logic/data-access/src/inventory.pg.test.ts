@@ -14,7 +14,7 @@ import { ANA, BOB, TENANT_A, TENANT_B, seedMinimal } from './testing/minimal-see
 import { createOwnedDatabase } from './testing/owner-db';
 import type { OwnedDatabase } from './testing/owner-db';
 import { app_user, tenant_membership } from './schema';
-import { listStudyChangesets } from './studies';
+import { listStudyChangeRows, listStudyChangesets } from './studies';
 
 /** INV-01: the inventory importer's repositories on pg-local, as glidepath_app under RLS (minimal two-tenant seed). */
 
@@ -122,5 +122,7 @@ describe('replaceInventory', () => {
 describe('studies reads', () => {
   it('lists no study changeset on a scenario that has none', async () => {
     expect(await asA((tx) => listStudyChangesets(tx, '00000000-0000-4000-8000-000000000001'))).toEqual([]);
+    expect(await asA((tx) => listStudyChangeRows(tx, '00000000-0000-4000-8000-000000000001', 'dev'))).toEqual([]);
+    expect(await asA((tx) => listStudyChangeRows(tx, 'not-a-uuid', 'dev'))).toEqual([]);
   });
 });

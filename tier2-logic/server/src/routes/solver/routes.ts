@@ -9,12 +9,13 @@ import {
   TenantParams,
   problemTypes,
 } from '@glidepath/api-contract';
-import type { QuickSolverSpec, SolverApplyResponse, SolverLookup, SolverSpec } from '@glidepath/api-contract';
+import type { QuickSolverSpec, ScenarioId, SolverApplyResponse, SolverLookup, SolverSpec } from '@glidepath/api-contract';
 import { createSolverRun, getLatestCalcRun, getScenario, getSolverRun, latestBadYearPlan, updateSolverRun } from '@glidepath/data-access';
 import type { SolverRunRecord, TenantTx } from '@glidepath/data-access';
 import { ChangesetConflictError, applyChangeset, createScenario, runNote, studyOfProblem } from '@glidepath/domain';
 import type { Change as DomainChange, JsonValue } from '@glidepath/domain';
 import { EngineError } from '@glidepath/engine';
+import type { ModelBundle } from '@glidepath/spec';
 import { MONTE_CARLO_DEFAULTS, ROBUST_SET_DEFAULTS, STRESS_PRIORS, SolverError, resolveFamilies, runSolver } from '@glidepath/solvers';
 import type { Context, Hono } from 'hono';
 import { ApiError } from '../../app/problem';
@@ -31,6 +32,7 @@ import { afterCommit } from '../write/hub';
 import type { SessionHub as CommitNotifier } from '../write/hub';
 import { LruModelCache } from '../write/model-cache';
 import type { SpecBundleSource } from '../read/spec-source';
+import { registerParticipationRoute } from '../studies/participation';
 import { solverKind } from './kinds';
 import { solverModelFor, stressPresetsFromDir } from './model';
 import type { StressPresets } from './model';
@@ -214,64 +216,70 @@ export function registerSolverRoutes(app: Hono<AppEnv>, deps: SolverRoutesDeps):
 
   // ------------------------------------------------------------------------------------------ quick
 
+  /** A quick run: finished within the limit and stored `done`, else the same spec as a worker job. */
+  async function runStudyQuick(c: Context<AppEnv>, scenarioId: string, asked: QuickSolverSpec, save = false): Promise<{ run: SolverRunRecord; status: 200 | 202 }> {
+    const t = c.get('tenant');
+    // DEV-17: a study's data is pinned in the spec (and so in the stored run) before it runs.
+    const spec = (await withTenantDefaults(t.tx, asked)) as QuickSolverSpec;
+    const state = await deps.loader.load({ tenantId: t.tenantId, userId: t.userId }, scenarioId);
+    if (state === null) throw noScenario();
+    const meta: RunMeta = { quick: true, save, scenarioVersion: state.version };
+
+    const model = await solverModelFor(t.tx, state, spec, { stressPresets: presets });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), limit);
+    const started = now();
+    let result;
+    try {
+      result = await solve(model, toEngineSpec(spec), { signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+    const overLimit = result.status === 'cancelled' || controller.signal.aborted || now() - started > limit;
+
+    if (overLimit) {
+      // Too long for the session: the same problem as a worker job. The client follows it over WS or GET.
+      const submitted = await deps.submit({
+        tenantId: t.tenantId,
+        userId: t.userId,
+        scenarioId: scenarioId as ScenarioId,
+        kind: solverKind(spec.problem),
+        spec: withRun(spec, { ...meta, quick: false }),
+        save: meta.save,
+      });
+      return { run: submitted.run, status: submitted.cached ? 200 : 202 };
+    }
+
+    const contract = toContractResult(result);
+    const run = await createSolverRun(t.tx, {
+      kind: solverKind(spec.problem),
+      scenario_id: scenarioId,
+      spec: await storedSpec(t.tx, t.tenantId, scenarioId, spec, meta),
+    });
+    let resultScenarioId: string | null = null;
+    if (meta.save && (contract.status === 'optimal' || contract.status === 'feasible') && contract.changes.length > 0) {
+      resultScenarioId = await saveResult(
+        c,
+        scenarioId,
+        spec.problem,
+        contract.changes.flatMap((ch) => (ch.target === 'variable' ? [{ key: ch.key, member: ch.member, value: ch.value }] : [])),
+      );
+    }
+    const done = await updateSolverRun(t.tx, run.id, {
+      status: 'done',
+      progress: 1,
+      result: contract as unknown as JsonValue,
+      ...(resultScenarioId === null ? {} : { result_scenario_id: resultScenarioId }),
+    });
+    return { run: done ?? run, status: 200 };
+  }
+
   app.post('/api/t/:tenant/solver-runs/quick', (c) =>
     guard(c, async () => {
       TenantParams.parse(c.req.param());
       const req = QuickSolverRunRequest.parse(await c.req.json());
-      const t = c.get('tenant');
-      // DEV-17: a study's data is pinned in the spec (and so in the stored run) before it runs.
-      const spec = (await withTenantDefaults(t.tx, req.spec)) as QuickSolverSpec;
-      const state = await deps.loader.load({ tenantId: t.tenantId, userId: t.userId }, req.scenarioId);
-      if (state === null) throw noScenario();
-      const meta: RunMeta = { quick: true, save: req.save === true, scenarioVersion: state.version };
-
-      const model = await solverModelFor(t.tx, state, spec, { stressPresets: presets });
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), limit);
-      const started = now();
-      let result;
-      try {
-        result = await solve(model, toEngineSpec(spec), { signal: controller.signal });
-      } finally {
-        clearTimeout(timer);
-      }
-      const overLimit = result.status === 'cancelled' || controller.signal.aborted || now() - started > limit;
-
-      if (overLimit) {
-        // Too long for the session: the same problem as a worker job. The client follows it over WS or GET.
-        const submitted = await deps.submit({
-          tenantId: t.tenantId,
-          userId: t.userId,
-          scenarioId: req.scenarioId,
-          kind: solverKind(spec.problem),
-          spec: withRun(spec, { ...meta, quick: false }),
-          save: meta.save,
-        });
-        return c.json(toSolverRun(submitted.run), submitted.cached ? 200 : 202);
-      }
-
-      const contract = toContractResult(result);
-      const run = await createSolverRun(t.tx, {
-        kind: solverKind(spec.problem),
-        scenario_id: req.scenarioId,
-        spec: await storedSpec(t.tx, t.tenantId, req.scenarioId, spec, meta),
-      });
-      let resultScenarioId: string | null = null;
-      if (meta.save && (contract.status === 'optimal' || contract.status === 'feasible') && contract.changes.length > 0) {
-        resultScenarioId = await saveResult(
-          c,
-          req.scenarioId,
-          spec.problem,
-          contract.changes.flatMap((ch) => (ch.target === 'variable' ? [{ key: ch.key, member: ch.member, value: ch.value }] : [])),
-        );
-      }
-      const done = await updateSolverRun(t.tx, run.id, {
-        status: 'done',
-        progress: 1,
-        result: contract as unknown as JsonValue,
-        ...(resultScenarioId === null ? {} : { result_scenario_id: resultScenarioId }),
-      });
-      return c.json(toSolverRun(done ?? run), 200);
+      const { run, status } = await runStudyQuick(c, req.scenarioId, req.spec, req.save === true);
+      return c.json(toSolverRun(run), status);
     }),
   );
 
@@ -354,53 +362,73 @@ export function registerSolverRoutes(app: Hono<AppEnv>, deps: SolverRoutesDeps):
   /**
    * STU-01: the one hand-off of any finished run into the caller's own draft. The run's `changes` are written as one
    * changeset (origin `api`, so a locked preset forks, MUS-02) on the version the run started from; a scenario that moved
-   * since is a 409 and nothing is written. The note is `study:<study>:<run>` (`solver:<problem>:<run>` for a run that is
-   * no study); the journal keeps a `solver` run. Answers the net before and after, read from the engine.
+   * since is a `ChangesetConflictError` and nothing is written. The note is `study:<study>:<run>` (`solver:<problem>:<run>`
+   * for a run that is no study); the journal keeps a `solver` run. Answers the net before and after, read from the engine.
+   * UAT-09: `adjust` lets the participation toggle add to or replace the run's changes.
    */
+  async function applyRun(
+    c: Context<AppEnv>,
+    run: SolverRunRecord,
+    clientRequestId: string,
+    adjust?: (changes: readonly DomainChange[], bundle: ModelBundle) => Promise<DomainChange[]>,
+  ): Promise<SolverApplyResponse> {
+    const t = c.get('tenant');
+    const result = toRunResult(run);
+    const nothing = (): ApiError => new ApiError({ status: 422, title: 'Validation failed', detail: 'Nothing to add: this run found no change to the plan.', type: problemTypes.validation });
+    if (run.status !== 'done' || result === null || (result.status !== 'optimal' && result.status !== 'feasible')) throw nothing();
+    const found: DomainChange[] = result.changes.flatMap((ch) =>
+      ch.target === 'variable' ? [{ target: 'variable' as const, key: ch.key, member_key: ch.member, op: ch.value === null ? ('unset' as const) : ('set' as const), new_value: ch.value }] : [],
+    );
+    if (adjust === undefined && found.length === 0) throw nothing();
+    const problem = result.problem;
+    const study = studyOfProblem(problem);
+    const ctx = await intoDraftContext(t.tx, t, { specBundle: deps.specBundle, cache });
+    const changes = adjust === undefined ? found : await adjust(found, ctx.bundle);
+    if (changes.length === 0) throw nothing();
+    const before = (await getLatestCalcRun(t.tx, run.scenario_id))?.outputs as Record<string, number> | undefined;
+    const into = await applyIntoDraft(ctx, { scenarioId: run.scenario_id, baseVersion: metaOf(run.spec).scenarioVersion, changes, note: runNote(problem, run.id), clientRequestId });
+    await recordJournalRun(
+      { tx: t.tx, actor: t.userId, bundle: ctx.bundle, options: deps.journal ?? {} },
+      {
+        scenarioId: into.scenarioId,
+        kind: 'solver',
+        note: study?.title ?? resultLabel(problem),
+        ...(into.res.recomputed ? { outputs: into.res.recomputed.outputs, inputHash: into.res.recomputed.inputHash } : {}),
+        changesetId: into.res.changesetId,
+      },
+    );
+    const hub = deps.hub;
+    if (hub) afterCommit(c, () => into.notice(hub));
+    return {
+      changesetId: into.res.changesetId as never,
+      scenarioId: into.scenarioId as never,
+      ...(into.res.forkedFrom === undefined ? {} : { forkedFrom: into.res.forkedFrom as never }),
+      net: { from: before?.['res.net[]'] ?? null, to: (into.result.outputs as Record<string, number>)['res.net[]'] ?? null },
+    };
+  }
+
   app.post('/api/t/:tenant/solver-runs/:id/apply', (c) =>
     guard(c, async () => {
       const run = await runOf(c);
       const { clientRequestId } = SolverApplyRequest.parse(await c.req.json());
-      const t = c.get('tenant');
-      const result = toRunResult(run);
-      const nothing = (): ApiError => new ApiError({ status: 422, title: 'Validation failed', detail: 'Nothing to add: this run found no change to the plan.', type: problemTypes.validation });
-      if (run.status !== 'done' || result === null || (result.status !== 'optimal' && result.status !== 'feasible')) throw nothing();
-      const changes: DomainChange[] = result.changes.flatMap((ch) =>
-        ch.target === 'variable' ? [{ target: 'variable' as const, key: ch.key, member_key: ch.member, op: ch.value === null ? ('unset' as const) : ('set' as const), new_value: ch.value }] : [],
-      );
-      if (changes.length === 0) throw nothing();
-      const problem = result.problem;
-      const study = studyOfProblem(problem);
-      const ctx = await intoDraftContext(t.tx, t, { specBundle: deps.specBundle, cache });
-      const before = (await getLatestCalcRun(t.tx, run.scenario_id))?.outputs as Record<string, number> | undefined;
-      let into;
       try {
-        into = await applyIntoDraft(ctx, { scenarioId: run.scenario_id, baseVersion: metaOf(run.spec).scenarioVersion, changes, note: runNote(problem, run.id), clientRequestId });
+        return c.json(await applyRun(c, run, clientRequestId), 200, { 'cache-control': 'private, no-cache' });
       } catch (err) {
         if (err instanceof ChangesetConflictError) return applyConflict(c, err);
         throw err;
       }
-      await recordJournalRun(
-        { tx: t.tx, actor: t.userId, bundle: ctx.bundle, options: deps.journal ?? {} },
-        {
-          scenarioId: into.scenarioId,
-          kind: 'solver',
-          note: study?.title ?? resultLabel(problem),
-          ...(into.res.recomputed ? { outputs: into.res.recomputed.outputs, inputHash: into.res.recomputed.inputHash } : {}),
-          changesetId: into.res.changesetId,
-        },
-      );
-      const hub = deps.hub;
-      if (hub) afterCommit(c, () => into.notice(hub));
-      const body: SolverApplyResponse = {
-        changesetId: into.res.changesetId as never,
-        scenarioId: into.scenarioId as never,
-        ...(into.res.forkedFrom === undefined ? {} : { forkedFrom: into.res.forkedFrom as never }),
-        net: { from: before?.['res.net[]'] ?? null, to: (into.result.outputs as Record<string, number>)['res.net[]'] ?? null },
-      };
-      return c.json(body, 200, { 'cache-control': 'private, no-cache' });
     }),
   );
+
+  // UAT-09: the study cards' "In plan" toggle runs and applies through the same two steps.
+  registerParticipationRoute(app, {
+    specBundle: deps.specBundle,
+    hub: deps.hub,
+    guard,
+    runStudyQuick: async (c, scenarioId, spec) => (await runStudyQuick(c, scenarioId, spec)).run,
+    applyRun,
+    conflict: applyConflict,
+  });
 
   app.delete('/api/t/:tenant/solver-runs/:id', (c) =>
     guard(c, async () => {
