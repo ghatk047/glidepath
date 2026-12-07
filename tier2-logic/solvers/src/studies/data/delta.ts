@@ -22,6 +22,7 @@ const COPY_DIGITS = 2;
 
 const COUNT_ATTRS: ReadonlySet<string> = new Set(['count', 'owned', 'users', 'active', 'inactive']);
 const MONEY_ATTRS: ReadonlySet<string> = new Set(['unit_cost', 'monthly', 'nbv', 'tax_wdv', 'unit_price', 'install']);
+const BOOK_ATTRS: ReadonlySet<string> = new Set(['nbv', 'tax_wdv']);
 /** The column of each study's table that counts units. */
 const UNITS: Readonly<Record<string, string>> = { tel: 'sites', dev: 'units', lic: 'owned', slb: 'units' };
 
@@ -48,7 +49,19 @@ function sameMember(a: InvMember, b: InvMember): boolean {
     if (b.attrs[k] === 0 && typeof before === 'number' && before <= COUNT_TOL) return true;
   }
   // `weight` is the sample's own: no file carries it.
-  return [...new Set([...Object.keys(a.attrs), ...Object.keys(b.attrs)])].every((k) => k === 'weight' || sameAttr(k, a.attrs[k], b.attrs[k]));
+  return [...new Set([...Object.keys(a.attrs), ...Object.keys(b.attrs)])].every(
+    (k) => k === 'weight' || sameAttr(k, a.attrs[k], b.attrs[k]) || (BOOK_ATTRS.has(k) && perUnit(a, k) !== undefined && sameAttr(k, perUnit(a, k), perUnit(b, k))),
+  );
+}
+
+/**
+ * A row's book or tax value over its count. A blank value is worked out by the importer from the whole units in the
+ * sheet, so beside the sample's fractional count the same row differs only by that rounding.
+ */
+function perUnit(m: InvMember, key: string): number | undefined {
+  const value = m.attrs[key];
+  const count = m.attrs.count;
+  return typeof value === 'number' && typeof count === 'number' && count > 0 ? value / count : undefined;
 }
 
 /** The sample sites as the workbook writes them: `<id>-01`, `<id>-02`, ... when all copies fit under the cap. */

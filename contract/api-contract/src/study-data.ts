@@ -1,7 +1,7 @@
 /** UAT-06: study data views, the Excel round trip and the participation toggle (docs/architecture/13_study_data.md). */
 import { z } from 'zod';
 import { InventoryFailure, InventoryKind, InventoryRejected } from './inventory';
-import { LocationPlanParams, SolverApplyConflict, StudyDataSource, StudyId } from './studies';
+import { SolverApplyConflict, StudyDataSource, StudyId } from './studies';
 import { ChangesetId, ClientRequestId, JobId, ScenarioId, TenantSlug, Timestamp } from './ids';
 
 /** How a value is shown; tier 1 formats, never computes. `usd_m` is $M, `usd` is dollars. */

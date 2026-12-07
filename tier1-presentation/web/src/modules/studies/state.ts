@@ -11,6 +11,7 @@ export function tileState(t: StudyTile): TileState {
   const p = t.participation?.state;
   if (p === 'out_of_date') return 'stale';
   if (p === 'on' || (p === undefined && t.inPlan)) return 'plan';
-  if (t.run?.status === 'done') return t.run.stale ? 'stale' : t.run.sample ? 'sample' : 'result';
+  // A study that is off has nothing in the plan to be out of date: every other switch moves the plan, which is not news here.
+  if (t.run?.status === 'done') return t.run.stale && p === undefined ? 'stale' : t.run.sample ? 'sample' : 'result';
   return t.ready ? 'ready' : 'sample';
 }

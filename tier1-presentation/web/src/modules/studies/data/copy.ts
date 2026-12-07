@@ -33,7 +33,7 @@ export const DATA = {
   noModel: 'Not in the model',
   broken: 'Totals do not add up',
   same: 'matches',
-  differs: 'differs from',
+  differs: 'does not match',
 } as const;
 
 export const UPLOAD = {

@@ -50,7 +50,7 @@ function Delta({ delta }: { delta: StudyDelta }) {
             <strong>
               {cellText(t.before, t.unit)} → {cellText(t.after, t.unit)}
             </strong>
-            <i aria-hidden="true">{t.after > t.before ? '▲' : t.after < t.before ? '▼' : ''}</i>
+            <i aria-hidden="true">{cellText(t.before, t.unit) === cellText(t.after, t.unit) ? '' : t.after > t.before ? '▲' : '▼'}</i>
           </li>
         ))}
         <li data-part="delta-tie" data-tie={tieState(after)}>

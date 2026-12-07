@@ -352,6 +352,7 @@ function readmeSheet(wb: ExcelJS.Workbook, view: StudyViewLike, data: StudyWorkb
           'Edit the Data sheet. The other sheets are read-only.',
           'Keep the header row of the Data sheet as it is.',
           'Rows you delete are removed.',
+          ...(data.kind === 'asset' ? ['Leave Net book value and Tax value blank to have them worked out.'] : []),
           `Upload the file on the ${title} card.`,
         ];
   const weight = data.meta.siteWeight;

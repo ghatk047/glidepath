@@ -12,6 +12,8 @@ import { checked } from '../read/mappers';
 import { studyInput, viewOf } from './context';
 import type { CellsSource } from './context';
 
+type Members = ReturnType<typeof effectiveMembers>['members'];
+
 const PRIVATE = { 'cache-control': 'private, no-cache', vary: 'Cookie' } as const;
 
 function splitOf(text: string): unknown {
@@ -20,6 +22,15 @@ function splitOf(text: string): unknown {
   } catch {
     throw ApiError.badRequest('The role split is not valid JSON.');
   }
+}
+
+/**
+ * The sample's book and tax values are worked out, not facts: they stay blank in the sheet, so the importer works them
+ * out again from the count and price the person edited. A tenant's own figures are written as they are.
+ */
+function blankBookValues(members: Members): Members {
+  if (members.asset === undefined) return members;
+  return { ...members, asset: members.asset.map((m) => ({ ...m, attrs: Object.fromEntries(Object.entries(m.attrs).filter(([k]) => k !== 'nbv' && k !== 'tax_wdv')) })) };
 }
 
 export function registerStudyDataRoutes(app: Hono<AppEnv>, deps: { cells: CellsSource; now?: () => Date }): void {
@@ -43,7 +54,8 @@ export function registerStudyDataRoutes(app: Hono<AppEnv>, deps: { cells: CellsS
     const cells = await deps.cells(tx, scenarioId);
     const input = await studyInput(tx, study, cells, { now });
     const view = await viewOf(tx, input);
-    const data = studyDataRows(study, effectiveMembers(input).members);
+    const effective = effectiveMembers(input);
+    const data = studyDataRows(study, effective.source === 'sample' ? blankBookValues(effective.members) : effective.members);
     const at = now().toISOString();
     const workbook = buildStudyWorkbook(view, { ...data, meta: { ...data.meta, scenarioId, exportedAt: at } });
     const body = { fileName: `${tenant}-${study}-${at.slice(0, 10)}.xlsx`, contentBase64: Buffer.from(await writeWorkbook(workbook)).toString('base64') };
