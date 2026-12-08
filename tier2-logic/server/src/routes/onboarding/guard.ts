@@ -15,6 +15,9 @@ const OPEN_WHILE_BREWING = /^\/api\/t\/[^/]+\/(?:status|status\/retry|invites)\/
 const OWNER_OPEN_WHILE_BREWING = /^\/api\/t\/[^/]+\/data\/bundle\/?$/;
 const OWNER_OPEN_METHODS: readonly string[] = ['GET', 'HEAD', 'POST'];
 
+/** TEN-05: any member may delete a company, a half-built or failed one included (`auth/guard.ts` lets viewers too). */
+export const DELETION_PATH = /^\/api\/t\/[^/]+\/deletion\/?$/;
+
 /**
  * The 409 `tenantBrewing` problem for a tenant whose model data is not ready (`brewing` or `failed`), else null. One
  * answer for every way into a tenant: the `/api/t/:tenant/*` guard below, the WS session handshake and the AI routes,
@@ -36,7 +39,7 @@ export function brewingProblem(lifecycle: TenantLifecycle | undefined): ApiError
 
 /** Whether a request to a brewing or failed tenant may go on: status, retry and invites; the bundle for an owner. */
 export function openWhileBrewing(path: string, method: string, role: MembershipRole | undefined): boolean {
-  if (OPEN_WHILE_BREWING.test(path)) return true;
+  if (OPEN_WHILE_BREWING.test(path) || DELETION_PATH.test(path)) return true;
   return role === 'owner' && OWNER_OPEN_METHODS.includes(method.toUpperCase()) && OWNER_OPEN_WHILE_BREWING.test(path);
 }
 

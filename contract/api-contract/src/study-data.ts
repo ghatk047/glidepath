@@ -29,6 +29,8 @@ export const StudyDataLine = z.object({
   label: z.string(),
   sub: z.string().optional(),
   values: z.record(z.string(), StudyDataCell),
+  /** UAT-11: columns that may be typed over on this row. */
+  edit: z.array(z.string()).optional(),
 });
 export type StudyDataLine = z.infer<typeof StudyDataLine>;
 
@@ -41,6 +43,7 @@ export const StudyDataGroup = z.object({
   /** At most 12; the rest are folded into an "Other" line and counted here. */
   lines: z.array(StudyDataLine).max(13),
   moreLines: z.number().int().min(0),
+  edit: z.array(z.string()).optional(),
 });
 export type StudyDataGroup = z.infer<typeof StudyDataGroup>;
 
@@ -96,6 +99,43 @@ export const StudyDataView = z.object({
   warnings: z.array(z.string()),
 });
 export type StudyDataView = z.infer<typeof StudyDataView>;
+
+/** UAT-11: one figure typed over. `line` absent: the group row. */
+export const StudyDataEditRequest = z.object({
+  scenarioId: ScenarioId,
+  group: z.string().min(1).max(200),
+  line: z.string().max(400).optional(),
+  column: z.string().min(1).max(40),
+  value: z.number().finite().min(0).max(1e12),
+  clientRequestId: ClientRequestId,
+});
+export type StudyDataEditRequest = z.infer<typeof StudyDataEditRequest>;
+
+/** UAT-11: every line of a study, searched and paged by tier 2. */
+export const StudyDataLinesQuery = z.object({
+  scenarioId: ScenarioId,
+  q: z.string().max(80).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+});
+export type StudyDataLinesQuery = z.infer<typeof StudyDataLinesQuery>;
+
+export const StudyDataFlatLine = StudyDataLine.extend({ group: z.string(), groupLabel: z.string() });
+export type StudyDataFlatLine = z.infer<typeof StudyDataFlatLine>;
+
+export const StudyDataLines = z.object({
+  study: StudyId,
+  source: StudyDataSource,
+  columns: z.array(StudyDataColumn),
+  lines: z.array(StudyDataFlatLine).max(100),
+  /** Lines the search found, and lines in all. */
+  matched: z.number().int().min(0),
+  total: z.number().int().min(0),
+  /** Sums over what the search found, not only the page. */
+  totals: z.record(z.string(), StudyDataCell),
+  page: z.number().int().min(1),
+  pages: z.number().int().min(1),
+});
+export type StudyDataLines = z.infer<typeof StudyDataLines>;
 
 export const StudyWorkbook = z.object({ fileName: z.string(), contentBase64: z.string().min(1) });
 export type StudyWorkbook = z.infer<typeof StudyWorkbook>;

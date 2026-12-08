@@ -9,7 +9,7 @@ import { setLeasebackSource } from './leaseback/params';
 import { setNetworkSource } from './network/params';
 import { Icon } from '../../global/shell/modules';
 import { COPY, STATE_LABEL } from './copy';
-import { PLAN, sourceText } from './data/copy';
+import { PLAN, sourceText, DATA } from './data/copy';
 import { DataStep } from './data/DataStep';
 import type { Participation } from './data/useParticipation';
 import { useFootprintSettings } from './footprint/params';
@@ -119,6 +119,11 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, participation,
                 {COPY.back}
               </button>
             )}
+            {step === 'result' && (
+              <button type="button" className="gp-st-btn" data-part="edit-data" onClick={() => setStep('data')}>
+                {DATA.editData}
+              </button>
+            )}
             {step === 'plan' && !inPlan && (
               <button type="button" className="gp-st-btn" data-part="not-now" onClick={onBack}>
                 {COPY.notNow}
@@ -145,7 +150,7 @@ export function StudyScreen({ tenant, scenarioId, tile, canWrite, participation,
       >
         <div className="gp-st-step" data-part={step}>
           {step === 'data' && (
-            <DataStep tenant={tenant} scenarioId={scenarioId} tile={tile} canWrite={canWrite} onUpload={() => onUpload(inPlan)} onAddData={onAddData} onUseSample={sampleOnly ? useSample : undefined} useSampleLabel={usageOnly ? COPY.useSampleUsage : COPY.useSample} />
+            <DataStep tenant={tenant} scenarioId={scenarioId} tile={tile} canWrite={canWrite} inPlan={inPlan} participation={participation} onUpload={() => onUpload(inPlan)} onAddData={onAddData} onUseSample={sampleOnly ? useSample : undefined} useSampleLabel={usageOnly ? COPY.useSampleUsage : COPY.useSample} />
           )}
           {step === 'data' && kind.Data !== undefined && <kind.Data {...stepProps} />}
           {Body !== undefined && <Body {...stepProps} />}

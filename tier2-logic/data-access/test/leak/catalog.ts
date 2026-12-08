@@ -84,7 +84,7 @@ export const APP_WRITABLE_GLOBAL_TABLES: readonly string[] = ['auth_session', 'a
 /**
  * The SECURITY DEFINER functions of the migrations (manual 0006 access_provision_user, 0008 create_tenant and
  * accept_invite, 0010 access_domain_rule_put, access_domain_rule_delete and access_domain_sync, 0011 register_user,
- * touch_user and list_users_for_admin, 0012 generate_run_actuals (aggregates only), 0020 count_tenants_created_by (one number), 0021 record_page_view (writes the caller's own page_view row); sorted by name),
+ * touch_user and list_users_for_admin, 0012 generate_run_actuals (aggregates only), 0020 count_tenants_created_by (one number), 0021 record_page_view (writes the caller's own page_view row), 0022 delete_tenant (one tenant the caller belongs to); sorted by name),
  * each reviewed for tenant isolation. A new definer function fails the check until it is reviewed and
  * listed here (TEN-04).
  */
@@ -96,6 +96,7 @@ export const DEFINER_FUNCTIONS: readonly string[] = [
   'access_provision_user',
   'count_tenants_created_by',
   'create_tenant',
+  'delete_tenant',
   'generate_run_actuals',
   'list_users_for_admin',
   'record_page_view',

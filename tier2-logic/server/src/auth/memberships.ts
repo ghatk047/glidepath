@@ -17,6 +17,7 @@ import {
 import type { Db, TenantLifecycleInfo, UserMembership } from '@glidepath/data-access';
 import type { MembershipResolver } from '../app/tenant';
 import { tenantMonogram } from './monogram';
+import { isDeletable } from '../routes/tenancy/protected';
 
 /**
  * Roles come from tenant_membership (ADR-014), read with DATA-05's `withUser` repositories: RLS
@@ -71,6 +72,7 @@ const toTenant = (m: UserMembership, life: TenantLifecycleInfo | undefined): Ten
   ...(life && life.lifecycle !== 'ready' ? { lifecycle: life.lifecycle } : {}),
   ...(life?.clientType ? { clientType: life.clientType as ClientType } : {}),
   ...(life?.industry ? { industry: life.industry } : {}),
+  ...(isDeletable(m.tenant.slug) ? { deletable: true } : {}),
 });
 
 /** `GET /api/me`: the user and their memberships with roles; null when the user no longer exists. */

@@ -1,4 +1,4 @@
-import type { LocationPlanParams, ScenarioId, StudyDataView, StudyId, TenantSlug } from '@glidepath/api-contract';
+import type { LocationPlanParams, ScenarioId, StudyDataLines, StudyDataView, StudyId, TenantSlug } from '@glidepath/api-contract';
 import { STALE_TIME_MS } from './client';
 import { dataKeys } from './keys';
 import { useApiClient } from './provider';
@@ -15,6 +15,16 @@ export const useStudyData = (
   return useServerQuery(
     dataKeys.studyData(tenant, scenarioId, study, split),
     () => client.studyDataView({ params: { tenant, study }, query: { scenarioId, ...(split === undefined ? {} : { split: JSON.stringify(split) }) } }),
+    STALE_TIME_MS.studies,
+  );
+};
+
+/** UAT-11: one page of a study's lines, searched by tier 2. */
+export const useStudyLines = (tenant: TenantSlug, scenarioId: ScenarioId, study: StudyId, q: string, page: number): QueryResult<StudyDataLines> => {
+  const client = useApiClient();
+  return useServerQuery(
+    [...dataKeys.studyData(tenant, scenarioId, study), 'lines', q, page],
+    () => client.studyDataLines({ params: { tenant, study }, query: { scenarioId, page, ...(q === '' ? {} : { q }) } }),
     STALE_TIME_MS.studies,
   );
 };

@@ -7,8 +7,11 @@ import { useFootprintSettings } from '../footprint/params';
 import { DATA, STUDY_NAME } from './copy';
 import { cellText, cellTitle } from './format';
 import { GroupTable } from './GroupTable';
+import { LinesTable } from './LinesTable';
 import { TieStrip } from './TieStrip';
 import { saveWorkbook } from './download';
+import type { Participation } from './useParticipation';
+import { useStudyEdit } from './useStudyEdit';
 
 const DOWN = '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/>';
 const UP = '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>';
@@ -18,6 +21,9 @@ export interface DataStepProps {
   scenarioId: string;
   tile: StudyTile;
   canWrite: boolean;
+  /** Whether the study is in the plan, and the plan switch: a saved figure re-runs the study as an upload does. */
+  inPlan: boolean;
+  participation: Participation;
   onUpload: () => void;
   onAddData: () => void;
   /** Absent: nothing to adopt (the tenant already has its data, or the study has no settings). */
@@ -29,12 +35,15 @@ export interface DataStepProps {
  * Step 1 of a study: up to five totals, the tie to the model, and the data grouped by model or group. Excel out is
  * always there; upload is for editors. Every figure is tier 2's, only formatted here.
  */
-export function DataStep({ tenant, scenarioId, tile, canWrite, onUpload, onAddData, onUseSample, useSampleLabel }: DataStepProps) {
+export function DataStep({ tenant, scenarioId, tile, canWrite, inPlan, participation, onUpload, onAddData, onUseSample, useSampleLabel }: DataStepProps) {
   const api = useApiClient();
   const [footprint] = useFootprintSettings();
   const view = useStudyData(tenant, scenarioId as ScenarioId, tile.study, tile.study === 'loc' ? footprint.split : undefined);
   const [problem, setProblem] = useState<string | null>(null);
+  const edit = useStudyEdit(tenant, scenarioId, tile, inPlan, participation);
+  const [all, setAll] = useState(false);
   const v = view.data;
+  const editable = canWrite && v !== undefined && v.groups.some((g) => g.edit !== undefined);
 
   const download = () => {
     setProblem(null);
@@ -109,7 +118,34 @@ export function DataStep({ tenant, scenarioId, tile, canWrite, onUpload, onAddDa
       {v !== undefined && (
         <>
           <TieStrip reconcile={v.reconcile} />
-          <GroupTable key={v.study} view={v} />
+          <div className="gp-sd-editbar">
+            {v.study === 'lic' && (
+              <span className="gp-sd-views" role="group">
+                <button type="button" className="gp-st-btn" data-part="by-group" aria-pressed={!all} onClick={() => setAll(false)}>
+                  {DATA.byGroup}
+                </button>
+                <button type="button" className="gp-st-btn" data-part="all-lines" aria-pressed={all} onClick={() => setAll(true)}>
+                  {DATA.allLines}
+                </button>
+              </span>
+            )}
+            {editable && (
+              <span data-part="edit-hint">
+                {v.source === 'sample' ? DATA.editSample : DATA.editHint}
+                {v.shared.length > 0 && ` · ${DATA.editShared(v.shared.map((s) => STUDY_NAME[s]).join(', '))}`}
+              </span>
+            )}
+            {edit.status !== null && (
+              <span data-part="edit-status" role={edit.status.bad ? 'alert' : 'status'} data-tone={edit.status.bad ? 'neg' : 'pos'}>
+                {edit.status.text}
+              </span>
+            )}
+          </div>
+          {all ? (
+            <LinesTable tenant={tenant} scenarioId={scenarioId as ScenarioId} study={v.study} save={canWrite ? edit.save : undefined} busy={edit.busy} />
+          ) : (
+            <GroupTable key={v.study} view={v} save={canWrite ? edit.save : undefined} busy={edit.busy} />
+          )}
         </>
       )}
       {problem !== null && (

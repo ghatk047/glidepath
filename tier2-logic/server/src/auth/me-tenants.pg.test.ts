@@ -95,6 +95,7 @@ describe('/api/me returns user, memberships and roles owner/editor/viewer; /api/
         status: 'active',
         modelVersionId: MODEL_VERSION,
         role: 'editor',
+        deletable: true,
       },
       {
         id: TENANT_B.id,
@@ -108,6 +109,7 @@ describe('/api/me returns user, memberships and roles owner/editor/viewer; /api/
         status: 'setup',
         modelVersionId: MODEL_VERSION,
         role: 'viewer',
+        deletable: true,
       },
     ]);
   });

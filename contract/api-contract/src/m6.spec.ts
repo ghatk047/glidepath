@@ -71,6 +71,8 @@ describe('m6.spec: NXT-02 routes (ONB, TEN, SCN, BMK)', () => {
         'POST /api/invites/accept',
         'GET /api/t/:tenant/data/bundle',
         'POST /api/t/:tenant/data/bundle',
+        'GET /api/t/:tenant/deletion',
+        'POST /api/t/:tenant/deletion',
         'POST /api/t/:tenant/builder/preview',
         'POST /api/t/:tenant/builder/save',
         'GET /api/t/:tenant/builder/compare',

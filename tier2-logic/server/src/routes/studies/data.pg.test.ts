@@ -1,5 +1,6 @@
 import {
   StudiesView,
+  StudyDataLines,
   StudyDataView,
   StudyImport,
   StudyImportApplyResponse,
@@ -256,5 +257,82 @@ describe('Footprint upload', () => {
 
     expect(StudyImport.parse(await ok(await post(P('studyImportDiscard', 'loc', high.id), {}))).status).toBe('discarded');
     expect((await get(`${P('studyImportGet', 'loc', high.id)}?scenarioId=${C}`)).status).toBe(404);
+  });
+});
+
+describe('UAT-11 typing over a figure', () => {
+  const edit = (study: StudyId, body: Record<string, unknown>, who = ANA) => post(P('studyDataEdit', study), { scenarioId: C, clientRequestId: `edit-${study}-${JSON.stringify(body)}`.slice(0, 120), ...body }, who);
+  const lines = async (study: StudyId, query = ''): Promise<StudyDataLines> => StudyDataLines.parse(await ok(await get(`${P('studyDataLines', study)}?scenarioId=${C}${query}`)));
+
+  it('devices: units, unit cost, age and book value of a class are saved and the totals follow', async () => {
+    await clear('asset');
+    const before = await view('dev');
+    expect(before.source).toBe('sample');
+    const g = before.groups[0]!;
+    expect(g.edit).toEqual(['units', 'unit', 'age', 'book']);
+    await ok(await edit('dev', { group: g.id, column: 'units', value: 1234 }));
+    let after = await view('dev');
+    expect(after.source).toBe('tenant');
+    expect(after.groups.find((x) => x.id === g.id)!.values.units).toBe(1234);
+    await ok(await edit('dev', { group: g.id, column: 'unit', value: 2000 }));
+    after = await view('dev');
+    expect(after.groups.find((x) => x.id === g.id)!.values.unit).toBeCloseTo(2000, 6);
+    await ok(await edit('dev', { group: g.id, line: g.lines[0]!.id, column: 'age', value: 4 }));
+    after = await view('dev');
+    expect(after.groups.find((x) => x.id === g.id)!.lines.find((l) => l.id === g.lines[0]!.id)!.values.age).toBeCloseTo(4, 6);
+    await ok(await edit('dev', { group: g.id, column: 'book', value: 0.5 }));
+    after = await view('dev');
+    expect(after.groups.find((x) => x.id === g.id)!.values.book).toBeCloseTo(0.5, 6);
+    expect(after.reconcile.internal.ok).toBe(true);
+    expect((await edit('dev', { group: g.id, column: 'book', value: 0.5 })).status).toBe(422);
+    expect((await edit('dev', { group: g.id, column: 'annual', value: 1 })).status).toBe(422);
+    expect((await edit('dev', { group: g.id, column: 'units', value: 5 }, BOB)).status).toBe(404);
+  });
+
+  it('licences: hundreds of lines, searched and paged; owned, price and a publisher\'s cost are saved', async () => {
+    await clear('licence');
+    const sample = await view('lic');
+    expect(Math.abs(sample.reconcile.remainder!) / sample.reconcile.model!.value).toBeLessThan(0.0005);
+    const all = await lines('lic');
+    expect(all.total).toBeGreaterThan(400);
+    expect(all.pages).toBeGreaterThan(10);
+    const found = await lines('lic', '&q=microsoft%20365');
+    expect(found.matched).toBeGreaterThan(0);
+    expect(found.matched).toBeLessThan(all.total);
+    const line = found.lines[0]!;
+    await ok(await edit('lic', { group: line.group, line: line.id, column: 'owned', value: 100 }));
+    await ok(await edit('lic', { group: line.group, line: line.id, column: 'price', value: 500 }));
+    const next = (await lines('lic', '&q=microsoft%20365')).lines.find((l) => l.id === line.id && l.group === line.group)!;
+    expect([next.values.owned, next.values.price]).toEqual([100, 500]);
+    expect(next.values.active).not.toBeNull();
+    await ok(await edit('lic', { group: 'Oracle', column: 'annual', value: 3 }));
+    expect((await view('lic')).groups.find((x) => x.id === 'Oracle')!.values.annual).toBeCloseTo(3, 6);
+  });
+
+  it('network and leaseback: a kind\'s bill and a family\'s units are saved', async () => {
+    await clear('site');
+    const tel = await view('tel');
+    const kind = tel.groups[0]!;
+    await ok(await edit('tel', { group: kind.id, column: 'bill', value: 2 }));
+    const after = await view('tel');
+    expect(after.groups.find((x) => x.id === kind.id)!.values.bill).toBeCloseTo(2, 6);
+    expect(after.reconcile.itemised).toBeCloseTo(tel.reconcile.itemised - (kind.values.bill as number) + 2, 6);
+    await ok(await edit('tel', { group: kind.id, column: 'sites', value: 7 }));
+    expect((await view('tel')).groups.find((x) => x.id === kind.id)!.values.sites).toBeCloseTo(7, 6);
+
+    await clear('asset');
+    const slb = await view('slb');
+    const family = slb.groups[0]!;
+    await ok(await edit('slb', { group: family.id, column: 'units', value: 500 }));
+    expect((await view('slb')).groups.find((x) => x.id === family.id)!.values.units).toBe(500);
+  });
+
+  it('footprint: today\'s heads write the model input into the caller\'s draft', async () => {
+    const loc = await view('loc');
+    const g = loc.groups.find((x) => x.edit?.includes('heads'))!;
+    const to = Math.round(g.values.heads as number) - 50;
+    const res = StudyImportApplyResponse.parse(await ok(await edit('loc', { group: g.id, column: 'heads', value: to })));
+    expect(res.forkedFrom).toBe(C);
+    expect((await view('loc', res.scenarioId)).groups.find((x) => x.id === g.id)!.values.heads).toBeCloseTo(to, 6);
   });
 });

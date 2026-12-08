@@ -4,6 +4,8 @@ import type { CellKey } from '@glidepath/engine';
 import { readRepoJson, seedModel } from '../../../test/helpers';
 import type { SolverModel } from '../../model';
 import { effectiveMembers, footprintDelta, studyDataDelta, studyDataView } from './index';
+import { apportion, editStudyData } from './edit';
+import { studyDataLines } from './view';
 import type { StudyDataInput, StudyDataView } from './index';
 import type { InvMember, Json, Members, StudyId } from './types';
 
@@ -185,12 +187,13 @@ describe('studyDataView on tenant rows', () => {
     expect(studyDataView(input('slb', { asset: mixed })).totals.units).toBe(10);
   });
 
-  it('licences without usage show no active users', () => {
+  it('licences without usage show the illustrative usage picture and say so', () => {
     const licence: InvMember[] = [{ key: 'P|x|e|user', label: 'x e', attrs: { publisher: 'P', product: 'x', edition: 'e', metric: 'user', owned: 10, unit_price: 100 } }];
     const v = studyDataView(input('lic', { licence }));
-    expect(v.totals).toMatchObject({ owned: 10, active: null, unused: null, price: 100 });
-    expect(v.tiles.map((t) => t.id)).toEqual(['owned', 'annual']);
-    expect(v.reconcile.note).toBe('Usage stays sample');
+    // one seat in eight or so reads as unused, as the study itself assumes without a usage upload
+    expect(v.totals).toMatchObject({ owned: 10, active: 9, unused: 1, price: 100 });
+    expect(v.tiles.map((t) => t.id)).toEqual(['owned', 'unused', 'annual']);
+    expect(v.reconcile.note).toBe('Usage is estimated until you upload it');
     const usage: InvMember[] = [{ key: 'P|x:e', label: 'x:e', attrs: { publisher: 'p', needs: [{ product: 'x', edition: 'e' }], active: 7, inactive: 1 } }];
     const used = studyDataView(input('lic', { licence, usage }));
     expect(used.totals).toMatchObject({ active: 7, unused: 3 });
@@ -269,5 +272,32 @@ describe('footprintDelta', () => {
     const heads = d.tiles.find((t) => t.id === 'heads')!;
     expect(heads.after).toBeCloseTo(heads.before - 100, 6);
     expect(d.reconcile.after.remainder).toBeCloseTo(0, 6);
+  });
+});
+
+describe('UAT-11 typing over a figure', () => {
+  it('shares a total out in whole units and never loses one', () => {
+    expect(apportion(10, [1, 1, 1])).toEqual([4, 3, 3]);
+    expect(apportion(7, [0, 0])).toEqual([4, 3]);
+    expect(apportion(0, [5, 5])).toEqual([0, 0]);
+  });
+  it('refuses a figure that is derived, a missing row and a book value above cost', () => {
+    const asset: InvMember[] = [{ key: 'laptop|2024|own', label: 'l', attrs: { class: 'laptop', year: 2024, count: 10, unit_cost: 1000, ownership: 'own' } }];
+    const dev = input('dev', { asset });
+    expect(() => editStudyData(dev, { group: 'laptop', column: 'annual', value: 1 })).toThrow(/cannot be edited/);
+    expect(() => editStudyData(dev, { group: 'nothing', column: 'units', value: 1 })).toThrow(/No rows/);
+    expect(() => editStudyData(dev, { group: 'laptop', column: 'book', value: 5 })).toThrow(/above what these cost/);
+    expect(() => editStudyData(dev, { group: 'laptop', column: 'units', value: -1 })).toThrow(/0 or more/);
+    const none = editStudyData(dev, { group: 'laptop', column: 'units', value: 0 });
+    expect(none).toMatchObject({ target: 'inventory', kind: 'asset', members: [] });
+    expect(() => editStudyData(input('loc'), { group: 'nowhere', column: 'heads', value: 1 })).toThrow(/levers/);
+  });
+  it('searches every line and pages them', () => {
+    const all = studyDataLines(input('lic'));
+    expect(all.total).toBeGreaterThan(400);
+    expect(all.lines).toHaveLength(20);
+    expect(studyDataLines(input('lic'), { page: 999 }).page).toBe(all.pages);
+    const none = studyDataLines(input('lic'), { q: 'zzzz' });
+    expect(none).toMatchObject({ matched: 0, pages: 1, lines: [] });
   });
 });

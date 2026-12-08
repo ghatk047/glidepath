@@ -2,10 +2,10 @@
  * UAT-09 (docs/architecture/13_study_data.md sections 2 and 3.1): the data behind a study card and its Excel download.
  * Both are reads of the effective dataset: the tenant's rows, else the labelled sample, else the model's own cells.
  */
-import { StudyDataParams, LocationPlanParams, StudyDataViewQuery, StudyScenarioQuery, StudyWorkbook } from '@glidepath/api-contract';
+import { StudyDataParams, LocationPlanParams, StudyDataLines, StudyDataLinesQuery, StudyDataViewQuery, StudyScenarioQuery, StudyWorkbook } from '@glidepath/api-contract';
 import { buildStudyWorkbook, studyDataRows, writeWorkbook } from '@glidepath/excel';
 import { ASSET_CLASSES } from '@glidepath/domain';
-import { effectiveMembers } from '@glidepath/solvers';
+import { effectiveMembers, studyDataLines } from '@glidepath/solvers';
 import type { Hono } from 'hono';
 import { ApiError } from '../../app/problem';
 import type { AppEnv } from '../../app/tenant';
@@ -69,6 +69,16 @@ export function registerStudyDataRoutes(app: Hono<AppEnv>, deps: { cells: CellsS
     const cells = await deps.cells(tx, query.scenarioId);
     const input = await studyInput(tx, study, cells, { now, ...(split === undefined ? {} : { split }) });
     return c.json(await viewOf(tx, input), 200, PRIVATE);
+  });
+
+  // UAT-11: the flat list behind a large estate, searched and paged here.
+  app.get('/api/t/:tenant/studies/:study/data/lines', async (c) => {
+    const { study } = StudyDataParams.parse(c.req.param());
+    const { scenarioId, q, page } = StudyDataLinesQuery.parse(c.req.query());
+    const { tx } = c.get('tenant');
+    const input = await studyInput(tx, study, await deps.cells(tx, scenarioId), { now });
+    const body = studyDataLines(input, { ...(q === undefined ? {} : { q }), ...(page === undefined ? {} : { page }) });
+    return c.json(checked('study data lines', StudyDataLines, body), 200, PRIVATE);
   });
 
   app.get('/api/t/:tenant/studies/:study/data/workbook', async (c) => {
