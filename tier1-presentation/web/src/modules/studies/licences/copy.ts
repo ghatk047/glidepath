@@ -18,6 +18,7 @@ export const LIC = {
   covers: (pct: string, pool: string) => `Covers ${pct} of ${pool}`,
   steps: 'Savings by move',
   products: 'Products',
+  allProducts: (n: string) => `Products · ${n}`,
   noResult: 'Run the study to see the answer',
   failed: 'The study did not finish',
   lever: 'Lever',
