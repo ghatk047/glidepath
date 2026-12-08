@@ -100,7 +100,7 @@ export function DataStep({ tenant, scenarioId, tile, canWrite, inPlan, participa
           .filter((d) => d.kind === 'offer' || d.kind === 'usage')
           .map((d) => (
             <span key={d.kind} className="gp-st-chip" data-kind={d.kind}>
-              {KIND_LABEL[d.kind]} · {d.rows > 0 ? COPY.rows(cellText(d.rows, 'count')) : d.kind === 'offer' ? COPY.samplePrices : COPY.none}
+              {KIND_LABEL[d.kind]} · {d.rows > 0 ? COPY.rows(cellText(d.rows, 'count')) : d.kind === 'offer' ? COPY.samplePrices : COPY.estimated}
             </span>
           ))}
         {v?.warnings.map((w) => (

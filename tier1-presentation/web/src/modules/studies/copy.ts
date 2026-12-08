@@ -41,6 +41,8 @@ export const COPY = {
   none: 'No data',
   useSampleUsage: 'Use sample usage',
   samplePrices: 'Sample prices',
+  /** Usage not uploaded: tier 2 estimates it (UAT-11). */
+  estimated: 'Estimated',
 } as const;
 
 /** `ready` and `result` have no label: a tile says something only when it is in the plan, out of date, sample or soon. */
