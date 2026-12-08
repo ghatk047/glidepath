@@ -8,8 +8,6 @@ import type { StudyStepProps } from '../registry';
 import { LIC, MONTHS, MOVE_LABEL } from './copy';
 import { useRunDetail } from './useRunDetail';
 
-/** Rows of the product list; the rest stays in the result. */
-const TOP_PRODUCTS = 6;
 const PCT = 100;
 /** Headroom above the tallest bar so its value label has room. */
 const HEADROOM = 1.12;
@@ -81,7 +79,7 @@ function ProductRow({ row }: { row: LicenceProductRow }) {
 }
 
 /**
- * Licences, step 3: one hero number (with the in-year part muted), one waterfall, three tiles and the biggest products.
+ * Licences, step 3: one hero number (with the in-year part muted), one waterfall, three tiles and every product.
  * Everything shown is tier 2's; the geometry only places its numbers.
  */
 export function LicencesResult({ tile }: StudyStepProps) {
@@ -139,11 +137,17 @@ export function LicencesResult({ tile }: StudyStepProps) {
             ))}
           </ul>
         </div>
-        <ul className="gp-lc-products" aria-label={LIC.products}>
-          {detail.products.slice(0, TOP_PRODUCTS).map((p) => (
-            <ProductRow key={`${p.publisher}|${p.product}`} row={p} />
-          ))}
-        </ul>
+        <section className="gp-lc-list">
+          <h3 className="gp-lc-count" data-part="product-count">
+            {LIC.allProducts(fmt.fte(detail.products.length))}
+          </h3>
+          {/* every product, the biggest saving first as tier 2 orders them; it scrolls */}
+          <ul className="gp-lc-products" aria-label={LIC.products} tabIndex={0}>
+            {detail.products.map((p) => (
+              <ProductRow key={`${p.publisher}|${p.product}`} row={p} />
+            ))}
+          </ul>
+        </section>
       </div>
     </div>
   );
