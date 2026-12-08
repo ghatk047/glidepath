@@ -162,18 +162,20 @@ describe('LIC-20 seed smoke on the sample (seed tenant)', () => {
     expect(performance.now() - t0).toBeLessThan(1000);
     const d = r.detail!;
     expect(d.sample).toBe(true);
-    expect(d.basis!.covered).toBeCloseTo(0.4, 2);
-    expect(d.headline.value).toBeCloseTo(13.98091, 4);
-    expect(d.today).toBeCloseTo(60.89817, 4);
+    // the sample is the whole estate: it ties to the software spend, with no compliance gap
+    expect(d.basis!.covered).toBeCloseTo(1, 4);
+    expect(d.headline.value).toBeCloseTo(17.5355, 4);
+    expect(d.today).toBeCloseTo(152.2435, 3);
     const shelf = r.changes.find((c) => c.cell === 'lev.L10.shelf');
     expect(shelf).toBeDefined();
     const def = model.bundle.variables.find((v) => v.id === 'lev.L10.shelf')!;
     expect(shelf!.value).toBeGreaterThanOrEqual(def.min!);
     expect(shelf!.value).toBeLessThanOrEqual(def.max!);
     const after = model.compiled.rerun(model.base, r.changes);
-    // the study's rate on what it covers, clamped to the input's range: the sample is above the range, so the row is capped
-    expect(shelf!.value).toBeCloseTo(Math.min(def.max!, d.headline.value / d.today), 9);
-    expect(d.handoff.rows.find((x) => x.var === 'lev.L10.shelf')).toMatchObject({ capped: 'max', rate: true });
+    // the study's rate on what it covers, inside the input's range
+    expect(shelf!.value).toBeCloseTo(d.headline.value / d.today, 9);
+    expect(d.handoff.rows.find((x) => x.var === 'lev.L10.shelf')).toMatchObject({ rate: true });
+    expect(d.steps.every((x) => x.saving >= 0)).toBe(true);
     expect(d.handoff.net!.to).toBeCloseTo(after.get('res.net' as never), 9);
     expect(d.kpis).toHaveLength(3);
     console.info('LIC-20 seed sample', JSON.stringify({ headline: d.headline.value, inYear: d.inYear, steps: d.steps.map((s) => `${s.move}:${s.saving.toFixed(3)}`), rows: d.handoff.rows.map((x) => `${x.var} ${x.from}->${x.to}`), warnings: d.handoff.warnings }));

@@ -80,7 +80,7 @@ describe('licence_mix on the seed tenant', () => {
     const d = r.result!.detail as unknown as Detail;
     expect(d.sample).toBe(true);
     expect(d.headline.value).toBeGreaterThan(0);
-    expect(d.basis.covered).toBeCloseTo(0.4, 2);
+    expect(d.basis.covered).toBeCloseTo(1, 4);
     expect(r.result!.changes.some((c) => c.key === 'lev.L10.shelf')).toBe(true);
   });
 
@@ -103,17 +103,17 @@ describe('licence_mix on the seed tenant', () => {
     const bundle = (await specBundleFromDir()(pin.semver))!;
     const save = (kind: 'licence' | 'usage', members: InvMember[]) => inAa((tx) => replaceInventory(tx, { kind, members, fileName: `${kind}.csv`, actor: ANA as string as DomainUserId, bundle }));
     await save('licence', [
-      licence('Publisher A', 'Suite', 'E5', 'user', 1000, 400, '2027-07'),
-      licence('Publisher B', 'Database', 'core', 'core', 64, 2000, '2027-01'),
-      licence('Publisher C', 'Design', 'Pro', 'user', 10, 300),
+      licence('Microsoft', 'Microsoft 365', 'E5', 'user', 1000, 400, '2027-07'),
+      licence('Microsoft', 'SQL Server', 'Enterprise core', 'core', 64, 2000, '2027-01'),
+      licence('Adobe', 'Acrobat', 'Pro', 'user', 10, 300),
     ]);
     const usage = [
-      segment('Publisher A', [need('Suite', 'E1')], 300, 0),
-      segment('Publisher A', [need('Suite', 'E3')], 150, 0),
-      segment('Publisher A', [need('Suite', 'E3'), need('Voice', 'std')], 50, 0),
-      segment('Publisher A', [need('Suite', 'E5')], 100, 400),
-      segment('Publisher B', [need('Database', 'core')], 40, 0),
-      segment('Publisher C', [need('Design', 'Pro')], 12, 0),
+      segment('Microsoft', [need('Microsoft 365', 'F3')], 300, 0),
+      segment('Microsoft', [need('Microsoft 365', 'E3')], 150, 0),
+      segment('Microsoft', [need('Microsoft 365', 'E3'), need('Teams Phone', 'std')], 50, 0),
+      segment('Microsoft', [need('Microsoft 365', 'E5')], 100, 400),
+      segment('Microsoft', [need('SQL Server', 'Enterprise core')], 40, 0),
+      segment('Adobe', [need('Acrobat', 'Pro')], 12, 0),
     ];
     const noUsage = await run({ data: { source: 'tenant' }, buffer: 0 });
     expect(noUsage.status).toBe(422);
@@ -127,8 +127,8 @@ describe('licence_mix on the seed tenant', () => {
     expect(spec.params.data.hashes.inv_usage).toMatch(/^sha256:/);
     const d = r.result!.detail as unknown as Detail;
     expect(d.sample).toBe(false);
-    // 160,000 + 112,500 + 5,500 + 98,000 - 2 seats at 300
-    expect(d.headline.value).toBeCloseTo(0.3754, 6);
+    // harvest 160,000 + downgrade 91,200 + metric 52,000 - 2 seats at 300
+    expect(d.headline.value).toBeCloseTo(0.3026, 6);
     expect(d.complianceGap.seats).toBe(2);
     const before = StudiesView.parse(await (await get(`/api/t/aa/studies?scenarioId=${C}`)).json()).tiles.find((t) => t.study === 'lic')!;
     expect(before).toMatchObject({ ready: true, run: { sample: false, stale: false } });

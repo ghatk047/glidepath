@@ -11,6 +11,7 @@ import { brewClock, useTicking } from '../onboarding/clock';
 import { LANDING } from './copy';
 import { GlideVisual } from './GlideVisual';
 import { landingCss } from './styles';
+import { DeleteCompany } from './DeleteCompany';
 
 export interface LandingProps {
   signIn: SignInService;
@@ -79,7 +80,7 @@ function BrewTimer({ status }: { status: TenantStatusResponse | null }) {
  * model data is drafted (UAT-5) the monogram turns in a "being built" ring and a live timer counts down to tier 2's
  * estimate (then up, running over); the row still opens the tenant, whose route shows its brewing screen.
  */
-function CompanyRow({ tenant, i }: { tenant: Tenant; i: number }) {
+function CompanyRow({ tenant, i, onDelete }: { tenant: Tenant; i: number; onDelete: (t: Tenant) => void }) {
   const brewing = tenant.lifecycle === 'brewing';
   const failed = tenant.lifecycle === 'failed';
   const status = useBrewStatus(tenant.slug, brewing);
@@ -126,12 +127,20 @@ function CompanyRow({ tenant, i }: { tenant: Tenant; i: number }) {
           {arrow}
         </span>
       </Link>
+      {tenant.deletable === true && (
+        <button type="button" className="gp-land-del" data-delete={tenant.slug} aria-label={LANDING.delete(tenant.name)} title={LANDING.delete(tenant.name)} onClick={() => onDelete(tenant)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3" />
+          </svg>
+        </button>
+      )}
     </li>
   );
 }
 
 /** Signed in: "Pick an existing company", a vertical list that scrolls inside itself when it is long. */
 function Companies({ tenants }: { tenants: readonly Tenant[] }) {
+  const [deleting, setDeleting] = useState<Tenant | null>(null);
   return (
     <section className="gp-land-companies" aria-labelledby="gp-land-cos">
       <div className="gp-land-companies-head">
@@ -143,7 +152,7 @@ function Companies({ tenants }: { tenants: readonly Tenant[] }) {
       {tenants.length ? (
         <ul className="gp-land-cos" data-companies="">
           {tenants.map((t, i) => (
-            <CompanyRow key={t.slug} tenant={t} i={i} />
+            <CompanyRow key={t.slug} tenant={t} i={i} onDelete={setDeleting} />
           ))}
         </ul>
       ) : (
@@ -151,6 +160,7 @@ function Companies({ tenants }: { tenants: readonly Tenant[] }) {
           {LANDING.noCompanies}
         </p>
       )}
+      {deleting !== null && <DeleteCompany tenant={deleting} onClose={() => setDeleting(null)} />}
     </section>
   );
 }

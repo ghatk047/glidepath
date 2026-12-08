@@ -3,6 +3,7 @@ import type { MiddlewareHandler } from 'hono';
 import { ApiError } from '../app/problem';
 import type { AppEnv } from '../app/tenant';
 import type { AuthSettings } from './settings';
+import { DELETION_PATH } from '../routes/onboarding/guard';
 
 /**
  * Request guards (API-02).
@@ -14,7 +15,7 @@ import type { AuthSettings } from './settings';
  *   session's CSRF token in `x-csrf-token`.
  * - Roles (`tenantWriteGuard`, `requireRole`): owner and editor may change a tenant; viewer and
  *   advisor are read-only. Deny by default: every state-changing `/api/t/:tenant/*` route needs a
- *   write role unless a later item opts a route in deliberately.
+ *   write role unless a later item opts a route in deliberately (TEN-05: deleting a company).
  */
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -67,7 +68,8 @@ export function requireRole(...roles: MembershipRole[]): MiddlewareHandler<AppEn
 /** Mount on `/api/t/:tenant/*` after the tenant middleware: state-changing requests need a write role. */
 export function tenantWriteGuard(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    if (!isSafeMethod(c.req.method)) {
+    // TEN-05: deleting a company is open to every member (the product owner's rule).
+    if (!isSafeMethod(c.req.method) && !DELETION_PATH.test(c.req.path)) {
       const role = c.get('tenant')?.role;
       if (role === undefined || !WRITE_ROLES.includes(role)) {
         throw ApiError.forbidden(

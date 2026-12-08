@@ -324,6 +324,9 @@ const CASES: Record<string, Entry> = {
     ]),
   },
   getTenantLifecycle: tenant(read([])),
+  // TEN-05: the creator's e-mail of the caller's tenant, and its deletion (undone here: A is used by later cases)
+  getTenantCreator: tenant(read([])),
+  deleteTenant: tenant(write(undone((tx) => dataAccess.deleteTenant(tx)))),
   // ONB-03: the lifecycles of the caller's tenants, before a tenant is chosen (DORA: tenant A only)
   listMyTenantLifecycles: { via: 'user', case: read([], [[SLUG_B]]) },
   // UAT-04: the caller's own count only (it takes no argument that could name another user)
@@ -509,7 +512,8 @@ function refusal(o: Outcome): string | null {
   if (code === '23505') return 'id already taken';
   if (code === '23503') return 'same-tenant foreign key';
   if (o.error instanceof ScenarioVersionError) return 'not found (version)';
-  if (/data-access: no (scenario|changeset) |resolveScenarioChain: unknown scenario/.test(text)) return 'not found';
+  // delete_tenant answers a company the transaction is not scoped to as one that does not exist
+  if (/data-access: no (scenario|changeset) |resolveScenarioChain: unknown scenario|delete_tenant: no such tenant/.test(text)) return 'not found';
   return null;
 }
 

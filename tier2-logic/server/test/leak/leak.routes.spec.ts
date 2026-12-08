@@ -1049,6 +1049,18 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     for (const t of OTHERS) for (const id of [other[t].fork, other[t].presetC]) await p.aimed('study data on their scenario', 'GET', (s) => at(s, `/studies/dev/data/view?scenarioId=${id}`), undefined, t, [id]);
     await p.foreign('study data', 'GET', (s) => at(s, `/studies/dev/data/view?scenarioId=${A.fork}`), undefined);
   },
+  'GET /api/t/:tenant/studies/:study/data/lines': async (p) => {
+    await p.own('study lines', 'ana', 'GET', own(`/studies/tel/data/lines?scenarioId=${A.fork}`));
+    for (const t of OTHERS) for (const id of [other[t].fork, other[t].presetC]) await p.aimed('study lines of their scenario', 'GET', (s) => at(s, `/studies/tel/data/lines?scenarioId=${id}`), undefined, t, [id]);
+    await p.foreign('study lines', 'GET', (s) => at(s, `/studies/tel/data/lines?scenarioId=${A.fork}`));
+  },
+  'POST /api/t/:tenant/studies/:study/data/edit': async (p) => {
+    // no such row: nothing is written, so later cases keep their data
+    const body = (scenarioId: string) => json({ scenarioId, group: 'no-such-kind', column: 'users', value: 1, clientRequestId: 'rq-leak-study-edit' });
+    await p.own('study edit of a row that is not there', 'ana', 'POST', own('/studies/tel/data/edit'), body(A.fork), [422]);
+    for (const t of OTHERS) await p.aimed('study edit on their scenario', 'POST', (s) => at(s, '/studies/tel/data/edit'), body(other[t].fork), t, [other[t].fork]);
+    await p.foreign('study edit', 'POST', (s) => at(s, '/studies/tel/data/edit'), body(A.fork));
+  },
   'GET /api/t/:tenant/studies/:study/data/workbook': async (p) => {
     await p.own('study workbook (every cell is looked through)', 'ana', 'GET', own(`/studies/tel/data/workbook?scenarioId=${A.fork}`), undefined, [200], async (c) =>
       cellValues(await loadBook(new Uint8Array(Buffer.from((c.json as { contentBase64: string }).contentBase64, 'base64')))),
@@ -1180,6 +1192,17 @@ const CASES: Record<string, (p: Probe) => Promise<void>> = {
     expect(real.json).toMatchObject({ dryRun: false, changesetId: null, added: { scenarios: 0, values: 0, dimensionMembers: 0, changesets: 0 } });
     await p.call('bundle import by an editor', 'max', 'POST', own('/data/bundle'), json({ bundle: A.bundle, dryRun: true }), { expect: [403] });
     await p.foreign('bundle import', 'POST', (s) => at(s, '/data/bundle'), json({ bundle: A.bundle, dryRun: true }));
+  },
+
+  // ----- delete a company (TEN-05): any member, never another tenant's. Tenant A is not deleted here (the rest of the
+  // suite reads it): its own member is refused on a wrong confirmation, which proves the route is reached.
+  'GET /api/t/:tenant/deletion': async (p) => {
+    await p.own('deletion info', 'ana', 'GET', own('/deletion'));
+    await p.foreign('deletion info', 'GET', (s) => at(s, '/deletion'));
+  },
+  'POST /api/t/:tenant/deletion': async (p) => {
+    await p.own('delete with a wrong confirmation', 'ana', 'POST', own('/deletion'), json({ confirm: 'not-it' }), [400, 403]);
+    await p.foreign('delete', 'POST', (s) => at(s, '/deletion'), json({ confirm: 'x' }));
   },
 
   // ----- AI reconfiguration (API-11): the tenant is named in the body, not in the path

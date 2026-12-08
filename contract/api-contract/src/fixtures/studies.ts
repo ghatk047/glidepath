@@ -162,6 +162,26 @@ export const studiesRouteFixtures = {
     },
   },
   studyDataView: { params: { tenant, study: 'dev' }, query: { scenarioId: 'sc-preset-c' }, response: studyDataViewFixture },
+  studyDataLines: {
+    params: { tenant, study: 'lic' },
+    query: { scenarioId: 'sc-preset-c', q: 'suite', page: 1 },
+    response: {
+      study: 'lic',
+      source: 'sample',
+      columns: [{ id: 'owned', label: 'Owned', unit: 'count', total: true }],
+      lines: [{ id: 'Suite|E5|user', group: 'Publisher A', groupLabel: 'Publisher A', label: 'Suite · E5', sub: 'user', values: { owned: 600 }, edit: ['owned'] }],
+      matched: 1,
+      total: 5,
+      totals: { owned: 600 },
+      page: 1,
+      pages: 1,
+    },
+  },
+  studyDataEdit: {
+    params: { tenant, study: 'dev' },
+    body: { scenarioId: 'sc-preset-c', group: 'laptop', column: 'units', value: 4000, clientRequestId: 'req-sde-1' },
+    response: { changesetIds: ['cs-inv-3'], scenarioId: 'sc-preset-c' },
+  },
   studyWorkbook: { params: { tenant, study: 'dev' }, query: { scenarioId: 'sc-preset-c' }, response: { fileName: 'zz-dev-2026-12-04.xlsx', contentBase64: 'UEsDBA==' } },
   studyImportCreate: {
     params: { tenant, study: 'dev' },

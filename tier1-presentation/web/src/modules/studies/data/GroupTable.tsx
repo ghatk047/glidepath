@@ -3,7 +3,8 @@ import type { StudyDataCell, StudyDataGroup, StudyDataView } from '@glidepath/ap
 import { fmt } from '@glidepath/ui/format';
 import { Icon } from '../../../global/shell/modules';
 import { DATA } from './copy';
-import { cellText, cellTitle } from './format';
+import { EditCell } from './EditCell';
+import type { SaveEdit } from './useStudyEdit';
 
 /** The group with the biggest first number starts open: a comparison for the screen only. */
 function largest(view: StudyDataView): string | undefined {
@@ -14,14 +15,12 @@ function largest(view: StudyDataView): string | undefined {
 }
 
 /** Group then line, as tier 2 grouped and totalled them. The table scrolls inside itself under a sticky header. */
-export function GroupTable({ view }: { view: StudyDataView }) {
+export function GroupTable({ view, save, busy }: { view: StudyDataView; save?: SaveEdit | undefined; busy: boolean }) {
   const [toggled, setToggled] = useState<Readonly<Record<string, boolean>>>({});
   const first = largest(view);
-  const cells = (values: Readonly<Record<string, StudyDataCell>>) =>
+  const cells = (values: Readonly<Record<string, StudyDataCell>>, row = '', editable: readonly string[] = [], group = '', line?: string) =>
     view.columns.map((c) => (
-      <td key={c.id} data-col={c.id} title={cellTitle(values[c.id], c.unit)}>
-        {cellText(values[c.id], c.unit)}
-      </td>
+      <EditCell key={c.id} column={c} value={values[c.id]} row={row} disabled={busy} onSave={save !== undefined && editable.includes(c.id) ? (value) => save(group, line, c.id, value) : undefined} />
     ));
   return (
     <div className="gp-sd-scroll" data-part="groups" tabIndex={0}>
@@ -53,7 +52,7 @@ export function GroupTable({ view }: { view: StudyDataView }) {
                     {g.moreLines > 0 && <small>{DATA.folded(fmt.fte(g.moreLines))}</small>}
                   </button>
                 </th>
-                {cells(g.values)}
+                {cells(g.values, g.label, g.edit, g.id)}
               </tr>
               {open &&
                 g.lines.map((l) => (
@@ -62,7 +61,7 @@ export function GroupTable({ view }: { view: StudyDataView }) {
                       {l.label}
                       {l.sub !== undefined && <small> {l.sub}</small>}
                     </th>
-                    {cells(l.values)}
+                    {cells(l.values, l.label, l.edit, g.id, l.id)}
                   </tr>
                 ))}
             </tbody>

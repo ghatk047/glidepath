@@ -7,9 +7,12 @@ import { curveOf, fleetsFrom, todayOf } from '../devices';
 import type { AssetRow, DeviceCatalog } from '../devices';
 import { residualAt } from '../leaseback';
 import type { LeasebackCatalog, LeasebackClass } from '../leaseback';
+import { usageOver } from '../licences';
+import type { LicenceCatalog, LicenceRow } from '../licences';
 import { todayHeads } from '../location';
 import type { LocationCatalog } from '../location';
 import type { NetworkCatalog } from '../network';
+import { headsInputs } from './edit';
 import { BASIS, EDITABLE, USD_PER_M, catalogOf, effectiveMembers, straightLine } from './effective';
 import type {
   AssetViewCatalog,
@@ -21,6 +24,7 @@ import type {
   StudyDataGroup,
   StudyDataInput,
   StudyDataLine,
+  StudyDataLines,
   StudyDataTile,
   StudyDataUnit,
   StudyDataValues,
@@ -66,6 +70,8 @@ interface Shape {
   /** The column lines are ordered by, largest first, and the label of the folded rest. */
   readonly order: string;
   readonly other: string;
+  /** The columns a person may type over on a group row (`line` null) or a line. */
+  readonly edit?: (group: string, line: string | null) => readonly string[];
 }
 
 type Sums = Record<string, number | null>;
@@ -85,6 +91,11 @@ const valuesOf = (columns: readonly Column[], sums: Sums): StudyDataValues =>
     }),
   );
 
+const editOf = (shape: Shape, group: string, line: string | null): { edit?: string[] } => {
+  const edit = shape.edit?.(group, line) ?? [];
+  return edit.length === 0 ? {} : { edit: [...edit] };
+};
+
 function table(shape: Shape): { columns: StudyDataColumn[]; groups: StudyDataGroup[]; totals: StudyDataValues } {
   const totals: Sums = {};
   const groups: StudyDataGroup[] = [];
@@ -101,10 +112,10 @@ function table(shape: Shape): { columns: StudyDataColumn[]; groups: StudyDataGro
     }
     if (lines.size === 0) continue;
     const sorted = [...lines.values()].sort((a, b) => (b.sums[shape.order] ?? 0) - (a.sums[shape.order] ?? 0) || (a.leaf.line < b.leaf.line ? -1 : 1));
-    const shown: StudyDataLine[] = sorted.slice(0, MAX_LINES).map((l) => ({ id: l.leaf.line, label: l.leaf.label, ...(l.leaf.sub === undefined ? {} : { sub: l.leaf.sub }), values: valuesOf(shape.columns, l.sums) }));
+    const shown: StudyDataLine[] = sorted.slice(0, MAX_LINES).map((l) => ({ id: l.leaf.line, label: l.leaf.label, ...(l.leaf.sub === undefined ? {} : { sub: l.leaf.sub }), values: valuesOf(shape.columns, l.sums), ...editOf(shape, g.id, l.leaf.line) }));
     const rest = sorted.slice(MAX_LINES);
     if (rest.length > 0) shown.push({ id: 'other', label: shape.other, values: valuesOf(shape.columns, rest.reduce<Sums>((s, l) => add(s, l.sums), {})) });
-    groups.push({ id: g.id, label: g.label, ...(g.icon === undefined ? {} : { icon: g.icon }), values: valuesOf(shape.columns, own), lines: shown, moreLines: rest.length });
+    groups.push({ id: g.id, label: g.label, ...(g.icon === undefined ? {} : { icon: g.icon }), values: valuesOf(shape.columns, own), lines: shown, moreLines: rest.length, ...editOf(shape, g.id, null) });
   }
   return { columns: shape.columns.map(({ id, label, unit, total }) => ({ id, label, unit, total })), groups, totals: valuesOf(shape.columns, totals) };
 }
@@ -240,6 +251,7 @@ const network: Build = (input, members) => {
     groups: [...known, ...unknown],
     order: 'bill',
     other: 'Other',
+    edit: () => ['sites', 'users', 'bill'],
     tiles: [['sites', 'Sites', 'count', total('sites')], ['users', 'Users', 'count', total('users')], ['circuits', 'Circuits', 'count', total('circuits')], ['bill', 'Annual bill', 'usd_m', total('bill'), true]],
     measure: { id: 'bill', label: 'Annual bill', unit: 'usd_m' },
     model: basisOf(input, BASIS.tel),
@@ -279,6 +291,7 @@ const devices: Build = (input, members, tenant) => {
       v: {
         units: x.row.count,
         ageUnits: x.row.count * x.age,
+        spend: x.cost,
         cost: x.cost / USD_PER_M,
         book: x.nbv / USD_PER_M,
         residual: x.residual / USD_PER_M,
@@ -295,6 +308,7 @@ const devices: Build = (input, members, tenant) => {
     columns: [
       column('units', 'Units', 'count'),
       column('age', 'Avg age', 'years', ['ageUnits', 'units']),
+      column('unit', 'Unit cost', 'usd', ['spend', 'units']),
       column('cost', 'Purchase cost', 'usd_m'),
       column('book', 'Net book value', 'usd_m'),
       column('residual', 'Residual value', 'usd_m'),
@@ -305,6 +319,7 @@ const devices: Build = (input, members, tenant) => {
     groups,
     order: 'units',
     other: 'Other models',
+    edit: () => ['units', 'unit', 'age', 'book'],
     tiles: [
       ['units', 'Units', 'count', total('units')],
       ['book', 'Net book value', 'usd_m', total('book')],
@@ -345,6 +360,7 @@ const leaseback: Build = (input, members, tenant) => {
     groups: FAMILY_ORDER.map((f) => ({ id: f, label: FAMILIES[f]! })),
     order: 'book',
     other: 'Other',
+    edit: () => ['units', 'age', 'book', 'tax'],
     tiles: [['units', 'Owned units', 'count', total('units')], ['book', 'Book value', 'usd_m', total('book')], ['residual', 'Market value', 'usd_m', total('residual')], ['depreciation', 'Depreciation / yr', 'usd_m', total('depreciation')]],
     measure: { id: 'book', label: 'Book value', unit: 'usd_m' },
     model: `Not in the model. When on, only the cash enters the plan (${cash}).`,
@@ -353,17 +369,32 @@ const leaseback: Build = (input, members, tenant) => {
   };
 };
 
-const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** The illustrative usage picture over the tenant's licences, as the study reads them when no usage is uploaded. */
+function estimatedUsage(input: StudyDataInput, licences: readonly InvMember[]): InvMember[] {
+  const rows = licences.flatMap((m): LicenceRow[] => {
+    const a = m.attrs;
+    const owned = num(a.owned);
+    const price = num(a.unit_price);
+    const cores = num(a.cores);
+    if (owned === undefined || price === undefined) return [];
+    return [{ publisher: text(a.publisher), product: text(a.product), edition: text(a.edition), metric: text(a.metric) as LicenceRow['metric'], owned, unit_price: price, ...(cores === undefined ? {} : { cores }) }];
+  });
+  return usageOver(rows, catalogOf<LicenceCatalog>(input)).map((u, i) => ({ key: String(i), label: '', attrs: { publisher: u.publisher, needs: u.needs as unknown as Json, active: u.active, inactive: u.inactive } }));
+}
 
 const licences: Build = (input, members, tenant) => {
-  const usage = members.usage ?? [];
-  const activeOf = (publisher: string, product: string, edition: string): number | null => {
-    if (usage.length === 0) return null;
-    return sumOf(usage, (u) => {
-      const needs = (Array.isArray(u.attrs.needs) ? u.attrs.needs : []) as readonly { readonly product: string; readonly edition: string }[];
-      return same(text(u.attrs.publisher), publisher) && needs.some((n) => same(n.product, product) && same(n.edition, edition)) ? (num(u.attrs.active) ?? 0) : 0;
-    });
-  };
+  const uploaded = members.usage ?? [];
+  const estimated = uploaded.length === 0 && (catalogOf<LicenceCatalog>(input).sample?.profile ?? null) !== null;
+  const usage = estimated ? estimatedUsage(input, members.licence ?? []) : uploaded;
+  // Needs by publisher, product and edition, summed once: a large estate has hundreds of lines.
+  const activeBy = new Map<string, number>();
+  const lower = (s: string): string => s.trim().toLowerCase();
+  for (const u of usage) {
+    const needs = (Array.isArray(u.attrs.needs) ? u.attrs.needs : []) as readonly { readonly product: string; readonly edition: string }[];
+    for (const k of new Set(needs.map((n) => `${lower(text(u.attrs.publisher))}|${lower(n.product)}|${lower(n.edition)}`))) activeBy.set(k, (activeBy.get(k) ?? 0) + (num(u.attrs.active) ?? 0));
+  }
+  const activeOf = (publisher: string, product: string, edition: string): number | null =>
+    usage.length === 0 ? null : (activeBy.get(`${lower(publisher)}|${lower(product)}|${lower(edition)}`) ?? 0);
   const leaves: Leaf[] = [];
   for (const m of members.licence ?? []) {
     const a = m.attrs;
@@ -384,16 +415,20 @@ const licences: Build = (input, members, tenant) => {
     });
   }
   const total = (k: string): number => sumOf(leaves, (l) => l.v[k] ?? 0);
+  const spend = new Map<string, number>();
+  for (const l of leaves) spend.set(l.group, (spend.get(l.group) ?? 0) + (l.v.annual ?? 0));
   return {
     columns: [column('owned', 'Owned', 'count'), column('active', 'Active users', 'count'), column('unused', 'Unused', 'count'), column('price', 'Unit price / yr', 'usd', ['spend', 'owned']), column('annual', 'Annual cost', 'usd_m')],
     leaves,
-    groups: [...new Set(leaves.map((l) => l.group))].sort().map((p) => ({ id: p, label: p })),
+    // Publishers by spend, the largest first.
+    groups: [...spend].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([p]) => ({ id: p, label: p })),
     order: 'annual',
     other: 'Other',
+    edit: (_group, line) => (line === null ? ['owned', 'annual'] : ['owned', 'price']),
     tiles: [['owned', 'Licences owned', 'count', total('owned')], ['unused', 'Unused', 'count', usage.length === 0 ? null : total('unused')], ['annual', 'Annual cost', 'usd_m', total('annual'), true]],
     measure: { id: 'annual', label: 'Annual cost', unit: 'usd_m' },
     model: basisOf(input, BASIS.lic),
-    ...(tenant && usage.length === 0 ? { note: 'Usage stays sample' } : {}),
+    ...(tenant && uploaded.length === 0 ? { note: 'Usage is estimated until you upload it' } : {}),
   };
 };
 
@@ -410,6 +445,7 @@ const footprint: Build = (input) => {
     }
   }
   const total = (k: string): number => sumOf(leaves, (l) => l.v[k] ?? 0);
+  const inputs = headsInputs(input);
   const cells = [...new Set(Object.values(catalog.today))];
   const present = cells.filter((id) => input.cell(id) !== null);
   return {
@@ -418,6 +454,7 @@ const footprint: Build = (input) => {
     groups: today.locations.map((l) => ({ id: l.id, label: l.label })),
     order: 'heads',
     other: 'Other',
+    edit: (group, line) => (line === null && inputs.has(group) ? ['heads'] : []),
     tiles: [['heads', 'Heads', 'fte', total('heads'), true], ['locations', 'Locations', 'count', new Set(leaves.map((l) => l.group)).size], ['annual', 'Annual cost', 'usd_m', total('annual')]],
     measure: { id: 'heads', label: 'Heads', unit: 'fte' },
     model: present.length === 0 ? `This model has no ${cells.join(', ')}` : { ids: cells, label: "Today's heads", value: sumOf(present, (id) => Math.max(0, input.cell(id)!)) },
@@ -429,7 +466,7 @@ const footprint: Build = (input) => {
 const BUILDERS: Readonly<Record<StudyId, Build>> = { tel: network, dev: devices, lic: licences, slb: leaseback, loc: footprint };
 
 /** The view and the unfolded leaves behind it (the delta names lines the view may have folded). */
-export function buildView(input: StudyDataInput): { view: StudyDataView; groups: Shape['groups']; leaves: readonly Leaf[] } {
+export function buildView(input: StudyDataInput): { view: StudyDataView; groups: Shape['groups']; leaves: readonly Leaf[]; shape: Shape } {
   const { source, members } = effectiveMembers(input);
   const built = BUILDERS[input.study](input, members, source === 'tenant');
   const { columns, groups, totals } = table(built);
@@ -461,7 +498,52 @@ export function buildView(input: StudyDataInput): { view: StudyDataView; groups:
     members: editable === null ? 0 : (members[editable]?.length ?? 0),
     warnings: [...(built.warnings ?? [])],
   };
-  return { view, groups: built.groups, leaves: built.leaves };
+  return { view, groups: built.groups, leaves: built.leaves, shape: built };
+}
+
+/** Rows a page of the flat list holds. */
+export const LINES_PER_PAGE = 20;
+
+/** Every line of a study, unfolded: searched over group, line and sub label, the largest first, one page at a time. */
+export function studyDataLines(input: StudyDataInput, query: { readonly q?: string; readonly page?: number } = {}): StudyDataLines {
+  const { view, shape } = buildView(input);
+  const label = new Map(shape.groups.map((g) => [g.id, g.label]));
+  const lines = new Map<string, { leaf: Leaf; sums: Sums }>();
+  for (const leaf of shape.leaves) {
+    if (!label.has(leaf.group)) continue;
+    const key = JSON.stringify([leaf.group, leaf.line]);
+    const line = lines.get(key) ?? { leaf, sums: {} };
+    add(line.sums, leaf.v);
+    lines.set(key, line);
+  }
+  const words = (query.q ?? '').toLowerCase().split(/\s+/).filter((w) => w !== '');
+  const found = [...lines.values()]
+    .filter((l) => {
+      const hay = `${label.get(l.leaf.group)!} ${l.leaf.label} ${l.leaf.sub ?? ''}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    })
+    .sort((a, b) => (b.sums[shape.order] ?? 0) - (a.sums[shape.order] ?? 0) || (a.leaf.line < b.leaf.line ? -1 : 1));
+  const pages = Math.max(1, Math.ceil(found.length / LINES_PER_PAGE));
+  const page = Math.min(Math.max(1, query.page ?? 1), pages);
+  return {
+    study: input.study,
+    source: view.source,
+    columns: view.columns,
+    lines: found.slice((page - 1) * LINES_PER_PAGE, page * LINES_PER_PAGE).map((l) => ({
+      id: l.leaf.line,
+      group: l.leaf.group,
+      groupLabel: label.get(l.leaf.group)!,
+      label: l.leaf.label,
+      ...(l.leaf.sub === undefined ? {} : { sub: l.leaf.sub }),
+      values: valuesOf(shape.columns, l.sums),
+      ...editOf(shape, l.leaf.group, l.leaf.line),
+    })),
+    matched: found.length,
+    total: lines.size,
+    totals: valuesOf(shape.columns, found.reduce<Sums>((s, l) => add(s, l.sums), {})),
+    page,
+    pages,
+  };
 }
 
 export const studyDataView = (input: StudyDataInput): StudyDataView => buildView(input).view;

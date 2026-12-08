@@ -161,3 +161,19 @@ export const TenantBundleImportResult = z.object({
   warnings: z.array(OneLine),
 });
 export type TenantBundleImportResult = z.infer<typeof TenantBundleImportResult>;
+
+/** TEN-05: what the delete confirmation shows. `deletable` false: the company is protected. */
+export const TenantDeletionInfo = z.object({
+  name: z.string(),
+  /** The address of the person who created the company; null when there is no creation record. */
+  createdByEmail: z.string().nullable(),
+  deletable: z.boolean(),
+});
+export type TenantDeletionInfo = z.infer<typeof TenantDeletionInfo>;
+
+/** The person confirms by echoing the slug, so a stray call deletes nothing. */
+export const TenantDeleteRequest = z.object({ confirm: z.string().min(1).max(64) });
+export type TenantDeleteRequest = z.infer<typeof TenantDeleteRequest>;
+
+export const TenantDeleted = z.object({ deleted: z.literal(true) });
+export type TenantDeleted = z.infer<typeof TenantDeleted>;

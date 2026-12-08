@@ -176,6 +176,8 @@ export const Tenant = z.object({
    * (`AA`, `BP`), else the initials of the name (`UA` for United Airlines). Absent: the slug in capitals is the monogram.
    */
   monogram: z.string().regex(/^[A-Z0-9]{1,3}$/).optional(),
+  /** TEN-05: this company can be deleted from the company list. Absent: it cannot. */
+  deletable: z.boolean().optional(),
 });
 export type Tenant = z.infer<typeof Tenant>;
 

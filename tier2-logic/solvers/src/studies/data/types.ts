@@ -50,6 +50,7 @@ export interface StudyDataLine {
   label: string;
   sub?: string;
   values: StudyDataValues;
+  edit?: string[];
 }
 export interface StudyDataGroup {
   id: string;
@@ -58,6 +59,18 @@ export interface StudyDataGroup {
   values: StudyDataValues;
   lines: StudyDataLine[];
   moreLines: number;
+  edit?: string[];
+}
+export interface StudyDataLines {
+  study: StudyId;
+  source: StudyDataSource;
+  columns: StudyDataColumn[];
+  lines: (StudyDataLine & { group: string; groupLabel: string })[];
+  matched: number;
+  total: number;
+  totals: StudyDataValues;
+  page: number;
+  pages: number;
 }
 export interface StudyDataTile {
   id: string;

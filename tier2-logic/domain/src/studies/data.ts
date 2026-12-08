@@ -156,6 +156,8 @@ export interface StudySiteRow {
   readonly lon?: number;
   readonly mbps?: number;
   readonly tier?: 'gold' | 'silver' | 'bronze';
+  /** UAT-11: how many sites of this kind the row stands for (a kept sample); absent means one. */
+  readonly weight?: number;
   readonly circuits: readonly { readonly carrier: string; readonly tech: string; readonly mbps: number; readonly monthly: number; readonly term_end?: string }[];
 }
 
@@ -199,6 +201,7 @@ export function siteRowsOf(members: readonly InvMember[]): StudySiteRow[] {
     const lat = num(a.lat);
     const lon = num(a.lon);
     const mbps = num(a.mbps);
+    const weight = num(a.weight);
     rows.push({
       id: m.key,
       label: text(a.label) ?? m.label,
@@ -209,6 +212,7 @@ export function siteRowsOf(members: readonly InvMember[]): StudySiteRow[] {
       ...(lon === undefined ? {} : { lon }),
       ...(mbps === undefined ? {} : { mbps }),
       ...(tier === undefined ? {} : { tier }),
+      ...(weight === undefined || weight < 0 ? {} : { weight }),
       circuits,
     });
   }

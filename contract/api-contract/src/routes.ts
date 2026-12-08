@@ -30,7 +30,7 @@ import { FootprintToday, FootprintTodayRequest, SolverApplyConflict, SolverApply
 import {
   StudyDataParams,
   StudyDataView,
-  StudyDataViewQuery,
+  StudyDataViewQuery, StudyDataEditRequest, StudyDataLines, StudyDataLinesQuery,
   StudyImport,
   StudyImportApplyRequest,
   StudyImportApplyResponse,
@@ -156,7 +156,7 @@ import {
   OnboardingResult,
   TenantStatusResponse,
 } from './onboarding';
-import { TenantBundle, TenantBundleImportRequest, TenantBundleImportResult } from './tenancy';
+import { TenantBundle, TenantBundleImportRequest, TenantBundleImportResult, TenantDeleteRequest, TenantDeleted, TenantDeletionInfo } from './tenancy';
 import {
   BuilderCompare,
   BuilderCompareQuery,
@@ -648,6 +648,9 @@ export const tenancyRoutes = {
     body: TenantBundleImportRequest,
     response: TenantBundleImportResult,
   },
+  /** TEN-05: any member may delete a company that is not protected. */
+  tenantDeletionInfo: { method: 'GET', path: '/api/t/:tenant/deletion', status: 200, params: TenantParams, response: TenantDeletionInfo },
+  tenantDelete: { method: 'POST', path: '/api/t/:tenant/deletion', status: 200, params: TenantParams, body: TenantDeleteRequest, response: TenantDeleted },
 } as const satisfies Record<string, RouteDef>;
 
 export type TenancyRouteId = keyof typeof tenancyRoutes;
@@ -1006,6 +1009,8 @@ export const studiesRoutes = {
   },
   /** UAT-06: the grouped data of one study (a GET, so a viewer may read it). */
   studyDataView: { method: 'GET', path: '/api/t/:tenant/studies/:study/data/view', status: 200, params: StudyDataParams, query: StudyDataViewQuery, response: StudyDataView },
+  studyDataLines: { method: 'GET', path: '/api/t/:tenant/studies/:study/data/lines', status: 200, params: StudyDataParams, query: StudyDataLinesQuery, response: StudyDataLines },
+  studyDataEdit: { method: 'POST', path: '/api/t/:tenant/studies/:study/data/edit', status: 200, params: StudyDataParams, body: StudyDataEditRequest, response: StudyImportApplyResponse, errors: { 409: SolverApplyConflict } },
   studyWorkbook: { method: 'GET', path: '/api/t/:tenant/studies/:study/data/workbook', status: 200, params: StudyDataParams, query: StudyScenarioQuery, response: StudyWorkbook },
   studyImportCreate: { method: 'POST', path: '/api/t/:tenant/studies/:study/data/imports', status: 202, params: StudyDataParams, body: StudyImportRequest, response: StudyImport },
   studyImportGet: { method: 'GET', path: '/api/t/:tenant/studies/:study/data/imports/:id', status: 200, params: StudyImportParams, query: StudyScenarioQuery, response: StudyImport },

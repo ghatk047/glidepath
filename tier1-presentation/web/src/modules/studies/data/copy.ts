@@ -34,6 +34,23 @@ export const DATA = {
   broken: 'Totals do not add up',
   same: 'matches',
   differs: 'does not match',
+  editHint: 'Click a figure to change it',
+  editSample: 'Click a figure to change it. The sample then becomes your data.',
+  editShared: (names: string) => `Also changes ${names}`,
+  editCell: (column: string, row: string) => `${column} of ${row}`,
+  saving: 'Saving and re-running…',
+  savedPlanned: 'Saved. Plan updated.',
+  savedDone: 'Saved. Study re-run.',
+  savedFailed: 'Saved. The re-run did not finish.',
+  editData: 'Edit data',
+  byGroup: 'By publisher',
+  allLines: 'All products',
+  search: 'Search product or publisher',
+  found: (n: string, of: string) => `${n} of ${of} lines`,
+  page: (p: string, of: string) => `Page ${p} of ${of}`,
+  prev: 'Previous',
+  nextPage: 'Next',
+  none: 'Nothing matches.',
 } as const;
 
 export const UPLOAD = {

@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ScenarioId, StudyDelta, StudyTile, TenantSlug } from '@glidepath/api-contract';
 import { fmt } from '@glidepath/ui/format';
-import { useForkNavigation } from '../../../commit';
-import { dataKeys, invalidateForChangeset, useApiClient, useServerState } from '../../../data';
+import { useApiClient } from '../../../data';
 import { Icon } from '../../../global/shell/modules';
 import { STUDY_NAME, UPLOAD } from './copy';
 import { saveWorkbook } from './download';
 import { cellText } from './format';
 import { TIE_GLYPH, tieState, tieText } from './TieStrip';
 import type { Participation } from './useParticipation';
-import { useRunStudy } from './useRunStudy';
+import { useAfterSave } from './useAfterSave';
 import { useStudyImport } from './useStudyImport';
 
 const UP = '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>';
@@ -95,10 +94,8 @@ function Delta({ delta }: { delta: StudyDelta }) {
  */
 export function UploadSheet({ tenant, scenarioId, tile, inPlan, participation, onClose }: UploadSheetProps) {
   const api = useApiClient();
-  const serverState = useServerState();
-  const follow = useForkNavigation();
   const imp = useStudyImport(tenant, scenarioId, tile.study);
-  const run = useRunStudy(tenant);
+  const afterSave = useAfterSave(tenant, scenarioId, tile, inPlan, participation);
   const input = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
@@ -130,23 +127,7 @@ export function UploadSheet({ tenant, scenarioId, tile, inPlan, participation, o
       return;
     }
     setRerun('running');
-    await invalidateForChangeset(serverState, tenant, { scenarioId: res.scenarioId, ...(res.forkedFrom ? { forkedFrom: res.forkedFrom } : {}) });
-    // inventory is shared by every scenario of the tenant
-    void serverState.invalidate(['t', tenant, 'scenario']);
-    void serverState.invalidate(dataKeys.inventory(tenant), { exact: true });
-    try {
-      if (!tile.available) setRerun('done');
-      else if (inPlan) {
-        const out = await participation.set(tile.study, true, res.scenarioId);
-        setRerun(out.ok ? 'planned' : 'failed');
-      } else {
-        await run(tile, res.scenarioId);
-        setRerun('done');
-      }
-    } catch {
-      setRerun('failed');
-    }
-    if (res.scenarioId !== scenarioId) follow(res.scenarioId);
+    setRerun(await afterSave(res));
   };
 
   const pick = (file: File | undefined) => file && void imp.upload(file);

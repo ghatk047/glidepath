@@ -324,6 +324,8 @@ export const tenancyRouteFixtures = {
       warnings: ['owner@example.com is not a member of nb yet: invite them to give access.'],
     },
   },
+  tenantDeletionInfo: { params: { tenant: 'nb' }, response: { name: 'NB', createdByEmail: 'owner@example.com', deletable: true } },
+  tenantDelete: { params: { tenant: 'nb' }, body: { confirm: 'nb' }, response: { deleted: true } },
 } satisfies TenancyRouteFixtures;
 
 const unnamedRecipe = {

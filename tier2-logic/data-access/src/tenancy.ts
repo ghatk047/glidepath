@@ -178,7 +178,8 @@ export type TenancyErrorReason =
   | 'invite_not_found'
   | 'invite_wrong_user'
   | 'invite_used'
-  | 'invite_expired';
+  | 'invite_expired'
+  | 'protected';
 
 /** A refused tenant creation, invite or acceptance. `cause` is the Postgres error when the database refused it. */
 export class TenancyError extends Error {
@@ -621,4 +622,32 @@ export async function acceptInvite(tx: UserTx, token: string): Promise<InviteAcc
     .where(and(eq(tenant_membership.tenant_id, a.tenant_id), eq(tenant_membership.user_id, userId)));
   if (!m) throw new Error('data-access: the joined tenant is not visible to its new member');
   return { membership: m, alreadyMember: a.already_member };
+}
+
+// ---------------------------------------------------------------------------------------------------- deletion
+
+/** What the delete confirmation names: the company and the address of the person who created it (null: no record). */
+export async function getTenantCreator(tx: TenantTx): Promise<{ name: string; createdByEmail: string | null } | null> {
+  const { tenantId } = tenantScope(tx, 'getTenantCreator');
+  const r = await tx.execute<{ name: string; email: string | null }>(
+    sql`select t.name, u.email::text as email from tenant t left join app_user u on u.id = t.created_by where t.id = ${tenantId}::uuid`,
+  );
+  const row = r.rows[0];
+  return row ? { name: row.name, createdByEmail: row.email } : null;
+}
+
+/**
+ * Removes the current tenant and every row of it through `delete_tenant` (manual migration 0022), in this transaction.
+ * The database refuses a protected company (TenancyError `protected`) and a caller who is not a member.
+ */
+export async function deleteTenant(tx: TenantTx): Promise<void> {
+  const { tenantId, userId } = tenantScope(tx, 'deleteTenant');
+  try {
+    await tx.execute(sql`select delete_tenant(${tenantId}::uuid, ${userId}::uuid)`);
+  } catch (e) {
+    const pg = pgErrorOf(e);
+    if (pg?.code === '42501') throw new TenancyError('protected', 'this company is protected and cannot be deleted', { cause: pg });
+    if (pg?.code === 'P0002') throw new TenancyError('unknown_user', 'no such tenant, or you are not a member of it', { cause: pg });
+    throw e;
+  }
 }

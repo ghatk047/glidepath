@@ -43,6 +43,14 @@ export const studyDataCss = [
   `.gp-sd-icon { display: inline-grid; width: ${rem(16)}; height: ${rem(16)}; color: var(--accent); } .gp-sd-icon svg { width: 100%; height: 100%; }`,
   `.gp-sd-table .gp-sd-line th { padding-left: ${rem(32)}; color: var(--ink-2); } .gp-sd-table .gp-sd-line small { color: var(--ink-3); } .gp-sd-table tfoot th, .gp-sd-table tfoot td { font-weight: 600; }`,
   `@media ${NARROW} { .gp-sd-table [data-col="cost"] { display: none; } }`,
+  // typing over a figure, and the flat list of a large estate
+  `.gp-sd-editbar, .gp-sd-find { display: flex; flex-wrap: wrap; align-items: center; gap: ${rem(10)}; color: var(--ink-3); font-size: var(--type-s-size); } .gp-sd-editbar:empty { display: none; }`,
+  `.gp-sd-editbar [data-tone="pos"] { color: var(--pos); } .gp-sd-editbar [data-tone="neg"] { color: var(--neg); }`,
+  `.gp-sd-views { display: inline-flex; gap: ${rem(4)}; } .gp-sd-views [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }`,
+  `.gp-sd-find { margin-bottom: ${rem(8)}; } .gp-sd-find input { width: ${rem(280)}; padding: ${rem(4)} ${rem(10)}; border: ${line}; border-radius: var(--radius-control); background: var(--glass); color: var(--ink); font: inherit; } .gp-sd-pager { display: inline-flex; align-items: center; gap: ${rem(8)}; margin-left: auto; }`,
+  `.gp-sd-table .gp-sd-cell { font-family: ${num}; font-weight: inherit; border-bottom: ${rem(1)} dashed var(--ink-3); cursor: text; } .gp-sd-table .gp-sd-cell:hover { color: var(--accent); border-bottom-color: var(--accent); } .gp-sd-table .gp-sd-cell:disabled { opacity: .5; cursor: default; }`,
+  `.gp-sd-input { width: ${rem(88)}; padding: 0 ${rem(4)}; border: ${rem(1)} solid var(--accent); border-radius: var(--radius-control); background: var(--ground); color: var(--ink); font: inherit; font-family: ${num}; text-align: right; }`,
+  `.gp-sd-find input:focus-visible, .gp-sd-input:focus-visible { ${focus} }`,
   // the upload sheet
   // Solid under the glass: the table behind must not show through the figures being checked.
   `.gp-sd-sheet { width: min(${rem(600)}, 92vw); background: linear-gradient(var(--glass-3, var(--glass-2)), var(--glass-3, var(--glass-2))), var(--ground); }`,

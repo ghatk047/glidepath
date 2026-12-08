@@ -556,22 +556,38 @@ export function sampleEstate(c: LicenceCatalog, basis: number | null, planYear: 
   const people = (n: number): number => (n > 0 ? Math.max(1, Math.floor(n * factor + SEAT_EPS)) : 0);
   // Without a plan year the renewal carries a placeholder year; the month alone then decides (see `renewalMonth`).
   const year = String(planYear ?? 0).padStart(YEAR_DIGITS, '0');
-  return {
-    licences: c.sample.licences.map((l) => ({
-      publisher: l.publisher,
-      product: l.product,
-      edition: l.edition,
-      metric: l.metric,
-      owned: own(l.owned),
-      unit_price: priceOf(l.publisher, l.product, l.edition),
-      ...(l.renewal_month === undefined ? {} : { renewal: `${year}-${String(l.renewal_month).padStart(MONTH_DIGITS, '0')}` }),
-    })),
-    usage: c.sample.usage.map((u) => ({ publisher: u.publisher, needs: u.needs, active: people(u.active), inactive: people(u.inactive) })),
-  };
+  const licences = c.sample.licences.map((l) => ({
+    publisher: l.publisher,
+    product: l.product,
+    edition: l.edition,
+    metric: l.metric,
+    owned: own(l.owned),
+    unit_price: priceOf(l.publisher, l.product, l.edition),
+    ...(l.renewal_month === undefined ? {} : { renewal: `${year}-${String(l.renewal_month).padStart(MONTH_DIGITS, '0')}` }),
+  }));
+  if (basis !== null && basis > 0 && base > 0) trimToTarget(licences, c.sample.basisShare * basis);
+  // A sample with no usage rows of its own is read through the profile, as a tenant's licences without usage are.
+  const usage =
+    c.sample.usage.length === 0
+      ? usageOver(licences, c)
+      : c.sample.usage.map((u) => ({ publisher: u.publisher, needs: u.needs, active: people(u.active), inactive: people(u.inactive) }));
+  return { licences, usage };
+}
+
+/** Rounding every line up overshoots over hundreds of lines: the excess comes back off the largest lines. */
+function trimToTarget(licences: { owned: number; unit_price: number }[], target: number): void {
+  let excess = sum(licences.map((l) => l.owned * l.unit_price)) - target;
+  for (const l of [...licences].sort((a, b) => b.owned * b.unit_price - a.owned * a.unit_price)) {
+    if (l.unit_price <= 0) continue;
+    const seats = Math.min(l.owned - 1, Math.floor(excess / l.unit_price));
+    if (seats <= 0) continue;
+    l.owned -= seats;
+    excess -= seats * l.unit_price;
+  }
 }
 
 /** An illustrative usage picture over a tenant's own licences (no usage uploaded): the profile's inactive share and edition shifts. */
-function usageOver(licences: readonly LicenceRow[], c: LicenceCatalog): UsageRow[] {
+export function usageOver(licences: readonly LicenceRow[], c: LicenceCatalog): UsageRow[] {
   const prods = universe(licences, c.products);
   const out: UsageRow[] = [];
   const p = c.sample.profile;
@@ -586,13 +602,25 @@ function usageOver(licences: readonly LicenceRow[], c: LicenceCatalog): UsageRow
     const ladder = [...prod.editions.values()].sort((a, b) => a.rank - b.rank);
     const at = ladder.findIndex((e) => e.key === norm(l.edition));
     if (inactive > 0) out.push({ publisher: l.publisher, needs: [{ product: l.product, edition: l.edition }], active: 0, inactive });
+    // Cumulative rounding: the shares never add up to more people than there are seats.
+    let acc = 0;
+    let given = 0;
     for (const [shift, share] of p.shift) {
       const e = ladder[Math.max(0, at - shift)] ?? ladder[0]!;
-      const n = Math.round(active * share);
+      acc += share;
+      const n = Math.min(active, Math.round(active * acc)) - given;
+      given += n;
       if (n > 0) out.push({ publisher: l.publisher, needs: [{ product: l.product, edition: e.id }], active: n, inactive: 0 });
     }
   }
-  return out;
+  // One segment per product edition: the study rounds seats up once per segment, not once per source line.
+  const merged = new Map<string, UsageRow>();
+  for (const u of out) {
+    const k = `${u.publisher}|${u.needs.map((n) => `${n.product}:${n.edition}`).join('+')}`;
+    const prior = merged.get(k);
+    merged.set(k, prior === undefined ? u : { ...u, active: u.active + prior.active, inactive: u.inactive + prior.inactive });
+  }
+  return [...merged.values()];
 }
 
 // ------------------------------------------------------------------------------------------------ the problem

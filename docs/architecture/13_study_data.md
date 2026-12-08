@@ -812,3 +812,11 @@ Because the new tile fields are optional, the existing server, web fixtures and 
 - **J12 · No migration and no new tables.** Make and model ride in the existing JSON attributes, and on/off is read from the plan's change history.
 - **J13 · A study that confirms the plan still counts as on.** If a study's figures equal what the plan already holds, turning it on records them as study-backed anyway. A write that changes no value keeps the switch on.
 - **J14 · Adopting a sample is not always neutral.** Adopting the Licences sample keeps sample usage, so the result moves. Adopting the Network sample keeps the bill only up to the rounding of how many sites each sample site stands for. The delta preview shows both before you apply.
+
+## Typing over a figure (UAT-11)
+
+- A row of the view names the columns that may be typed over (`edit`). Tier 1 only shows them as inputs.
+- `POST /api/t/:tenant/studies/:study/data/edit` `{ scenarioId, group, line?, column, value }` answers like an upload's apply. `solvers/studies/data/edit.ts` turns the figure back into rows: counts and sums are shared out in proportion, a unit price or an age is set on each row. Inventory studies save through `replaceInventory` → `applyChangeset`; Footprint writes `hc.us` / `hc.gcc` into the caller's draft.
+- The first edit of a study on the sample saves the sample as the tenant's own data. Devices and Leaseback share one register.
+- `GET .../data/lines?scenarioId&q&page` is the flat list of every line, searched and paged in tier 2 (the licence estate has hundreds).
+- Licences without a usage upload show the same illustrative usage picture the study runs on, and say so.

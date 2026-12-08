@@ -195,5 +195,5 @@ export type { LeasebackCatalog, Cohort as LeasebackCohort, Flows as LeasebackFlo
 export { locationPlanProblem, planFootprint, todayHeads, overlapHours } from './studies/location';
 export type { FootprintInput, FootprintPlan, LocationCatalog } from './studies/location';
 // UAT-07: the study data view (effective dataset, grouped totals, the tie to the model, the upload delta).
-export { effectiveMembers, footprintDelta, studyDataDelta, studyDataView } from './studies/data';
-export type { AssetViewCatalog, SampleModels, StudyDataInput, StudyDataView, StudyDelta } from './studies/data';
+export { editStudyData, effectiveMembers, footprintDelta, studyDataDelta, studyDataLines, studyDataView } from './studies/data';
+export type { AssetViewCatalog, SampleModels, StudyDataInput, StudyDataLines, StudyDataView, StudyDelta, StudyEdit, StudyEditResult } from './studies/data';

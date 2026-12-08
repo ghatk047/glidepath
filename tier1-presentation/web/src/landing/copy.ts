@@ -21,6 +21,17 @@ export const LANDING = {
   companies: 'Pick an existing company',
   companiesCount: (n: number) => (n === 1 ? '1 company' : `${n} companies`),
   noCompanies: 'No companies yet. Build your own to start.',
+  /** TEN-05: deleting a company. */
+  delete: (name: string) => `Delete ${name}`,
+  deleteTitle: (name: string) => `Delete ${name}?`,
+  deleteWarning: 'This removes the company for everyone, with its scenarios, data, uploads and history. It cannot be undone.',
+  deleteCreator: (email: string) => `Warning: this company was created by ${email}.`,
+  unknownCreator: 'unknown',
+  deleteLoading: 'Checking who created it…',
+  deleteConfirm: 'Delete company',
+  deleting: 'Deleting…',
+  deleteFailed: 'The company was not deleted. Try again.',
+  cancel: 'Cancel',
   open: 'Open',
   stopped: 'Setup stopped',
   /** The separate, prominent way to start the wizard (UAT-03). */

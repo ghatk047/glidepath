@@ -2,11 +2,14 @@ import {
   TenantBundle,
   TenantBundleImportRequest,
   TenantBundleImportResult,
+  TenantDeleted,
+  TenantDeleteRequest,
+  TenantDeletionInfo,
   TenantParams,
   problemTypes,
   tenancyRoutes,
 } from '@glidepath/api-contract';
-import { getTenantLifecycle, importTenantBundle, listScenarios, loadTenantBundleState, setTenantLifecycle } from '@glidepath/data-access';
+import { TenancyError, deleteTenant, getTenantCreator, getTenantLifecycle, importTenantBundle, listScenarios, loadTenantBundleState, setTenantLifecycle } from '@glidepath/data-access';
 import {
   BundleInvalidError,
   buildTenantBundle,
@@ -26,6 +29,7 @@ import { guarded } from '../write/errors';
 import { afterCommit } from '../write/hub';
 import { LruModelCache } from '../write/model-cache';
 import { pinnedModel } from '../write/support';
+import { isDeletable } from './protected';
 
 /** The import cap when none is given: the Excel upload cap (`IMPORT_MAX_BYTES`, ADR-022). */
 export const DEFAULT_BUNDLE_MAX_BYTES = importMaxBytes({});
@@ -93,6 +97,35 @@ export function registerTenancyRoutes(app: Hono<AppEnv>, deps: TenancyRoutesDeps
   const now = deps.now ?? (() => new Date());
   const cache = new LruModelCache();
   const ownerOnly = requireRole('owner');
+
+  // TEN-05: delete a company. Any member, whatever the role and whether or not its setup finished (the guards let
+  // `/deletion` through); never a protected one. Same-origin and CSRF checks apply as to every write.
+  app.get(tenancyRoutes.tenantDeletionInfo.path, async (c) => {
+    TenantParams.parse(c.req.param());
+    const t = c.get('tenant');
+    const info = await getTenantCreator(t.tx);
+    if (info === null) throw ApiError.notFound('No such tenant, or you are not a member of it.');
+    return c.json(checked('tenant deletion', TenantDeletionInfo, { ...info, deletable: isDeletable(t.slug) }) as never, 200, { 'cache-control': 'no-store' });
+  });
+
+  app.post(tenancyRoutes.tenantDelete.path, (c) =>
+    guarded(c, async () => {
+      TenantParams.parse(c.req.param());
+      const t = c.get('tenant');
+      const { confirm } = TenantDeleteRequest.parse(await c.req.json());
+      if (!isDeletable(t.slug)) throw ApiError.forbidden('This company is protected and cannot be deleted.');
+      if (confirm !== (t.slug as string)) throw ApiError.badRequest('The confirmation does not name this company.');
+      try {
+        await deleteTenant(t.tx);
+      } catch (err) {
+        if (err instanceof TenancyError && err.reason === 'protected') throw ApiError.forbidden('This company is protected and cannot be deleted.');
+        if (err instanceof TenancyError) throw ApiError.notFound('No such tenant, or you are not a member of it.');
+        throw err;
+      }
+      c.get('log').info('company deleted', { tenant: t.slug, userId: t.userId });
+      return c.json(checked('tenant deleted', TenantDeleted, { deleted: true }) as never, 200, { 'cache-control': 'no-store' });
+    }),
+  );
 
   app.get(tenancyRoutes.tenantBundleExport.path, ownerOnly, async (c) => {
     TenantParams.parse(c.req.param());
